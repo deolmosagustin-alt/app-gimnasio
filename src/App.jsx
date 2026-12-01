@@ -418,6 +418,10 @@ const CLOUD_PROFILE_FIELDS = [
   "avatarData",
   // Estado de ciclo y descarga
   "cycleStart", "deloadProgress", "dismissedDeloadCycle", "lastSeenCycleNumber",
+  // Qué resumen del mes y del año ya viste (30/11, reporte: "abre el resumen
+  // mensual cuando entrás, todo el tiempo"): sin esto, al unir el teléfono
+  // con la nube se perdía la marca y el resumen volvía a salir.
+  "lastSeenMonthRecap", "lastSeenYearRecap",
   // UI state
   "dismissedMissedDayNotice", "onboardingDone", "hasHadTrainerLink",
 ];
@@ -695,8 +699,15 @@ function mergeProfiles(local, cloud) {
   // fantasma tipo 8×95 cuando el historial ya tiene 9×95), acá muere en el
   // mismo momento del merge — no puede volver a colarse a la app.
   const { logs: mergedCleanLogs } = cleanObsoleteOverrides(mergeLogs(local.logs, cloud.logs));
+  // Lo que vive sólo en el teléfono (lo que la nube no guarda) se conserva:
+  // antes, con la nube más nueva, se perdía. Y de las marcas de "ya visto", la
+  // más adelantada de las dos.
+  const masAdelante = (a, b) => (a && b ? (a > b ? a : b) : a || b);
   return {
+    ...local,
     ...base,
+    lastSeenMonthRecap: masAdelante(local.lastSeenMonthRecap, cloud.lastSeenMonthRecap),
+    lastSeenYearRecap: masAdelante(local.lastSeenYearRecap, cloud.lastSeenYearRecap),
     logs: mergedCleanLogs,
     trainingSessions: mergeSessions(local.trainingSessions, cloud.trainingSessions),
     measurements: { ...(cloudTime >= localTime ? local.measurements : cloud.measurements), ...(cloudTime >= localTime ? cloud.measurements : local.measurements) },
@@ -3037,6 +3048,35 @@ const ANIMATION_CSS = letraEscalable(`
 .chip-reloj-tiempo { font-size: 1.05rem; font-weight: 750; font-stretch: 78%; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .chip-reloj-series { font-size: 11px; font-weight: 650; color: var(--text-muted); }
 button.chip-reloj { cursor: pointer; }
+/* LOS MUNDOS DE LOS RESÚMENES (30/11). */
+/* La semana: la tarjeta de fichar, en cartón, con tinta oscura y el naranja. */
+.resumen-periodo.de-semana.con-mundo {
+  --tono: #c25a00; --surface-1: #e7dcc4; --surface-2: rgba(70, 48, 20, .07); --surface-3: rgba(70, 48, 20, .1); --panel-sunken: rgba(70, 48, 20, .08);
+  --hairline: rgba(70, 48, 20, .16); --hairline-fuerte: rgba(70, 48, 20, .28); --text-strong: #2a2118; --text-muted: #5f5241; --text-faint: #7a6b57; --velo: rgba(70, 48, 20, .08);
+  --placa-canto: inset 0 0 0 1px rgba(70, 48, 20, .12);
+  color: var(--text-strong);
+  background:
+    repeating-linear-gradient(90deg, rgba(90, 60, 20, .025) 0 2px, transparent 2px 5px),
+    radial-gradient(120% 80% at 20% 0%, #efe5cf, #e2d5ba 70%);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .8);
+}
+.resumen-periodo.de-semana.con-mundo .mes-portada { box-shadow: 0 10px 22px -14px rgba(60, 30, 0, .55); }
+/* El mes y el año: todo en el color profundo de su mundo. */
+.resumen-periodo.de-mes.con-mundo, .resumen-periodo.de-anio.con-mundo {
+  --tono: color-mix(in oklab, var(--mundo) 62%, white);
+  --surface-1: color-mix(in oklab, var(--mundo) 20%, #0d0e11); --surface-2: color-mix(in oklab, var(--mundo) 14%, rgba(255, 255, 255, .04)); --surface-3: color-mix(in oklab, var(--mundo) 20%, rgba(255, 255, 255, .06));
+  --panel-sunken: color-mix(in oklab, var(--mundo) 18%, #08090b); --hairline: color-mix(in oklab, var(--mundo) 30%, rgba(255, 255, 255, .08));
+  background: radial-gradient(120% 60% at 50% 0%, color-mix(in oklab, var(--mundo) 30%, #0d0e11), color-mix(in oklab, var(--mundo) 12%, #0b0c0e) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--mundo) 35%, transparent), 0 30px 60px -30px rgba(0, 0, 0, .8);
+}
+.light-mode .resumen-periodo.de-mes.con-mundo, .light-mode .resumen-periodo.de-anio.con-mundo {
+  --tono: color-mix(in oklab, var(--mundo) 80%, black);
+  --surface-1: color-mix(in oklab, var(--mundo) 9%, white); --surface-2: color-mix(in oklab, var(--mundo) 10%, rgba(0, 0, 0, .03)); --surface-3: color-mix(in oklab, var(--mundo) 14%, rgba(0, 0, 0, .04));
+  --panel-sunken: color-mix(in oklab, var(--mundo) 12%, #f2f2f0); --hairline: color-mix(in oklab, var(--mundo) 22%, rgba(0, 0, 0, .08));
+  background: radial-gradient(120% 60% at 50% 0%, color-mix(in oklab, var(--mundo) 16%, white), color-mix(in oklab, var(--mundo) 6%, white) 70%);
+}
+/* Los títulos de cada bloque, con la letra de las historias. */
+.resumen-periodo.con-mundo .resumen-bloque > h3 { font-size: 1.15rem; font-weight: 850; font-stretch: 78%; letter-spacing: -0.01em; }
 /* Los dos puntajes de la semana (PuntajesSemana). */
 .puntajes-semana { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; }
 .puntaje { display: grid; gap: 6px; align-content: start; padding: 14px 14px 12px; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); }
@@ -14597,7 +14637,13 @@ function WeeklyRecapModal({ data, onClose, periodo = "semana", enCurso = false }
   const nombrePeriodo = periodo === "anio" ? "este año" : periodo === "mes" ? "este mes" : "esta semana";
   return (
     <div className="fixed inset-0 z-[140] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
-      <div className={`resumen-periodo de-${periodo} modal-pop-in`} style={{ "--c": "var(--tono)" }} role="dialog" aria-modal="true" aria-label={est.titulo} onClick={(e) => e.stopPropagation()}>
+      {/* CADA RESUMEN CON SU MUNDO (30/11, pedido: "unificar mejor el diseño
+          de cada resumen; el mensual es como una mezcla de diseños; que cada
+          uno tenga su personalidad"): la semana es la tarjeta de fichar, todo
+          en papel de cartón; el mes, todo en el color de su mes, con su
+          medalla; el año, todo en violeta, el anuario. Adentro, las placas y
+          las gráficas toman el color de ese mundo. */}
+      <div className={`resumen-periodo de-${periodo} con-mundo ${periodo === "semana" ? "light-mode" : ""} modal-pop-in`} style={{ "--c": "var(--tono)", "--mundo": periodo === "mes" && data.prefijo ? COLORES_DE_LOS_MESES[(Number(String(data.prefijo).slice(5, 7)) || 1) - 1] : periodo === "anio" ? "#8f3dff" : "#ff7a00" }} role="dialog" aria-modal="true" aria-label={est.titulo} onClick={(e) => e.stopPropagation()}>
         {/* El año, en grande, como la tapa de un anuario. */}
 
         {/* Un mes cerrado trae su medalla, colgada arriba. */}
@@ -19147,11 +19193,13 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
           </div>
           {avanceDia.total > 0 && (
             <div className="plataforma-pie">
-              <p className="dia-barra-texto">
+              {/* Con la sesión iniciada, cuántas series llevás está arriba, en la
+                  barra (ChipSesion): acá no se repite (30/11, pedido). */}
+              {!sessionForThisDay && <p className="dia-barra-texto">
                 {modoDescarga
                   ? <><b><NumberFlow value={Math.min(avanceDescarga.hechas, avanceDescarga.total)} /></b> de {avanceDescarga.total} series de descarga{avanceDescarga.hechas >= avanceDescarga.total ? ": listo por hoy" : ""}</>
                   : <><b><NumberFlow value={Math.min(avanceDia.hechas, avanceDia.total)} /></b> de {avanceDia.total} series{avanceDia.hechas >= avanceDia.total ? ": barra completa" : ""}</>}
-              </p>
+              </p>}
               {/* LA NOTA DEL PROFE (04/11, pedido: "que la nota de la descarga
                   aparezca distinto, no sólo texto así como así"): la regla de la
                   semana escrita a mano en un papelito pegado con cinta, cada
