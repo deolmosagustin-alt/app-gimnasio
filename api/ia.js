@@ -216,7 +216,7 @@ function getClientIp(req) {
 // Devuelve { ok, data } | { ok:false, status, detail }. `data` tiene la
 // misma forma que traía generateContent, así que el resto del archivo y
 // el cliente no se enteran del cambio.
-async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs }) {
+async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alTexto = null }) {
   const controller = new AbortController();
   let recibioAlgo = false;
   let motivoCorte = null;
@@ -277,7 +277,7 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs }) {
         // primer fragmento y se veía como "la IA contestó a medias".
         // Las partes con thought: true son el razonamiento del modelo (Gemma 4
         // lo manda aunque no se le pida): no son la respuesta.
-        (cand?.content?.parts || []).forEach((p) => { if (typeof p.text === "string" && !p.thought) texto += p.text; });
+        (cand?.content?.parts || []).forEach((p) => { if (typeof p.text === "string" && !p.thought) { texto += p.text; if (alTexto && p.text) alTexto(p.text); } });
         if (cand?.finishReason) finishReason = cand.finishReason;
         (cand?.groundingMetadata?.groundingChunks || []).forEach((c) => groundingChunks.push(c));
       }
@@ -307,7 +307,7 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs }) {
 const TOTAL_TIME_BUDGET_MS = 55000;
 const MIN_USEFUL_ATTEMPT_MS = 8000;
 
-async function callGemini(body, { soloRespaldo = false } = {}) {
+async function callGemini(body, { soloRespaldo = false, alTexto = null, alReiniciar = null } = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     const e = new Error("Falta GEMINI_API_KEY en las variables de entorno de Vercel.");
@@ -387,12 +387,18 @@ async function callGemini(body, { soloRespaldo = false } = {}) {
     const cuerpo = (gemma ? paraGemma : (b) => b)(sinPensar ? bodySinPensar : bodyBase);
     const ttfb = Math.min(gemma ? 20000 : sinPensar ? 12000 : 40000, remaining);
     let res = null;
+    // EL TEXTO EN VIVO (03/12): lo que llega se le pasa al teléfono a medida
+    // que se escribe. Si este modelo se cae a mitad, se avisa para borrar lo
+    // que ya se mostró antes de probar con el siguiente.
+    let mando = false;
+    const pasar = alTexto ? (t) => { mando = true; alTexto(t); } : null;
     try {
-      res = await callModelStreaming(model, cuerpo, apiKey, { ttfbMs: ttfb, totalMs: remaining });
+      res = await callModelStreaming(model, cuerpo, apiKey, { ttfbMs: ttfb, totalMs: remaining, alTexto: pasar });
     } catch (netErr) {
       lastStatus = 0; lastDetail = String(netErr?.message || netErr);
       console.error(`[ia] ${model}: ${netErr?.sinRespuesta ? `no mandó nada en ${Math.round(ttfb / 1000)}s (colgado)` : "fallo de red/timeout"} →`, lastDetail);
     }
+    if (mando && !res?.ok && alReiniciar) alReiniciar();
     if (res?.ok) {
       // -lite no se recuerda como preferido a propósito: no es una
       // preferencia, es una degradación por cuota agotada. Si lo
@@ -542,7 +548,7 @@ async function callGroq(body, tiempoMs) {
 }
 // Gemini primero; si no pudo por cupo, caída o cuelgue, Groq con lo que
 // queda de los 60 s de Vercel.
-async function callIA(body, { soloRespaldo = false, soloGroq = false } = {}) {
+async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = null, alReiniciar = null } = {}) {
   const inicio = Date.now();
   if (soloGroq) {
     const r = await callGroq(body, 50000);
@@ -550,12 +556,13 @@ async function callIA(body, { soloRespaldo = false, soloGroq = false } = {}) {
     return r;
   }
   try {
-    return await callGemini(body, { soloRespaldo });
+    return await callGemini(body, { soloRespaldo, alTexto, alReiniciar });
   } catch (err) {
     const recuperable = err.sinCupoGlobal || err.seAcaboElTiempo || /fallaron \(último: (0|429|500|503)\)/.test(err.message || "");
     const quedan = 57000 - (Date.now() - inicio);
     if (!recuperable || !process.env.GROQ_API_KEY || !esSoloTexto(body) || quedan < 6000) throw err;
     try {
+      if (alReiniciar) alReiniciar();
       return await callGroq(body, quedan);
     } catch (e2) {
       console.error("[ia] tampoco Groq:", e2?.detalle || e2);
@@ -611,10 +618,38 @@ export default async function handler(req, res) {
       if (systemPrompt.length > 400000 || JSON.stringify(history).length > 100000) {
         res.status(400).json({ error: "El mensaje es demasiado largo." }); return;
       }
-      const data = await callIA({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: history,
-      }, { soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true });
+      // EN VIVO (03/12, reporte: "tarda mucho en responder"): con `enVivo`, la
+      // respuesta sale como líneas JSON a medida que Gemini la escribe:
+      // {"t":"texto","v":"..."} por cada pedazo, {"t":"borrar"} si un modelo se
+      // cayó a mitad y se prueba otro, y al final {"t":"fin",...} con lo mismo
+      // que la respuesta de siempre, o {"t":"error",...}. Antes el teléfono
+      // esperaba la respuesta entera (en una rutina, 20 a 40 s) sin ver nada.
+      const enVivo = body.enVivo === true;
+      const escribir = (obj) => { try { res.write(`${JSON.stringify(obj)}
+`); } catch { /* el teléfono cortó */ } };
+      if (enVivo) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
+        res.setHeader("Cache-Control", "no-cache, no-transform");
+        res.setHeader("X-Accel-Buffering", "no");
+        res.flushHeaders?.();
+      }
+      let data;
+      try {
+        data = await callIA({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: history,
+        }, {
+          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true,
+          ...(enVivo ? { alTexto: (v) => escribir({ t: "texto", v }), alReiniciar: () => escribir({ t: "borrar" }) } : {}),
+        });
+      } catch (err) {
+        if (!enVivo) throw err;
+        console.error("Error en /api/ia (en vivo):", err);
+        escribir({ t: "error", error: err.userMessage || "Error en el servidor.", ...(err.sinCupoGlobal ? { sinCupoGlobal: true, vuelve: err.vuelve } : {}) });
+        res.end();
+        return;
+      }
       const candidate = data?.candidates?.[0];
       // Se unen TODAS las partes: Gemini parte las respuestas largas en
       // varios `parts` y leer sólo el primero dejaba la respuesta cortada a
@@ -629,7 +664,9 @@ export default async function handler(req, res) {
           RECITATION: "La IA cortó la respuesta para no reproducir contenido con derechos. Probá pedírselo de otra forma.",
           MAX_TOKENS: "La respuesta se pasó de largo y quedó cortada. Pedile algo más acotado.",
         };
-        res.status(502).json({ error: motivos[candidate.finishReason] || `La IA cortó la respuesta (${candidate.finishReason}).` });
+        const error = motivos[candidate.finishReason] || `La IA cortó la respuesta (${candidate.finishReason}).`;
+        if (enVivo) { escribir({ t: "error", error }); res.end(); return; }
+        res.status(502).json({ error });
         return;
       }
       const chunks = candidate?.groundingMetadata?.groundingChunks || [];
@@ -641,6 +678,7 @@ export default async function handler(req, res) {
         seen.add(uri);
         sources.push({ uri, title: c.web.title || uri });
       });
+      if (enVivo) { escribir({ t: "fin", text, sources, modelo: data.modelo }); res.end(); return; }
       res.status(200).json({ text, sources, modelo: data.modelo });
       return;
     }

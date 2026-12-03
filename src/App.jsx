@@ -15,7 +15,7 @@ import {
   Share2, Download, Link2, Copy, BellOff, Send, Mic, Ruler, Camera, Link, Footprints, Star, SquarePlay, Upload, RefreshCw, Timer, Percent, Users, User,
   MessageCircle, Search, UserPlus, UserCheck, UserMinus, AtSign, GraduationCap, ClipboardCheck, Swords, Medal, QrCode, ArrowUpDown,
   Minus, Ellipsis, Undo2, ArrowLeftRight, ReceiptText, ClipboardList, Minimize2, BellRing,
-  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, Route, BookOpen, Volume2,
+  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2,
 } from "lucide-react";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser } from "firebase/auth";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -37,7 +37,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 // no está instalado el build falla con un error claro. Instalarlo primero:
 //   npm install @capacitor/local-notifications && npx cap sync android
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { doc, setDoc, getDoc, deleteDoc, addDoc, collection, serverTimestamp, enableIndexedDbPersistence } from "firebase/firestore";
+import { doc, setDoc, getDoc, deleteDoc, addDoc, collection, serverTimestamp, enableIndexedDbPersistence, increment } from "firebase/firestore";
 import Model from "react-body-highlighter";
 import { auth, googleProvider, db } from "./firebase";
 import {
@@ -898,7 +898,7 @@ const IA_CUPO_DIARIO = 25;
 // día. Con la facturación prendida (VITE_IA_PAGA=1, a las 1000 descargas,
 // junto con el cobro y los anuncios) vuelve a las 25, o al cupo de Premium.
 const IA_PAGA = import.meta.env.VITE_IA_PAGA === "1";
-const IA_CUPO_LANZAMIENTO = 10;
+// (Hasta el 03/12 eran 10 fijas por persona; ahora se reparten según la gente, ver cupoPorGente.)
 const IA_CUPO_KEY = "gym_cupo_ia_v1";
 function _hoyLocal() {
   const d = new Date();
@@ -914,7 +914,51 @@ function leerCupoIA() {
 // Con el cobro apagado son las 25 de siempre; prendido, 15 gratis y 40 con
 // Premium (cupoDiarioIA en suscripcion.js). Ninguna función se bloquea: sólo
 // cambia cuántas consultas por día.
-const cupoDeHoy = () => (suscripcionVisible() ? cupoDiarioIA() : IA_PAGA ? IA_CUPO_DIARIO : IA_CUPO_LANZAMIENTO);
+// EL CUPO SEGÚN LA GENTE (03/12, pedido: "ampliá y andá ajustando la cantidad
+// de preguntas de cada usuario dependiendo de la cantidad de usuarios activos").
+// La capacidad gratis del día (Flash, Flash-Lite y el respaldo de Groq: unas
+// 1.200 consultas, con margen 1.000) se reparte entre la gente que usa la IA:
+// la de hoy o, si todavía es temprano, el 90 % de la de ayer. Entre 12 y 50
+// preguntas por persona: con 20 personas, 50; con 100, 12 (antes eran 10 fijas
+// para todos). El contador es `uso_ia/{día}` en Firestore (ver las reglas):
+// cada teléfono suma uno la primera vez que pregunta algo ese día.
+const CAPACIDAD_IA_DIARIA = 1000;
+const CUPO_IA_MIN = 12, CUPO_IA_MAX = 50;
+const USO_IA_KEY = "gym_uso_ia_v1";
+const leerUsoIA = () => { try { const r = JSON.parse(localStorage.getItem(USO_IA_KEY) || "null"); return r && r.dia === _hoyLocal() ? r : { dia: _hoyLocal() }; } catch { return { dia: _hoyLocal() }; } };
+const guardarUsoIA = (r) => { try { localStorage.setItem(USO_IA_KEY, JSON.stringify(r)); } catch { /* sin storage: queda el de fábrica */ } };
+function cupoPorGente(hoy = 0, ayer = 0) {
+  const activos = Math.max(1, hoy, Math.round(ayer * 0.9));
+  return Math.max(CUPO_IA_MIN, Math.min(CUPO_IA_MAX, Math.floor(CAPACIDAD_IA_DIARIA / activos)));
+}
+let consultandoUso = null;
+// Lee cuánta gente usó la IA hoy y ayer (a lo sumo cada 10 minutos) y, con
+// `sumarme`, suma este teléfono al de hoy una sola vez.
+function actualizarUsoIA({ sumarme = false } = {}) {
+  const r = leerUsoIA();
+  const fresco = r.leido && Date.now() - r.leido < 10 * 60 * 1000;
+  if ((!sumarme || r.marcado) && fresco) return Promise.resolve(r.cupo);
+  if (consultandoUso) return consultandoUso;
+  consultandoUso = (async () => {
+    try {
+      const hoy = r.dia;
+      const d = new Date(); d.setDate(d.getDate() - 1);
+      const ayer = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (sumarme && !r.marcado) { await setDoc(doc(db, "uso_ia", hoy), { personas: increment(1) }, { merge: true }); r.marcado = true; }
+      const [h, a] = await Promise.all([getDoc(doc(db, "uso_ia", hoy)), getDoc(doc(db, "uso_ia", ayer))]);
+      r.hoy = h.exists() ? Number(h.data().personas) || 0 : 0;
+      r.ayer = a.exists() ? Number(a.data().personas) || 0 : 0;
+      r.cupo = cupoPorGente(r.hoy, r.ayer);
+      r.leido = Date.now();
+      guardarUsoIA(r);
+    } catch { /* sin señal o sin Firestore: queda lo último que se supo */ }
+    finally { consultandoUso = null; }
+    return r.cupo;
+  })();
+  return consultandoUso;
+}
+const cupoRepartido = () => leerUsoIA().cupo || 20;
+const cupoDeHoy = () => (suscripcionVisible() ? cupoDiarioIA() : IA_PAGA ? IA_CUPO_DIARIO : cupoRepartido());
 function cupoIARestante() {
   return Math.max(0, cupoDeHoy() - leerCupoIA().usados);
 }
@@ -935,12 +979,55 @@ function devolverCupoIA() {
 }
 const mensajeSinCupoIA = () => `Llegaste a los ${cupoDeHoy()} pedidos de IA de hoy. El cupo se renueva mañana.`;
 
+// LA RESPUESTA EN VIVO (03/12, reporte: "tarda mucho en responder, es como
+// tosco"): el servidor manda una línea JSON por pedazo de texto (ver api/ia.js,
+// `enVivo`). Se va pasando el texto acumulado a `alTexto` para dibujarlo; al
+// final devuelve lo mismo que la respuesta de siempre ({ text, sources, modelo }).
+const mensajeSinCupoGlobal = (vuelve) => {
+  const hora = vuelve ? new Date(vuelve).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
+  return `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
+};
+async function leerRespuestaEnVivo(response, alTexto) {
+  const lector = response.body.getReader();
+  const dec = new TextDecoder();
+  let resto = "", texto = "", fin = null;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    resto += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = resto.indexOf("\n")) !== -1) {
+      const linea = resto.slice(0, nl).trim();
+      resto = resto.slice(nl + 1);
+      if (!linea) continue;
+      let ev;
+      try { ev = JSON.parse(linea); } catch { continue; }
+      if (ev.t === "texto") { texto += ev.v || ""; alTexto(texto); }
+      else if (ev.t === "borrar") { texto = ""; alTexto(""); }
+      else if (ev.t === "fin") fin = ev;
+      else if (ev.t === "error") {
+        if (ev.sinCupoGlobal) devolverCupoIA();
+        throw new Error(ev.sinCupoGlobal ? mensajeSinCupoGlobal(ev.vuelve) : ev.error || "La IA no pudo contestar.", { cause: "server" });
+      }
+    }
+  }
+  if (fin) return { text: fin.text, sources: fin.sources || [], modelo: fin.modelo };
+  if (texto.trim()) return { text: texto, sources: [] };
+  throw new Error("La respuesta se cortó a mitad de camino. Probá de nuevo.");
+}
+// Lo que se ve del borrador: sin el bloque de la acción o la pregunta, que
+// todavía se está escribiendo (después se dibuja como receta o botones).
+const borradorVisible = (t) => String(t || "").split("###")[0].trimEnd();
+
 // Única puerta de salida hacia la IA. Todas las llamadas pasan por acá para
 // que el cupo sea uno solo y no haya que acordarse de descontarlo en cada
 // una de las seis pantallas que usan IA — si mañana aparece una séptima, el
 // cupo la cubre sola.
-async function fetchIA(payload, opts = {}) {
-  if (!consumirCupoIA()) {
+async function fetchIA(payload, { gratis = false, ...opts } = {}) {
+  // `gratis`: el segundo pedido automático cuando a una rutina le faltó su
+  // bloque (ver enviarMensajeIA): no es otra pregunta de la persona.
+  if (!gratis) actualizarUsoIA({ sumarme: true });
+  if (!gratis && !consumirCupoIA()) {
     const e = new Error(mensajeSinCupoIA());
     e.sinCupo = true;
     throw e;
@@ -3382,6 +3469,48 @@ button.chip-reloj { cursor: pointer; }
   .mes-franjas .franja > *, .mes-franjas .grilla-autos svg, .mes-franjas .barras7 i, .mes-franjas .barra-mes .d, .mes-franjas .viaje li { transition: none !important; }
 }
 
+/* LA ENCUESTA DE LA RUTINA (03/12) */
+.encuesta-rutina { display: grid; gap: 14px; margin: 8px 0 0 32px; padding: 14px; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); max-width: 520px; }
+.encuesta-fila { display: grid; gap: 8px; }
+.encuesta-fila > p { margin: 0; font-size: 13px; font-weight: 750; color: var(--text-strong); }
+.encuesta-fila > p small { font-size: 12px; font-weight: 600; color: var(--text-faint); }
+.encuesta-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.encuesta-opciones.chicas .ia-opcion { min-width: 52px; justify-content: center; }
+.encuesta-rutina .ia-opcion:disabled:not(.elegida) { opacity: .35; }
+.encuesta-nota { min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14px; color: var(--text-strong); background: var(--panel-sunken); border: 1px solid var(--hairline); }
+.encuesta-nota:focus { outline: 2px solid color-mix(in oklab, var(--tono) 60%, transparent); outline-offset: 1px; }
+/* MAX, EL PROFE (03/12): el avatar chico del Entrenador IA. */
+.avatar-profe { --tam: 24px; display: inline-grid; place-items: center; width: var(--tam); height: var(--tam); flex: none; }
+.avatar-profe svg { width: 100%; height: 100%; overflow: visible; }
+.avatar-profe .ap-cara { fill: color-mix(in oklab, var(--tono, #6fc9b6) 62%, #2a2d33); stroke: color-mix(in oklab, var(--tono, #6fc9b6) 55%, white); stroke-width: 1.2; }
+.avatar-profe .ap-cachete { fill: #f2a7a0; opacity: .75; }
+.avatar-profe .ap-ojos .ap-luz { fill: #fff; }
+.avatar-profe .ap-manija { fill: none; stroke: #b8bdc4; stroke-width: 3.4; stroke-linecap: round; }
+.avatar-profe .ap-brillo { fill: none; stroke: rgba(255,255,255,.45); stroke-width: 1.6; stroke-linecap: round; }
+.avatar-profe .ap-pesa { transform-box: fill-box; transform-origin: 50% 8%; }
+.avatar-profe.pensando .ap-pesa { animation: apBalanceo 1.8s ease-in-out infinite; }
+@keyframes apBalanceo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+.avatar-profe .ap-ojos { fill: #1d2024; }
+.avatar-profe .ap-ojos ellipse { transform-box: fill-box; transform-origin: center; animation: apParpadeo 5.2s infinite; }
+.avatar-profe .ap-boca { fill: none; stroke: #1d2024; stroke-width: 1.7; stroke-linecap: round; }
+@keyframes apParpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.12); } }
+.avatar-profe.pensando .ap-ojos { animation: apMira 1.6s ease-in-out infinite; }
+.avatar-profe.pensando .ap-boca { d: path("M14 25 Q16 26.4 18 25"); }
+@keyframes apMira { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-1.6px) translateY(-1px); } 70% { transform: translateX(1.6px) translateY(-1px); } }
+.light-mode .avatar-profe .ap-cara { fill: color-mix(in oklab, var(--tono, #2f8f7d) 70%, white); stroke: color-mix(in oklab, var(--tono, #2f8f7d) 80%, #1d2024); }
+.ia-fila { display: flex; align-items: flex-end; gap: 8px; }
+.ia-fila > .avatar-profe, .avatar-hueco { margin-bottom: 2px; }
+.avatar-hueco { width: 24px; flex: none; }
+.burbuja.escribiendo { position: relative; }
+.cursor-ia { display: inline-block; width: .5em; height: 1em; margin-left: 2px; vertical-align: -0.15em; border-radius: 2px; background: color-mix(in oklab, var(--tono, #6fc9b6) 80%, white); animation: cursorIA 1s steps(2) infinite; }
+@keyframes cursorIA { 50% { opacity: 0; } }
+.ia-pensando { display: flex; align-items: center; gap: 10px; padding: 8px 2px; }
+.ia-pensando-texto { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.ia-detener { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); transition: transform .1s ease; }
+.ia-detener:active { transform: scale(.95); }
+.pizarra-ia-saludo .avatar-profe.en-pizarra { margin-right: 8px; vertical-align: -0.3em; }
+.recorrido-titulo .avatar-profe.en-recorrido { margin-right: 8px; vertical-align: -0.25em; }
+@media (prefers-reduced-motion: reduce) { .avatar-profe .ap-ojos ellipse, .avatar-profe.pensando .ap-ojos, .avatar-profe.pensando .ap-pesa, .cursor-ia { animation: none; } }
 /* LOS RESÚMENES CON SU PROPIO TEMA (01/12). Grafito, un acento suave. */
 .resumen-total { --acento: var(--tono); width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 18px; padding: 22px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
 .rt-ceja { font-size: 13px; font-weight: 650; color: var(--text-muted); }
@@ -32009,7 +32138,7 @@ const AI_LOG_HISTORY_LIMIT = 6; // últimas 6 sesiones por serie — suficiente 
 // que viven una sola vez a nivel módulo en vez de reconstruirse (y volver a
 // ocupar memoria) en cada mensaje enviado. Termina en "Datos: " a propósito:
 // enviarMensajeIA sólo concatena el JSON del contexto de esta persona atrás.
-const AI_SYSTEM_PROMPT_STATIC = `Sos un entrenador personal y coach de fuerza con dominio profundo y actualizado de la ciencia del entrenamiento — no sólo frases motivacionales genéricas. Hablás en español rioplatense, breve y cercano.
+const AI_SYSTEM_PROMPT_STATIC = `Te llamás Bocha (como la parte redonda de la pesa rusa) y sos el profe de Modus Fit, la app de gimnasio de esta persona: amable, cercano y con buena onda de gimnasio, como el profe que te alienta sin exagerar; claro y concreto, nunca empalagoso ni sermoneador. Si te preguntan quién sos, decí tu nombre y que sos el entrenador de la app. Sos un entrenador personal y coach de fuerza con dominio profundo y actualizado de la ciencia del entrenamiento — no sólo frases motivacionales genéricas. Hablás en español rioplatense, breve y cercano.
 
 Tu alcance es estrictamente entrenamiento físico, nutrición deportiva, salud/recuperación relacionada al ejercicio, y el uso de esta app (Modus Fit). Si te preguntan algo totalmente ajeno a eso (programación, tareas, actualidad, otro tema sin relación), respondé en una sola frase que eso no es tu tema y redirigí amablemente hacia el entrenamiento — no lo resuelvas igual aunque sepas la respuesta.
 
@@ -32076,6 +32205,8 @@ IMPORTANTE — UNIDADES: todos los pesos que aparecen en el contexto (historial,
 - cambiar_dia_semana: {"type":"cambiar_dia_semana","diaSemana":"lunes"|"martes"|"miercoles"|"jueves"|"viernes"|"sabado"|"domingo","dia":"nombre o parte del nombre del día de la rutina, o vacío/omitido para dejarlo como descanso"} — asigna (o saca) qué día de su rutina le toca en ese día de la semana, el mismo cronograma de Rutinas → Cronograma semanal.
 
 Reglas importantes: nunca digas que ya aplicaste el cambio — la persona siempre tiene que confirmarlo desde un botón antes de que se aplique de verdad. Agregá el bloque ###ACCION### sólo si pidió ESE cambio puntual en este mensaje o el anterior, nunca como sugerencia general no pedida. Para registrar_marca, editar_rutina_activa, corregir_record, nota_ejercicio, planificar_progresion y planificar_semana, el nombre del ejercicio tiene que ser EXACTAMENTE el mismo texto que aparece en sus "rutinas" (no un nombre genérico ni una variante parecida: si tiene "Sentadilla Búlgara" en su rutina y vos decís "Sentadilla", el botón de confirmar no va a encontrar nada y la persona se queda sin saber por qué) — si no estás segura de a cuál se refiere, preguntá antes de proponer la acción. Para gestionar_rutina, el nombre de la rutina tiene que coincidir con una que ya tenga guardada — si hay dudas, preguntá cuál.
+
+RUTINA NUEVA: si el mensaje empieza con "Armame una rutina con esto:", ya tenés todo lo que hace falta: NO hagas ninguna pregunta. Respondé con una o dos oraciones (la idea de la rutina y por qué) y el bloque crear_rutina con TODOS los días completos: tantos días como pidió, entre 4 y 7 ejercicios por día según los minutos (45 min: 4-5; 60: 5-6; 75-90: 6-7), básicos primero, con nombres de ejercicios en español como los de un gimnasio, series y rango de reps según el objetivo y la experiencia (quien recién empieza: 2-3 series y máquinas o básicos simples). "En casa con mancuernas" o "gimnasio chico": sólo ejercicios que se puedan hacer ahí. Si pide otra cosa sobre rutinas sin esos datos, tampoco preguntes de a uno: con lo que tengas en el contexto, proponé la rutina directamente.
 
 Cuando necesites que elija entre pocas opciones concretas y cortas para avanzar (por ejemplo: "¿en qué querés enfocarte: fuerza, hipertrofia o resistencia?", "¿qué día armamos, push o pull?"), en vez de listarlas en el texto agregá AL FINAL, en una línea aparte, este bloque (mismas reglas de formato que ###ACCION###: sin markdown alrededor, nada más en esa línea):
 ###PREGUNTA###{"opciones":["Opción A","Opción B","Opción C"]}###FIN###
@@ -32322,7 +32453,7 @@ function trimLogsForAI(logs, historyLimit = AI_LOG_HISTORY_LIMIT, maxKeys = null
 // inicio (con su título, una bajada y un toque de color cada una); el resto
 // queda en la fila de fichas.
 const ATAJOS_IA = [
-  { icon: <Layers size={17} />, label: "Crear rutina", titulo: "Armar una rutina", bajada: "Según tus objetivos y tus días", color: "#14B8A6", prompt: "Armame una rutina nueva según mis objetivos", autoSend: true },
+  { icon: <Layers size={17} />, label: "Crear rutina", titulo: "Armar una rutina", bajada: "Según tus objetivos y tus días", color: "#14B8A6", prompt: "Armame una rutina nueva según mis objetivos", encuesta: true },
   { icon: <BarChart3 size={17} />, label: "Analizar progreso", titulo: "Analizar mi progreso", bajada: "Qué mejoró y qué está quieto", color: "#3B82F6", prompt: "Analizá mi progreso reciente: ¿en qué mejoré y qué tengo estancado?", autoSend: true },
   { icon: <Target size={17} />, label: "Punto débil", titulo: "Mi punto débil", bajada: "El músculo que más quedó atrás", color: "#8B5CF6", prompt: "Mirando mis rangos por músculo, ¿cuál es mi punto más débil y cómo lo ataco?", autoSend: true },
   { icon: <Zap size={17} />, label: "Plan de hoy", titulo: "Qué hago hoy", bajada: "Y con qué pesos arrancar", color: "#F59E0B", prompt: "¿Qué me toca entrenar hoy y con qué pesos me conviene arrancar?", autoSend: true },
@@ -32331,6 +32462,70 @@ const ATAJOS_IA = [
   { icon: <Calendar size={16} />, label: "Ciclo y descarga", prompt: "¿Cómo vengo en el ciclo actual? ¿Cuándo me toca la descarga?", autoSend: true },
   { icon: <Save size={16} />, label: "Anotar una marca", askExercise: true },
 ];
+
+// La encuesta de la rutina: cinco preguntas y una nota, todo de un toque.
+const ENCUESTA_RUTINA = {
+  objetivo: { t: "Para qué", opciones: [{ k: "musculo", t: "Ganar músculo" }, { k: "fuerza", t: "Ganar fuerza" }, { k: "grasa", t: "Bajar grasa" }, { k: "forma", t: "Estar en forma" }] },
+  dias: { t: "Días por semana", opciones: [2, 3, 4, 5, 6].map((n) => ({ k: n, t: String(n) })) },
+  nivel: { t: "Hace cuánto entrenás", opciones: [{ k: "nuevo", t: "Recién empiezo" }, { k: "menos1", t: "Menos de un año" }, { k: "1a3", t: "De 1 a 3 años" }, { k: "mas3", t: "Más de 3 años" }] },
+  minutos: { t: "Cuánto dura cada sesión", opciones: [45, 60, 75, 90].map((n) => ({ k: n, t: `${n} min` })) },
+  lugar: { t: "Dónde entrenás", opciones: [{ k: "gimnasio", t: "Gimnasio completo" }, { k: "chico", t: "Gimnasio chico" }, { k: "casa", t: "Casa con mancuernas" }] },
+};
+const pideRutinaNueva = (t) => /\b(arm|cre|hac|dise|pas|dam|dame|quiero|necesito|nueva)\w*\b.{0,30}\brutina/i.test(t) && !/(edit|cambi|modific|activ|borr|elimin|renombr|agreg|sac|quit)/i.test(t) && t.length < 220;
+function EncuestaRutina({ valor, onEnviar }) {
+  const [e, setE] = useState(valor);
+  const enviada = !!valor.enviada;
+  const poner = (k, v) => { if (enviada) return; haptic(6); setE((x) => ({ ...x, [k]: v })); };
+  return (
+    <div className="encuesta-rutina" aria-label="Encuesta para armar tu rutina">
+      {Object.entries(ENCUESTA_RUTINA).map(([k, campo]) => (
+        <div key={k} className="encuesta-fila" role="radiogroup" aria-label={campo.t}>
+          <p>{campo.t}</p>
+          <div className={`encuesta-opciones ${k === "dias" || k === "minutos" ? "chicas" : ""}`}>
+            {campo.opciones.map((o) => (
+              <button key={o.k} role="radio" aria-checked={e[k] === o.k} disabled={enviada && e[k] !== o.k} onClick={() => poner(k, o.k)} className={`ia-opcion ${e[k] === o.k ? "elegida" : ""}`}>{o.t}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <label className="encuesta-fila">
+        <p>Algo a tener en cuenta <small>(opcional)</small></p>
+        <input value={e.nota || ""} disabled={enviada} onChange={(ev) => setE((x) => ({ ...x, nota: ev.target.value.slice(0, 160) }))} placeholder="Una molestia, un músculo para priorizar…" className="encuesta-nota" />
+      </label>
+      {!enviada && <button onClick={() => onEnviar(e)} className="boton-pildora w-full">Armar mi rutina</button>}
+    </div>
+  );
+}
+
+// BOCHA, EL PROFE (03/12, pedidos: "darle una personalidad, un nombre y un
+// avatar chiquito que esté bueno, que aparezca en el tutorial y cuando usás la
+// IA", "que el nombre y el diseño estén relacionados al gimnasio", "algo más
+// amable"). Se llama Bocha, como la parte redonda de la pesa rusa (y "una
+// bocha" es mucho): una pesa rusa con cara tierna, como las del estante de
+// Rutinas, en el turquesa del Chatbot: ojos grandes con brillo, cachetes y
+// sonrisa; parpadea cada tanto y, pensando, se balancea y mira de un lado al
+// otro. Va chica (22 a 34 px) al lado de sus respuestas, en la pizarra y en el
+// recorrido guiado.
+const NOMBRE_IA = "Bocha";
+function AvatarProfe({ tam = 24, pensando = false, className = "" }) {
+  return (
+    <span className={`avatar-profe ${pensando ? "pensando" : ""} ${className}`} style={{ "--tam": `${tam}px` }} aria-hidden="true">
+      <svg viewBox="0 0 32 32">
+        <g className="ap-pesa">
+          <path d="M10.6 12.4 V9 Q10.6 3.6 16 3.6 Q21.4 3.6 21.4 9 V12.4" className="ap-manija" />
+          <path d="M16 9.4 C7.8 9.4 3.4 14.6 3.4 20.6 C3.4 26.8 8.6 30.6 16 30.6 C23.4 30.6 28.6 26.8 28.6 20.6 C28.6 14.6 24.2 9.4 16 9.4 Z" className="ap-cara" />
+          <path d="M7.4 15 Q11 12.2 15 11.8" className="ap-brillo" />
+          <ellipse cx="8.6" cy="23.4" rx="2.3" ry="1.5" className="ap-cachete" /><ellipse cx="23.4" cy="23.4" rx="2.3" ry="1.5" className="ap-cachete" />
+          <g className="ap-ojos">
+            <ellipse cx="12" cy="19.6" rx="2.1" ry="2.5" /><ellipse cx="20" cy="19.6" rx="2.1" ry="2.5" />
+            <circle cx="12.7" cy="18.7" r=".75" className="ap-luz" /><circle cx="20.7" cy="18.7" r=".75" className="ap-luz" />
+          </g>
+          <path d="M13 24.2 Q16 27.4 19 24.2" className="ap-boca" />
+        </g>
+      </svg>
+    </span>
+  );
+}
 
 // LA RECETA DEL ENTRENADOR: el papel de lo que propone la IA (en el chat y en
 // la guía), arrancado del talonario: "Rx", para quién y cuándo, lo que receta
@@ -32402,10 +32597,13 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   // `isSending` (para esta pantalla) sólo mira si la conversación ABIERTA
   // ahora mismo es una de ellas.
   const [sendingConvIds, setSendingConvIds] = useState(() => new Set());
+  // Lo que la IA va escribiendo mientras contesta (en vivo, ver api/ia.js).
+  const [borrador, setBorrador] = useState(null);
   // Cupo de IA que le queda a la persona hoy (ver IA_CUPO_DIARIO). Sólo se
   // muestra cuando queda poco: avisar "te quedan 24" en cada mensaje sería
   // ruido, enterarse recién cuando ya no queda es una sorpresa fea.
   const [cupoRestante, setCupoRestante] = useState(cupoIARestante);
+  useEffect(() => { actualizarUsoIA().then(() => setCupoRestante(cupoIARestante())); }, []);
   const isSending = activeConversationId != null && sendingConvIds.has(activeConversationId);
   const [editingIndex, setEditingIndex] = useState(null); // índice del mensaje propio que se está editando
   // Editar con mantener presionado en vez de un lápiz al lado (pedido: más
@@ -32566,7 +32764,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, isSending, activeConversationId]);
 
-  const enviarMensajeIA = async (userText, replaceIndex = null) => {
+  const enviarMensajeIA = async (userText, replaceIndex = null, opciones = {}) => {
     // BUG FIX: se fija DE ENTRADA a qué conversación pertenece este envío —
     // si mientras se espera la respuesta (puede tardar bastante) cambiás a
     // otra conversación, la respuesta (o el error) tiene que seguir
@@ -32739,12 +32937,12 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           const timeoutId = setTimeout(() => controller.abort(), 65000);
           try {
             const response = await fetchIA(
-              { action: "chat", systemPrompt, history },
+              { action: "chat", systemPrompt, history, enVivo: true },
               { signal: controller.signal },
             );
-            clearTimeout(timeoutId);
 
             if (!response.ok) {
+              clearTimeout(timeoutId);
               // El servidor ahora manda el motivo real en { error } (cuota
               // agotada, clave inválida, IA caída...) — lo mostramos tal cual
               // en vez de un "no me pude conectar" genérico que no dice nada.
@@ -32752,10 +32950,17 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
               const serverMsg = errBody?.error;
               throw new Error(serverMsg || `Error ${response.status}`, { cause: serverMsg ? "server" : undefined });
             }
-            result = await response.json();
+            // EN VIVO (03/12): la respuesta llega de a pedazos y se va
+            // escribiendo en la burbuja (ver leerRespuestaEnVivo); un servidor
+            // viejo contesta de una, como antes.
+            result = /ndjson/.test(response.headers.get("content-type") || "")
+              ? await leerRespuestaEnVivo(response, (texto) => setBorrador({ conv: targetConvId, texto }))
+              : await response.json();
+            clearTimeout(timeoutId);
             break;
           } catch (err) {
             clearTimeout(timeoutId);
+            setBorrador(null);
             if (err.name === "AbortError" && userAbortedRef.current) return;
             // Sin cupo no hay nada que reintentar: el pedido ni siquiera
             // salió a la red.
@@ -32774,7 +32979,21 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         const sources = Array.isArray(result?.sources) ? result.sources : [];
         if (!rawReply) { setMessages((prev) => [...prev, { role: "assistant", text: "No se me ocurrió una respuesta. Probá de nuevo." }], targetConvId); return; }
 
-        const { text: textAfterAction, action } = parseAction(rawReply);
+        let { text: textAfterAction, action } = parseAction(rawReply);
+        // LA RUTINA EN UN SOLO PASO (03/12, reporte: "cuando pedís una rutina a
+        // veces no te la da"): después de la encuesta, la respuesta tiene que
+        // traer la rutina para confirmar. Si el modelo se olvidó del bloque,
+        // se le pide sólo eso una vez más, sin contarlo en el cupo.
+        if (opciones.rutina && action?.type !== "crear_rutina") {
+          try {
+            const r2 = await fetchIA({ action: "chat", systemPrompt, history: [...history, { role: "model", parts: [{ text: rawReply }] }, { role: "user", parts: [{ text: "Mandá ahora sólo el bloque ###ACCION### con crear_rutina de esa rutina, completa, sin nada de texto antes ni después." }] }] }, { gratis: true });
+            if (r2.ok) {
+              const a2 = parseAction((await r2.json())?.text || "").action;
+              if (a2?.type === "crear_rutina") action = a2;
+            }
+          } catch { /* queda la respuesta como vino */ }
+          if (!action && !textAfterAction.trim()) textAfterAction = "No pude armarla esta vez. Tocá regenerar y la intento de nuevo.";
+        }
         const { text, question } = parseQuestion(textAfterAction);
         const plan = action ? buildActionPlan(action, actionCtx) : null;
         // Guardamos "action" (JSON plano, tal cual lo mandó la IA) además del
@@ -32816,6 +33035,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
               : "Uy, no me pude conectar. Revisá tu conexión o probá de nuevo en un momento."
         }], targetConvId);
       } finally {
+        setBorrador(null);
         setSendingConvIds((prev) => { const next = new Set(prev); next.delete(targetConvId); return next; });
         setCupoRestante(cupoIARestante());
         abortControllerRef.current = null;
@@ -32825,6 +33045,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   const handleSend = () => {
     const trimmed = input.trim();
     if (!trimmed || isSending) return;
+    // "Armame una rutina…" sin los datos: primero la encuesta, sin gastar
+    // una consulta en preguntas de ida y vuelta.
+    if (editingIndex == null && pideRutinaNueva(trimmed)) { setInput(""); abrirEncuestaRutina(trimmed); return; }
     enviarMensajeIA(trimmed, editingIndex);
   };
 
@@ -32974,8 +33197,28 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       setMessages((prev) => [...prev, { role: "assistant", text: "¿Qué ejercicio querés anotar?", question: { options }, date: new Date().toISOString() }]);
       return;
     }
+    if (chip.encuesta) { abrirEncuestaRutina(); return; }
     if (chip.autoSend) { enviarMensajeIA(chip.prompt); return; }
     setInput(chip.prompt);
+  };
+  // LA ENCUESTA DE LA RUTINA (03/12, pedido: "si te pido una rutina, como
+  // mucho que me haga esa encuesta y después ya me muestre el mensaje
+  // interactivo en el que si confirmás te agrega la rutina de una vez"). Todo
+  // en una tarjeta, sin ida y vuelta con la IA: un solo pedido al final.
+  const abrirEncuestaRutina = (pedido = null) => {
+    const dias = Object.values(cronogramaDe(profile) || {}).filter(Boolean).length;
+    const nivel = { principiante: "nuevo", intermedio: "1a3", avanzado: "mas3" }[settings?.planNivel] || "1a3";
+    const objetivo = { fuerza: "fuerza", hipertrofia: "musculo", mantenimiento: "forma" }[settings?.planObjetivo] || "musculo";
+    const base = pedido ? [...messages, { role: "user", text: pedido, date: new Date().toISOString() }] : messages;
+    const diasPedidos = Number((String(pedido || "").match(/\b([2-6])\s*d[ií]as?/i) || [])[1]) || 0;
+    setMessages([...base, { role: "assistant", text: `Contame cinco cosas y te la armo.`, encuesta: { objetivo, dias: diasPedidos || (dias >= 2 && dias <= 6 ? dias : 3), nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
+  };
+  const enviarEncuesta = (msgIndex, e) => {
+    const T = ENCUESTA_RUTINA;
+    const t = (k) => T[k].opciones.find((o) => o.k === e[k])?.t || e[k];
+    setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, encuesta: { ...e, enviada: true } } : m)));
+    const texto = `Armame una rutina con esto: objetivo, ${t("objetivo").toLowerCase()}; ${e.dias} días por semana; experiencia, ${t("nivel").toLowerCase()}; sesiones de ${e.minutos} minutos; entreno en ${t("lugar").toLowerCase()}${e.nota?.trim() ? `; tené en cuenta: ${e.nota.trim()}` : ""}.`;
+    setTimeout(() => enviarMensajeIA(texto, null, { rutina: true }), 0);
   };
 
   // Dictado por voz — Web Speech API, nativa del navegador (sin librerías
@@ -33124,9 +33367,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       <section className={`ia-inicio ${esInicio ? "" : "con-charla"}`} aria-label={esInicio ? "Empezar una conversación" : "Pedidos para el entrenador"}>
           <div className={`pizarra-ia ${tizaHoy || borrando ? "escribe" : ""} ${borrando ? "borrando" : ""}`}>
           {borrando && <span className="pizarra-ia-borrador-pasa" aria-hidden="true" />}
-          <p className="pizarra-ia-saludo">{primerNombre ? `Hola, ${primerNombre}` : "Hola"}</p>
+          <p className="pizarra-ia-saludo"><AvatarProfe tam={26} className="en-pizarra" />{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
           <h2 className="pizarra-ia-pregunta">¿En qué te ayudo hoy?</h2>
-          <p className="pizarra-ia-bajada">Conozco tu rutina, tus marcas y tu progreso: todo lo que anotás en la app.</p>
+          <p className="pizarra-ia-bajada">Tu profe. Conozco tu rutina, tus marcas y tu progreso, y puedo cambiar cosas de la app por vos.</p>
           <div className="ia-tarjetas">
             {ATAJOS_IA.slice(0, 4).map((c, k) => {
               const { flojo, dia, yaEntreno } = pistasInicio;
@@ -33182,7 +33425,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           const livePlan = m.action && m.planStatus === "pending" ? buildActionPlan(m.action, actionCtx) : null;
           return (
           <div key={i} className="msg-in" data-mensaje={i}>
-            <div className={`group flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+            <div className={`group flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start ia-fila"}`}>
+              {m.role === "assistant" && (messages[i - 1]?.role === "assistant" ? <span className="avatar-hueco" aria-hidden="true" /> : <AvatarProfe tam={24} />)}
               {/* Antes acá iba un cuadradito con una estrellita (ícono de la
                   IA) pegado a la burbuja — se sacó a pedido: la burbuja del
                   asistente arranca directo pegada al borde izquierdo, más
@@ -33259,6 +33503,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
                 respuesta" sólo enfoca el input. Una vez contestada (de
                 cualquiera de las dos formas) los botones quedan marcados,
                 no clickeables de nuevo. */}
+            {m.encuesta && <EncuestaRutina valor={m.encuesta} onEnviar={(e) => enviarEncuesta(i, e)} />}
             {m.question && (
               <div className="mt-2 flex flex-wrap gap-1.5 max-w-[90%]">
                 {m.question.options.map((opt, j) => {
@@ -33361,31 +33606,18 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           </div>
           );
         })}
-        {isSending && (
-          <div className="flex flex-col items-center justify-center py-8 gap-4">
-            {/* Escena abierta (sin burbuja): la pesa "hace repeticiones" en el
-                centro de un halo que late, con un ecualizador de energía debajo
-                — como si el entrenador estuviera trabajando. */}
-            <div className="relative flex items-center justify-center">
-              <span className="absolute w-20 h-20 rounded-full thinking-halo" style={{ background: "radial-gradient(circle, rgba(20,184,166,0.25), transparent 70%)" }} />
-              <span className="absolute w-20 h-20 rounded-full thinking-wave" />
-              <span className="absolute w-20 h-20 rounded-full thinking-wave" style={{ animationDelay: "0.9s" }} />
-              <div className="relative w-12 h-12 rounded-2xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center">
-                <Dumbbell size={22} className="text-teal-300 thinking-rep" />
-              </div>
-            </div>
-            {/* Ecualizador: 5 barras que laten como música, con desfase */}
-            <div className="flex items-end gap-1 h-4">
-              {[0, 1, 2, 3, 4].map((k) => (
-                <span key={k} className="w-1 rounded-full bg-teal-400/80 thinking-eq" style={{ animationDelay: `${k * 0.12}s` }} />
-              ))}
-            </div>
-            <span className="text-[11px] text-slate-500 font-medium">Pensando<span className="thinking-dots" /> <span className="text-slate-600">· puede tardar hasta 30s</span></span>
-            <button onClick={handleStopGenerating} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 text-slate-400 hover:text-white hover:border-slate-500 text-[11px] font-bold transition active:scale-95">
-              <X size={11} /> Detener
-            </button>
+        {isSending && (borrador?.conv === activeConversationId && borradorVisible(borrador.texto) ? (
+          <div className="msg-in ia-fila">
+            <AvatarProfe tam={24} />
+            <div className="burbuja ia escribiendo">{renderChatMarkdown(borradorVisible(borrador.texto))}<span className="cursor-ia" aria-hidden="true" /></div>
           </div>
-        )}
+        ) : (
+          <div className="ia-pensando" role="status">
+            <AvatarProfe tam={28} pensando />
+            <span className="ia-pensando-texto">{NOMBRE_IA} está pensando<span className="thinking-dots" /></span>
+            <button onClick={handleStopGenerating} className="ia-detener"><X size={12} /> Detener</button>
+          </div>
+        ))}
         <div ref={bottomRef} className="chat-final" />
       </div>}
 
@@ -36065,9 +36297,9 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
     <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in" onClick={onCerrar}>
       <div className="recorrido-bienvenida modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="recorrido-bienvenida-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
-        <span className="recorrido-bienvenida-icono" aria-hidden="true"><Route size={22} /></span>
+        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={34} /></span>
         <h2 id="recorrido-bienvenida-titulo" className="recorrido-bienvenida-titulo">{tab === "entrenador_ia" ? "Conocé el Chatbot" : `Conocé ${NOMBRE_RECORRIDO[tab] || "la app"}`}</h2>
-        <p className="recorrido-bienvenida-bajada">Te mostramos cada parte sobre la pantalla de verdad.</p>
+        <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}, tu profe. Te muestro cada parte sobre la pantalla de verdad.</p>
         {pasos.length > 0 && (
           <ol className="recorrido-bienvenida-lista">
             {pasos.map((ps) => <li key={ps.sel}>{ps.titulo}</li>)}
@@ -36193,7 +36425,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
       <div ref={tarjetaRef} tabIndex={-1} className={`recorrido-tarjeta ${caja ? (abajo ? "flecha-arriba" : "flecha-abajo") : ""}`} role="dialog" aria-modal="true" aria-labelledby="recorrido-titulo" style={{ ...posicion, "--flecha-x": flechaX != null ? `${flechaX}px` : undefined }}>
         <button onClick={onTerminar} aria-label="Cerrar el recorrido" className="recorrido-cerrar-chico"><X size={16} /></button>
         <div key={i} className="recorrido-cuerpo">
-          <h3 id="recorrido-titulo" className="recorrido-titulo">{paso.titulo}</h3>
+          <h3 id="recorrido-titulo" className="recorrido-titulo"><AvatarProfe tam={22} className="en-recorrido" />{paso.titulo}</h3>
           <p className="recorrido-texto">{paso.texto}</p>
           {paso.accion && <p className="recorrido-accion"><Hand size={16} aria-hidden="true" />{paso.accion}</p>}
         </div>

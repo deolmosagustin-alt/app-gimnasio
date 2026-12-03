@@ -38,6 +38,17 @@ await espera("no le cambio los días", () => updateDoc(doc(db, "codigos", "MODUS
 await espera("lo canjeo a mi nombre", () => updateDoc(doc(db, "codigos", "MODUS-TEST-0001"), { usadoPor: canjeador, usadoEn: new Date().toISOString() }), true);
 await espera("no lo canjeo dos veces", () => updateDoc(doc(db, "codigos", "MODUS-TEST-0001"), { usadoPor: canjeador, usadoEn: "otra" }), false);
 await espera("no lo borro", () => deleteDoc(doc(db, "codigos", "MODUS-TEST-0002")), false);
+// EL CONTADOR DE LA IA: sin sesión, crear en 1 y sumar de a uno.
+await signOut(auth);
+await espera("uso_ia: creo el del día en 1", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 1 }), true);
+await espera("uso_ia: sumo uno", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 2 }), true);
+await espera("uso_ia: no salto de a diez", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 12 }), false);
+await espera("uso_ia: no lo bajo", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 1 }), false);
+await espera("uso_ia: no meto otro campo", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 3, x: 1 }), false);
+await espera("uso_ia: no creo uno que no es fecha", () => setDoc(doc(db, "uso_ia", "hola"), { personas: 1 }), false);
+await espera("uso_ia: no creo en 50", () => setDoc(doc(db, "uso_ia", "2026-12-04"), { personas: 50 }), false);
+await espera("uso_ia: lo leo", () => getDoc(doc(db, "uso_ia", "2026-12-03")), true);
+await espera("uso_ia: no lo borro", () => deleteDoc(doc(db, "uso_ia", "2026-12-03")), false);
 await signOut(auth);
 await signInAnonymously(auth);
 await espera("otro no usa uno ya canjeado", () => updateDoc(doc(db, "codigos", "MODUS-TEST-0001"), { usadoPor: auth.currentUser.uid, usadoEn: "x" }), false);

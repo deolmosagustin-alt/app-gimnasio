@@ -326,6 +326,25 @@ service cloud.firestore {
         && (request.auth.uid == resource.data.toUid || request.auth.uid == resource.data.fromUid);
     }
 
+    // ============================== CUÁNTA GENTE USA LA IA ==============================
+    // Un contador por día (03/12, pedido: "ajustar la cantidad de preguntas de
+    // cada usuario según cuántos usuarios haya activos"). Cada teléfono suma
+    // uno la primera vez que le pregunta algo a la IA ese día; la app lee el de
+    // hoy y el de ayer y reparte la capacidad gratis entre esa gente. Sin
+    // sesión también (la mitad de la gente usa un perfil sin Google): sólo se
+    // puede crear en 1 o sumar de a uno, nada más que ese campo, y el nombre
+    // del documento es una fecha.
+    match /uso_ia/{dia} {
+      allow get: if dia.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$');
+      allow list, delete: if false;
+      allow create: if dia.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && request.resource.data.keys().hasOnly(['personas'])
+        && request.resource.data.personas == 1;
+      allow update: if request.resource.data.keys().hasOnly(['personas'])
+        && request.resource.data.personas == resource.data.personas + 1
+        && request.resource.data.personas <= 1000000;
+    }
+
     // ============================== REPORTES DE LA IA ==============================
     // La banderita debajo de cada respuesta del Entrenador IA (lo pide
     // Google Play a las apps con IA generativa). Sólo se crean, en tu nombre,
