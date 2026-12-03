@@ -173,7 +173,7 @@ describe("esDelDia", () => {
   });
 });
 
-import { puntajeAsistencia, puntajeMejorVersion, fechaDelAnio } from "./entrenamiento";
+import { puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana } from "./entrenamiento";
 describe("los puntajes de la semana", () => {
   it("asistencia: todos los días planeados y completos es 10", () => {
     expect(puntajeAsistencia({ planeados: 4, sesiones: [1, 2, 3, 4].map((d) => ({ date: `2026-11-0${d}`, completionPct: 100 })) }).puntaje).toBe(10);
@@ -201,5 +201,22 @@ describe("los puntajes de la semana", () => {
   });
   it("la fecha de tu año, como Spotify", () => {
     expect(fechaDelAnio(2024)).toBe("2024-12-04"); expect(fechaDelAnio(2025)).toBe("2025-12-03"); expect(fechaDelAnio(2023)).toBe("2023-11-29"); expect(fechaDelAnio(2026)).toBe("2026-12-02");
+  });
+});
+
+describe("las otras notas de la semana", () => {
+  it("la carga: el promedio es 10 y cada 10 % abajo resta un punto", () => {
+    expect(puntajeCarga(1000, [1000, 1000]).puntaje).toBe(10);
+    expect(puntajeCarga(800, [1000, 1000, 0]).puntaje).toBe(8);
+    expect(puntajeCarga(1500, [1000, 1000]).puntaje).toBe(10);
+    expect(puntajeCarga(500, [1000]).puntaje).toBe(null);
+  });
+  it("la constancia: cuatro semanas seguidas es 10", () => {
+    expect(puntajeConstancia(1).puntaje).toBe(2.5);
+    expect(puntajeConstancia(6).puntaje).toBe(10);
+  });
+  it("la nota: el promedio y la más baja si no es casi 10", () => {
+    expect(notaDeLaSemana({ a: 8, b: 6, c: null })).toEqual({ nota: 7, masBaja: "b" });
+    expect(notaDeLaSemana({ a: 10, b: 9.6 }).masBaja).toBe(null);
   });
 });

@@ -70,7 +70,7 @@ import {
 // orden, con errores de tipeo, en inglés o con el apodo del gimnasio).
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio } from "./entrenamiento.js";
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana } from "./entrenamiento.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
@@ -2783,7 +2783,8 @@ const ANIMATION_CSS = letraEscalable(`
    pedido ("que sea muy loco, es una vez al año"). Cada historia, un color
    lleno; formas grandes que giran detrás; números enormes que entran con
    rebote. Respeta "reducir movimiento". */
-.historias.tu-anio { background: var(--fondo-anio); transition: background-color .45s ease; overflow: hidden; }
+.historias.tu-anio { background: radial-gradient(120% 70% at 30% 0%, color-mix(in oklab, var(--fondo-anio) 78%, white 22%), var(--fondo-anio) 62%); background-color: var(--fondo-anio); transition: background-color .45s ease; overflow: hidden; }
+.historias.tu-anio .disco-fondo { color: rgba(255,255,255,.06); }
 .historias.tu-anio.tinta-oscura { color: #121316; }
 .tu-anio.tinta-oscura .historias-barras span { background: rgba(0,0,0,.18); }
 .tu-anio.tinta-oscura .historias-barras span::after { background: #121316; }
@@ -3077,6 +3078,437 @@ button.chip-reloj { cursor: pointer; }
 }
 /* Los títulos de cada bloque, con la letra de las historias. */
 .resumen-periodo.con-mundo .resumen-bloque > h3 { font-size: 1.15rem; font-weight: 850; font-stretch: 78%; letter-spacing: -0.01em; }
+/* EL WRAPPED DE CADA SEMANA Y DEL AÑO (03/12): lo del Wrapped 2026. Fondo casi
+   negro con anillos de luz de un color por historia (--luz), el sobre de cartas
+   holográfico que se abre deslizando, las cartas con su canto, su brillo y su
+   recibo atrás, y "adiviná" con tres píldoras. */
+.wr { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; color: #f3f2ee; background: color-mix(in oklab, var(--luz) 8%, #0a0a0e); transition: background-color .5s ease; padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px)); touch-action: pan-y; }
+.wr::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .16; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+.wr-ondas { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.wr-ondas i { position: absolute; left: -35%; right: -35%; height: 62%; filter: blur(9px); opacity: .62; animation: wrOndas 9s ease-in-out infinite alternate, wrOndasEntran 1.2s cubic-bezier(.23, 1, .32, 1) both; }
+.wr-ondas .arriba { top: -26%; background: repeating-radial-gradient(ellipse 58% 70% at 50% 0%, transparent 0 18px, color-mix(in oklab, var(--luz) 70%, transparent) 26px 34px, transparent 44px 58px); -webkit-mask: linear-gradient(#000 35%, transparent 92%); mask: linear-gradient(#000 35%, transparent 92%); }
+.wr-ondas .abajo { bottom: -30%; background: repeating-radial-gradient(ellipse 58% 70% at 50% 100%, transparent 0 18px, color-mix(in oklab, var(--luz) 55%, transparent) 26px 34px, transparent 44px 58px); -webkit-mask: linear-gradient(transparent 8%, #000 65%); mask: linear-gradient(transparent 8%, #000 65%); animation-delay: -4s, 0s; }
+@keyframes wrOndas { from { transform: scale(1) translateY(0); } to { transform: scale(1.08) translateY(10px); } }
+@keyframes wrOndasEntran { from { opacity: 0; transform: scale(.9); } }
+.historias.tu-anio .wr-ondas { z-index: 0; }
+.historias.tu-anio { background: var(--fondo-anio); }
+.historias.tu-anio .disco-fondo { color: color-mix(in oklab, var(--luz) 7%, transparent); }
+.tu-anio .tu-anio-gigante, .tu-anio .tu-anio-grande { color: var(--luz); }
+.tu-anio .tu-anio-ceja { color: color-mix(in oklab, var(--luz) 45%, white); opacity: 1; }
+.tu-anio .ilus-anio, .tu-anio .ilus-barra, .tu-anio .ilus-pila, .tu-anio .ilus-reloj { color: var(--luz); }
+.tu-anio-tarjeta-anio, .tu-anio-sello, .tu-anio-tarjeta .ilus-anio { color: #2b2550 !important; }
+.tu-anio-boton { background: #f6f4ec !important; color: #121316 !important; }
+.tu-anio-nota { font-size: 13px; font-weight: 650; color: rgba(243,242,238,.55); animation: tuAnioSube .6s var(--sale, ease-out) .8s both; }
+.tu-anio-interactiva { display: grid; gap: 14px; justify-items: center; width: 100%; }
+.tu-anio-ceja.centrada { text-align: center; max-width: 24ch; margin-inline: auto; font-size: 17px; }
+.tu-anio-dibujo.estilo { min-height: 120px; align-items: center; }
+.wr-intro-ticket { display: grid; gap: 4px; width: fit-content; padding: 14px 18px; border-radius: 18px; background: #f6f4ec; color: #121316; transform: rotate(-2deg); box-shadow: 0 18px 40px rgba(0,0,0,.4); animation: tuAnioCae .9s cubic-bezier(.2, 1.4, .4, 1) .25s both; }
+.wr-intro-ticket span { font-size: 40px; line-height: 1; font-weight: 900; font-stretch: 70%; color: #2b2550; }
+.wr-intro-ticket b { font-size: 16px; }
+.wr-intro-ticket small { font-size: 13px; color: #4b4e55; }
+.wr-anios { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.wr-anios button { min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 750; color: rgba(243,242,238,.75); box-shadow: inset 0 0 0 1.5px rgba(243,242,238,.28); transition: transform .16s var(--sale, ease-out), background-color .2s ease; }
+.wr-anios button.on { background: var(--luz); color: #121316; box-shadow: none; }
+.wr-anios button:active { transform: scale(.95); }
+.tu-anio-tiempo .tu-anio-gigante { justify-content: center; }
+/* Arriba, abajo y los botones */
+.wr-arriba, .wr-abajo { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
+.wr-marca { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 750; background: rgba(255,255,255,.08); }
+.wr-redondo { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; color: #f3f2ee; background: rgba(255,255,255,.1); transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.wr-redondo.claro { background: #f3f2ee; color: #121316; }
+.wr-redondo:active, .wr-pildora:active, .wr-opciones button:active { transform: scale(.94); }
+.wr-pildora { min-height: 48px; padding: 0 26px; border-radius: 999px; font-size: 16px; font-weight: 800; background: #f6f4ec; color: #121316; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.wr-puntos { display: flex; gap: 5px; }
+.wr-puntos i { width: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.22); transition: width .3s cubic-bezier(.23, 1, .32, 1), background-color .3s ease; }
+.wr-puntos i.ya { background: rgba(255,255,255,.5); }
+.wr-puntos i.on { width: 18px; background: var(--luz); }
+.wr-escena { position: relative; z-index: 1; display: grid; place-items: center; min-height: 0; overflow: hidden auto; animation: wrEscena .5s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes wrEscena { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+.wr-centro { display: grid; justify-items: center; gap: 10px; text-align: center; width: 100%; height: 100%; align-content: center; position: relative; }
+.wr-titular { font-size: 26px; line-height: 1.12; font-weight: 800; color: var(--luz); text-wrap: balance; max-width: 16ch; animation: tuAnioSube .6s cubic-bezier(.23, 1, .32, 1) .1s both; }
+.wr-titular.chico { font-size: 20px; text-align: center; }
+.wr-sub { font-size: 15px; font-weight: 600; color: rgba(243,242,238,.72); animation: tuAnioSube .6s cubic-bezier(.23, 1, .32, 1) .3s both; }
+.wr-ceja { font-size: 17px; font-weight: 700; color: color-mix(in oklab, var(--luz) 45%, white); text-align: center; }
+.wr-gigante { font-size: clamp(6rem, 30vw, 9rem); line-height: .85; font-weight: 900; font-stretch: 70%; letter-spacing: -0.04em; color: var(--luz); text-align: center; animation: tuAnioRebota .9s cubic-bezier(.2, 1.6, .35, 1) .1s both; }
+.wr-gigante small { font-size: .2em; margin-left: 6px; letter-spacing: 0; font-stretch: 90%; }
+.wr-texto { font-size: 16px; line-height: 1.4; font-weight: 600; text-align: center; max-width: 30ch; color: rgba(243,242,238,.85); text-wrap: pretty; }
+.wr-ayuda { font-size: 13px; font-weight: 650; line-height: 1.45; text-align: center; color: rgba(243,242,238,.6); min-height: 2.9em; }
+.wr-ayuda i { font-style: italic; color: rgba(243,242,238,.45); }
+.wr-equivale { font-size: 15px; font-weight: 650; color: rgba(243,242,238,.78); text-align: center; animation: tuAnioSube .5s cubic-bezier(.23, 1, .32, 1) .5s both; }
+.wr-equivale b { color: var(--luz); }
+/* ADIVINÁ */
+.wr-adivina { display: grid; justify-items: center; gap: 14px; width: 100%; }
+.wr-opciones { display: grid; gap: 10px; width: min(100%, 320px); margin-top: 10px; }
+.wr-opciones.fila { grid-template-columns: repeat(3, 1fr); width: 100%; margin-top: 0; }
+.wr-opciones button { min-height: 48px; border-radius: 999px; font-size: 16px; font-weight: 750; color: #f3f2ee; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz, #fff) 60%, transparent); background: rgba(255,255,255,.04); transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .2s ease; }
+.wr-veredicto { font-size: 34px; font-weight: 850; color: var(--luz); text-align: center; animation: tuAnioRebota .7s cubic-bezier(.2, 1.6, .35, 1) both; }
+/* LA SEMANA COMO UN SOBRE DEL FIFA (03/12): el estadio de noche con los
+   reflectores, el sobre que tiembla, la luz del color de la carta, el walkout
+   (tu día, tu rutina, tu músculo) y la carta con la media y los atributos. */
+.fut-pantalla { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; color: #f3f2ee; background: radial-gradient(120% 60% at 50% 110%, color-mix(in oklab, var(--luz) 16%, #0c0d12), #07080b 70%); padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px)); }
+.fut-pantalla::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .14; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+.fut-estadio { position: absolute; inset: 0; pointer-events: none; }
+.fut-estadio i { position: absolute; top: -10%; width: 34%; height: 90%; background: linear-gradient(180deg, rgba(255,255,255,.16), transparent 75%); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); filter: blur(6px); opacity: .5; transform-origin: 50% 0; animation: futReflector 7s ease-in-out infinite alternate; }
+.fut-estadio i:nth-child(1) { left: -6%; transform: rotate(-24deg); }
+.fut-estadio i:nth-child(2) { left: 33%; animation-delay: -2s; opacity: .3; }
+.fut-estadio i:nth-child(3) { right: -6%; transform: rotate(24deg); animation-delay: -4s; }
+@keyframes futReflector { from { opacity: .25; } to { opacity: .55; } }
+.paso-salida .fut-estadio i, .paso-sobre.tiembla .fut-estadio i { opacity: .12; }
+.fut-pantalla .wr-arriba, .fut-pantalla .wr-abajo { position: relative; z-index: 2; }
+/* El sobre */
+.fut-sobre-escena { display: grid; justify-items: center; gap: 22px; text-align: center; }
+.fut-sobre { position: relative; width: min(58vw, 220px); aspect-ratio: 3 / 4.4; border-radius: 16px; display: grid; align-content: end; justify-items: center; gap: 4px; padding: 20px 14px 26px; color: #16171c; overflow: hidden; background: linear-gradient(160deg, #f4e2a8, #cfa94a 45%, #f1dc9c 60%, #b98f35); box-shadow: 0 0 0 2px rgba(255,255,255,.25), 0 30px 70px rgba(0,0,0,.6), 0 0 60px color-mix(in oklab, #f1d58e 25%, transparent); animation: futSobreFlota 3s ease-in-out infinite; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.fut-sobre:active { transform: scale(.97); }
+@keyframes futSobreFlota { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+.fut-sobre::before { content: ""; position: absolute; inset: 10px; border-radius: 10px; border: 1.5px solid rgba(22,23,28,.25); }
+.fut-sobre-logo { position: absolute; top: 26%; left: 50%; translate: -50% 0; width: 64px; height: 64px; border-radius: 999px; display: grid; place-items: center; background: rgba(22,23,28,.88); color: #f1d58e; }
+.fut-sobre b { position: relative; font-size: 26px; line-height: .95; font-weight: 900; font-stretch: 66%; text-align: center; }
+.fut-sobre small { position: relative; font-size: 12px; font-weight: 750; color: #4a3b14; }
+.fut-sobre-brillo { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.7) 48%, transparent 60%); background-size: 260% 100%; animation: wrReflejo 2.6s ease-in-out infinite; mix-blend-mode: overlay; }
+.fut-sobre.tiembla { animation: futTiembla .9s cubic-bezier(.36, .07, .19, .97) both, futSobreSale .4s ease-in .9s forwards; }
+@keyframes futTiembla { 10%, 90% { transform: translateX(-2px) rotate(-1deg); } 20%, 80% { transform: translateX(4px) rotate(2deg); } 30%, 50%, 70% { transform: translateX(-7px) rotate(-3deg) scale(1.03); } 40%, 60% { transform: translateX(7px) rotate(3deg) scale(1.05); } }
+@keyframes futSobreSale { to { transform: scale(1.5); opacity: 0; filter: brightness(2.2); } }
+.fut-destello { position: absolute; inset: -40%; background: radial-gradient(circle, rgba(255,255,255,.95), color-mix(in oklab, var(--luz) 80%, transparent) 30%, transparent 60%); opacity: 0; animation: futDestello .5s ease-out .8s forwards; }
+@keyframes futDestello { to { opacity: 1; } }
+/* El walkout */
+.fut-salida { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.fut-haz { position: absolute; left: 50%; bottom: -10%; width: 70%; height: 130%; translate: -50% 0; background: linear-gradient(0deg, color-mix(in oklab, var(--luz) 85%, white), color-mix(in oklab, var(--luz) 40%, transparent) 45%, transparent 85%); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); filter: blur(14px); opacity: .0; animation: futHaz 1.1s cubic-bezier(.23, 1, .32, 1) .1s forwards; }
+@keyframes futHaz { from { opacity: 0; transform: scaleY(.2); transform-origin: bottom; } to { opacity: .7; transform: scaleY(1); } }
+.fut-dato { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; animation: futDato 1.15s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes futDato { 0% { opacity: 0; transform: scale(1.4); filter: blur(8px); } 25%, 75% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(.92); } }
+.fut-dato small { font-size: 14px; font-weight: 750; color: rgba(243,242,238,.75); }
+.fut-dato b { font-size: clamp(48px, 16vw, 64px); line-height: .9; font-weight: 900; font-stretch: 64%; text-shadow: 0 0 40px color-mix(in oklab, var(--luz) 60%, transparent); }
+.fut-saltar { position: absolute; bottom: 8px; left: 0; right: 0; }
+.fut-aparece { position: relative; display: grid; justify-items: center; gap: 12px; animation: futCartaGira 1s cubic-bezier(.2, 1.2, .35, 1) both; }
+@keyframes futCartaGira { 0% { opacity: 0; transform: perspective(900px) rotateY(-540deg) scale(.4); } 70% { opacity: 1; } 100% { transform: perspective(900px) rotateY(0) scale(1); } }
+.fut-nivel { font-size: 15px; font-weight: 800; color: var(--luz); }
+/* LA CARTA */
+.fut-lugar { perspective: 1000px; }
+.fut { --metal-a: #e9c97a; --metal-b: #b58c35; --metal-c: #f6e4ae; --tinta-fut: #2a2008; position: relative; width: min(66vw, 252px); aspect-ratio: 5 / 7.2; color: var(--tinta-fut); display: grid; grid-template-rows: 1fr auto auto; padding: 22px 18px 24px; transition: transform .3s cubic-bezier(.23, 1, .32, 1); transform-style: preserve-3d;
+  clip-path: polygon(50% 0, 64% 3%, 82% 3%, 92% 9%, 100% 9%, 100% 86%, 90% 92%, 50% 100%, 10% 92%, 0 86%, 0 9%, 8% 9%, 18% 3%, 36% 3%); background: linear-gradient(155deg, var(--metal-c), var(--metal-a) 35%, var(--metal-b) 70%, var(--metal-a)); filter: drop-shadow(0 24px 40px rgba(0,0,0,.55)); }
+.fut.nivel-plata { --metal-a: #d7dbe2; --metal-b: #9aa1ab; --metal-c: #f2f4f7; --tinta-fut: #1d2128; }
+.fut.nivel-bronce { --metal-a: #c99068; --metal-b: #8a5a37; --metal-c: #e5b893; --tinta-fut: #2b1709; }
+.fut.nivel-especial { --metal-a: #1c2340; --metal-b: #0d1020; --metal-c: #2b3f7a; --tinta-fut: #eaf3ff; }
+.fut-marco { position: absolute; inset: 8px; clip-path: inherit; border: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.12) 0 2px, transparent 2px 9px); opacity: .5; pointer-events: none; }
+.fut.nivel-especial .fut-marco { background: radial-gradient(80% 60% at 50% 20%, rgba(143,211,255,.35), transparent 70%), repeating-linear-gradient(135deg, rgba(143,211,255,.12) 0 2px, transparent 2px 9px); opacity: 1; }
+.fut-media { position: absolute; top: 18%; left: 14%; display: grid; justify-items: center; font-size: 54px; line-height: .85; font-weight: 900; font-stretch: 70%; }
+.fut-media small { font-size: 15px; font-weight: 800; font-stretch: 90%; margin-top: 4px; }
+.fut-dibujo { align-self: end; justify-self: end; width: 66%; margin-right: 2%; padding-top: 24%; }
+.fut-dibujo svg { width: 100%; height: auto; overflow: visible; }
+.fut-eje { fill: currentColor; opacity: .55; }
+.fut-disco { animation: wrPop .5s cubic-bezier(.2, 1.5, .4, 1) both; transform-box: fill-box; transform-origin: center; stroke: rgba(0,0,0,.25); stroke-width: 1; }
+.fut-disco.vacio { fill: none; stroke: currentColor; stroke-dasharray: 2 2; opacity: .5; }
+.fut-nombre { position: relative; text-align: center; font-size: 26px; line-height: 1; font-weight: 900; font-stretch: 66%; padding: 8px 0 6px; border-bottom: 1.5px solid color-mix(in oklab, currentColor 30%, transparent); }
+.fut-atributos { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; padding: 8px 6px 0; }
+.fut-atributos span { display: flex; align-items: baseline; gap: 6px; }
+.fut-atributos b { font-size: 19px; line-height: 1.1; font-weight: 900; min-width: 2ch; }
+.fut-atributos small { font-size: 11px; font-weight: 750; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fut-brillo { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 45%, transparent 58%); background-size: 260% 100%; animation: wrReflejo 3.4s ease-in-out infinite; mix-blend-mode: overlay; }
+.fut.nivel-especial .fut-brillo { background: linear-gradient(115deg, transparent 30%, rgba(143,211,255,.5) 45%, transparent 58%); background-size: 260% 100%; mix-blend-mode: screen; }
+.fut-lugar.chica .fut { width: min(42vw, 160px); padding: 14px 12px 16px; }
+.fut-lugar.chica .fut-media { font-size: 36px; }
+.fut-lugar.chica .fut-media small { font-size: 11px; }
+.fut-lugar.chica .fut-nombre { font-size: 17px; }
+.fut-lugar.chica .fut-atributos { display: none; }
+/* La mejora contra la semana pasada */
+.fut-mejora { display: grid; justify-items: center; gap: 18px; }
+.fut-mejora-fila { display: flex; align-items: center; gap: 16px; }
+.fut-mini { display: grid; justify-items: center; width: 96px; padding: 16px 0 12px; border-radius: 18px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.fut-mini small { font-size: 12px; font-weight: 700; color: rgba(243,242,238,.6); margin-top: 6px; }
+.fut-mini.antes { opacity: .7; animation: tuAnioSube .5s cubic-bezier(.23, 1, .32, 1) both; }
+.fut-mini.ahora { color: var(--luz); box-shadow: inset 0 0 0 2px var(--luz), 0 0 40px color-mix(in oklab, var(--luz) 30%, transparent); animation: tuAnioRebota .8s cubic-bezier(.2, 1.6, .35, 1) .5s both; }
+.fut-flecha { color: rgba(243,242,238,.6); animation: tuAnioSube .5s cubic-bezier(.23, 1, .32, 1) .3s both; }
+.fut-flecha.sube { color: #8fe0a8; }
+.fut-delta { font-size: 64px; line-height: 1; font-weight: 900; font-stretch: 70%; color: rgba(243,242,238,.8); animation: tuAnioRebota .8s cubic-bezier(.2, 1.6, .35, 1) .9s both; }
+.fut-delta.sube { color: #8fe0a8; }
+/* Los atributos, cada uno con su juego */
+.fut-atr-escena { display: grid; gap: 14px; width: 100%; justify-items: center; }
+.fut-atr-grilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 360px; }
+.fut-atr-grilla button { display: grid; justify-items: start; gap: 2px; min-height: 72px; padding: 12px 14px; border-radius: 18px; text-align: left; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); transition: transform .16s cubic-bezier(.23, 1, .32, 1), background-color .2s ease; }
+.fut-atr-grilla button:active { transform: scale(.96); }
+.fut-atr-grilla button.on { background: color-mix(in oklab, var(--luz) 22%, #14151b); box-shadow: inset 0 0 0 2px var(--luz); }
+.fut-atr-grilla b { font-size: 36px; line-height: .9; font-weight: 900; font-stretch: 70%; }
+.fut-atr-grilla small { font-size: 12px; font-weight: 750; color: rgba(243,242,238,.7); }
+.fut-atr-grilla .baja small::after { content: " · la más baja"; color: #f3c08f; }
+.fut-atr-detalle { display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 360px; min-height: 150px; animation: wrEscena .4s cubic-bezier(.23, 1, .32, 1) both; }
+.fut-tildes { display: flex; gap: 6px; }
+.fut-tildes span { display: grid; justify-items: center; gap: 4px; font-size: 11px; font-weight: 750; color: rgba(243,242,238,.55); }
+.fut-tildes span > svg { width: 34px; height: 34px; padding: 8px; border-radius: 999px; color: #121316; background: color-mix(in oklab, var(--dia) 70%, #e8e6df); animation: wrPop .5s cubic-bezier(.2, 1.5, .4, 1) both; }
+.fut-tildes span:not(.fue)::before { content: ""; width: 34px; height: 34px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); }
+.fut-marcas { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; }
+.fut-marcas li { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto; align-items: center; gap: 10px; font-size: 13px; font-weight: 650; }
+.fut-marcas span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fut-marcas i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--luz) calc(var(--f) * 100%), rgba(255,255,255,.12) 0); }
+.fut-marcas b { font-size: 12px; color: rgba(243,242,238,.75); white-space: nowrap; }
+.fut-columnas { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: 6px; width: 100%; height: 110px; }
+.fut-columnas span { display: grid; justify-items: center; align-content: end; gap: 4px; height: 100%; }
+.fut-columnas i { width: 100%; height: calc(4px + var(--f) * 84px); border-radius: 6px 6px 3px 3px; background: rgba(255,255,255,.16); transform-origin: bottom; animation: wrCol .6s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
+.fut-columnas .actual i { background: var(--luz); }
+.fut-columnas small { font-size: 11px; color: rgba(243,242,238,.5); }
+.fut-atr-detalle .marcas-tiza { color: #ecebe4; }
+/* El final */
+.fut-fin { display: grid; justify-items: center; gap: 18px; width: 100%; }
+.fut-objetivo { display: grid; gap: 4px; width: 100%; max-width: 340px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--luz) 40%, transparent); }
+.fut-objetivo small { font-size: 12px; font-weight: 800; color: var(--luz); }
+.fut-objetivo p { font-size: 15px; line-height: 1.4; font-weight: 600; margin: 0; }
+/* TU AÑO: tus cinco ejercicios, de a uno */
+.tu-anio-top { display: grid; gap: 16px; }
+.tu-anio-top-uno { display: grid; gap: 4px; animation: tuAnioRebota .9s cubic-bezier(.2, 1.6, .35, 1) .6s both; }
+.tu-anio-top-uno small { font-size: 22px; font-weight: 900; color: var(--luz); }
+.tu-anio-top-uno b { font-size: clamp(2.6rem, 12vw, 3.8rem); line-height: .92; font-weight: 900; font-stretch: 66%; color: var(--luz); text-wrap: balance; }
+.tu-anio-top-uno span { font-size: 15px; font-weight: 650; color: rgba(243,242,238,.8); }
+.tu-anio-top-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tu-anio-top-lista li { display: grid; grid-template-columns: 24px minmax(0, 1fr) 64px auto; align-items: center; gap: 10px; font-size: 15px; font-weight: 650; animation: tuAnioEntraCostado .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.tu-anio-top-lista b { font-size: 22px; font-weight: 900; color: color-mix(in oklab, var(--luz) 60%, white); }
+.tu-anio-top-lista span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tu-anio-top-lista i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--luz) calc(var(--f) * 100%), rgba(255,255,255,.12) 0); }
+.tu-anio-top-lista small { font-size: 12px; color: rgba(243,242,238,.6); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .fut-estadio i, .fut-sobre, .fut-sobre-brillo, .fut-haz, .fut-dato, .fut-aparece, .fut-brillo, .fut-mini, .fut-delta, .fut-columnas i, .fut-tildes span > svg, .tu-anio-top-uno, .tu-anio-top-lista li { animation-duration: .01ms !important; }
+}
+
+.fut-letra { font-size: 11px; font-weight: 800; fill: currentColor; opacity: .75; }
+.mes-franjas .talon-franja { --b: #16202e; background: linear-gradient(180deg, #1a2638, #131b28); }
+.mes-franjas .talon { display: grid; grid-template-columns: 1fr auto auto; border-radius: 14px; background: #f6f4ec; color: #16171c; box-shadow: 0 18px 40px rgba(0,0,0,.45); transform: rotate(-1.5deg); }
+.mes-franjas .talon-cuerpo { display: grid; gap: 4px; padding: 16px 16px 16px 18px; box-shadow: inset 5px 0 0 color-mix(in oklab, var(--c) 75%, #8a8c92); border-radius: 14px 0 0 14px; min-width: 0; }
+.mes-franjas .talon-cuerpo small { font-size: 12px; font-weight: 750; color: #5d6068; }
+.mes-franjas .talon-cuerpo b { font-size: 46px; line-height: .9; font-weight: 900; font-stretch: 70%; }
+.mes-franjas .talon-cuerpo b span { font-size: 16px; }
+.mes-franjas .talon-cuerpo p { margin: 0; font-size: 13px; font-weight: 650; color: #3c3f45; }
+.mes-franjas .talon-corte { width: 0; border-left: 2px dashed rgba(22,23,28,.3); margin: 10px 0; }
+.mes-franjas .talon-boleto { display: grid; place-items: center; align-content: center; gap: 2px; padding: 12px 16px; }
+.mes-franjas .talon-boleto small { font-size: 11px; font-weight: 800; color: #5d6068; order: 2; }
+.mes-franjas .talon-boleto b { font-size: 40px; line-height: 1; font-weight: 900; font-stretch: 70%; color: color-mix(in oklab, var(--c) 70%, #16171c); }
+.mes-franjas .talon-franja .igual { color: var(--medio); }
+.fut-mini b { font-size: 54px; line-height: .9; font-weight: 900; }
+/* EL MES EN FRANJAS: de borde a borde, con el corte inclinado. */
+.meses-fondo { background: rgba(0,0,0,.6); }
+.mes-franjas { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: #0b0c0f; color: #eeeeea; --s1: #121316; --s2: #1b1c20; --s3: #26272c; --medio: rgba(244,243,238,.72); --tenue: rgba(244,243,238,.5); --luz-azul: #a9bdff; --luz-teal: #8fe0cf; --luz-violeta: #c9b8ff; --luz-oro: #f1d58e; --luz-vino: #f3a9b8; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.mes-franjas .mes-cerrar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(14px, env(safe-area-inset-right, 0px)); z-index: 5; background: rgba(0,0,0,.35); backdrop-filter: blur(10px); }
+.mes-franjas .franja { position: relative; overflow: hidden; display: grid; gap: 14px; padding: 46px max(22px, env(safe-area-inset-right, 0px)) 50px max(22px, env(safe-area-inset-left, 0px)); background: var(--b); margin-top: -18px; clip-path: polygon(0 18px, 100% 0, 100% 100%, 0 100%); }
+.mes-franjas .franja.derecha { clip-path: polygon(0 0, 100% 18px, 100% 100%, 0 100%); }
+.mes-franjas .franja > * { opacity: 0; transform: translateY(14px); transition: opacity .5s cubic-bezier(.23, 1, .32, 1), transform .6s cubic-bezier(.23, 1, .32, 1); }
+.mes-franjas .franja.vista > * { opacity: 1; transform: none; }
+.mes-franjas .franja.vista > *:nth-child(2) { transition-delay: 70ms; } .franja.vista > *:nth-child(3) { transition-delay: 140ms; } .franja.vista > *:nth-child(4) { transition-delay: 210ms; } .franja.vista > *:nth-child(5) { transition-delay: 280ms; }
+.mes-franjas .franja > .disco, .mes-franjas .franja > .colgada { opacity: 1; transform: none; }
+.mes-franjas .franja.grano::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .14; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+.mes-franjas .franja .disco { position: absolute; border-radius: 999px; pointer-events: none; background: radial-gradient(circle, rgba(0,0,0,.35) 0 9%, transparent 9.5%), repeating-radial-gradient(circle, rgba(255,255,255,.05) 0 2px, transparent 2px 9px); box-shadow: inset 0 0 0 14px rgba(255,255,255,.04); }
+.mes-franjas .franja .rot { font-size: 13px; font-weight: 750; color: var(--medio); }
+.mes-franjas .franja .num { font-weight: 900; font-stretch: 70%; line-height: .9; letter-spacing: -0.02em; }
+.mes-franjas .port-mes { --b: color-mix(in oklab, var(--mes) 34%, #0d0f1c); margin-top: 0; clip-path: none; padding-top: calc(env(safe-area-inset-top, 0px) + 64px); background: radial-gradient(130% 90% at 20% 0%, color-mix(in oklab, var(--mes) 48%, #12142a), var(--b) 70%); }
+.mes-franjas .port-mes .disco { width: 340px; height: 340px; left: -150px; bottom: -190px; }
+.mes-franjas .port-mes h3 { font-size: min(68px, calc((100vw - 140px) / (var(--letras, 8) * .4))); line-height: .84; font-weight: 900; font-stretch: 64%; letter-spacing: -0.03em; padding-right: 92px; white-space: nowrap; }
+.mes-franjas .colgada { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 58px); right: 22px; width: 76px; display: grid; justify-items: center; transform-origin: 50% 0; animation: franjaCuelga 1.3s cubic-bezier(.3, 1.4, .5, 1) .2s both; z-index: 3; }
+@keyframes franjaCuelga { 0% { transform: translateY(-50px) rotate(14deg); opacity: 0; } 30% { opacity: 1; transform: rotate(-9deg); } 55% { transform: rotate(5deg); } 78% { transform: rotate(-2deg); } 100% { transform: none; } }
+.mes-franjas .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mes-franjas .tres div { display: grid; gap: 3px; min-width: 0; }
+.mes-franjas .tres div + div { padding-left: 12px; border-left: 1px solid rgba(255,255,255,.16); }
+.mes-franjas .tres .num { font-size: 34px; }
+.mes-franjas .tres small { font-size: 12px; color: var(--medio); }
+.mes-franjas .dias-mes { --b: var(--s1); }
+.mes-franjas .dias-mes .linea { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.mes-franjas .dias-mes .num { font-size: 56px; }
+.mes-franjas .dias-mes .unidad { font-size: 16px; font-weight: 700; color: var(--medio); }
+.mes-franjas .mes-veredicto { font-size: 13px; font-weight: 750; color: var(--medio); }
+.mes-franjas .mes-veredicto.bien { color: var(--luz-teal); }
+.mes-franjas .mes-adivina { display: grid; gap: 12px; justify-items: start; --luz: var(--luz-azul); }
+.mes-franjas .mes-adivina .grande { font-size: 72px; color: var(--luz-azul); }
+.mes-franjas .mes-adivina .grande small { font-size: 18px; font-weight: 700; color: var(--medio); letter-spacing: 0; }
+.mes-franjas .mes-pregunta { font-size: 20px; font-weight: 800; }
+.mes-franjas .ley { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; font-weight: 700; color: var(--medio); }
+.mes-franjas .ley i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 5px; background: color-mix(in oklab, var(--c) 80%, #8a8c92); }
+.mes-franjas .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.mes-franjas .cal small { text-align: center; font-size: 11px; font-weight: 700; color: var(--tenue); }
+.mes-franjas .cal button, .mes-franjas .cal span { aspect-ratio: 1; border-radius: 10px; }
+.mes-franjas .cal button { font-size: 12px; font-weight: 650; color: var(--tenue); background: var(--s2); transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.mes-franjas .cal button.futuro { opacity: .45; }
+.mes-franjas .cal button.fue { color: #fff; font-weight: 800; background: color-mix(in oklab, var(--c) 72%, #8a8c92); animation: wrPop .5s cubic-bezier(.2, 1.5, .4, 1) var(--d) both; }
+.mes-franjas .cal button.fue:active { transform: scale(.92); }
+.mes-franjas .cal button.elegido { box-shadow: 0 0 0 2px var(--s1), 0 0 0 4px #f4f3ee; }
+.mes-franjas .det { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--s2); box-shadow: inset 3px 0 0 color-mix(in oklab, var(--c) 75%, #8a8c92); animation: wrEscena .3s cubic-bezier(.23, 1, .32, 1) both; }
+.mes-franjas .det > div { display: grid; gap: 2px; min-width: 0; }
+.mes-franjas .det b { font-size: 15px; } .det small { font-size: 12px; color: var(--medio); }
+.mes-franjas .det .rec { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #2e2307; background: var(--luz-oro); white-space: nowrap; }
+.mes-franjas .ton { --b: #0f4c44; background: linear-gradient(180deg, #13594f, #0f4c44); }
+.mes-franjas .ton .disco { width: 260px; height: 260px; right: -110px; top: -60px; }
+.mes-franjas .ton .gran { font-size: clamp(84px, 28vw, 104px); color: var(--luz-teal); }
+.mes-franjas .ton .gran small { font-size: 26px; color: var(--medio); margin-left: 6px; letter-spacing: 0; }
+.mes-franjas .igual { font-size: 15px; font-weight: 700; }
+.mes-franjas .igual b { color: var(--luz-teal); }
+.mes-franjas .grilla-autos { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px 6px; }
+.mes-franjas .grilla-autos svg { width: 100%; height: auto; opacity: 0; transform: translateX(-8px); transition: opacity .3s ease var(--d), transform .45s cubic-bezier(.23, 1, .32, 1) var(--d); }
+.mes-franjas .vista .grilla-autos svg { opacity: 1; transform: none; }
+.mes-franjas .grilla-autos svg path { fill: var(--luz-teal); }
+.mes-franjas .ej { --b: #5a1f2c; background: radial-gradient(120% 80% at 50% 100%, #6e2536, #5a1f2c 70%); justify-items: center; text-align: center; }
+.mes-franjas .ej h4 { font-size: clamp(38px, 12vw, 46px); line-height: .88; font-weight: 900; font-stretch: 64%; letter-spacing: -0.02em; text-wrap: balance; }
+.mes-franjas .barra-mes { position: relative; width: 100%; max-width: 340px; height: 96px; }
+.mes-franjas .barra-mes .eje { position: absolute; left: 0; right: 0; top: 45px; height: 6px; border-radius: 3px; background: linear-gradient(180deg, #e9eaee, #9a9da5); }
+.mes-franjas .barra-mes .tope { position: absolute; top: 37px; width: 8px; height: 22px; border-radius: 2px; background: #cfd1d6; }
+.mes-franjas .barra-mes .tope.izq { left: 28%; } .barra-mes .tope.der { right: 28%; }
+.mes-franjas .barra-mes .d { position: absolute; top: calc(48px - var(--h) / 2); width: var(--w); height: var(--h); border-radius: 5px; background: linear-gradient(90deg, rgba(0,0,0,.3), transparent 30% 70%, rgba(0,0,0,.3)), color-mix(in oklab, var(--c) 55%, #8a8c92); opacity: 0; transition: transform .6s cubic-bezier(.23, 1, .32, 1) var(--d), opacity .3s ease var(--d); }
+.mes-franjas .barra-mes .d.izq { right: calc(72% + 2px + var(--x)); transform: translateX(-60px); }
+.mes-franjas .barra-mes .d.der { left: calc(72% + 2px + var(--x)); transform: translateX(60px); }
+.mes-franjas .vista .barra-mes .d { transform: none; opacity: 1; }
+.mes-franjas .viaje { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mes-franjas .viaje li { display: grid; gap: 3px; padding: 12px 8px; border-radius: 16px; background: rgba(0,0,0,.22); opacity: 0; transform: translateY(10px); transition: opacity .4s ease var(--d), transform .5s cubic-bezier(.23, 1, .32, 1) var(--d); }
+.mes-franjas .vista .viaje li { opacity: 1; transform: none; }
+.mes-franjas .viaje small { font-size: 11px; font-weight: 700; color: var(--medio); }
+.mes-franjas .viaje b { font-size: 15px; color: var(--luz-vino); }
+.mes-franjas .recs { --b: #5a4413; background: radial-gradient(110% 80% at 0% 0%, #6e5418, #5a4413 65%); }
+.mes-franjas .recs .cab { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; }
+.mes-franjas .copa-g { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; color: #3a2a07; background: linear-gradient(160deg, #f6e1a6, #d7ae4f); box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+.mes-franjas .recs .num { font-size: 72px; color: var(--luz-oro); }
+.mes-franjas .lista { display: grid; border-radius: 18px; background: rgba(0,0,0,.2); overflow: hidden; }
+.mes-franjas .lista button { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 54px; padding: 8px 14px; text-align: left; font-size: 14px; font-weight: 700; color: #eeeeea; }
+.mes-franjas .lista button + button { border-top: 1px solid rgba(255,255,255,.08); }
+.mes-franjas .lista button > span:first-child { min-width: 0; }
+.mes-franjas .lista .m { display: grid; justify-items: end; font-size: 13px; color: var(--luz-oro); white-space: nowrap; }
+.mes-franjas .lista .m small { font-size: 11px; color: var(--tenue); max-height: 0; overflow: hidden; transition: max-height .3s cubic-bezier(.23, 1, .32, 1); }
+.mes-franjas .lista button.abierto .m small { max-height: 18px; }
+.mes-franjas .cost { --b: var(--s1); }
+.mes-franjas .cost h4 { font-size: 40px; line-height: .9; font-weight: 900; font-stretch: 66%; }
+.mes-franjas .cost h4 span { color: var(--luz-violeta); }
+.mes-franjas .barras7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 6px; height: 110px; }
+.mes-franjas .barras7 span { display: grid; justify-items: center; align-content: end; gap: 5px; height: 100%; font-size: 11px; color: var(--tenue); font-weight: 750; }
+.mes-franjas .barras7 i { width: 100%; height: calc(6px + var(--f) * 72px); border-radius: 10px 10px 4px 4px; background: var(--s3); transform-origin: bottom; transform: scaleY(.1); transition: transform .7s cubic-bezier(.23, 1, .32, 1) var(--d); }
+.mes-franjas .vista .barras7 i { transform: none; }
+.mes-franjas .barras7 .top i { background: linear-gradient(180deg, #d9ccff, #8f78e6); }
+.mes-franjas .fin { --b: #35266f; justify-items: stretch; background: radial-gradient(120% 90% at 50% 0%, #46338f, #35266f 70%); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); }
+.mes-franjas .mes-boton { min-height: 48px; border-radius: 999px; font-size: 16px; font-weight: 800; background: #f6f4ec; color: #121316; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .16s cubic-bezier(.23, 1, .32, 1); }
+.mes-franjas .mes-boton.tonal { background: rgba(255,255,255,.12); color: #f3f2ee; }
+.mes-franjas .mes-boton:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .wr-ondas i, .wr-escena, .mes-franjas .colgada, .mes-franjas .cal button.fue { animation: none !important; }
+  .mes-franjas .franja > *, .mes-franjas .grilla-autos svg, .mes-franjas .barras7 i, .mes-franjas .barra-mes .d, .mes-franjas .viaje li { transition: none !important; }
+}
+
+/* LOS RESÚMENES CON SU PROPIO TEMA (01/12). Grafito, un acento suave. */
+.resumen-total { --acento: var(--tono); width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 18px; padding: 22px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
+.rt-ceja { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.rt-rotulo { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+.rt-bloque { display: grid; gap: 10px; }
+.rt-chip { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-muted); background: var(--surface-2); }
+.rt-chip.sube { color: color-mix(in oklab, #4fc27e 80%, var(--text-strong)); }
+.rt-totales { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); }
+.rt-totales span { display: grid; justify-items: center; gap: 1px; padding: 12px 4px; }
+.rt-totales span + span { border-left: 1px solid var(--hairline); }
+.rt-totales b { font-size: 1.35rem; line-height: 1; font-weight: 850; font-stretch: 75%; color: var(--text-strong); }
+.rt-totales small { font-size: 11px; color: var(--text-muted); }
+
+/* La semana: el boletín. */
+.boletin { background: radial-gradient(120% 50% at 50% 0%, color-mix(in oklab, var(--acento) 12%, var(--surface-1)), var(--surface-1) 60%); }
+.boletin-cabeza { display: grid; gap: 12px; }
+.boletin-nota { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.aro-nota { position: relative; width: 128px; height: 128px; }
+.aro-nota svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.aro-nota-fondo { fill: none; stroke: var(--surface-3); stroke-width: 8; }
+.aro-nota-lleno { fill: none; stroke: var(--acento); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset 1.3s cubic-bezier(.3, .9, .3, 1); }
+.aro-nota-marca { stroke: var(--hairline-fuerte); stroke-width: 1; }
+.aro-nota-centro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+.aro-nota-centro b { font-size: 2.6rem; line-height: .95; font-weight: 850; font-stretch: 72%; color: var(--text-strong); }
+.aro-nota-centro small { font-size: 11px; color: var(--text-muted); }
+.boletin-nota-texto { display: grid; gap: 6px; min-width: 0; }
+.boletin-nota-texto h2 { font-size: clamp(1.9rem, 9vw, 2.3rem); line-height: .95; font-weight: 900; font-stretch: 70%; letter-spacing: -0.02em; color: var(--text-strong); }
+.boletin-palabra { font-size: 15px; font-weight: 700; color: var(--acento); }
+.boletin-notas { display: grid; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); overflow: hidden; }
+.boletin-fila { display: grid; padding: 0 14px; animation: fadeSlideIn .45s ease-out both; animation-delay: var(--d); }
+.boletin-fila + .boletin-fila { border-top: 1px solid var(--hairline); }
+.boletin-fila-boton { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; gap: 10px; min-height: 56px; padding: 10px 0 6px; text-align: left; }
+.boletin-fila-texto { display: grid; gap: 2px; min-width: 0; }
+.boletin-fila-texto b { font-size: 15px; font-weight: 750; color: var(--text-strong); }
+.boletin-fila-texto small { font-size: 12px; color: var(--text-muted); }
+.boletin-fila-nota { font-size: 1.7rem; line-height: 1; font-weight: 850; font-stretch: 72%; color: var(--text-strong); }
+.boletin-flecha { color: var(--text-faint); transition: transform var(--dur-chico) var(--sale, ease); }
+.boletin-fila.abierta .boletin-flecha { transform: rotate(180deg); }
+.boletin-barra { display: block; height: 4px; margin-bottom: 12px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.boletin-barra i { display: block; height: 100%; border-radius: 2px; background: var(--acento); transform-origin: left; transition: transform 1s cubic-bezier(.3, .9, .3, 1); }
+.boletin-fila.baja .boletin-barra i { background: color-mix(in oklab, #e0a43a 80%, var(--text-strong)); }
+.boletin-detalle { display: grid; gap: 10px; padding-bottom: 14px; }
+.boletin-detalle > p { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.boletin-ejercicios { display: grid; gap: 6px; padding: 0; list-style: none; }
+.boletin-ejercicios li { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; align-items: center; gap: 8px; font-size: 13px; color: var(--text-strong); }
+.boletin-ejercicios li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boletin-ejercicios li i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--acento) calc(var(--f) * 100%), var(--surface-3) 0); }
+.boletin-ejercicios li b { font-size: 12px; font-weight: 700; color: var(--text-muted); text-align: right; }
+.boletin-historia { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: 4px; height: 70px; }
+.boletin-historia span { display: grid; justify-items: center; align-content: end; gap: 3px; height: 100%; }
+.boletin-historia i { width: 100%; height: calc(3px + var(--f) * 46px); border-radius: 3px; background: var(--hairline-fuerte); }
+.boletin-historia .actual i { background: var(--acento); }
+.boletin-historia small { font-size: 11px; color: var(--text-faint); }
+.boletin-tip { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: color-mix(in oklab, #e0a43a 10%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, #e0a43a 30%, transparent); animation: fadeSlideIn .45s ease-out both; animation-delay: var(--d); }
+.boletin-tip .rt-rotulo { color: color-mix(in oklab, #e0a43a 80%, var(--text-strong)); }
+.boletin-tip p:last-child { font-size: 14px; line-height: 1.45; color: var(--text-strong); }
+.boletin-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 6px; height: 104px; }
+.boletin-dias span { display: grid; justify-items: center; align-content: end; gap: 4px; height: 100%; }
+.boletin-dias i { width: 100%; height: 8px; border-radius: 8px; background: var(--surface-3); }
+.boletin-dias .fue i { height: calc(14px + var(--f) * 58px); background: color-mix(in oklab, var(--dia) 60%, #8a8c92); transform-origin: bottom; animation: lomoSubeSuave .55s cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: var(--d); }
+.boletin-dias b { font-size: 14px; font-weight: 800; color: var(--text-strong); }
+.boletin-dias small { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+@keyframes lomoSubeSuave { from { transform: scaleY(0); } }
+
+/* El mes: el mapa interactivo. */
+.mapa-mes { --acento: color-mix(in oklab, var(--mes) 62%, white); background: radial-gradient(120% 45% at 50% 0%, color-mix(in oklab, var(--mes) 14%, var(--surface-1)), var(--surface-1) 60%); }
+.light-mode .mapa-mes { --acento: color-mix(in oklab, var(--mes) 75%, black); }
+.mapa-cabeza { position: relative; display: grid; gap: 4px; padding-right: 64px; }
+.mapa-cabeza h2 { font-size: clamp(2.4rem, 12vw, 3rem); line-height: .9; font-weight: 900; font-stretch: 68%; letter-spacing: -0.02em; color: var(--text-strong); animation: tuAnioRebota .8s cubic-bezier(.2, 1.6, .35, 1) .05s both; }
+.mapa-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 14px; color: var(--text-muted); }
+.mapa-linea b { font-size: 1.25rem; font-weight: 850; font-stretch: 75%; color: var(--text-strong); }
+.mapa-linea span { color: var(--text-faint); margin: 0 2px; }
+.mapa-medalla { position: absolute; top: 4px; right: 0; width: 58px; transform-origin: 50% 0; animation: medallaCuelga 1.1s cubic-bezier(.3, 1.4, .5, 1) .2s both; }
+.mapa-vistas { width: 100%; }
+.mapa-vistas button { flex: 1; }
+.mapa-calendario { display: grid; gap: 5px; }
+.mapa-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 22px; gap: 5px; align-items: center; }
+.mapa-fila.cabeza small { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-faint); }
+.mapa-dia { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; font-size: 13px; font-weight: 650; color: var(--text-faint); background: var(--surface-2); }
+.mapa-dia.vacio { background: transparent; }
+.mapa-dia.futuro { opacity: .45; }
+.mapa-dia.hoy { box-shadow: inset 0 0 0 1.5px var(--hairline-fuerte); }
+.mapa-dia.fue { color: var(--text-strong); font-weight: 800; background: color-mix(in oklab, color-mix(in oklab, var(--dia) 60%, #8a8c92) calc(var(--i) * 70%), var(--surface-2)); transition: background .35s ease, transform var(--dur-toque) var(--resorte); animation: diaAparece .4s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: var(--d); }
+.mapa-dia.fue:active { transform: scale(.92); }
+.mapa-dia.elegido { box-shadow: 0 0 0 2px var(--text-strong); }
+.vista-volumen .mapa-dia.fue { align-content: center; gap: 0; color: var(--text-strong); background: color-mix(in oklab, var(--acento) calc(var(--i) * 80%), var(--surface-2)); }
+.light-mode .vista-volumen .mapa-dia.fue { background: color-mix(in oklab, color-mix(in oklab, var(--mes) 50%, white) calc(var(--i) * 100%), var(--surface-2)); }
+.mapa-dia-kg { font-size: 11px; font-weight: 700; line-height: 1; opacity: .85; }
+.vista-records .mapa-dia.fue { background: color-mix(in oklab, #d9b14f calc(var(--i) * 55%), var(--surface-2)); }
+.mapa-dia em { position: absolute; top: 3px; right: 4px; font-style: normal; font-size: 11px; font-weight: 800; color: #3a2b06; }
+.mapa-veces { text-align: center; font-size: 13px; font-weight: 800; color: var(--acento); }
+.mapa-veces.cero { color: var(--text-faint); }
+@keyframes diaAparece { from { transform: scale(.4); opacity: 0; } }
+.mapa-detalle { display: grid; gap: 10px; padding: 14px; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto), inset 3px 0 0 color-mix(in oklab, var(--dia) 60%, #8a8c92); }
+.mapa-detalle-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mapa-detalle-cabeza p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 16px; color: var(--text-strong); }
+.mapa-detalle-cabeza small { flex: none; font-size: 12px; color: var(--text-muted); }
+.mapa-etiqueta { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 750; color: var(--text-strong); background: color-mix(in oklab, var(--dia) 30%, var(--surface-3)); }
+.mapa-etiqueta.suave { background: var(--surface-3); color: var(--text-muted); }
+.mapa-detalle-cifras { display: flex; gap: 18px; }
+.mapa-detalle-cifras span { display: grid; gap: 1px; }
+.mapa-detalle-cifras b { font-size: 1.5rem; line-height: 1; font-weight: 850; font-stretch: 75%; color: var(--text-strong); }
+.mapa-detalle-cifras small { font-size: 11px; color: var(--text-muted); }
+.mapa-ejercicios { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.mapa-records { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--record); }
+.mapa-leyenda { margin-top: -8px; font-size: 12px; color: var(--text-faint); }
+.mapa-vacio { font-size: 13px; color: var(--text-faint); text-align: center; }
+.mapa-comparar { display: grid; gap: 10px; }
+.mapa-comparar > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; row-gap: 3px; align-items: center; }
+.mapa-comparar small { grid-row: span 2; font-size: 13px; color: var(--text-muted); }
+.mapa-comparar span { display: grid; grid-template-columns: minmax(0, 1fr) 4.5em; align-items: center; gap: 8px; }
+.mapa-comparar i { height: 8px; width: calc(var(--f) * 100%); min-width: 4px; border-radius: 4px; background: var(--hairline-fuerte); transform-origin: left; animation: franjaSuave .7s cubic-bezier(.2, 1, .3, 1) .3s both; }
+.mapa-comparar .ahora i { background: var(--acento); }
+.mapa-comparar b { font-size: 13px; font-weight: 750; color: var(--text-strong); text-align: right; }
+.mapa-comparar .antes b { color: var(--text-faint); font-weight: 600; }
+@keyframes franjaSuave { from { transform: scaleX(0); } }
+.mapa-destacado { display: grid; padding: 0; list-style: none; border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); }
+.mapa-destacado li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; font-size: 14px; color: var(--text-muted); }
+.mapa-destacado li + li { border-top: 1px solid var(--hairline); }
+.mapa-destacado li b { color: var(--text-strong); font-weight: 750; }
+.mapa-destacado li svg { flex: none; color: var(--acento); }
+.mapa-destacado li.record svg { color: var(--record); }
+.mapa-botones { display: grid; gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .boletin-fila, .boletin-tip, .boletin-dias .fue i, .mapa-cabeza h2, .mapa-medalla, .mapa-dia.fue, .mapa-comparar i { animation: none; }
+  .aro-nota-lleno, .boletin-barra i { transition: none; }
+}
 /* Los dos puntajes de la semana (PuntajesSemana). */
 .puntajes-semana { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; }
 .puntaje { display: grid; gap: 6px; align-content: start; padding: 14px 14px 12px; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); }
@@ -6632,7 +7064,7 @@ label.ajuste-rotulo { display: block; }
 /* EL RESUMEN DE LA SEMANA (y del mes y del año): una placa con el filete
    del color del período, los tres números, cuándo entrenaste, dónde fue el
    trabajo (en barras, como el Balance), las marcas y renglones finos. */
-.resumen-periodo { width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 18px; padding: 24px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); scrollbar-width: none; }
+.resumen-periodo { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 18px; padding: 24px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); scrollbar-width: none; }
 .resumen-periodo::-webkit-scrollbar { display: none; }
 .resumen-cabeza { display: grid; gap: 4px; }
 .resumen-titulo { font-size: 1.7rem; font-weight: 800; font-stretch: 84%; line-height: 1.05; letter-spacing: -0.02em; color: var(--text-strong); }
@@ -13959,7 +14391,26 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
 // y la tarjeta final. Sale sola una vez, desde la fecha de Spotify (ver
 // fechaDelAnio), y desde la vitrina de Perfil hasta fin de año.
 const DURA_TU_ANIO = 6200;
-const COLORES_TU_ANIO = ["#ff4f2b", "#2747ff", "#00a86b", "#ffc31f", "#8f3dff", "#ff3d8e", "#00b2c9", "#111216", "#ff7a00", "#e8e6dc"];
+// Tonos profundos, como los widgets (02/12, pedido: "que siga siendo elegante,
+// que no sature"): antes eran los colores plenos del Wrapped.
+// TU AÑO, AL ESTILO DEL WRAPPED 2026 (03/12): fondo casi negro con anillos de
+// luz de un color por historia (antes, un color pleno por historia).
+const LUCES_TU_ANIO = ["#c9b8ff", "#8fe0cf", "#f3a99b", "#f1d58e", "#a9c8ff", "#f3a9c8", "#c6e58f", "#8fd3e0", "#f5c48f", "#c9b8ff", "#a9c8ff", "#8fe0cf", "#f1d58e"];
+// TU ESTILO (el "Sound Status" del Wrapped 2026): uno de seis, por cómo
+// entrenaste el año.
+function estiloDelAnio({ data, hora, racha }) {
+  const dias = data?.dias || 0;
+  const top = data?.topEjercicios?.[0];
+  const distintos = data?.ejerciciosDistintos || 0;
+  const meses = (data?.meses || []).filter((m) => m.dias > 0);
+  const maxMes = Math.max(0, ...meses.map((m) => m.dias));
+  if (racha >= 12) return { k: "imparable", nombre: "Imparable", texto: `${racha} semanas seguidas sin aflojar.` };
+  if (hora && hora.pct >= 60) return { k: "reloj", nombre: "Reloj suizo", texto: `El ${hora.pct} % de tus sesiones, a la misma hora.` };
+  if (top && dias >= 8 && top.dias / dias >= 0.55 && distintos <= 28) return { k: "fiel", nombre: "Fiel a tu rutina", texto: `Volviste a ${top.nombre} ${top.dias} veces. Lo que funciona no se toca.` };
+  if (distintos >= 35) return { k: "explorador", nombre: "Explorador", texto: `Probaste ${distintos} ejercicios distintos.` };
+  if (meses.length && meses.length <= 8 && maxMes >= 10) return { k: "temporadas", nombre: "Por temporadas", texto: "Meses a fondo y meses de pausa." };
+  return { k: "constante", nombre: "Constante", texto: `${numeroAR(Math.max(1, dias / 52), 1)} veces por semana, en promedio.` };
+}
 function horaDeEntrenar(sesiones) {
   const horas = (sesiones || []).map((x) => (x?.startedAt ? new Date(x.startedAt).getHours() : null)).filter((h) => h != null);
   if (horas.length < 3) return null;
@@ -13991,26 +14442,47 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   const racha = useMemo(() => rachaDeSemanasDelAnio(trainingSessions, anio), [trainingSessions, anio]);
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
+  const [adivino, setAdivino] = useState(null);
+  const [anioViejo, setAnioViejo] = useState(null);
+  // La máquina del tiempo: los años de antes con entrenamiento.
+  const anteriores = useMemo(() => {
+    const anios = [...new Set((trainingSessions || []).map((x) => Number(String(x?.date || "").slice(0, 4))).filter((a) => a && a < anio))].sort().slice(-3);
+    return anios.map((a) => { const d = computePrefixRecap(logs || {}, trainingSessions || [], String(a)); return d ? { anio: a, dias: d.dias, toneladas: Math.round((d.volumen || 0) / 1000), estrella: d.estrella?.nombre || null } : null; }).filter(Boolean);
+  }, [logs, trainingSessions, anio]);
+  const estilo = data ? estiloDelAnio({ data, hora, racha }) : null;
+  const primera = useMemo(() => {
+    if (!data?.primerDia) return null;
+    const x = sesionesDelAnio.find((y) => y.date === data.primerDia);
+    const ej = (data.diasDetalle || []).find((d) => d.date === data.primerDia);
+    return { fecha: data.primerDia, hora: x?.startedAt ? new Date(x.startedAt) : null, etiqueta: ej?.etiqueta || "", ejercicio: ej?.ejercicios?.[0] || null };
+  }, [data, sesionesDelAnio]);
+  const top5 = (data?.topEjercicios || []).slice(0, 5);
   const mesTop = data?.meses ? data.meses.reduce((m, x) => (x.dias > m.dias ? x : m), data.meses[0]) : null;
   const toneladas = (data?.volumen || 0) / 1000;
+  const unitAnio = useWeightUnit();
   const elefantes = toneladas / 6;
   const pantallas = data ? [
     { k: "tapa" },
+    ...(primera ? [{ k: "primera" }] : []),
+    ...(typeof data.diasAnterior === "number" && data.diasAnterior > 0 ? [{ k: "adivina", quieta: true }] : []),
     { k: "dias" },
     { k: "kilos" },
-    ...(hora ? [{ k: "hora" }] : []),
+    ...(hora && estilo?.k !== "reloj" ? [{ k: "hora" }] : []),
     ...(mesTop?.dias ? [{ k: "mes" }] : []),
-    ...(data.estrella ? [{ k: "estrella" }] : []),
+    ...(estilo ? [{ k: "estilo" }] : []),
+    ...(top5.length >= 3 ? [{ k: "top" }] : data.estrella ? [{ k: "estrella" }] : []),
     ...(data.progresos?.length ? [{ k: "subiste" }] : []),
     ...(racha >= 2 ? [{ k: "racha" }] : []),
+    ...(anteriores.length ? [{ k: "tiempo", quieta: true }] : []),
     { k: "final" },
-  ].map((p, n, todas) => ({ ...p, fondo: n === todas.length - 1 ? "#2747ff" : COLORES_TU_ANIO[n % COLORES_TU_ANIO.length] })) : [];
+  ].map((p, n) => ({ ...p, luz: LUCES_TU_ANIO[n % LUCES_TU_ANIO.length] })) : [];
   const ultima = i === pantallas.length - 1;
+  const quieta = !!pantallas[i]?.quieta;
   useEffect(() => {
-    if (pausa || ultima || !pantallas.length) return undefined;
+    if (pausa || ultima || !pantallas.length || quieta) return undefined;
     const t = setTimeout(() => setI((n) => Math.min(n + 1, pantallas.length - 1)), DURA_TU_ANIO);
     return () => clearTimeout(t);
-  }, [i, pausa, ultima, pantallas.length]);
+  }, [i, pausa, ultima, quieta, pantallas.length]);
   if (!data || typeof document === "undefined") return null;
   const tocar = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -14018,11 +14490,12 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
     else if (!ultima) setI((n) => n + 1);
   };
   const p = pantallas[i];
-  const claro = ["#ffc31f", "#e8e6dc"].includes(p.fondo);
+  const claro = false;
   const top3 = (data.progresos || []).slice(0, 3);
   const nombreMes = (m) => capitalizar(NOMBRES_MES[m]);
   return createPortal(
-    <div className={`historias tu-anio ${claro ? "tinta-oscura" : ""}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--fondo-anio": p.fondo }}>
+    <div className={`historias tu-anio ${claro ? "tinta-oscura" : ""}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--fondo-anio": `color-mix(in oklab, ${p.luz} 9%, #0a0a0e)`, "--luz": p.luz }}>
+      <OndasDeLuz key={`o-${p.k}`} />
       <div className="tu-anio-formas" aria-hidden="true" key={`f-${p.k}`}>
         <DiscoDeFondo className="uno" />
         <DiscoDeFondo className="dos" />
@@ -14033,7 +14506,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
         )}
       </div>
       <div className="historias-barras" aria-hidden="true">
-        {pantallas.map((x, k) => <span key={x.k} className={k < i ? "llena" : k === i ? (pausa ? "corre pausa" : "corre") : ""} style={k === i ? { animationDuration: `${DURA_TU_ANIO}ms` } : undefined} />)}
+        {pantallas.map((x, k) => <span key={x.k} className={k < i ? "llena" : k === i ? (x.quieta ? "llena" : pausa ? "corre pausa" : "corre") : ""} style={k === i ? { animationDuration: `${DURA_TU_ANIO}ms` } : undefined} />)}
       </div>
       <button onClick={onClose} aria-label="Cerrar" className="historias-cerrar"><X size={20} /></button>
       <div className="historias-escena" onClick={tocar} onPointerDown={() => setPausa(true)} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
@@ -14044,8 +14517,26 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
             <div className="tu-anio-dibujo"><IlusBarra demora={500} /></div>
             <p className="tu-anio-texto">Tu año en el gimnasio. Tocá para seguir.</p>
           </>)}
+          {p.k === "primera" && (<>
+            <p className="tu-anio-ceja">Así empezó todo</p>
+            <p className="tu-anio-grande">{capitalizar(new Date(`${primera.fecha}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }))}</p>
+            <div className="wr-intro-ticket">
+              {primera.hora && <span className="num-display">{String(primera.hora.getHours()).padStart(2, "0")}:{String(primera.hora.getMinutes()).padStart(2, "0")}</span>}
+              <b>{primera.etiqueta || "Tu primer entrenamiento"}</b>
+              {primera.ejercicio && <small>Arrancaste con {primera.ejercicio}</small>}
+            </div>
+            <p className="tu-anio-texto">Tu primer entrenamiento del año.</p>
+          </>)}
+          {p.k === "adivina" && (
+            <div className="tu-anio-interactiva" onClick={(e) => e.stopPropagation()}>
+              <Adivina ceja={`En ${anio - 1} fuiste`} antes={data.diasAnterior} sufijo="días" pregunta={`¿Y en ${anio}?`}
+                opciones={[{ k: "mas", t: "Más" }, { k: "igual", t: "Igual" }, { k: "menos", t: "Menos" }]}
+                correcta={data.dias === data.diasAnterior ? "igual" : data.dias > data.diasAnterior ? "mas" : "menos"}
+                onListo={(a) => { setAdivino(a); setI((n) => n + 1); }} />
+            </div>
+          )}
           {p.k === "dias" && (<>
-            <p className="tu-anio-ceja">Fuiste al gimnasio</p>
+            <p className="tu-anio-ceja">{adivino == null ? "Fuiste al gimnasio" : adivino ? "Bien visto. Fuiste" : "Fuiste"}</p>
             <p className="tu-anio-gigante num-display"><ContadorAnio valor={data.dias} /><small>{data.dias === 1 ? "día" : "días"}</small></p>
             <IlusAnioGrilla anio={anio} dias={data.diasVolumen} />
             <p className="tu-anio-texto">{data.minutos ? `Te quedaste ${numeroAR(Math.round(data.minutos / 60))} horas en total. ` : ""}{data.series ? `${numeroAR(data.series)} series, una por una.` : ""}</p>
@@ -14069,6 +14560,48 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
             <div className="tu-anio-medalla"><Rayos /><MedallaMes prefijo={mesTop.prefijo} numero={mesTop.dias} /></div>
             <p className="tu-anio-texto">{mesTop.dias} días entrenados. {data.meses.filter((x) => x.dias > 0).length} de 12 meses con medalla.</p>
           </>)}
+          {p.k === "estilo" && (<>
+            <p className="tu-anio-ceja">Tu estilo</p>
+            <div className="tu-anio-dibujo estilo">{estilo.k === "reloj" && hora ? <IlusReloj de={hora.de} a={hora.a} /> : estilo.k === "imparable" ? <IlusPizarra n={racha} /> : estilo.k === "temporadas" ? <IlusAnioGrilla anio={anio} dias={data.diasVolumen} /> : estilo.k === "explorador" ? <IlusPilaDiscos n={8} /> : <IlusBarra demora={300} />}</div>
+            <p className="tu-anio-grande">{estilo.nombre}</p>
+            <p className="tu-anio-texto">{estilo.texto}</p>
+            <p className="tu-anio-nota">Uno de seis estilos</p>
+          </>)}
+          {p.k === "top" && (
+            <div className="tu-anio-top">
+              <p className="tu-anio-ceja">{numeroAR(data.ejerciciosDistintos || top5.length)} ejercicios te acompañaron. Uno sobresalió.</p>
+              <div className="tu-anio-top-uno">
+                <small>#1</small>
+                <b>{top5[0].nombre}</b>
+                <span>{top5[0].dias} días{top5[0].mejor?.kg ? ` · mejor serie ${top5[0].mejor.reps} × ${conComa(Math.round(kgToDisplay(top5[0].mejor.kg, unitAnio) * 10) / 10)} ${weightLabel(unitAnio)}` : ""}</span>
+              </div>
+              <ol className="tu-anio-top-lista" start={2}>
+                {top5.slice(1).map((e, k) => (
+                  <li key={e.nombre} style={{ animationDelay: `${1500 + k * 180}ms` }}>
+                    <b className="num-display">{k + 2}</b>
+                    <span>{e.nombre}</span>
+                    <i style={{ "--f": e.dias / Math.max(1, top5[0].dias) }} />
+                    <small>{e.dias} días</small>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {p.k === "tiempo" && (() => {
+            const lista = [...anteriores, { anio, dias: data.dias, toneladas: Math.round(toneladas), estrella: data.estrella?.nombre || null }];
+            const v = lista.find((x) => x.anio === (anioViejo ?? lista[0].anio)) || lista[0];
+            return (
+              <div className="tu-anio-interactiva tu-anio-tiempo" onClick={(e) => e.stopPropagation()}>
+                <p className="tu-anio-ceja">La máquina del tiempo</p>
+                <p key={v.anio} className="tu-anio-gigante num-display">{v.anio}</p>
+                <p key={`t${v.anio}`} className="tu-anio-texto">{v.dias} días, {numeroAR(v.toneladas)} toneladas.{v.estrella ? ` Tu ejercicio: ${v.estrella}.` : ""}</p>
+                <div className="wr-anios" role="tablist" aria-label="Elegí un año">
+                  {lista.map((x) => <button key={x.anio} role="tab" aria-selected={x.anio === v.anio} className={x.anio === v.anio ? "on" : ""} onClick={() => { haptic(8); setAnioViejo(x.anio); }}>{x.anio}</button>)}
+                </div>
+                <button className="wr-pildora" onClick={() => setI((k) => k + 1)}>Seguir</button>
+              </div>
+            );
+          })()}
           {p.k === "estrella" && (<>
             <p className="tu-anio-ceja">Tu ejercicio del año</p>
             <p className="tu-anio-grande tu-anio-sello-nombre">{data.estrella.nombre}</p>
@@ -14582,7 +15115,477 @@ function PortadaDelMes({ data, enCurso, contra, onHistorias }) {
   );
 }
 
-function WeeklyRecapModal({ data, onClose, periodo = "semana", enCurso = false }) {
+// LOS RESÚMENES CON SU PROPIO TEMA (01/12, pedido: "que el diseño cubra la
+// totalidad del resumen, no sólo un recuadro; elegante como toda la app, que no
+// sature; que cada uno tenga su temática; en la semana jugaría con las
+// puntuaciones; en el mes, algo interactivo"). El año es Tu año (historias).
+
+// LA SEMANA: el boletín. La nota de la semana en un aro que se llena, cada
+// nota con por qué (y su detalle al tocarla), cómo subir la más baja, los
+// siete días y los totales.
+const palabraDeLaNota = (n) => (n == null ? "Sin nota todavía" : n >= 9.5 ? "Una semana de diez" : n >= 8 ? "Muy buena semana" : n >= 6.5 ? "Buena semana" : n >= 4.5 ? "Semana a medias" : "Semana floja");
+// LA SEMANA, COMO UN SOBRE DEL FIFA (03/12, pedido: "el semanal va a tener
+// este juego con las notas, tanto de asistencia como de performance; por eso
+// lo relaciono con un paquete, como en el FIFA: abrís un paquete y te da una
+// nota"). Tocás el sobre, tiembla y se abre; el estadio se oscurece y sube la
+// luz del color de tu carta (bronce, plata, oro o especial); antes de la carta
+// aparecen tu día, tu rutina y tu músculo (como el país, el club y la posición
+// en el "walkout"); sale la carta con la media y seis atributos; después, la
+// mejora contra la semana pasada, cada atributo con su propio juego y cómo
+// subir la carta la semana que viene. El sobre y la carta son sólo de la
+// semana: el mes y el año tienen sus propios formatos.
+
+// Los anillos de luz de Tu año (Wrapped 2026).
+function OndasDeLuz() {
+  return <div className="wr-ondas" aria-hidden="true"><i className="arriba" /><i className="abajo" /></div>;
+}
+// ADIVINÁ (Tu año): "en 2025 fuiste 140 días; ¿y en 2026?".
+function Adivina({ ceja, antes, sufijo = "", pregunta, opciones, correcta, onListo }) {
+  const [elegida, setElegida] = useState(null);
+  const acerto = elegida != null && elegida === correcta;
+  useEffect(() => {
+    if (elegida == null) return undefined;
+    haptic(acerto ? [0, 20, 40, 20] : 18);
+    const t = setTimeout(() => onListo(acerto), 1300);
+    return () => clearTimeout(t);
+  }, [elegida, acerto, onListo]);
+  if (elegida != null) return <p className="wr-veredicto" aria-live="polite">{acerto ? "Bien visto" : "No del todo"}</p>;
+  return (
+    <div className="wr-adivina">
+      <p className="wr-ceja">{ceja}</p>
+      <p className="wr-gigante num-display">{antes}{sufijo && <small>{sufijo}</small>}</p>
+      <p className="wr-texto">{pregunta}</p>
+      <div className="wr-opciones" role="group" aria-label={pregunta}>
+        {opciones.map((o) => <button key={o.k} onClick={() => setElegida(o.k)}>{o.t}</button>)}
+      </div>
+    </div>
+  );
+}
+
+// La media de la carta: el promedio de las notas, de 0 a 99.
+const mediaDe = (nota) => (nota == null ? null : Math.max(1, Math.min(99, Math.round(nota * 10))));
+// El color de la carta, como en el FIFA: bronce hasta 64, plata hasta 74, oro
+// hasta 89 y especial (el equipo de la semana) de 90 para arriba.
+function nivelDeCarta(media) {
+  if (media == null) return { k: "bronce", nombre: "Carta de bronce", luz: "#d79a6a" };
+  if (media >= 90) return { k: "especial", nombre: "Equipo de la semana", luz: "#8fd3ff" };
+  if (media >= 75) return { k: "oro", nombre: "Carta de oro", luz: "#f1d58e" };
+  if (media >= 65) return { k: "plata", nombre: "Carta de plata", luz: "#dfe3ea" };
+  return { k: "bronce", nombre: "Carta de bronce", luz: "#d79a6a" };
+}
+// LA CARTA: la media y la posición arriba a la izquierda, el dibujo, el nombre
+// y los seis atributos en dos columnas.
+function CartaFut({ media, nivel, posicion, nombre, atributos, dibujo, chica = false }) {
+  const carta = useRef(null);
+  const inclinar = (e) => {
+    const el = carta.current;
+    if (!el || chica) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.transform = `rotateX(${-y * 12}deg) rotateY(${x * 14}deg)`;
+    el.style.setProperty("--mx", `${(x + 0.5) * 100}%`);
+  };
+  const quieta = () => { if (carta.current) carta.current.style.transform = ""; };
+  return (
+    <div className={`fut-lugar ${chica ? "chica" : ""}`}>
+      <div ref={carta} className={`fut nivel-${nivel.k}`} onPointerMove={inclinar} onPointerLeave={quieta}
+        role="img" aria-label={`${nivel.nombre}. Media ${media ?? "sin nota"}. ${atributos.map((a) => `${a.t} ${a.v}`).join(", ")}`}>
+        <span className="fut-marco" aria-hidden="true" />
+        <span className="fut-media num-display" aria-hidden="true">{media ?? "–"}<small>{posicion}</small></span>
+        <span className="fut-dibujo" aria-hidden="true">{dibujo}</span>
+        <span className="fut-nombre" aria-hidden="true">{nombre}</span>
+        <span className="fut-atributos" aria-hidden="true">
+          {atributos.map((a) => <span key={a.t}><b className="num-display">{a.v}</b><small>{a.t}</small></span>)}
+        </span>
+        <span className="fut-brillo" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+// El dibujo del centro: la semana en siete discos, del color de cada día.
+function DiscosDeLaSemana({ dias }) {
+  return (
+    <svg viewBox="0 0 150 86" aria-hidden="true">
+      <rect x="2" y="35" width="146" height="5" rx="2.5" className="fut-eje" />
+      {dias.map((d, i) => {
+        const h = d.series ? 34 + Math.min(1, d.series / 18) * 34 : 14;
+        const x = 8 + i * 20;
+        return (
+          <g key={i}>
+            <rect x={x} y={37.5 - h / 2} width="14" height={h} rx="4" className={d.series ? "fut-disco" : "fut-disco vacio"} style={{ ...(d.series ? { fill: `color-mix(in oklab, ${d.color || "#8a8c92"} 72%, #8a8c92)` } : {}), animationDelay: `${200 + i * 70}ms` }} />
+            <text x={x + 7} y="84" textAnchor="middle" className="fut-letra">{d.l}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function ResumenSemana({ data, onClose, enCurso = false }) {
+  useAndroidBack(onClose);
+  const unit = useWeightUnit();
+  const u = weightLabel(unit);
+  const [paso, setPaso] = useState(0);
+  const [temblando, setTemblando] = useState(false);
+  const [revela, setRevela] = useState(0);
+  const [atributo, setAtributo] = useState(null);
+  // El walkout: tu día, tu rutina y tu músculo, de a uno; después, la carta.
+  useEffect(() => {
+    if (paso !== 1 || revela >= 4) return undefined;
+    const t = setTimeout(() => { setRevela((r) => r + 1); haptic(revela === 3 ? [0, 30, 60, 30] : 10); }, revela === 0 ? 900 : 1150);
+    return () => clearTimeout(t);
+  }, [revela, paso]);
+  if (!data || typeof document === "undefined") return null;
+  const p = data.puntajes || {};
+  const notas = { asistencia: p.asistencia?.puntaje ?? null, mejor: p.mejor?.puntaje ?? null, carga: p.carga?.puntaje ?? null, constancia: p.constancia?.puntaje ?? null };
+  const { nota, masBaja } = notaDeLaSemana(notas);
+  const media = mediaDe(nota);
+  const nivel = nivelDeCarta(media);
+  const mediaAntes = mediaDe(data.notaAnterior);
+  const lunes = data.lunes ? new Date(`${data.lunes}T12:00:00`) : lunesDe(new Date());
+  const jueves = new Date(lunes); jueves.setDate(lunes.getDate() + 3);
+  const numero = Math.ceil(((jueves - new Date(jueves.getFullYear(), 0, 1)) / 86400000 + 1) / 7);
+  const porFechaDia = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
+  const dias = LETRAS_SEMANA.map((l, i) => { const d = new Date(lunes); d.setDate(lunes.getDate() + i); const f = localDateStr(d); return { l, f, nombre: DIAS_DE_LA_SEMANA[i], ...(porFechaDia[f] || {}) }; });
+  const historia = data.historia || [];
+  const mejorDia = [...dias].filter((d) => d.series).sort((a, b) => (b.volumen || 0) - (a.volumen || 0))[0] || null;
+  const rutinaTop = (() => { const n = {}; dias.forEach((d) => { if (d.etiqueta) n[d.etiqueta] = (n[d.etiqueta] || { c: 0, color: d.color }); if (d.etiqueta) n[d.etiqueta].c++; }); const e = Object.entries(n).sort((a, b) => b[1].c - a[1].c)[0]; return e ? { nombre: e[0], color: e[1].color } : null; })();
+  const musculo = data.topMusculo?.nombre ? musculoPrincipal(data.topMusculo.nombre) : null;
+  const posicion = musculo ? musculo.slice(0, 4) : "Gym";
+  const v10 = (x) => (x == null ? "–" : Math.min(99, Math.round(x * 10)));
+  const atributos = [
+    { k: "asistencia", t: "Asistencia", v: v10(notas.asistencia) },
+    { k: "mejor", t: "Rendimiento", v: v10(notas.mejor) },
+    { k: "carga", t: "Carga", v: v10(notas.carga) },
+    { k: "constancia", t: "Constancia", v: v10(notas.constancia) },
+    { k: "series", t: "Series", v: data.series || 0 },
+    { k: "records", t: "Récords", v: data.records || 0 },
+  ];
+  const autos = Math.max(1, Math.round((data.volumen || 0) / 1500));
+  // Cómo subir la carta: lo que más te bajó la media y cuánto sumaría.
+  const subir = (() => {
+    if (!masBaja) return media >= 90 ? "Estás en el equipo de la semana. Repetila." : null;
+    if (masBaja === "asistencia") { const f = Math.max(0, (p.asistencia?.planeados || 0) - (p.asistencia?.dias || 0)); return f ? `Con ${f === 1 ? "un día más" : `${f} días más`} en el gimnasio, tu asistencia pasa a 90 o más.` : "Completá cada día entero y la asistencia llega a 99."; }
+    if (masBaja === "mejor") { const peor = (p.mejor?.filas || [])[0]; return peor ? `Igualá tu marca en ${peor.nombre} (quedaste un ${Math.round((1 - peor.ratio) * 100)} % abajo).` : null; }
+    if (masBaja === "carga") return `Te faltó un ${Math.abs(p.carga?.pct || 0)} % para tu carga de siempre. Una sesión más y llegás.`;
+    return `Entrená la semana que viene: tu constancia sube a ${Math.min(99, ((data.rachaSemanas || 0) + 1) * 25)}.`;
+  })();
+  const pasos = ["sobre", "salida", ...(mediaAntes != null ? ["mejora"] : []), "atributos", "fin"];
+  const actual = pasos[Math.min(paso, pasos.length - 1)];
+  const seguir = () => { setAtributo(null); setPaso((n) => Math.min(n + 1, pasos.length - 1)); };
+  const abrirSobre = () => {
+    if (temblando) return;
+    setTemblando(true);
+    haptic([0, 15, 40, 15, 40, 15, 60, 40]);
+    setTimeout(() => { setRevela(0); setPaso(1); }, 1250);
+  };
+  const salto = (actual === "salida" && revela < 4) ? () => setRevela(4) : null;
+  const sube = mediaAntes != null && media != null ? media - mediaAntes : 0;
+  return createPortal(
+    <div className={`fut-pantalla nivel-${nivel.k} paso-${actual}`} style={{ "--luz": nivel.luz }} role="dialog" aria-modal="true" aria-label={`Tu semana ${numero}`}>
+      <div className="fut-estadio" aria-hidden="true"><i /><i /><i /></div>
+      <div className="wr-arriba">
+        <span className="wr-marca"><Dumbbell size={14} aria-hidden="true" /> Semana {numero}</span>
+        <button onClick={onClose} aria-label="Cerrar" className="wr-redondo"><X size={18} /></button>
+      </div>
+      <div key={actual} className="wr-escena">
+        {actual === "sobre" && (
+          <div className="fut-sobre-escena">
+            <p className="wr-titular">{enCurso ? "Tu sobre de esta semana" : "Llegó tu sobre de la semana"}</p>
+            <button className={`fut-sobre ${temblando ? "tiembla" : ""}`} onClick={abrirSobre} aria-label="Abrir el sobre">
+              <span className="fut-sobre-brillo" aria-hidden="true" />
+              <span className="fut-sobre-logo" aria-hidden="true"><Dumbbell size={30} /></span>
+              <b>Sobre de la semana</b>
+              <small>1 carta · {data.dias} {data.dias === 1 ? "día" : "días"} entrenados</small>
+              {temblando && <span className="fut-destello" aria-hidden="true" />}
+            </button>
+            <p className="wr-ayuda">{temblando ? "" : "Tocá el sobre para abrirlo"}</p>
+          </div>
+        )}
+        {actual === "salida" && (
+          <div className="fut-salida" onClick={salto || undefined} aria-live="polite">
+            <span className="fut-haz" aria-hidden="true" />
+            {revela >= 1 && revela < 4 && (
+              <div key={revela} className="fut-dato">
+                {revela === 1 && (<><small>Tu mejor día</small><b>{mejorDia ? capitalizar(mejorDia.nombre) : "–"}</b></>)}
+                {revela === 2 && (<><small>Tu rutina</small><b style={{ color: rutinaTop?.color ? `color-mix(in oklab, ${rutinaTop.color} 70%, white)` : undefined }}>{rutinaTop?.nombre || "Libre"}</b></>)}
+                {revela === 3 && (<><small>Tu músculo</small><b>{musculo || "Todo el cuerpo"}</b></>)}
+              </div>
+            )}
+            {revela >= 4 && (
+              <div className="fut-aparece">
+                <p className="fut-nivel">{nivel.nombre}</p>
+                <CartaFut media={media} nivel={nivel} posicion={posicion} nombre={`Semana ${numero}`} atributos={atributos} dibujo={<DiscosDeLaSemana dias={dias} />} />
+                <p className="wr-equivale">{palabraDeLaNota(nota)}</p>
+              </div>
+            )}
+            {revela < 4 && <p className="wr-ayuda fut-saltar">Tocá para saltear</p>}
+          </div>
+        )}
+        {actual === "mejora" && (
+          <div className="fut-mejora">
+            <p className="wr-ceja">{sube > 0 ? "Tu carta mejoró" : sube < 0 ? "Tu carta bajó" : "Tu carta se mantiene"}</p>
+            <div className="fut-mejora-fila">
+              <span className="fut-mini antes"><b className="num-display">{mediaAntes}</b><small>la pasada</small></span>
+              <span className={`fut-flecha ${sube > 0 ? "sube" : sube < 0 ? "baja" : ""}`} aria-hidden="true">{sube > 0 ? <TrendingUp size={30} /> : sube < 0 ? <TrendingDown size={30} /> : <ChevronRight size={30} />}</span>
+              <span className="fut-mini ahora"><b className="num-display"><NumberFlow value={media ?? 0} /></b><small>ésta</small></span>
+            </div>
+            <p className={`fut-delta num-display ${sube > 0 ? "sube" : ""}`}>{sube > 0 ? `+${sube}` : sube < 0 ? `−${Math.abs(sube)}` : "="}</p>
+          </div>
+        )}
+        {actual === "atributos" && (
+          <div className="fut-atr-escena">
+            <p className="wr-ceja">Tocá un atributo</p>
+            <div className="fut-atr-grilla" role="tablist" aria-label="Atributos">
+              {atributos.slice(0, 4).map((a) => (
+                <button key={a.k} role="tab" aria-selected={atributo === a.k} onClick={() => { haptic(8); setAtributo(a.k); }} className={`${atributo === a.k ? "on" : ""} ${masBaja === a.k ? "baja" : ""}`}>
+                  <b className="num-display">{a.v}</b><small>{a.t}</small>
+                </button>
+              ))}
+            </div>
+            <div key={atributo || "nada"} className="fut-atr-detalle" aria-live="polite">
+              {!atributo && <p className="wr-texto">Cada atributo tiene su historia.</p>}
+              {atributo === "asistencia" && (<>
+                <div className="fut-tildes">{dias.map((d) => <span key={d.f} className={d.series ? "fue" : ""} style={{ "--dia": d.color || "var(--luz)" }}>{d.series ? <Check size={16} strokeWidth={3} /> : null}<small>{d.l}</small></span>)}</div>
+                <p className="wr-texto">{p.asistencia?.dias || 0} de {p.asistencia?.planeados || 0} días, y completaste el {p.asistencia?.cumplimiento || 0} % de cada uno.</p>
+              </>)}
+              {atributo === "mejor" && (<>
+                <ul className="fut-marcas">{(p.mejor?.filas || []).slice(-5).reverse().map((f) => <li key={f.id}><span>{f.nombre}</span><i style={{ "--f": f.ratio }} /><b>{f.ratio >= 0.999 ? "en tu marca" : `−${Math.round((1 - f.ratio) * 100)} %`}</b></li>)}</ul>
+                <p className="wr-texto">{p.mejor?.enSuMejor || 0} de {p.mejor?.ejercicios || 0} ejercicios en tu mejor marca.</p>
+              </>)}
+              {atributo === "carga" && (<>
+                <div className="fut-columnas">{(() => { const mx = Math.max(1, ...historia.map((h) => h.volumen)); return historia.map((h, j) => <span key={j} className={h.actual ? "actual" : ""}><i style={{ "--f": h.volumen / mx, "--d": `${j * 50}ms` }} /><small>{h.etiqueta}</small></span>); })()}</div>
+                <p className="wr-texto">{volumenEnTexto(data.volumen, unit)} {u}: como levantar {autos} {autos === 1 ? "auto" : "autos"}. {typeof p.carga?.pct === "number" ? `${conSigno(p.carga.pct, 0)}\u00a0% contra tu promedio.` : ""}</p>
+              </>)}
+              {atributo === "constancia" && (<>
+                <MarcasTiza dias={Math.min(20, data.rachaSemanas || 0)} max={20} alto={22} />
+                <p className="wr-texto">{data.rachaSemanas || 0} {data.rachaSemanas === 1 ? "semana" : "semanas"} seguidas entrenando. Con cuatro, 99.</p>
+              </>)}
+            </div>
+          </div>
+        )}
+        {actual === "fin" && (
+          <div className="fut-fin">
+            <CartaFut chica media={media} nivel={nivel} posicion={posicion} nombre={`Semana ${numero}`} atributos={atributos} dibujo={<DiscosDeLaSemana dias={dias} />} />
+            {subir && (
+              <div className="fut-objetivo">
+                <small>Para subir tu carta</small>
+                <p>{subir}</p>
+              </div>
+            )}
+            <button onClick={onClose} className="wr-pildora">{enCurso ? "Seguir" : "Listo"}</button>
+          </div>
+        )}
+      </div>
+      <div className="wr-abajo">
+        {paso > 1 && actual !== "fin" ? <button onClick={() => setPaso((n) => Math.max(1, n - 1))} className="wr-redondo" aria-label="Anterior"><ChevronLeft size={18} /></button> : <span />}
+        <span className="wr-puntos" aria-hidden="true">{pasos.map((x, i) => <i key={x} className={i === paso ? "on" : i < paso ? "ya" : ""} />)}</span>
+        {actual !== "sobre" && actual !== "fin" && !(actual === "salida" && revela < 4) ? <button onClick={seguir} className="wr-redondo claro" aria-label="Siguiente"><ChevronRight size={18} /></button> : <span />}
+      </div>
+    </div>,
+    document.body
+  );
+}
+const volumenEnTexto = (kg, unit) => { const v = Math.round(kgToDisplay(kg || 0, unit)); return v >= 10000 ? `${numeroAR(v / 1000, 1)} mil` : numeroAR(v, 0); };
+
+// EL MES EN FRANJAS (03/12, pedido: "que el mensual sea ese formato de
+// scrollear para abajo con esas líneas en diagonal"). Franjas de borde a borde
+// con el corte inclinado, cada una con su color profundo y su dibujo, que se
+// arman al aparecer. Del Wrapped 2026: adivinar antes de ver ("en agosto
+// fuiste 9 días; ¿y en septiembre?"), el viaje de tu ejercicio (el primer
+// día, cuántas veces y tu mejor serie, como el "Top Song Journey") y el
+// recibo de cada récord al tocarlo.
+const AUTO_PATH = "M3 12.5 L5.6 7 Q6.6 5 9 5 H19 Q21.4 5 22.5 7 L24.5 10 H27 Q28.5 10 28.5 11.5 V13.5 Q28.5 15 27 15 H25 A2.8 2.8 0 0 1 19.5 15 H10.5 A2.8 2.8 0 0 1 5 15 H2.5 Q1.5 15 1.5 14 V13.6 Q1.5 12.5 3 12.5 Z M9.5 6.5 Q8 6.5 7.5 7.6 L6.2 10.2 H13.6 V6.5 Z M15 6.5 V10.2 H22.6 L21.2 7.8 Q20.6 6.5 19 6.5 Z";
+function Franja({ clase = "", derecha = false, children, etiqueta }) {
+  const ref = useRef(null);
+  const [vista, setVista] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVista(true); io.disconnect(); } }, { threshold: 0.18 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return <section ref={ref} aria-label={etiqueta} className={`franja ${clase} ${derecha ? "derecha" : ""} ${vista ? "vista" : ""}`}>{children}</section>;
+}
+// La barra de tu ejercicio: los discos entran por la manga hasta su peso.
+function BarraDelMes({ kg = 0 }) {
+  const lado = Math.max(0, (kg - 20) / 2);
+  const discos = [];
+  let resto = lado;
+  [[25, "#d9534f", 62], [20, "#4a74d9", 58], [15, "#e0b43c", 52], [10, "#5aa36a", 46], [5, "#e8e6df", 36], [2.5, "#c9372c", 28], [1.25, "#a8abb2", 22]].forEach(([p, c, h]) => { while (resto >= p - 0.01 && discos.length < 6) { discos.push({ c, h, w: Math.max(7, p / 2.2 + 6) }); resto -= p; } });
+  let x = 0;
+  const posiciones = discos.map((d) => { const pos = x; x += d.w + 2; return { ...d, pos }; });
+  return (
+    <div className="barra-mes" aria-hidden="true">
+      <i className="eje" />
+      <i className="tope izq" /><i className="tope der" />
+      {posiciones.map((d, i) => <i key={`i${i}`} className="d izq" style={{ "--c": d.c, "--h": `${d.h}px`, "--w": `${d.w}px`, "--x": `${d.pos}px`, "--d": `${200 + i * 110}ms` }} />)}
+      {posiciones.map((d, i) => <i key={`d${i}`} className="d der" style={{ "--c": d.c, "--h": `${d.h}px`, "--w": `${d.w}px`, "--x": `${d.pos}px`, "--d": `${200 + i * 110}ms` }} />)}
+    </div>
+  );
+}
+function ResumenMes({ data, onClose, enCurso = false }) {
+  useAndroidBack(onClose);
+  const unit = useWeightUnit();
+  const u = weightLabel(unit);
+  const [historias, setHistorias] = useState(false);
+  const [anio, mes] = String(data.prefijo).split("-").map(Number);
+  const m0 = (mes || 1) - 1;
+  const porFechaDia = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
+  const [elegido, setElegido] = useState(data.mejorDia?.date || (data.diasDetalle || [])[0]?.date || null);
+  const [abierto, setAbierto] = useState(null);
+  const ant = data.anterior || null;
+  const vacios = (new Date(anio, m0, 1).getDay() + 6) % 7;
+  const total = new Date(anio, m0 + 1, 0).getDate();
+  const hoy = todayStr();
+  const sel = elegido ? porFechaDia[elegido] : null;
+  const mesNombre = capitalizar(NOMBRES_MES[m0]);
+  const mesAntes = NOMBRES_MES[(m0 + 11) % 12];
+  const toneladas = (data.volumen || 0) / 1000;
+  const autos = Math.max(1, Math.round((data.volumen || 0) / 1500));
+  const totalRecords = (data.diasDetalle || []).reduce((t, d) => t + (d.records || 0), 0);
+  const rutinas = [...new Map((data.diasDetalle || []).filter((d) => d.etiqueta).map((d) => [d.etiqueta, d.color || "var(--luz-azul)"])).entries()].slice(0, 4);
+  const est = data.estrella;
+  const kgEst = est?.mejor?.kg ? Math.round(kgToDisplay(est.mejor.kg, unit) * 10) / 10 : 0;
+  const porDia = data.porDiaSemana || [];
+  const maxDia = Math.max(1, ...porDia);
+  const topDia = porDia.indexOf(maxDia);
+  const marcas = data.todasMarcas || data.marcas || [];
+  const pesado = (data.diasDetalle || []).reduce((m, d) => (!m || (d.volumen || 0) > (m.volumen || 0) ? d : m), null);
+  const fechaCorta = (f) => `${Number(f.slice(8, 10))} de ${NOMBRES_MES[Number(f.slice(5, 7)) - 1]}`;
+  return createPortal(
+    <div className="fixed inset-0 z-[140] meses-fondo" onClick={onClose}>
+      <div className="mes-franjas" role="dialog" aria-modal="true" aria-label={`Resumen de ${NOMBRES_MES[m0]}`} onClick={(e) => e.stopPropagation()} style={{ "--mes": COLORES_DE_LOS_MESES[m0] }}>
+        <button onClick={onClose} aria-label="Cerrar" className="wr-redondo mes-cerrar"><X size={18} /></button>
+
+        <Franja clase="port-mes grano" etiqueta="Tu mes">
+          <span className="disco" aria-hidden="true" />
+          {!enCurso && <div className="colgada" aria-hidden="true"><MedallaMes prefijo={data.prefijo} numero={data.dias} chica /></div>}
+          <span className="rot">{enCurso ? "Cómo vas este mes" : "Tu mes"} · {anio}</span>
+          <h3 style={{ "--letras": mesNombre.length }}>{mesNombre}</h3>
+          <div className="tres">
+            <div><span className="num num-display">{data.dias}</span><small>{data.dias === 1 ? "día" : "días"}</small></div>
+            <div><span className="num num-display">{numeroAR(toneladas, 1)}</span><small>toneladas</small></div>
+            <div><span className="num num-display">{totalRecords}</span><small>{totalRecords === 1 ? "récord" : "récords"}</small></div>
+          </div>
+        </Franja>
+
+        <Franja clase="dias-mes" derecha etiqueta="Los días que fuiste">
+          <>
+              <div className="linea">
+                <span className="rot">Los días que fuiste</span>
+                {ant && <span className={`mes-veredicto ${data.dias > ant.dias ? "bien" : ""}`}>{conSigno(data.dias - ant.dias, 0)} contra {mesAntes}</span>}
+              </div>
+              {rutinas.length > 0 && <div className="ley">{rutinas.map(([n, c]) => <span key={n} style={{ "--c": c }}><i />{n}</span>)}</div>}
+              <div className="cal" role="grid" aria-label={`Calendario de ${NOMBRES_MES[m0]}`}>
+                {LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}
+                {Array.from({ length: vacios }, (_, i) => <span key={`v${i}`} />)}
+                {Array.from({ length: total }, (_, i) => {
+                  const f = `${data.prefijo}-${String(i + 1).padStart(2, "0")}`;
+                  const d = porFechaDia[f];
+                  return <button key={f} disabled={!d} onClick={() => { haptic(8); setElegido(f); }} aria-pressed={elegido === f}
+                    aria-label={d ? `${i + 1}: ${d.etiqueta || "entrenaste"}, ${d.series} series` : `${i + 1}: sin entrenar`}
+                    className={`${d ? "fue" : ""} ${elegido === f ? "elegido" : ""} ${f > hoy ? "futuro" : ""}`} style={d ? { "--c": d.color || "var(--luz-azul)", "--d": `${120 + i * 18}ms` } : undefined}>{i + 1}</button>;
+                })}
+              </div>
+              {sel && (
+                <div key={elegido} className="det" style={{ "--c": sel.color || "var(--luz-azul)" }} aria-live="polite">
+                  <div><b>{capitalizar(DIAS_DE_LA_SEMANA[(new Date(`${elegido}T12:00:00`).getDay() + 6) % 7])} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} series · {volumenEnTexto(sel.volumen, unit)} {u}{sel.entrada ? ` · ${sel.entrada}` : ""}</small></div>
+                  {sel.records > 0 && <span className="rec">{sel.records === 1 ? "Récord" : `${sel.records} récords`}</span>}
+                </div>
+              )}
+          </>
+        </Franja>
+
+        {toneladas > 0 && (
+          <Franja clase="ton grano" etiqueta="Lo que levantaste">
+            <span className="disco" aria-hidden="true" />
+            <span className="rot">Lo que levantaste</span>
+            <span className="num num-display gran">{numeroAR(kgToDisplay(data.volumen, unit) / 1000, 1)}<small>{unit === "lbs" ? "mil lb" : "t"}</small></span>
+            <p className="igual">= <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
+            <div className="grilla-autos" aria-hidden="true">
+              {Array.from({ length: Math.min(autos, 48) }, (_, i) => <svg key={i} viewBox="0 0 30 18" style={{ "--d": `${150 + i * 26}ms` }}><path fillRule="evenodd" d={AUTO_PATH} /></svg>)}
+            </div>
+          </Franja>
+        )}
+
+        {est && (
+          <Franja clase="ej grano" derecha etiqueta="Tu ejercicio del mes">
+            <span className="rot">Tu ejercicio del mes</span>
+            <h4>{est.nombre}</h4>
+            {kgEst > 0 && <BarraDelMes kg={est.mejor.kg} />}
+            <ol className="viaje" aria-label="Su recorrido en el mes">
+              {est.primera && <li style={{ "--d": "300ms" }}><small>Primera vez</small><b>{fechaCorta(est.primera)}</b></li>}
+              <li style={{ "--d": "420ms" }}><small>Lo hiciste</small><b>{est.dias} {est.dias === 1 ? "día" : "días"}</b></li>
+              {kgEst > 0 && <li style={{ "--d": "540ms" }}><small>Tu mejor serie</small><b>{est.mejor.reps} × {conComa(kgEst)} {u}</b></li>}
+            </ol>
+          </Franja>
+        )}
+
+        {pesado && (
+          <Franja clase="talon-franja" derecha etiqueta="Tu día más pesado">
+            <span className="rot">Tu día más pesado</span>
+            <div className="talon" style={{ "--c": pesado.color || "var(--luz-azul)" }}>
+              <div className="talon-cuerpo">
+                <small>{capitalizar(DIAS_DE_LA_SEMANA[(new Date(`${pesado.date}T12:00:00`).getDay() + 6) % 7])} {fechaCorta(pesado.date)}</small>
+                <b className="num-display">{volumenEnTexto(pesado.volumen, unit)} <span>{u}</span></b>
+                <p>{pesado.etiqueta || "Entrenamiento"} · {pesado.series} series{pesado.entrada && pesado.salida ? ` · ${pesado.entrada} a ${pesado.salida}` : ""}</p>
+              </div>
+              <div className="talon-corte" aria-hidden="true" />
+              <div className="talon-boleto" aria-hidden="true"><small>día</small><b className="num-display">{Number(pesado.date.slice(8, 10))}</b></div>
+            </div>
+            <p className="igual">El {Math.round(((pesado.volumen || 0) / Math.max(1, data.volumen)) * 100)}&nbsp;% de lo que levantaste en el mes, en un solo día.</p>
+          </Franja>
+        )}
+
+        {marcas.length > 0 && (
+          <Franja clase="recs grano" etiqueta="Tus récords">
+            <div className="cab">
+              <span className="copa-g" aria-hidden="true"><Trophy size={30} /></span>
+              <div><span className="num num-display">{marcas.length}</span><br /><span className="rot">{marcas.length === 1 ? "récord nuevo" : "récords nuevos"}</span></div>
+            </div>
+            <div className="lista">
+              {marcas.slice(0, 6).map((m) => {
+                const ab = abierto === m.exercise;
+                const kg = Math.round(kgToDisplay(m.kg, unit) * 10) / 10;
+                return (
+                  <button key={m.exercise} className={ab ? "abierto" : ""} onClick={() => { haptic(8); setAbierto(ab ? null : m.exercise); }} aria-expanded={ab}>
+                    <span>{m.exercise}</span>
+                    <span className="m"><b>{m.reps} × {conComa(kg)} {u}</b><small>{m.date ? fechaCorta(m.date) : ""} · 1RM {numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} {u}</small></span>
+                  </button>
+                );
+              })}
+            </div>
+          </Franja>
+        )}
+
+        {data.dias >= 3 && porDia.length === 7 && (
+          <Franja clase="cost" derecha etiqueta="Qué días vas">
+            <h4>Los <span>{DIAS_DE_LA_SEMANA[topDia].endsWith("s") ? DIAS_DE_LA_SEMANA[topDia] : `${DIAS_DE_LA_SEMANA[topDia]}s`}</span><br />no fallás</h4>
+            <div className="barras7" aria-hidden="true">
+              {porDia.map((v, i) => <span key={i} className={i === topDia ? "top" : ""}><i style={{ "--f": v / maxDia, "--d": `${i * 55}ms` }} />{LETRAS_SEMANA[i]}</span>)}
+            </div>
+          </Franja>
+        )}
+
+        <Franja clase="fin grano" etiqueta="Fin">
+          {!enCurso && <button onClick={() => setHistorias(true)} className="mes-boton tonal"><Play size={14} fill="currentColor" /> Verlo en historias</button>}
+          <button onClick={onClose} className="mes-boton">{enCurso ? "Seguir" : "Listo"}</button>
+        </Franja>
+      </div>
+      {historias && <HistoriasDelMes data={data} prefijo={data.prefijo} onClose={() => setHistorias(false)} onResumen={() => setHistorias(false)} />}
+    </div>,
+    document.body
+  );
+}
+
+function WeeklyRecapModal(props) {
+  if (props.periodo === "mes" && props.data?.prefijo) return <ResumenMes {...props} />;
+  if (!props.periodo || props.periodo === "semana") return <ResumenSemana {...props} />;
+  return <ResumenClasico {...props} />;
+}
+function ResumenClasico({ data, onClose, periodo = "semana", enCurso = false }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const [verTodasMarcas, setVerTodasMarcas] = useState(false);
@@ -23180,6 +24183,18 @@ function resumirSesiones(filtered, tramos = null) {
     vistos.forEach((e) => { diasPorEjercicio[e] = (diasPorEjercicio[e] || 0) + 1; });
   });
   const estrellaEntry = Object.entries(diasPorEjercicio).sort((a, b) => b[1] - a[1])[0] || null;
+  // LOS CINCO DEL PERÍODO (03/12, las cartas de Tu año y el ejercicio del
+  // mes): por días, cada uno con sus series, su mejor serie y el primer día.
+  const porEj = {};
+  porFecha.forEach((g) => g.rows.forEach((r) => {
+    const e = porEj[r.exercise] || (porEj[r.exercise] = { nombre: r.exercise, series: 0, volumen: 0, mejor: null, primera: g.date });
+    e.series++;
+    e.volumen += vol(r.kg, r.reps);
+    if (g.date < e.primera) e.primera = g.date;
+    if (r.kg > 0 && r.reps > 0 && (!e.mejor || prScore(r.kg, r.reps) > prScore(e.mejor.kg, e.mejor.reps))) e.mejor = { kg: r.kg, reps: r.reps, date: g.date };
+  }));
+  const topEjercicios = Object.values(porEj).map((e) => ({ ...e, dias: diasPorEjercicio[e.nombre] || 0, volumen: Math.round(e.volumen), record: !!mejoresPorEjercicio[e.nombre] }))
+    .sort((a, b) => b.dias - a.dias || b.series - a.series).slice(0, 5);
 
   // Tiempo total entrenado, sólo de las sesiones que se abrieron y cerraron
   // con el botón (las que tienen duración guardada).
@@ -23200,7 +24215,10 @@ function resumirSesiones(filtered, tramos = null) {
     musculos,
     mejorDia,
     topMusculo: musculos[0] || null,
-    estrella: estrellaEntry ? { nombre: estrellaEntry[0], dias: estrellaEntry[1] } : null,
+    estrella: estrellaEntry ? { nombre: estrellaEntry[0], dias: estrellaEntry[1], mejor: porEj[estrellaEntry[0]]?.mejor || null, primera: porEj[estrellaEntry[0]]?.primera || null, series: porEj[estrellaEntry[0]]?.series || 0 } : null,
+    topEjercicios,
+    ejerciciosDistintos: Object.keys(porEj).length,
+    primerDia: porFecha.length ? [...porFecha].sort((x, y) => (x.date < y.date ? -1 : 1))[0].date : null,
     minutos,
     promedioSeries: Math.round(rows.length / porFecha.length),
     tramos: tramos ? tramos(porFecha) : null,
@@ -23210,7 +24228,11 @@ function resumirSesiones(filtered, tramos = null) {
     // fuiste cada día de la semana (la costumbre del mes).
     diasDetalle: porFecha.map((g) => {
       const sesion = filtered.find((x) => x.date === g.date);
-      return { date: g.date, etiqueta: g.dayLabel || "", series: g.rows.length, minutos: g.durationMin || 0, color: ROUTINE[sesion?.dayKeys?.[0]]?.color || null, volumen: Math.round(g.rows.reduce((acc, r) => acc + vol(r.kg, r.reps), 0)) };
+      const hora = (t) => { if (!t) return null; const d = new Date(t); return isNaN(d) ? null : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+      const recs = (sesion?.items || []).filter((it) => it.recordDelEjercicio);
+      return { date: g.date, etiqueta: g.dayLabel || "", series: g.rows.length, minutos: g.durationMin || 0, color: ROUTINE[sesion?.dayKeys?.[0]]?.color || null, volumen: Math.round(g.rows.reduce((acc, r) => acc + vol(r.kg, r.reps), 0)),
+        entrada: hora(sesion?.startedAt), salida: hora(sesion?.endedAt), records: recs.length, recordsDe: [...new Set(recs.map((it) => it.exerciseName))].slice(0, 3),
+        ejercicios: [...new Set((sesion?.items || []).map((it) => it.exerciseName))].slice(0, 8), descarga: !!sesion?.isDeload };
     }),
     porDiaSemana: porFecha.reduce((n, g) => { n[(new Date(`${g.date}T00:00:00`).getDay() + 6) % 7]++; return n; }, [0, 0, 0, 0, 0, 0, 0]),
   };
@@ -23412,6 +24434,30 @@ function computeWeekRecap(logs, trainingSessions, planeados = 0) {
   };
   data.rachaSemanas = 0;
   for (let k = data.historia.length - 1; k >= 0 && data.historia[k].volumen > 0; k--) data.rachaSemanas++;
+  const nombres = {};
+  Object.entries(logs || {}).forEach(([k, h]) => {
+    if (!Array.isArray(h)) return;
+    const id = k.replace(/_\d+$/, "");
+    const n = h.find((x) => x?.exName)?.exName;
+    if (n && !nombres[id]) nombres[id] = n;
+  });
+  data.puntajes.mejor.filas = (data.puntajes.mejor.filas || []).map((f) => ({ ...f, nombre: nombres[f.id] || EXERCISE_LIBRARY_BY_ID[f.id]?.name || f.id.replace(/_/g, " ") }));
+  data.puntajes.carga = puntajeCarga(data.volumen, data.historia.filter((h) => !h.actual).map((h) => h.volumen));
+  data.puntajes.constancia = puntajeConstancia(data.rachaSemanas);
+  // La nota de la semana pasada, para adivinar antes de ver la de ésta (como
+  // la edad de escucha del Wrapped 2026: "el año pasado tenías 16").
+  const antes = deLaSemana(previa);
+  if (antes.length) {
+    const domPrevia = new Date(previa); domPrevia.setDate(domPrevia.getDate() + 6);
+    let rachaAntes = 0;
+    for (let k = data.historia.length - 2; k >= 0 && data.historia[k].volumen > 0; k--) rachaAntes++;
+    data.notaAnterior = notaDeLaSemana({
+      asistencia: puntajeAsistencia({ planeados, sesiones: antes }).puntaje,
+      mejor: puntajeMejorVersion(logs, localDateStr(previa), localDateStr(domPrevia)).puntaje,
+      carga: puntajeCarga(data.historia[6].volumen, data.historia.slice(0, 6).map((h) => h.volumen)).puntaje,
+      constancia: puntajeConstancia(rachaAntes).puntaje,
+    }).nota;
+  }
   return data;
 }
 
@@ -37158,7 +38204,9 @@ export default function App() {
       {sessionSummary && <SessionSummaryModal resumen={sessionSummary} onClose={() => { setSessionSummary(null); setTimeout(() => paywallAutomatico("primer_entrenamiento"), 500); }} />}
       {paywall && <Paywall motivo={paywall.motivo} claro={themeClass === "light-mode"} onClose={() => setPaywall(null)} />}
       {weeklyRecap && !sessionSummary && <WeeklyRecapModal data={weeklyRecap} onClose={() => setWeeklyRecap(null)} />}
-      {periodRecap && <WeeklyRecapModal data={periodRecap.data} periodo={periodRecap.periodo} etiqueta={periodRecap.etiqueta} onClose={() => setPeriodRecap(null)} />}
+      {/* El año es Tu año, en historias (01/12, pedido: "en el año quedamos con el wrap, en formato de historias, como el de Spotify"). */}
+      {periodRecap && periodRecap.periodo === "anio" && profile && <TuAnio anio={Number(periodRecap.data?.prefijo) || new Date().getFullYear() - 1} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setPeriodRecap(null)} />}
+      {periodRecap && periodRecap.periodo !== "anio" && <WeeklyRecapModal data={periodRecap.data} periodo={periodRecap.periodo} etiqueta={periodRecap.etiqueta} onClose={() => setPeriodRecap(null)} />}
       {tuAnio && profile && <TuAnio anio={tuAnio} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setTuAnio(null)} />}
       {cicloResumen && cycleStart && !periodRecap && !weeklyRecap && !sessionSummary && (
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />

@@ -271,6 +271,31 @@ export function puntajeMejorVersion(logs, desde, hasta) {
     filas: filas.sort((a, b) => a.ratio - b.ratio),
   };
 }
+// LAS OTRAS DOS NOTAS DE LA SEMANA (01/12, pedido: "en el de la semana
+// jugaría más con las puntuaciones"). Carga de trabajo: lo que levantaste
+// contra tu promedio de las semanas anteriores con entrenamiento (hacen falta
+// dos); llegar al promedio es 10 y cada 10 % por debajo resta un punto.
+export function puntajeCarga(volumen = 0, previos = []) {
+  const con = previos.filter((v) => v > 0);
+  if (con.length < 2) return { puntaje: null, promedio: 0, pct: null };
+  const promedio = con.reduce((t, v) => t + v, 0) / con.length;
+  const ratio = promedio > 0 ? volumen / promedio : 0;
+  return { puntaje: unDecimal(Math.max(0, Math.min(10, 10 * ratio))), promedio: Math.round(promedio), pct: Math.round((ratio - 1) * 100) };
+}
+// Constancia: las semanas seguidas con entrenamiento, contando ésta. Cuatro
+// seguidas o más es 10 (2,5 por semana).
+export function puntajeConstancia(semanas = 0) {
+  return { puntaje: unDecimal(Math.max(0, Math.min(10, semanas * 2.5))), semanas };
+}
+// La nota de la semana: el promedio de las notas que se pudieron calcular, y
+// cuál es la más baja (para decir cómo subirla).
+export function notaDeLaSemana(notas = {}) {
+  const hay = Object.entries(notas).filter(([, v]) => typeof v === "number");
+  if (!hay.length) return { nota: null, masBaja: null };
+  const nota = unDecimal(hay.reduce((t, [, v]) => t + v, 0) / hay.length);
+  const [masBaja, valor] = hay.reduce((m, x) => (x[1] < m[1] ? x : m), hay[0]);
+  return { nota, masBaja: valor < 9.5 ? masBaja : null };
+}
 // LA FECHA DE "TU AÑO" (el Wrapped): la misma época que el de Spotify, que sale
 // el primer miércoles desde el 29 de noviembre (2022: 30/11, 2023: 29/11,
 // 2024: 4/12, 2025: 3/12).
