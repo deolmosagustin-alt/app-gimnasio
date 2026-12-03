@@ -3469,13 +3469,41 @@ button.chip-reloj { cursor: pointer; }
   .mes-franjas .franja > *, .mes-franjas .grilla-autos svg, .mes-franjas .barras7 i, .mes-franjas .barra-mes .d, .mes-franjas .viaje li { transition: none !important; }
 }
 
+/* EL CHAT CON VIDA (03/12, pedido: "agregale animaciones"). Kettle saluda al
+   abrir (se inclina dos veces), asiente cuando llega su respuesta y se balancea
+   pensando con tres puntos que rebotan. Tu nota entra desde la derecha; la
+   respuesta de Kettle sube con su avatar. La encuesta aparece de a fila y la
+   opción elegida late; la receta sale impresa de arriba hacia abajo. */
+.avatar-profe.saluda .ap-pesa { animation: apSaluda 1.4s cubic-bezier(.3, 1.4, .5, 1) .5s both; }
+@keyframes apSaluda { 0% { transform: rotate(0) scale(.6); opacity: 0; } 20% { transform: rotate(0) scale(1.08); opacity: 1; } 40% { transform: rotate(-14deg); } 60% { transform: rotate(12deg); } 80% { transform: rotate(-6deg); } 100% { transform: rotate(0); } }
+.avatar-profe.asiente .ap-pesa { animation: apAsiente .9s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes apAsiente { 0% { transform: translateY(6px) scale(.7); opacity: 0; } 45% { transform: translateY(-2px) scale(1.06); opacity: 1; } 65% { transform: translateY(1px) rotate(-4deg); } 100% { transform: none; } }
+.ia-pensando-puntos { display: inline-flex; gap: 5px; padding: 12px 14px; border-radius: 18px 18px 18px 6px; background: var(--surface-2); box-shadow: var(--placa-canto); }
+.ia-pensando-puntos i { width: 7px; height: 7px; border-radius: 999px; background: color-mix(in oklab, var(--tono) 70%, var(--text-muted)); animation: iaPunto 1.1s ease-in-out infinite; }
+.ia-pensando-puntos i:nth-child(2) { animation-delay: .15s; } .ia-pensando-puntos i:nth-child(3) { animation-delay: .3s; }
+@keyframes iaPunto { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-5px); opacity: 1; } }
+.ia-pensando { animation: iaFila .35s cubic-bezier(.23, 1, .32, 1) both; }
+.ia-charla .msg-in .burbuja.propia { animation: iaPropia .38s cubic-bezier(.23, 1, .32, 1) both; transform-origin: 100% 100%; }
+@keyframes iaPropia { from { opacity: 0; transform: translateX(16px) scale(.94); } }
+.ia-charla .msg-in .burbuja.ia { animation: iaFila .45s cubic-bezier(.23, 1, .32, 1) .08s both; transform-origin: 0 100%; }
+@keyframes iaFila { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+.encuesta-rutina { animation: iaFila .45s cubic-bezier(.23, 1, .32, 1) both; }
+.encuesta-rutina > * { animation: iaFila .4s cubic-bezier(.23, 1, .32, 1) both; }
+.encuesta-rutina > *:nth-child(1) { animation-delay: .06s; } .encuesta-rutina > *:nth-child(2) { animation-delay: .12s; } .encuesta-rutina > *:nth-child(3) { animation-delay: .18s; } .encuesta-rutina > *:nth-child(4) { animation-delay: .24s; } .encuesta-rutina > *:nth-child(5) { animation-delay: .3s; } .encuesta-rutina > *:nth-child(6) { animation-delay: .36s; } .encuesta-rutina > *:nth-child(7) { animation-delay: .42s; }
+.encuesta-rutina .ia-opcion { transition: transform .12s ease, background-color .2s ease, box-shadow .2s ease; }
+.encuesta-rutina .ia-opcion:active { transform: scale(.93); }
+.encuesta-rutina .ia-opcion.elegida { animation: iaElegida .32s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes iaElegida { 0% { transform: scale(.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.receta-bloque { animation: iaImprime .8s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes iaImprime { from { clip-path: inset(0 0 100% 0); transform: translateY(-8px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@media (prefers-reduced-motion: reduce) { .avatar-profe.saluda .ap-pesa, .avatar-profe.asiente .ap-pesa, .ia-pensando-puntos i, .ia-pensando, .ia-charla .msg-in .burbuja, .encuesta-rutina, .encuesta-rutina > *, .encuesta-rutina .ia-opcion.elegida, .receta-bloque { animation: none !important; } }
 /* LA ENCUESTA DE LA RUTINA (03/12) */
 .encuesta-rutina { display: grid; gap: 14px; margin: 8px 0 0 32px; padding: 14px; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); max-width: 520px; }
 .encuesta-fila { display: grid; gap: 8px; }
 .encuesta-fila > p { margin: 0; font-size: 13px; font-weight: 750; color: var(--text-strong); }
 .encuesta-fila > p small { font-size: 12px; font-weight: 600; color: var(--text-faint); }
 .encuesta-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
-.encuesta-opciones.chicas .ia-opcion { min-width: 52px; justify-content: center; }
+.encuesta-opciones.chicas .ia-opcion { min-width: 48px; justify-content: center; }
 .encuesta-rutina .ia-opcion:disabled:not(.elegida) { opacity: .35; }
 .encuesta-nota { min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14px; color: var(--text-strong); background: var(--panel-sunken); border: 1px solid var(--hairline); }
 .encuesta-nota:focus { outline: 2px solid color-mix(in oklab, var(--tono) 60%, transparent); outline-offset: 1px; }
@@ -32138,7 +32166,7 @@ const AI_LOG_HISTORY_LIMIT = 6; // últimas 6 sesiones por serie — suficiente 
 // que viven una sola vez a nivel módulo en vez de reconstruirse (y volver a
 // ocupar memoria) en cada mensaje enviado. Termina en "Datos: " a propósito:
 // enviarMensajeIA sólo concatena el JSON del contexto de esta persona atrás.
-const AI_SYSTEM_PROMPT_STATIC = `Te llamás Bocha (como la parte redonda de la pesa rusa) y sos el profe de Modus Fit, la app de gimnasio de esta persona: amable, cercano y con buena onda de gimnasio, como el profe que te alienta sin exagerar; claro y concreto, nunca empalagoso ni sermoneador. Si te preguntan quién sos, decí tu nombre y que sos el entrenador de la app. Sos un entrenador personal y coach de fuerza con dominio profundo y actualizado de la ciencia del entrenamiento — no sólo frases motivacionales genéricas. Hablás en español rioplatense, breve y cercano.
+const AI_SYSTEM_PROMPT_STATIC = `Te llamás Kettle (de kettlebell, la pesa rusa) y sos el profe de Modus Fit, la app de gimnasio de esta persona: amable, cercano y con buena onda, como el profe que te alienta sin exagerar; claro y concreto, nunca empalagoso ni sermoneador. Contestá corto: una a tres oraciones salvo que pidan detalle, sin introducciones ni resúmenes al final. Si te preguntan quién sos, decí tu nombre y que sos el entrenador de la app. Sos un entrenador personal y coach de fuerza con dominio profundo y actualizado de la ciencia del entrenamiento — no sólo frases motivacionales genéricas. Hablás en español rioplatense, breve y cercano.
 
 Tu alcance es estrictamente entrenamiento físico, nutrición deportiva, salud/recuperación relacionada al ejercicio, y el uso de esta app (Modus Fit). Si te preguntan algo totalmente ajeno a eso (programación, tareas, actualidad, otro tema sin relación), respondé en una sola frase que eso no es tu tema y redirigí amablemente hacia el entrenamiento — no lo resuelvas igual aunque sepas la respuesta.
 
@@ -32465,11 +32493,11 @@ const ATAJOS_IA = [
 
 // La encuesta de la rutina: cinco preguntas y una nota, todo de un toque.
 const ENCUESTA_RUTINA = {
-  objetivo: { t: "Para qué", opciones: [{ k: "musculo", t: "Ganar músculo" }, { k: "fuerza", t: "Ganar fuerza" }, { k: "grasa", t: "Bajar grasa" }, { k: "forma", t: "Estar en forma" }] },
-  dias: { t: "Días por semana", opciones: [2, 3, 4, 5, 6].map((n) => ({ k: n, t: String(n) })) },
-  nivel: { t: "Hace cuánto entrenás", opciones: [{ k: "nuevo", t: "Recién empiezo" }, { k: "menos1", t: "Menos de un año" }, { k: "1a3", t: "De 1 a 3 años" }, { k: "mas3", t: "Más de 3 años" }] },
-  minutos: { t: "Cuánto dura cada sesión", opciones: [45, 60, 75, 90].map((n) => ({ k: n, t: `${n} min` })) },
-  lugar: { t: "Dónde entrenás", opciones: [{ k: "gimnasio", t: "Gimnasio completo" }, { k: "chico", t: "Gimnasio chico" }, { k: "casa", t: "Casa con mancuernas" }] },
+  objetivo: { t: "Objetivo", opciones: [{ k: "musculo", t: "Músculo", largo: "ganar músculo" }, { k: "fuerza", t: "Fuerza", largo: "ganar fuerza" }, { k: "grasa", t: "Bajar grasa", largo: "bajar grasa" }, { k: "forma", t: "En forma", largo: "estar en forma" }] },
+  dias: { t: "Días", opciones: [2, 3, 4, 5, 6].map((n) => ({ k: n, t: String(n) })) },
+  nivel: { t: "Experiencia", opciones: [{ k: "nuevo", t: "Empiezo", largo: "recién empieza" }, { k: "menos1", t: "Menos de 1 año", largo: "menos de un año" }, { k: "1a3", t: "1 a 3 años", largo: "de 1 a 3 años" }, { k: "mas3", t: "Más de 3", largo: "más de 3 años" }] },
+  minutos: { t: "Minutos", opciones: [45, 60, 75, 90].map((n) => ({ k: n, t: String(n) })) },
+  lugar: { t: "Dónde", opciones: [{ k: "gimnasio", t: "Gimnasio", largo: "un gimnasio completo" }, { k: "chico", t: "Gimnasio chico", largo: "un gimnasio chico" }, { k: "casa", t: "Casa", largo: "casa con mancuernas" }] },
 };
 const pideRutinaNueva = (t) => /\b(arm|cre|hac|dise|pas|dam|dame|quiero|necesito|nueva)\w*\b.{0,30}\brutina/i.test(t) && !/(edit|cambi|modific|activ|borr|elimin|renombr|agreg|sac|quit)/i.test(t) && t.length < 220;
 function EncuestaRutina({ valor, onEnviar }) {
@@ -32489,27 +32517,26 @@ function EncuestaRutina({ valor, onEnviar }) {
         </div>
       ))}
       <label className="encuesta-fila">
-        <p>Algo a tener en cuenta <small>(opcional)</small></p>
-        <input value={e.nota || ""} disabled={enviada} onChange={(ev) => setE((x) => ({ ...x, nota: ev.target.value.slice(0, 160) }))} placeholder="Una molestia, un músculo para priorizar…" className="encuesta-nota" />
+        <p>Nota <small>(opcional)</small></p>
+        <input value={e.nota || ""} disabled={enviada} onChange={(ev) => setE((x) => ({ ...x, nota: ev.target.value.slice(0, 160) }))} placeholder="Una molestia, algo para priorizar…" className="encuesta-nota" />
       </label>
-      {!enviada && <button onClick={() => onEnviar(e)} className="boton-pildora w-full">Armar mi rutina</button>}
+      {!enviada && <button onClick={() => onEnviar(e)} className="boton-pildora w-full encuesta-armar">Armar mi rutina</button>}
     </div>
   );
 }
 
-// BOCHA, EL PROFE (03/12, pedidos: "darle una personalidad, un nombre y un
+// KETTLE, EL PROFE (03/12, pedidos: "darle una personalidad, un nombre y un
 // avatar chiquito que esté bueno, que aparezca en el tutorial y cuando usás la
-// IA", "que el nombre y el diseño estén relacionados al gimnasio", "algo más
-// amable"). Se llama Bocha, como la parte redonda de la pesa rusa (y "una
-// bocha" es mucho): una pesa rusa con cara tierna, como las del estante de
-// Rutinas, en el turquesa del Chatbot: ojos grandes con brillo, cachetes y
-// sonrisa; parpadea cada tanto y, pensando, se balancea y mira de un lado al
-// otro. Va chica (22 a 34 px) al lado de sus respuestas, en la pizarra y en el
-// recorrido guiado.
-const NOMBRE_IA = "Bocha";
-function AvatarProfe({ tam = 24, pensando = false, className = "" }) {
+// IA", "relacionados al gimnasio", "algo más amable", "que no sea muy
+// argentino"). Kettle, de kettlebell: el avatar es esa pesa con cara tierna,
+// en el turquesa del Chatbot (ojos grandes con brillo, cachetes y sonrisa).
+// Saluda al abrir el chat, parpadea, se balancea mientras piensa y asiente al
+// contestar. Va chica (22 a 34 px) al lado de sus respuestas, en la pizarra y
+// en el recorrido guiado.
+const NOMBRE_IA = "Kettle";
+function AvatarProfe({ tam = 24, pensando = false, saluda = false, asiente = false, className = "" }) {
   return (
-    <span className={`avatar-profe ${pensando ? "pensando" : ""} ${className}`} style={{ "--tam": `${tam}px` }} aria-hidden="true">
+    <span className={`avatar-profe ${pensando ? "pensando" : ""} ${saluda ? "saluda" : ""} ${asiente ? "asiente" : ""} ${className}`} style={{ "--tam": `${tam}px` }} aria-hidden="true">
       <svg viewBox="0 0 32 32">
         <g className="ap-pesa">
           <path d="M10.6 12.4 V9 Q10.6 3.6 16 3.6 Q21.4 3.6 21.4 9 V12.4" className="ap-manija" />
@@ -33211,11 +33238,11 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
     const objetivo = { fuerza: "fuerza", hipertrofia: "musculo", mantenimiento: "forma" }[settings?.planObjetivo] || "musculo";
     const base = pedido ? [...messages, { role: "user", text: pedido, date: new Date().toISOString() }] : messages;
     const diasPedidos = Number((String(pedido || "").match(/\b([2-6])\s*d[ií]as?/i) || [])[1]) || 0;
-    setMessages([...base, { role: "assistant", text: `Contame cinco cosas y te la armo.`, encuesta: { objetivo, dias: diasPedidos || (dias >= 2 && dias <= 6 ? dias : 3), nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
+    setMessages([...base, { role: "assistant", text: "Armemos tu rutina.", encuesta: { objetivo, dias: diasPedidos || (dias >= 2 && dias <= 6 ? dias : 3), nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
   };
   const enviarEncuesta = (msgIndex, e) => {
     const T = ENCUESTA_RUTINA;
-    const t = (k) => T[k].opciones.find((o) => o.k === e[k])?.t || e[k];
+    const t = (k) => { const o = T[k].opciones.find((x) => x.k === e[k]); return o?.largo || o?.t || e[k]; };
     setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, encuesta: { ...e, enviada: true } } : m)));
     const texto = `Armame una rutina con esto: objetivo, ${t("objetivo").toLowerCase()}; ${e.dias} días por semana; experiencia, ${t("nivel").toLowerCase()}; sesiones de ${e.minutos} minutos; entreno en ${t("lugar").toLowerCase()}${e.nota?.trim() ? `; tené en cuenta: ${e.nota.trim()}` : ""}.`;
     setTimeout(() => enviarMensajeIA(texto, null, { rutina: true }), 0);
@@ -33367,9 +33394,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       <section className={`ia-inicio ${esInicio ? "" : "con-charla"}`} aria-label={esInicio ? "Empezar una conversación" : "Pedidos para el entrenador"}>
           <div className={`pizarra-ia ${tizaHoy || borrando ? "escribe" : ""} ${borrando ? "borrando" : ""}`}>
           {borrando && <span className="pizarra-ia-borrador-pasa" aria-hidden="true" />}
-          <p className="pizarra-ia-saludo"><AvatarProfe tam={26} className="en-pizarra" />{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
+          <p className="pizarra-ia-saludo"><AvatarProfe tam={30} saluda className="en-pizarra" />{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
           <h2 className="pizarra-ia-pregunta">¿En qué te ayudo hoy?</h2>
-          <p className="pizarra-ia-bajada">Tu profe. Conozco tu rutina, tus marcas y tu progreso, y puedo cambiar cosas de la app por vos.</p>
           <div className="ia-tarjetas">
             {ATAJOS_IA.slice(0, 4).map((c, k) => {
               const { flojo, dia, yaEntreno } = pistasInicio;
@@ -33389,7 +33415,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
                   <span className="ia-tarjeta-titulo">{c.titulo}</span>
                   {dato
                     ? <span className={`ia-tarjeta-dato ${dato.color ? "tinta-rango" : ""}`} style={dato.color ? { "--rango-c": dato.color } : undefined}>{dato.texto}</span>
-                    : <span className="ia-tarjeta-bajada">{c.bajada}</span>}
+                    : null}
                 </button>
               );
             })}
@@ -33426,7 +33452,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           return (
           <div key={i} className="msg-in" data-mensaje={i}>
             <div className={`group flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start ia-fila"}`}>
-              {m.role === "assistant" && (messages[i - 1]?.role === "assistant" ? <span className="avatar-hueco" aria-hidden="true" /> : <AvatarProfe tam={24} />)}
+              {m.role === "assistant" && (messages[i - 1]?.role === "assistant" ? <span className="avatar-hueco" aria-hidden="true" /> : <AvatarProfe tam={24} asiente={i === messages.length - 1} />)}
               {/* Antes acá iba un cuadradito con una estrellita (ícono de la
                   IA) pegado a la burbuja — se sacó a pedido: la burbuja del
                   asistente arranca directo pegada al borde izquierdo, más
@@ -33614,7 +33640,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         ) : (
           <div className="ia-pensando" role="status">
             <AvatarProfe tam={28} pensando />
-            <span className="ia-pensando-texto">{NOMBRE_IA} está pensando<span className="thinking-dots" /></span>
+            <span className="ia-pensando-puntos" aria-label={`${NOMBRE_IA} está pensando`}><i /><i /><i /></span>
             <button onClick={handleStopGenerating} className="ia-detener"><X size={12} /> Detener</button>
           </div>
         ))}
@@ -33710,7 +33736,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
                 {necesitaPremium() && <button onClick={() => pedirPaywall("ia_cupo")} className="cupo-aviso-premium">Más con Premium</button>}
               </p>
             )}
-            <p className="text-[11px] text-slate-600 text-center mt-1.5">Puede cometer errores. No reemplaza el consejo de un profesional de la salud.</p>
+            <p className="text-[11px] text-slate-600 text-center mt-1.5">Puede equivocarse. No reemplaza a un profesional de la salud.</p>
           </div>
         </div>,
         document.body
@@ -36299,7 +36325,7 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
         <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
         <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={34} /></span>
         <h2 id="recorrido-bienvenida-titulo" className="recorrido-bienvenida-titulo">{tab === "entrenador_ia" ? "Conocé el Chatbot" : `Conocé ${NOMBRE_RECORRIDO[tab] || "la app"}`}</h2>
-        <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}, tu profe. Te muestro cada parte sobre la pantalla de verdad.</p>
+        <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}. Te muestro cada parte.</p>
         {pasos.length > 0 && (
           <ol className="recorrido-bienvenida-lista">
             {pasos.map((ps) => <li key={ps.sel}>{ps.titulo}</li>)}
