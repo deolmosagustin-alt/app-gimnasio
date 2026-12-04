@@ -3607,6 +3607,36 @@ button.chip-reloj { cursor: pointer; }
 .me-fin { --b: color-mix(in oklab, var(--mes) 12%, #08090c); --luz: color-mix(in oklab, var(--mes) 50%, white); min-height: 70svh; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); background: radial-gradient(90% 60% at 50% 0%, color-mix(in oklab, var(--mes) 40%, #0b0c12), var(--b) 75%); }
 .me-fin .me-contenido { justify-items: stretch; }
 .me-fin .sp-pildora { margin-left: 0; }
+
+/* Vos contra tus amigos: la carrera del mes y el podio del año (04/12). */
+.me-amigos { --b: #0b0a12; --luz: #c9b8ff; background: radial-gradient(90% 55% at 0% 100%, #2a2052, #0b0a12 75%); }
+.me-segmento { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); }
+.me-segmento button { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 750; color: rgba(255,255,255,.7); transition: background-color .2s ease, color .2s ease; }
+.me-segmento button.on { background: var(--luz); color: #12101e; }
+.me-carrera { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.me-carrera li { display: grid; grid-template-columns: 22px minmax(0, 76px) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); animation: spSube .45s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
+.me-carrera-puesto { font-size: 20px; font-weight: 900; color: rgba(255,255,255,.5); text-align: right; }
+.me-carrera-nombre { min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.me-carrera-pista { height: 12px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+.me-carrera-pista i { display: block; height: 100%; width: calc(var(--f) * 100%); border-radius: 999px; background: rgba(255,255,255,.26); transform-origin: left; animation: meCarril 1s cubic-bezier(.2, .9, .25, 1) var(--d) both; }
+@keyframes meCarril { from { transform: scaleX(0); } }
+.me-carrera b { font-size: 13px; color: rgba(255,255,255,.7); white-space: nowrap; }
+.me-carrera li.yo { color: #fff; }
+.me-carrera li.yo .me-carrera-puesto, .me-carrera li.yo b { color: var(--luz); }
+.me-carrera li.yo .me-carrera-pista i { background: var(--luz); box-shadow: 0 0 14px color-mix(in oklab, var(--luz) 60%, transparent); }
+.ya-podio-adivina { display: grid; justify-items: center; gap: 12px; width: 100%; }
+.ya-podio { position: relative; display: grid; justify-items: center; gap: 16px; width: 100%; }
+.ya-podio-cajones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; width: 100%; max-width: 340px; height: 260px; }
+.ya-podio-lugar { position: relative; display: grid; justify-items: center; align-content: end; gap: 8px; height: 100%; }
+.ya-podio-nombre { display: grid; justify-items: center; gap: 2px; font-size: 15px; font-weight: 800; color: #fff; text-align: center; animation: spSube .5s ease calc(var(--d) + .5s) both; }
+.ya-podio-nombre small { font-size: 12px; font-weight: 650; color: rgba(255,255,255,.6); }
+.ya-podio-cajon { width: 100%; height: var(--alto); display: grid; place-items: start center; padding-top: 10px; border-radius: 12px 12px 4px 4px; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transform-origin: bottom; animation: yaCajon .8s cubic-bezier(.2, 1.3, .4, 1) var(--d) both; }
+.ya-podio-cajon b { font-size: 34px; font-weight: 900; color: rgba(255,255,255,.75); }
+@keyframes yaCajon { from { transform: scaleY(0); } }
+.ya-podio-lugar.yo .ya-podio-cajon { background: linear-gradient(180deg, var(--luz), color-mix(in oklab, var(--luz2) 70%, #101016)); box-shadow: 0 0 40px color-mix(in oklab, var(--luz) 45%, transparent); }
+.ya-podio-lugar.yo .ya-podio-cajon b { color: #0d0d10; }
+.ya-podio-lugar.yo .ya-podio-nombre { color: var(--luz); }
+@media (prefers-reduced-motion: reduce) { .me-carrera-pista i, .ya-podio-cajon, .ya-podio-nombre { animation-duration: .01ms !important; animation-delay: 0ms !important; } }
 /* ===== LOS JUEGOS DE LOS RESÚMENES (04/12) ===== */
 .jg-estallido { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
 .jg-estallido i { position: absolute; left: -2px; top: 0; width: 4px; height: calc(var(--r) * .3); border-radius: 4px; background: linear-gradient(180deg, var(--c), transparent); transform-origin: 50% 0; transform: rotate(var(--a)) translateY(8px) scaleY(.2); opacity: 0; animation: jgChispa .8s cubic-bezier(.2, .8, .3, 1) forwards; }
@@ -3730,7 +3760,10 @@ button.chip-reloj { cursor: pointer; }
 .ya-top { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; width: 100%; text-align: left; }
 .ya-top li { display: grid; grid-template-columns: 26px 52px minmax(0, 1fr); align-items: center; gap: 12px; animation: spSube .55s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
 .ya-top li > b { font-size: 22px; font-weight: 900; color: color-mix(in oklab, var(--luz) 60%, white); text-align: right; }
-.ya-tapa { width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-size: 26px; font-weight: 900; font-stretch: 70%; color: rgba(255,255,255,.92); background: linear-gradient(140deg, hsl(var(--h) 45% 46%), hsl(calc(var(--h) + 40) 50% 26%)); box-shadow: 0 8px 18px rgba(0,0,0,.35); }
+.ya-tapa { width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-size: 26px; font-weight: 900; font-stretch: 70%; color: rgba(255,255,255,.92); background: linear-gradient(140deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 8px 18px rgba(0,0,0,.35); }
+/* Un solo color en la cuenta regresiva (04/12, pedido: "tiene muchos
+   colores"): el número 1 en el tono de la historia, los demás en grafito. */
+.ya-top li.uno .ya-tapa { color: #0d0d10; background: linear-gradient(140deg, color-mix(in oklab, var(--luz) 85%, white), color-mix(in oklab, var(--luz2) 75%, #101016)); box-shadow: 0 0 34px color-mix(in oklab, var(--luz) 40%, transparent), 0 8px 18px rgba(0,0,0,.35); }
 .ya-top-txt { display: grid; gap: 2px; min-width: 0; }
 .ya-top-txt strong { font-size: 16px; line-height: 1.15; font-weight: 800; text-wrap: balance; }
 .ya-top-txt small { font-size: 13px; color: rgba(255,255,255,.65); }
@@ -9772,11 +9805,13 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
    mira hacia la pieza (--mira) y en cada paso salta y asiente. En la
    bienvenida del ? sale de adentro de la tarjeta y saluda. */
 .recorrido-tarjeta { overflow: visible; }
-.recorrido-kettle { position: absolute; z-index: 3; top: -40px; right: 46px; pointer-events: none; transform-origin: 50% 100%; animation: kettleSalta .7s cubic-bezier(.3, 1.6, .5, 1) both; }
-.recorrido-kettle .avatar-profe { animation: kettleFlota 2.6s ease-in-out .7s infinite; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
-.recorrido-kettle .avatar-profe svg { transform: rotate(var(--mira, 0deg)); transition: transform .5s cubic-bezier(.23, 1, .32, 1); }
-@keyframes kettleSalta { 0% { transform: translateY(14px) scale(.7); opacity: 0; } 45% { transform: translateY(-14px) scale(1.06); opacity: 1; } 70% { transform: translateY(2px) scale(.97, 1.03); } 100% { transform: none; } }
-@keyframes kettleFlota { 0%, 100% { translate: 0 0; rotate: -3deg; } 50% { translate: 0 -6px; rotate: 3deg; } }
+.recorrido-kettle-viaje { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; transition: transform .8s cubic-bezier(.45, 0, .2, 1); }
+.recorrido-kettle { display: block; transform: scaleX(var(--lado, 1)); animation: kettleSalta .7s cubic-bezier(.3, 1.6, .5, 1) .45s both; }
+.recorrido-kettle .avatar-profe { animation: kettleFlota 2.4s ease-in-out .9s infinite; filter: drop-shadow(0 0 18px color-mix(in oklab, var(--tono, #6fc9b6) 45%, transparent)) drop-shadow(0 10px 12px rgba(0,0,0,.45)); }
+.recorrido-kettle-sombra { position: absolute; left: 50%; bottom: -10px; width: 34px; height: 8px; translate: -50% 0; border-radius: 50%; background: rgba(0,0,0,.45); filter: blur(3px); animation: kettleSombra 2.4s ease-in-out .9s infinite; }
+@keyframes kettleSalta { 0% { transform: scaleX(var(--lado, 1)) translateY(10px) scale(.8); } 40% { transform: scaleX(var(--lado, 1)) translateY(-16px) scale(1.08); } 70% { transform: scaleX(var(--lado, 1)) translateY(2px) scale(.96, 1.04); } 100% { transform: scaleX(var(--lado, 1)); } }
+@keyframes kettleFlota { 0%, 100% { translate: 0 0; rotate: -4deg; } 50% { translate: 0 -9px; rotate: 4deg; } }
+@keyframes kettleSombra { 0%, 100% { scale: 1; opacity: .5; } 50% { scale: .7; opacity: .3; } }
 .recorrido-bienvenida { overflow: visible; }
 .recorrido-bienvenida-icono { position: absolute; left: 50%; top: -48px; width: 76px; height: 76px; translate: -50% 0; animation: kettleAsoma .9s cubic-bezier(.3, 1.5, .5, 1) .15s both; }
 .recorrido-bienvenida-icono .avatar-profe { animation: kettleFlota 2.6s ease-in-out 1.1s infinite; filter: drop-shadow(0 10px 14px rgba(0,0,0,.35)); }
@@ -9793,7 +9828,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .pizarra-resumen-puntos li { position: relative; padding-left: 20px; font-size: 22px; line-height: 1.1; color: var(--tiza); clip-path: inset(0 100% 0 0); animation: tizaEscribe .8s steps(12) var(--d) forwards; }
 .pizarra-resumen-puntos li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 10px; height: 2px; border-radius: 2px; background: var(--tiza-suave); }
 @media (prefers-reduced-motion: reduce) {
-  .recorrido-kettle, .recorrido-kettle .avatar-profe, .recorrido-bienvenida-icono, .recorrido-bienvenida-icono .avatar-profe, .pizarra-resumen-tema, .pizarra-resumen-puntos li { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
+  .recorrido-kettle-viaje, .recorrido-kettle-sombra, .recorrido-kettle, .recorrido-kettle .avatar-profe, .recorrido-bienvenida-icono, .recorrido-bienvenida-icono .avatar-profe, .pizarra-resumen-tema, .pizarra-resumen-puntos li { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
 .pizarra-ia-bajada { max-width: 34ch; margin-top: 4px; font-size: 14px; line-height: 1.45; color: var(--tiza-suave); }
 .pizarra-ia .ia-tarjetas { margin-top: 12px; gap: 10px; }
@@ -14961,6 +14996,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   const [anioViejo, setAnioViejo] = useState(null);
   // Las historias con juego no avanzan solas hasta que lo resolvés.
   const [resueltas, setResueltas] = useState(() => new Set());
+  const gente = useAmigosDelPeriodo(String(anio), { dias: data?.dias, volumen: data?.volumen });
   const resolver = (k) => setResueltas((r) => new Set(r).add(k));
   const estilo = data ? estiloDelAnio({ data, hora, racha }) : null;
   const primera = useMemo(() => {
@@ -14983,6 +15019,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
     ...(estilo ? [{ k: "estilo", juego: true }] : []),
     ...(mesTop?.dias ? [{ k: "mes", juego: true }] : []),
     ...(top5.length >= 3 ? [{ k: "top", juego: true }] : []),
+    ...(gente ? [{ k: "amigos", juego: true }] : []),
     ...(racha >= 2 ? [{ k: "racha" }] : []),
     ...(anteriores.length ? [{ k: "tiempo", quieta: true }] : []),
     { k: "final" },
@@ -15073,6 +15110,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
               </li>
             )} />
           </>)}
+          {p.k === "amigos" && gente && <PodioAmigos gente={gente} onListo={() => resolver("amigos")} />}
           {p.k === "racha" && (<>
             <p className="sp-frase">Tu mejor racha</p>
             <p className="sp-enorme num-display"><ContadorAnio valor={racha} /></p>
@@ -16268,9 +16306,17 @@ function Raspadita({ children, texto = "Raspá acá", onListo, className = "" })
     ctx.fillStyle = g; ctx.fillRect(0, 0, r.width, r.height);
     ctx.globalAlpha = 0.18; ctx.fillStyle = "#000";
     for (let y = 0; y < r.height; y += 3) for (let x = (y / 3) % 2 ? 0 : 3; x < r.width; x += 6) ctx.fillRect(x, y, 1, 1);
+    // Discos y pesas rusas estampados en la capa, como un billete de lotería del gimnasio.
+    ctx.globalAlpha = 0.16; ctx.strokeStyle = "#2a2d33"; ctx.fillStyle = "#2a2d33"; ctx.lineWidth = 2;
+    for (let y = 16, fila = 0; y < r.height; y += 30, fila++) for (let x = (fila % 2 ? 30 : 14); x < r.width; x += 34) {
+      if ((x + y) % 3) { ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.beginPath(); ctx.arc(x, y + 2, 7, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(x, y - 6, 4, Math.PI, 0); ctx.stroke(); }
+    }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#4a4e57"; ctx.font = "800 15px 'Mona Sans', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(texto, r.width / 2, r.height / 2);
+    const ancho = Math.min(r.width - 40, 230);
+    ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.beginPath(); ctx.roundRect?.(r.width / 2 - ancho / 2, r.height / 2 - 20, ancho, 40, 20); ctx.fill();
+    ctx.fillStyle = "#3a3e46"; ctx.font = "800 15px 'Mona Sans', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(texto, r.width / 2, r.height / 2 + 1);
     ctx.globalCompositeOperation = "destination-out";
   }, [texto]);
   const medir = () => {
@@ -16379,6 +16425,115 @@ function DarVuelta({ frente, dorso, onListo }) {
   );
 }
 
+// VOS CONTRA TUS AMIGOS (04/12, pedido: "incluir la comparación con tus
+// amigos"): los días y los kilos de cada amigo en el período (el mes o el
+// año), leídos de su perfil público como en Social. Sin cuenta o sin amigos,
+// no sale nada.
+function uidDelPerfil() {
+  try {
+    const p = loadProfiles()[loadActive()];
+    if (p?.googleUid) return p.googleUid;
+  } catch { /* sin almacenamiento */ }
+  try { if (import.meta.env.DEV && localStorage.getItem("modusfit_demo_social") === "1") return "demo-yo"; } catch { /* sin almacenamiento */ }
+  return null;
+}
+function delPeriodo({ trainingSessions = [], logs = {} } = {}, prefijo) {
+  const dias = new Set((trainingSessions || []).map((x) => x?.date).filter((f) => typeof f === "string" && f.startsWith(prefijo)));
+  let volumen = 0;
+  Object.entries(logs || {}).forEach(([clave, lista]) => {
+    if (!Array.isArray(lista) || clave.endsWith("_pr_override")) return;
+    lista.forEach((h) => { if (h?.date?.startsWith?.(prefijo) && !h.deload && h.kg > 0 && h.reps > 0) { volumen += h.kg * h.reps; dias.add(h.date); } });
+  });
+  return { dias: dias.size, volumen: Math.round(volumen) };
+}
+function useAmigosDelPeriodo(prefijo, yo) {
+  const [amigos, setAmigos] = useState(null);
+  useEffect(() => {
+    const uid = uidDelPerfil();
+    if (!uid || !prefijo) return undefined;
+    let vivo = true;
+    (async () => {
+      try {
+        const amistades = await listMyFriendships(uid);
+        const otros = amistades.filter((x) => x.status === "accepted").map((x) => x.users.find((u) => u !== uid)).filter(Boolean).slice(0, 12);
+        const filas = await Promise.all(otros.map(async (o) => {
+          const [basico, full] = await Promise.all([getPublicBasic(o), getPublicFull(o)]);
+          if (!full) return null;
+          return { uid: o, nombre: String(basico?.name || "Un amigo").split(" ")[0], color: basico?.topRank?.color || null, ...delPeriodo(full, prefijo) };
+        }));
+        if (vivo) setAmigos(filas.filter((f) => f && (f.dias > 0 || f.volumen > 0)));
+      } catch { if (vivo) setAmigos([]); }
+    })();
+    return () => { vivo = false; };
+  }, [prefijo]);
+  if (!amigos || !amigos.length) return null;
+  return [{ uid: "yo", nombre: "Vos", yo: true, dias: yo.dias || 0, volumen: Math.round(yo.volumen || 0) }, ...amigos];
+}
+// EL MES: la carrera contra tus amigos. Un carril por persona; la barra crece
+// al aparecer la franja y se cambia entre días y toneladas.
+function CarreraAmigos({ gente, unit }) {
+  const [por, setPor] = useState("dias");
+  const orden = [...gente].sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
+  const max = Math.max(1, ...orden.map((x) => x[por]));
+  const puesto = orden.findIndex((x) => x.yo) + 1;
+  const valor = (x) => (por === "dias" ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : `${numeroAR(kgToDisplay(x.volumen, unit) / 1000, 1)} ${unit === "lbs" ? "mil lb" : "t"}`);
+  return (<>
+    <p className="me-frase grande">{puesto === 1 ? "Les ganaste a todos" : `Quedaste ${puesto}.º de ${orden.length}`}</p>
+    <div className="me-segmento" role="tablist" aria-label="Comparar por">
+      {[["dias", "Días"], ["volumen", "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "on" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
+    </div>
+    <ol key={por} className="me-carrera">
+      {orden.map((x, k) => (
+        <li key={x.uid} className={x.yo ? "yo" : ""} style={{ "--f": x[por] / max, "--d": `${120 + k * 90}ms`, "--c": x.color || "#8a8c92" }}>
+          <span className="me-carrera-puesto num-display">{k + 1}</span>
+          <span className="me-carrera-nombre">{x.nombre}</span>
+          <span className="me-carrera-pista"><i /></span>
+          <b>{valor(x)}</b>
+        </li>
+      ))}
+    </ol>
+  </>);
+}
+// TU AÑO: el podio de tus amigos. Primero adivinás en qué puesto quedaste;
+// después suben los cajones de salto y cada uno se para en el suyo.
+function PodioAmigos({ gente, onListo }) {
+  const orden = [...gente].sort((a, b) => b.dias - a.dias || (a.yo ? -1 : 1));
+  const puesto = orden.findIndex((x) => x.yo) + 1;
+  const [apuesta, setApuesta] = useState(null);
+  const opciones = [1, 2, 3, Math.min(orden.length, 4)].filter((v, k, a) => v <= orden.length && a.indexOf(v) === k);
+  if (apuesta == null) {
+    return (
+      <div className="ya-podio-adivina">
+        <p className="sp-frase">Tu año contra tus amigos</p>
+        <p className="ya-grande">¿En qué puesto quedaste?</p>
+        <p className="sp-sub">Por días entrenados, entre {orden.length}</p>
+        <div className="sp-opciones">{opciones.map((v, k) => <button key={v} style={{ "--d": `${400 + k * 80}ms` }} onClick={() => { setApuesta(v); haptic(v === puesto ? [0, 30, 40, 30] : 18); setTimeout(() => onListo?.(), 1600); }}>{v === 4 && orden.length > 4 ? "4.º o más" : `${v}.º`}</button>)}</div>
+      </div>
+    );
+  }
+  const tres = [orden[1], orden[0], orden[2]].filter(Boolean);
+  const alturas = { 0: 150, 1: 110, 2: 80 };
+  return (
+    <div className="ya-podio">
+      <p className="sp-frase">{apuesta === puesto || (apuesta === 4 && puesto >= 4) ? "Bien visto" : "No del todo"}</p>
+      <p className="ya-grande">{puesto === 1 ? "Primero entre tus amigos" : `Quedaste ${puesto}.º`}</p>
+      <div className="ya-podio-cajones">
+        {tres.map((x) => {
+          const k = orden.indexOf(x);
+          return (
+            <div key={x.uid} className={`ya-podio-lugar ${x.yo ? "yo" : ""}`} style={{ "--alto": `${alturas[k]}px`, "--d": `${k === 0 ? 900 : k === 1 ? 500 : 200}ms` }}>
+              <span className="ya-podio-nombre">{x.nombre}<small>{x.dias} días</small></span>
+              <span className="ya-podio-cajon"><b className="num-display">{k + 1}</b></span>
+              {k === 0 && <Estallido n={16} radio={140} color="var(--luz)" />}
+            </div>
+          );
+        })}
+      </div>
+      {puesto > 3 && <p className="sp-sub">Vos: {puesto}.º con {orden[puesto - 1].dias} días</p>}
+    </div>
+  );
+}
+
 // LAS TONELADAS DEL MES, PARA LEVANTARLAS (04/12, pedido: "levantaste 31 autos
 // medianos, y ahí meto una animación de algún auto"): mantenés apretada la
 // barra y el número sube mientras los autos llegan manejando a estacionarse;
@@ -16484,6 +16639,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const [elegido, setElegido] = useState(data.mejorDia?.date || (data.diasDetalle || [])[0]?.date || null);
   const [abierto, setAbierto] = useState(null);
   const [raspado, setRaspado] = useState(false);
+  const gente = useAmigosDelPeriodo(data.prefijo, { dias: data.dias, volumen: data.volumen });
   if (typeof document === "undefined") return null;
   const ant = data.anterior || null;
   const vacios = (new Date(anio, m0, 1).getDay() + 6) % 7;
@@ -16621,6 +16777,13 @@ function ResumenMes({ data, onClose, enCurso = false }) {
                 );
               })}
             </div>}
+          </Franja>
+        )}
+
+        {gente && (
+          <Franja clase="me-amigos" semilla={17} etiqueta="Vos contra tus amigos">
+            <p className="me-ceja">Vos contra tus amigos</p>
+            <CarreraAmigos gente={gente} unit={unit} />
           </Franja>
         )}
 
@@ -33402,7 +33565,7 @@ const ATAJOS_IA = [
 // La encuesta de la rutina: cinco preguntas y una nota, todo de un toque.
 const ENCUESTA_RUTINA = {
   objetivo: { t: "Objetivo", opciones: [{ k: "musculo", t: "Músculo", largo: "ganar músculo" }, { k: "fuerza", t: "Fuerza", largo: "ganar fuerza" }, { k: "potencia", t: "Potencia", largo: "ganar potencia (fuerza explosiva)" }, { k: "grasa", t: "Bajar grasa", largo: "bajar grasa" }, { k: "forma", t: "En forma", largo: "estar en forma" }] },
-  dias: { t: "Días", opciones: [2, 3, 4, 5, 6].map((n) => ({ k: n, t: String(n) })) },
+  dias: { t: "Días", sinOtra: true, opciones: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ k: n, t: String(n) })) },
   nivel: { t: "Experiencia", opciones: [{ k: "nuevo", t: "Empiezo", largo: "recién empieza" }, { k: "menos1", t: "Menos de 1 año", largo: "menos de un año" }, { k: "1a3", t: "1 a 3 años", largo: "de 1 a 3 años" }, { k: "mas3", t: "Más de 3", largo: "más de 3 años" }] },
   minutos: { t: "Minutos", opciones: [45, 60, 75, 90].map((n) => ({ k: n, t: String(n) })) },
   lugar: { t: "Dónde", opciones: [{ k: "gimnasio", t: "Gimnasio", largo: "un gimnasio completo" }, { k: "chico", t: "Gimnasio chico", largo: "un gimnasio chico" }, { k: "casa", t: "Casa", largo: "casa con mancuernas" }] },
@@ -33410,7 +33573,7 @@ const ENCUESTA_RUTINA = {
 // "Otra" en cada pregunta (04/12, pedido: "que puedas poner otra cosa, por
 // ejemplo potencia; en días y minutos, el número que se me cante"): se escribe
 // a mano; días de 1 a 7 y minutos de 10 a 240.
-const ENCUESTA_NUMERO = { dias: [1, 7], minutos: [10, 240] };
+const ENCUESTA_NUMERO = { minutos: [10, 240] };
 const valorDeEncuesta = (e, k) => {
   if (e[k] !== "otra") { const o = ENCUESTA_RUTINA[k].opciones.find((x) => x.k === e[k]); return o?.largo || o?.t || e[k]; }
   const v = String(e[`${k}Otra`] || "").trim();
@@ -33432,7 +33595,7 @@ function EncuestaRutina({ valor, onEnviar }) {
             {campo.opciones.map((o) => (
               <button key={o.k} role="radio" aria-checked={e[k] === o.k} disabled={enviada && e[k] !== o.k} onClick={() => poner(k, o.k)} className={`ia-opcion ${e[k] === o.k ? "elegida" : ""}`}>{o.t}</button>
             ))}
-            <button role="radio" aria-checked={e[k] === "otra"} disabled={enviada && e[k] !== "otra"} onClick={() => poner(k, "otra")} className={`ia-opcion ${e[k] === "otra" ? "elegida" : ""}`}>Otra</button>
+            {!campo.sinOtra && <button role="radio" aria-checked={e[k] === "otra"} disabled={enviada && e[k] !== "otra"} onClick={() => poner(k, "otra")} className={`ia-opcion ${e[k] === "otra" ? "elegida" : ""}`}>Otra</button>}
           </div>
           {e[k] === "otra" && (
             <input autoFocus={!enviada} value={e[`${k}Otra`] || ""} disabled={enviada}
@@ -34172,9 +34335,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
     const objetivo = { fuerza: "fuerza", hipertrofia: "musculo", mantenimiento: "forma" }[settings?.planObjetivo] || "musculo";
     const base = pedido ? [...messages, { role: "user", text: pedido, date: new Date().toISOString() }] : messages;
     const diasPedidos = Number((String(pedido || "").match(/\b([1-7])\s*d[ií]as?/i) || [])[1]) || 0;
-    const diasElegidos = diasPedidos || dias || 3;
-    const enLista = diasElegidos >= 2 && diasElegidos <= 6;
-    setMessages([...base, { role: "assistant", text: "Armemos tu rutina.", encuesta: { objetivo, dias: enLista ? diasElegidos : "otra", diasOtra: enLista ? "" : String(diasElegidos), nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
+    const diasElegidos = Math.min(7, Math.max(1, diasPedidos || dias || 3));
+    setMessages([...base, { role: "assistant", text: "Armemos tu rutina.", encuesta: { objetivo, dias: diasElegidos, nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
   };
   const enviarEncuesta = (msgIndex, e) => {
     const t = (k) => String(valorDeEncuesta(e, k));
@@ -37415,10 +37577,26 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   const seguir = ultimo && siguiente && onSeguir;
   return createPortal(
     <div className="recorrido" role="presentation">
+      {(() => {
+        // KETTLE SUELTO (04/12, pedido: "que aparezca más separado, flotando"):
+        // flota por su cuenta, mira hacia la pieza que te muestra y salta en
+        // cada paso.
+        const tam = 64;
+        // Se sienta afuera de la tarjeta, en su borde de arriba: viaja con ella
+        // de paso en paso y nunca tapa sus botones.
+        const kx = izquierdaTarjeta + anchoTarjeta - tam - 62;
+        const ky = Math.max(8, yTarjeta - tam + 6);
+        const mira = caja ? (caja.left + caja.width / 2 < kx + tam / 2 ? -1 : 1) : 1;
+        return (
+          <span className="recorrido-kettle-viaje" style={{ transform: `translate(${Math.round(kx)}px, ${Math.round(ky)}px)` }} aria-hidden="true">
+            <span key={`k${i}`} className="recorrido-kettle" style={{ "--lado": mira }}><AvatarProfe tam={tam} asiente /></span>
+            <span className="recorrido-kettle-sombra" />
+          </span>
+        );
+      })()}
       {caja && <div className="recorrido-hueco" style={{ transform: `translate(${Math.round(caja.left)}px, ${Math.round(caja.top)}px)`, width: caja.width, height: caja.height, borderRadius: caja.radio }} aria-hidden="true" />}
       <div ref={tarjetaRef} tabIndex={-1} className={`recorrido-tarjeta ${caja ? (abajo ? "flecha-arriba" : "flecha-abajo") : ""}`} role="dialog" aria-modal="true" aria-labelledby="recorrido-titulo" style={{ ...posicion, "--flecha-x": flechaX != null ? `${flechaX}px` : undefined }}>
         <button onClick={onTerminar} aria-label="Cerrar el recorrido" className="recorrido-cerrar-chico"><X size={16} /></button>
-        <span key={`k${i}`} className="recorrido-kettle" style={{ "--mira": flechaX != null ? `${Math.round((flechaX / anchoTarjeta - 0.5) * 30)}deg` : "0deg" }} aria-hidden="true"><AvatarProfe tam={52} asiente /></span>
         <div key={i} className="recorrido-cuerpo">
           <h3 id="recorrido-titulo" className="recorrido-titulo">{paso.titulo}</h3>
           <p className="recorrido-texto">{paso.texto}</p>
