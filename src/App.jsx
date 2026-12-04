@@ -3361,10 +3361,13 @@ button.chip-reloj { cursor: pointer; }
 .se-carta-arte { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 0; margin: 2% -4% 0 -2%; }
 .se-cuerpo { height: 100%; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 0; }
 .se-cuerpo-vista { height: 100%; width: auto; max-width: 50%; flex: 0 1 auto; overflow: visible; }
-.se-cuerpo .m { fill: currentColor; opacity: .14; }
-.se-cuerpo .m.on { opacity: var(--f); }
-.se-carta.nivel-especial .se-cuerpo .m { opacity: .16; }
-.se-carta.nivel-especial .se-cuerpo .m.on { fill: #f3cf6e; opacity: var(--f); filter: drop-shadow(0 0 2px rgba(247,207,107,.6)); }
+/* Todo el cuerpo relleno, en el tono del metal; lo que entrenaste brilla en
+   metal claro, más cuantas más series (04/12, pedido: "que esté todo relleno,
+   como el muñeco"). */
+.se-cuerpo .m { fill: currentColor; opacity: .58; }
+.se-cuerpo .m.on { filter: drop-shadow(0 0 1.5px rgba(255,255,255,.5)); }
+.se-carta.nivel-especial .se-cuerpo .m { opacity: .3; }
+.se-carta.nivel-especial .se-cuerpo .m.on { filter: drop-shadow(0 0 3px rgba(247,207,107,.7)); }
 .se-carta-sello { position: relative; margin: 4px 0 0; text-align: center; font-size: max(11px, 4.6cqw); font-weight: 850; letter-spacing: .04em; color: #f7d77e; }
 .se-carta-nombre { position: relative; margin: 0; padding: 3% 0 2.5%; display: flex; align-items: center; gap: 6%; }
 .se-carta-nombre::before, .se-carta-nombre::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in oklab, currentColor 45%, transparent)); }
@@ -15455,12 +15458,13 @@ function CuerpoCarta({ musculos = [], mujer = false, silueta = false, id = "c" }
   if (nivel.calves) { nivel["left-soleus"] = nivel.calves; nivel["right-soleus"] = nivel.calves; }
   const vista = (orden, puntos, lado) => (
     <svg viewBox="0 0 100 200" className={`se-cuerpo-vista ${lado}`} aria-hidden="true">
+      {!silueta && <defs><linearGradient id={`se-brillo-${id}-${lado}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset=".45" stopColor="#d9dbe0" /><stop offset=".7" stopColor="#f7f7f5" /><stop offset="1" stopColor="#9da1a9" /></linearGradient></defs>}
       {silueta && <defs><linearGradient id={`se-oro-${id}-${lado}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6f6f3" /><stop offset=".45" stopColor="#aeb2ba" /><stop offset=".7" stopColor="#e4e5e8" /><stop offset="1" stopColor="#767b84" /></linearGradient></defs>}
       {orden.map(([slug]) => (puntos[slug] || []).map((pts, i) => (
         <polygon key={`${slug}${i}`} points={pts}
           className={silueta ? "s" : nivel[slug] ? "m on" : "m"}
           fill={silueta ? `url(#se-oro-${id}-${lado})` : undefined}
-          style={!silueta && nivel[slug] ? { "--f": (0.4 + 0.6 * nivel[slug]).toFixed(2) } : undefined} />
+          style={!silueta && nivel[slug] ? { fill: `url(#se-brillo-${id}-${lado})`, opacity: (0.55 + 0.45 * nivel[slug]).toFixed(2) } : undefined} />
       )))}
     </svg>
   );
