@@ -3226,27 +3226,10 @@ button.chip-reloj { cursor: pointer; }
 @keyframes seFlota { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -8px; rotate: .7deg; } }
 @keyframes seSobrePista { 0%, 100% { --p: 0; } 35% { --p: .14; } 60% { --p: .1; } }
 .se-sobre:focus-visible { outline: 2px solid #fff; outline-offset: 6px; border-radius: 6px; }
-/* El foil: grafito mate con un grano fino. */
-.se-sobre-foil { position: absolute; inset: 0; background:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
-  linear-gradient(180deg, #2b2e35, #23262c 50%, #1d1f24); }
-/* La forma de almohada: oscuro en los costados y cerca de los sellos, la luz
-   en el medio; el brillo se corre con el sobre. */
-.se-sobre-volumen { position: absolute; inset: 0; z-index: 2; pointer-events: none; background:
-  radial-gradient(46% 7% at 50% calc(var(--corte) + 4%), rgba(255,255,255,.12), transparent),
-  radial-gradient(46% 6% at 50% calc(100% - var(--sello) - 3%), rgba(255,255,255,.07), transparent),
-  linear-gradient(180deg, rgba(0,0,0,.55) var(--corte), rgba(0,0,0,0) calc(var(--corte) + 9%), rgba(0,0,0,0) calc(100% - var(--sello) - 10%), rgba(0,0,0,.55) calc(100% - var(--sello))),
-  linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,0) 16%, rgba(0,0,0,0) 84%, rgba(0,0,0,.66)); }
 .se-sobre-brillo { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(38% 46% at var(--bx, 34%) 42%, rgba(255,255,255,.2), transparent 70%), linear-gradient(100deg, transparent calc(var(--bx, 34%) - 14%), rgba(255,255,255,.1) var(--bx, 34%), transparent calc(var(--bx, 34%) + 14%)); mix-blend-mode: screen; animation: seBrilloMece 5s ease-in-out 1.1s infinite; }
 .se-sobre.rompiendo .se-sobre-brillo { animation: none; --bx: calc(20% + var(--p) * 60%); }
 @property --bx { syntax: "<percentage>"; inherits: true; initial-value: 34%; }
 @keyframes seBrilloMece { 0%, 100% { --bx: 26%; } 50% { --bx: 70%; } }
-/* Las arrugas donde el foil se junta con los sellos. */
-.se-sobre-arrugas { position: absolute; inset: 0; z-index: 2; pointer-events: none; background:
-  linear-gradient(55deg, transparent 46%, rgba(255,255,255,.07) 50%, transparent 54%) 0 var(--corte) / 16% 6% no-repeat,
-  linear-gradient(-55deg, transparent 46%, rgba(255,255,255,.07) 50%, transparent 54%) 100% var(--corte) / 16% 6% no-repeat,
-  linear-gradient(-55deg, transparent 46%, rgba(255,255,255,.06) 50%, transparent 54%) 0 calc(100% - var(--sello)) / 16% 6% no-repeat,
-  linear-gradient(55deg, transparent 46%, rgba(255,255,255,.06) 50%, transparent 54%) 100% calc(100% - var(--sello)) / 16% 6% no-repeat; }
 .se-sobre-abanico { position: absolute; inset: 0; z-index: 2; background: repeating-conic-gradient(from 0deg at 50% 36%, rgba(255,255,255,.06) 0 5deg, transparent 5deg 13deg); -webkit-mask: radial-gradient(42% 26% at 50% 36%, #000, transparent); mask: radial-gradient(42% 26% at 50% 36%, #000, transparent); }
 .se-sobre-figura { position: absolute; z-index: 2; left: 50%; top: 18%; height: 33%; translate: -50% 0; filter: drop-shadow(0 5px 8px rgba(0,0,0,.55)); }
 .se-sobre-figura .se-cuerpo, .se-intro .se-cuerpo { height: 100%; }
@@ -3255,20 +3238,31 @@ button.chip-reloj { cursor: pointer; }
    transición al paquete usando el muñeco como imagen central"): el muñeco
    grande, la luz que lo recorre de arriba abajo, se achica a su lugar y el
    sobre se arma alrededor. */
-.se-intro { position: absolute; z-index: 4; left: 50%; top: 18%; height: 33%; translate: -50% 0; pointer-events: none; transform-origin: 50% 50%; animation: seIntro 1.55s cubic-bezier(.65, 0, .25, 1) both, seIntroFuera .25s linear 1.55s forwards; filter: drop-shadow(0 0 18px rgba(255,255,255,.18)); }
-@keyframes seIntro { 0% { opacity: 0; transform: translateY(18%) scale(2.3); filter: blur(8px); } 18% { opacity: 1; filter: blur(0); } 58% { transform: translateY(18%) scale(2.3); } 100% { opacity: 1; transform: none; } }
-@keyframes seIntroFuera { to { opacity: 0; visibility: hidden; } }
-.se-intro-aro { position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); animation: seIntroAro 1.2s ease-out .15s both; }
-@keyframes seIntroAro { from { opacity: 0; transform: scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
-.se-intro-scan { position: absolute; left: -20%; right: -20%; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); box-shadow: 0 0 12px 2px rgba(255,255,255,.4); opacity: 0; animation: seIntroScan .7s ease-in-out .25s both; }
+.se-intro { position: absolute; z-index: 4; left: 50%; top: 18%; height: 33%; translate: -50% 0; pointer-events: none; transform-origin: 50% 50%; opacity: 0; filter: drop-shadow(0 0 18px rgba(255,255,255,.2)); }
+.se-intro-scan { position: absolute; left: -20%; right: -20%; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); box-shadow: 0 0 12px 2px rgba(255,255,255,.4); opacity: 0; animation: seIntroScan .55s ease-in-out 1.15s both; }
+.se-sobre-mano.con-intro .se-sobre.entero { animation: seMece 5s ease-in-out 2.4s infinite; }
+.se-sobre-mano.con-intro .se-dorso.en-sobre { animation: seDorsoAparece .1s linear 2.3s both; }
+.se-sobre-mano.en-intro .se-sobre { pointer-events: none; }
+.se-sobre-mano.con-intro .se-sobre-dedo { animation-delay: 3s; }
+/* La pantalla arranca transparente (se ve la app de atrás, con el muñeco) y
+   se oscurece mientras la cámara se acerca. */
+.se-pantalla.paso-sobre { background: transparent; }
+.se-pantalla.paso-sobre::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 55% at 50% 108%, color-mix(in oklab, var(--luz) 20%, #0c0d12), #07080b 68%); animation: seOscurece .9s ease .1s both; }
+@keyframes seOscurece { from { opacity: 0; } }
+.se-pantalla.paso-sobre .se-estadio, .se-pantalla.paso-sobre .sp-arriba, .se-pantalla.paso-sobre .sp-abajo { animation: seOscurece .6s ease 1s both; }
+.se-pantalla.paso-sobre .se-sobre-escena > .sp-frase, .se-pantalla.paso-sobre .se-sobre-escena > .sp-ayuda { animation-delay: 2s; }
+/* El paquete dibujado. */
+.se-paquete { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.se-paquete .pq-arrugas path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.se-paquete .pq-arrugas .luz { stroke: rgba(255,255,255,.22); stroke-width: .8; }
+.se-paquete .pq-arrugas .sombra { stroke: rgba(0,0,0,.5); stroke-width: .9; }
+.se-paquete .pq-arrugas .canto { stroke: rgba(255,255,255,.14); stroke-width: 1; }
+.se-paquete .filo { fill: none; stroke: rgba(0,0,0,.6); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.se-sobre-tapa.rota .se-paquete { filter: brightness(1.25); }
 @keyframes seIntroScan { 0% { opacity: 0; top: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; top: 100%; } }
-/* Los sellos prensados: la franja con las estrías del prensado. */
-.se-sobre-sello { position: absolute; left: 0; right: 0; z-index: 2; background: repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1.5px, rgba(0,0,0,.32) 1.5px 3.5px), linear-gradient(180deg, #34373e, #2a2d33); box-shadow: inset 0 -1px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
-.se-sobre-sello.arriba { top: 0; height: calc(var(--corte) - 4%); }
-.se-sobre-sello.abajo { bottom: 0; height: var(--sello); }
 .se-sobre-cuerpo { position: absolute; inset: 0; clip-path: inset(var(--corte) 0 0 0); -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 8px 6px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 8px 6px repeat-x; }
 /* La etiqueta: papel como el del ticket, pegada al frente. */
-.se-sobre-etiqueta { position: absolute; z-index: 2; left: 11%; right: 11%; top: 54%; display: grid; gap: 3px; padding: 8px 9px 5px; border-radius: 6px; background: #ece6d8; color: #17181d; box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 6px 14px rgba(0,0,0,.35); transform: translateZ(2px); }
+.se-sobre-etiqueta { position: absolute; z-index: 2; left: 11%; right: 11%; top: 54%; display: grid; gap: 3px; padding: 8px 9px 5px; border-radius: 6px; background: #ece6d8; color: #17181d; background-image: linear-gradient(90deg, rgba(0,0,0,.12), transparent 18%, transparent 78%, rgba(0,0,0,.16)); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 6px 14px rgba(0,0,0,.35); }
 .se-etq-marca { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #5d6068; }
 .se-etq-marca svg { width: 11px; color: #17181d; }
 .se-etq-marca em { margin-left: auto; font-style: normal; letter-spacing: 0; color: #17181d; }
@@ -3282,7 +3276,6 @@ button.chip-reloj { cursor: pointer; }
 .se-sobre-tapa { position: absolute; inset: 0; z-index: 3; -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 8px 6px repeat-x; mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 8px 6px repeat-x; }
 .se-sobre-tapa.entera { clip-path: inset(0 0 calc(100% - var(--corte)) calc(var(--p) * 100%)); }
 .se-sobre-tapa.rota { clip-path: inset(0 calc(100% - var(--p) * 100%) calc(100% - var(--corte)) 0); transform-origin: calc(var(--p) * 100%) var(--corte); transform: translateY(calc(var(--p) * -10px)) rotate(calc(var(--p) * -12deg)); }
-.se-sobre-tapa.rota .se-sobre-foil { filter: brightness(1.25); }
 .se-sobre-linea { position: absolute; z-index: 4; left: 9px; right: 9px; top: var(--corte); height: 1.5px; translate: 0 -50%; background: repeating-linear-gradient(90deg, rgba(236,230,216,.4) 0 4px, transparent 4px 8px); opacity: calc(1 - var(--p)); }
 /* La boca: lo que se ve adentro cuando se abre, oscuro y con la luz. */
 .se-sobre-grieta { position: absolute; z-index: 4; left: 0; top: var(--corte); width: calc(var(--p) * 100%); height: 3px; translate: 0 -50%; border-radius: 3px; background: color-mix(in oklab, var(--luz-carta) 40%, white); box-shadow: 0 0 10px 3px var(--luz-carta), 0 0 34px 10px color-mix(in oklab, var(--luz-carta) 60%, transparent); opacity: min(1, calc(var(--p) * 8)); }
@@ -15561,6 +15554,50 @@ function DorsoCarta({ nivel, className = "" }) {
     </div>
   );
 }
+// EL PAQUETE, DIBUJADO (04/12, quinta vuelta; pedido: "el paquete está raro,
+// no parece un paquete"): un SVG que se estira al tamaño del sobre. Foil
+// metálico grafito con reflejos en franjas (como el papel metalizado de un
+// sobre de cartas), los costados que se pellizcan junto a los sellos (el
+// sobre inflado), las arrugas que salen de las esquinas, la sombra arriba y
+// abajo del bulto y los sellos prensados con estrías.
+const PAQUETE_CUERPO = "M0 11 C3.4 14 1.6 24 1.3 34 L1 122 C1.6 132 3.4 142 0 145 L100 145 C96.6 142 98.4 132 99 122 L98.7 34 C98.4 24 96.6 14 100 11 Z";
+function ArtePaquete({ id }) {
+  const u = (n) => `url(#pq-${n}-${id})`;
+  return (
+    <svg className="se-paquete" viewBox="0 0 100 156" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={`pq-foil-${id}`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#0f1013" /><stop offset=".08" stopColor="#30333a" /><stop offset=".2" stopColor="#5d626c" /><stop offset=".29" stopColor="#2b2e35" />
+          <stop offset=".52" stopColor="#1b1d22" /><stop offset=".7" stopColor="#2d3037" /><stop offset=".84" stopColor="#4f545e" /><stop offset=".94" stopColor="#25282e" /><stop offset="1" stopColor="#0e0f12" />
+        </linearGradient>
+        <linearGradient id={`pq-sombra-${id}`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset=".07" stopColor="#000" stopOpacity=".65" /><stop offset=".19" stopColor="#000" stopOpacity="0" /><stop offset=".82" stopColor="#000" stopOpacity="0" /><stop offset=".93" stopColor="#000" stopOpacity=".7" />
+        </linearGradient>
+        <linearGradient id={`pq-sello-${id}`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="#1d1f24" /><stop offset=".2" stopColor="#5a5e68" /><stop offset=".35" stopColor="#30333a" /><stop offset=".7" stopColor="#3a3e46" /><stop offset=".86" stopColor="#585d67" /><stop offset="1" stopColor="#1a1c20" />
+        </linearGradient>
+        <pattern id={`pq-estria-${id}`} width="2.4" height="12" patternUnits="userSpaceOnUse">
+          <rect width="1.1" height="12" fill="#000" opacity=".4" /><rect x="1.3" width=".5" height="12" fill="#fff" opacity=".14" />
+        </pattern>
+        <radialGradient id={`pq-luz-${id}`}><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+      </defs>
+      <path d={PAQUETE_CUERPO} fill={u("foil")} />
+      <ellipse cx="22" cy="78" rx="6" ry="54" fill={u("luz")} opacity=".5" />
+      <ellipse cx="81" cy="82" rx="3.6" ry="46" fill={u("luz")} opacity=".32" />
+      <path d={PAQUETE_CUERPO} fill={u("sombra")} />
+      <g className="pq-arrugas">
+        <path d="M2 11.6 Q10 16 13.5 25 M7.5 11.6 Q14 15 18.5 19.5 M98 11.6 Q90 16 86.5 25 M92.5 11.6 Q86 15 81.5 19.5 M2 144.4 Q10 140 13.5 131 M7.5 144.4 Q14 141 18.5 136.5 M98 144.4 Q90 140 86.5 131 M92.5 144.4 Q86 141 81.5 136.5" className="luz" />
+        <path d="M2.6 12.4 Q10.6 16.8 14.1 25.8 M98.6 12.4 Q90.6 16.8 87.1 25.8 M2.6 143.6 Q10.6 139.2 14.1 130.2 M98.6 143.6 Q90.6 139.2 87.1 130.2" className="sombra" />
+        <path d="M1.4 34 L1.2 122 M98.6 34 L98.8 122" className="canto" />
+      </g>
+      <rect x="0" y="0" width="100" height="11" fill={u("sello")} />
+      <rect x="0" y="0" width="100" height="11" fill={u("estria")} />
+      <rect x="0" y="145" width="100" height="11" fill={u("sello")} />
+      <rect x="0" y="145" width="100" height="11" fill={u("estria")} />
+      <path d="M0 11 H100 M0 145 H100" className="filo" />
+    </svg>
+  );
+}
 // EL SOBRE QUE SE ROMPE: deslizás el dedo por la línea de arriba y la tira se
 // va despegando hasta donde llegó el dedo (si frenás, frena); por la
 // rajadura sale la luz del nivel. Roto, la carta (dada vuelta) sube y sale del
@@ -15575,6 +15612,68 @@ function SobreRompible({ numero, dias, series = 0, fechas = "", nivel, onAbierto
   const roto = useRef(false);
   const [estado, setEstado] = useState("entero"); // entero | rompiendo | roto
   const [pista, setPista] = useState(false);
+  // LA TRANSICIÓN (04/12, pedido: "como un video: que se enfoque en el muñeco
+  // y que ese muñeco se vaya transformando en el paquete"): si el muñeco de
+  // Progreso está en pantalla, una copia suya viaja al centro y crece mientras
+  // todo se oscurece; se funde en la silueta plateada, y el sobre crece a
+  // partir de ella mientras la silueta vuelve a su lugar en el frente. Si no
+  // está a la vista, la silueta aparece en el centro y sigue igual.
+  const silueta = useRef(null);
+  const mano = useRef(null);
+  const [conIntro] = useState(() => typeof window !== "undefined" && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches && typeof Element !== "undefined" && !!Element.prototype.animate);
+  const [intro, setIntro] = useState(conIntro);
+  useLayoutEffect(() => {
+    if (!intro) return undefined;
+    const sil = silueta.current, paquete = sobre.current;
+    if (!sil || !paquete) return undefined;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const lugar = sil.getBoundingClientRect(), caja = paquete.getBoundingClientRect();
+    const alto = Math.min(vh * 0.5, 420);
+    const cx = vw / 2, cy = vh * 0.46;
+    const foco = `translate(${cx - (lugar.left + lugar.width / 2)}px, ${cy - (lugar.top + lugar.height / 2)}px) scale(${alto / lugar.height})`;
+    const curva = "cubic-bezier(.65, 0, .25, 1)";
+    const animaciones = [];
+    const fuente = [...document.querySelectorAll(".rango-escena svg")].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 30 && r.height > 60 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+    });
+    let copia = null;
+    if (fuente) {
+      const r = fuente.getBoundingClientRect();
+      copia = fuente.cloneNode(true);
+      copia.removeAttribute("id");
+      copia.setAttribute("aria-hidden", "true");
+      Object.assign(copia.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: "0", zIndex: "160", pointerEvents: "none", transformOrigin: "50% 50%" });
+      document.body.appendChild(copia);
+      const llega = `translate(${cx - (r.left + r.width / 2)}px, ${cy - (r.top + r.height / 2)}px) scale(${alto / r.height})`;
+      animaciones.push(copia.animate([
+        { transform: "none", opacity: 1, filter: "none" },
+        { transform: llega, opacity: 1, filter: "none", offset: 0.5 },
+        { transform: llega, opacity: 1, filter: "brightness(1.6) grayscale(1)", offset: 0.66 },
+        { transform: llega, opacity: 0, filter: "brightness(2.2) grayscale(1)" },
+      ], { duration: 1500, easing: curva, fill: "forwards" }));
+    }
+    const desde = fuente ? 0.6 : 0.12;
+    animaciones.push(sil.animate([
+      { transform: `${foco} scale(${fuente ? 1 : 0.7})`, opacity: 0, filter: "blur(6px)" },
+      { transform: foco, opacity: 0, filter: "blur(6px)", offset: desde - 0.08 },
+      { transform: foco, opacity: 1, filter: "blur(0)", offset: desde },
+      { transform: foco, opacity: 1, filter: "blur(0)", offset: 0.72 },
+      { transform: "none", opacity: 1, filter: "blur(0)" },
+    ], { duration: 2300, easing: curva, fill: "forwards" }));
+    const de = (n) => `${Math.max(0, Math.min(100, n)).toFixed(1)}%`;
+    const recorte = `inset(${de(((lugar.top - caja.top) / caja.height) * 100)} ${de(((caja.right - lugar.right) / caja.width) * 100)} ${de(((caja.bottom - lugar.bottom) / caja.height) * 100)} ${de(((lugar.left - caja.left) / caja.width) * 100)} round 40%)`;
+    animaciones.push(paquete.animate([
+      { clipPath: recorte, opacity: 0 },
+      { clipPath: recorte, opacity: 0, offset: 0.7 },
+      { clipPath: recorte, opacity: 1, offset: 0.74 },
+      { clipPath: "inset(-10% -10% -10% -10% round 0%)", opacity: 1 },
+    ], { duration: 2300, easing: curva }));
+    const fin = setTimeout(() => { copia?.remove(); setIntro(false); }, 2350);
+    return () => { clearTimeout(fin); animaciones.forEach((a) => a.cancel()); copia?.remove(); };
+    // Corre una sola vez, al abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pintar = (v) => { p.current = v; sobre.current?.style.setProperty("--p", v.toFixed(4)); };
   const terminar = () => {
     if (roto.current) return;
@@ -15618,16 +15717,14 @@ function SobreRompible({ numero, dias, series = 0, fechas = "", nivel, onAbierto
   return (
     <div className="se-sobre-escena">
       <p className="sp-frase sp-entra">{enCurso ? "Tu sobre de esta semana" : "Llegó tu sobre"}</p>
-      <div className={`se-sobre-mano ${estado}`} style={{ "--luz-carta": nivel.luz }}>
+      <div ref={mano} className={`se-sobre-mano ${estado} ${conIntro ? "con-intro" : ""} ${intro ? "en-intro" : ""}`} style={{ "--luz-carta": nivel.luz }}>
         <DorsoCarta nivel={nivel} className="en-sobre" />
-        <span className="se-intro" aria-hidden="true"><span className="se-intro-aro" /><CuerpoCarta silueta id="intro" /><span className="se-intro-scan" /></span>
+        {intro && <span ref={silueta} className="se-intro" aria-hidden="true"><CuerpoCarta silueta id="intro" /><span className="se-intro-scan" /></span>}
         <button ref={sobre} type="button" className={`se-sobre ${estado} ${pista ? "pista" : ""}`}
           onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
           aria-label="Abrir el sobre: deslizá el dedo por la línea de arriba, o tocá Enter">
           <span className="se-sobre-cuerpo">
-            <span className="se-sobre-foil" aria-hidden="true" />
-            <span className="se-sobre-volumen" aria-hidden="true" />
-            <span className="se-sobre-arrugas" aria-hidden="true" />
+            <ArtePaquete id="c" />
             <span className="se-sobre-abanico" aria-hidden="true" />
             <span className="se-sobre-figura" aria-hidden="true"><CuerpoCarta silueta id="sobre" /></span>
             <span className="se-sobre-etiqueta" aria-hidden="true">
@@ -15636,11 +15733,10 @@ function SobreRompible({ numero, dias, series = 0, fechas = "", nivel, onAbierto
               {fechas && <small className="se-etq-fechas">{fechas}</small>}
               <span className="se-etq-tabla"><span>{dias} {dias === 1 ? "día" : "días"}<b>{series} series</b></span></span>
             </span>
-                        <span className="se-sobre-sello abajo" aria-hidden="true" />
-            <span className="se-sobre-brillo" aria-hidden="true" />
+                        <span className="se-sobre-brillo" aria-hidden="true" />
           </span>
-          <span className="se-sobre-tapa entera" aria-hidden="true"><span className="se-sobre-foil" /><span className="se-sobre-sello arriba" /><span className="se-sobre-volumen" /></span>
-          <span className="se-sobre-tapa rota" aria-hidden="true"><span className="se-sobre-foil" /><span className="se-sobre-sello arriba" /><span className="se-sobre-volumen" /></span>
+          <span className="se-sobre-tapa entera" aria-hidden="true"><ArtePaquete id="te" /></span>
+          <span className="se-sobre-tapa rota" aria-hidden="true"><ArtePaquete id="tr" /></span>
           <span className="se-sobre-linea" aria-hidden="true" />
           <span className="se-sobre-grieta" aria-hidden="true" />
           <span className="se-sobre-rayos" aria-hidden="true" />
