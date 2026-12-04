@@ -3227,11 +3227,16 @@ button.chip-reloj { cursor: pointer; }
 .se-sobre-cuerpo::before { content: ""; position: absolute; inset: calc(var(--corte) + 10px) 10px 16px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(246,220,147,.32); z-index: 1; }
 .se-sobre-brillo { position: absolute; inset: 0; z-index: 2; background: linear-gradient(105deg, transparent 36%, rgba(255,255,255,.42) 50%, transparent 64%); background-size: 260% 100%; animation: seBrillo 3s ease-in-out infinite; mix-blend-mode: overlay; }
 @keyframes seBrillo { 0% { background-position: 130% 0; } 55%, 100% { background-position: -40% 0; } }
-.se-sobre-escudo { position: absolute; z-index: 2; top: 30%; left: 50%; translate: -50% 0; width: 30%; aspect-ratio: 24 / 28; display: grid; place-items: center; color: #1a1408; background: linear-gradient(160deg, #fbe8a8, #c99a3b 55%, #f3d98a); clip-path: polygon(50% 0, 100% 12%, 100% 48%, 86% 76%, 50% 100%, 14% 76%, 0 48%, 0 12%); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
-.se-sobre-escudo svg { width: 52%; margin-top: 8%; }
-.se-sobre-titulo { position: absolute; z-index: 2; left: 0; right: 0; top: 63%; text-align: center; font-size: 30px; line-height: .9; font-weight: 900; font-stretch: 62%; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff3c8, #e2b858 60%, #b98a2f); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.se-sobre-sub { position: absolute; z-index: 2; left: 0; right: 0; top: 75%; text-align: center; font-size: 12px; font-weight: 750; color: rgba(246,220,147,.72); }
-.se-sobre-marca { position: absolute; z-index: 2; left: 0; right: 0; bottom: 22px; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: .12em; color: rgba(246,220,147,.5); }
+.se-sobre-abanico { position: absolute; inset: 0; z-index: 1; background: repeating-conic-gradient(from 0deg at 50% 38%, rgba(243,217,138,.11) 0 5deg, transparent 5deg 13deg); -webkit-mask: radial-gradient(48% 34% at 50% 38%, #000, transparent); mask: radial-gradient(48% 34% at 50% 38%, #000, transparent); }
+.se-sobre-figura { position: absolute; z-index: 2; left: 50%; top: 19%; height: 44%; translate: -50% 0; filter: drop-shadow(0 6px 12px rgba(0,0,0,.55)); }
+.se-sobre-figura .se-cuerpo { height: 100%; }
+.se-sobre-figura .se-cuerpo-vista { max-width: none; }
+.se-sobre-placa { position: absolute; z-index: 2; left: 12%; right: 12%; top: 66%; display: grid; justify-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid rgba(246,220,147,.3); }
+.se-sobre-titulo { font-size: 30px; line-height: .9; font-weight: 900; font-stretch: 62%; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff3c8, #e2b858 60%, #b98a2f); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
+.se-sobre-sub { font-size: 12px; font-weight: 750; color: rgba(246,220,147,.72); }
+.se-sobre-marca { position: absolute; z-index: 2; left: 0; right: 0; bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: rgba(246,220,147,.55); }
+.se-sobre-marca svg { width: 11px; }
+.se-sobre { z-index: 1; }
 .se-sobre-tapa { position: absolute; inset: 0; z-index: 3; -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 7px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 10px 7px repeat-x; mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 7px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 10px 7px repeat-x; }
 .se-sobre-tapa .se-sobre-foil { filter: brightness(1.12); }
 .se-sobre-tapa.entera { clip-path: inset(0 0 calc(100% - var(--corte)) calc(var(--p) * 100%)); }
@@ -3244,7 +3249,7 @@ button.chip-reloj { cursor: pointer; }
 .se-sobre-dedo i { position: absolute; inset: 10px; border-radius: 999px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 6px rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.4); }
 @keyframes seDedo { 0% { opacity: 0; transform: translateX(0) scale(.8); } 12% { opacity: 1; transform: translateX(0) scale(1); } 70% { opacity: 1; transform: translateX(min(42vw, 160px)); } 85%, 100% { opacity: 0; transform: translateX(min(42vw, 160px)) scale(.8); } }
 /* Roto: la tira vuela, el sobre baja y la luz llena la pantalla. */
-.se-sobre.roto { animation: seSobreBaja .7s cubic-bezier(.55, 0, .75, .2) .3s forwards; }
+.se-sobre.roto { animation: seSobreBaja .65s cubic-bezier(.55, 0, .75, .2) 1.05s forwards; }
 .se-sobre.roto .se-sobre-tapa { animation: seTapaVuela .55s cubic-bezier(.2, .7, .3, 1) forwards; }
 .se-sobre.roto .se-sobre-grieta { animation: seGrietaAbre .5s ease-out forwards; }
 .se-sobre.roto .se-sobre-rayos { animation: seRayosAbre .8s ease-out forwards; }
@@ -3252,8 +3257,6 @@ button.chip-reloj { cursor: pointer; }
 @keyframes seSobreBaja { to { transform: translateY(110%) scale(.92); opacity: 0; } }
 @keyframes seGrietaAbre { to { height: 26px; box-shadow: 0 0 40px 18px var(--luz-carta), 0 0 120px 50px color-mix(in oklab, var(--luz-carta) 60%, transparent); } }
 @keyframes seRayosAbre { to { transform: scaleY(1.8); opacity: 1; } }
-.se-flash { position: fixed; inset: 0; z-index: 6; pointer-events: none; background: radial-gradient(circle at 50% 42%, #fff, color-mix(in oklab, var(--luz-carta, #f3d68a) 80%, transparent) 26%, transparent 70%); opacity: 0; animation: seFlash 1s ease-out .15s forwards; }
-@keyframes seFlash { 0% { opacity: 0; transform: scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
 /* La salida: la luz del color de la carta, el polvo que sube y los tres datos */
 .se-salida { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
 .se-haz { position: absolute; left: 50%; bottom: -12%; width: 78%; height: 135%; translate: -50% 0; background: linear-gradient(0deg, color-mix(in oklab, var(--luz) 85%, white), color-mix(in oklab, var(--luz) 38%, transparent) 46%, transparent 86%); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); filter: blur(16px); opacity: 0; transform-origin: bottom; animation: seHaz 1.1s cubic-bezier(.23, 1, .32, 1) .05s forwards; }
@@ -3276,65 +3279,91 @@ button.chip-reloj { cursor: pointer; }
 .se-dato b { font-size: clamp(52px, 17vw, 70px); line-height: .9; font-weight: 900; font-stretch: 64%; text-shadow: 0 0 46px color-mix(in oklab, var(--luz) 70%, transparent); }
 .se-dato .se-dato-icono b { font-size: 36px; text-shadow: none; }
 .se-dato .se-dato-escudo b { font-size: 22px; }
-.se-aparece { position: relative; display: grid; justify-items: center; gap: 14px; animation: seGira 1.1s cubic-bezier(.2, 1.15, .35, 1) both; }
-@keyframes seGira { 0% { opacity: 0; transform: perspective(900px) rotateY(-540deg) scale(.4); } 70% { opacity: 1; } 100% { transform: perspective(900px) rotateY(0) scale(1); } }
+.se-aparece { position: relative; display: grid; justify-items: center; gap: 12px; animation: seVoltea .9s cubic-bezier(.2, 1.15, .35, 1) both; }
+@keyframes seVoltea { 0% { opacity: .2; transform: perspective(900px) rotateY(180deg) scale(.72); filter: brightness(2.2); } 55% { opacity: 1; } 100% { transform: perspective(900px) rotateY(0) scale(1); filter: none; } }
+.se-revela { position: relative; display: grid; justify-items: center; gap: 16px; }
+.se-revela-dato { min-height: 168px; display: grid; place-items: end center; }
 .se-nivel { margin: 0; font-size: 15px; font-weight: 800; color: var(--luz); animation: spSube .5s ease .9s both; }
-/* La carta: el escudo de metal, el dibujo de su nivel y la luz que sigue al dedo. */
+/* La carta (04/12, tercera vuelta): el escudo con hombros curvos, doble
+   marco y la piedrita de la punta; tu cuerpo de la semana grabado en el
+   metal; la media con relieve; el nombre entre dos filetes y las cuatro notas
+   con su nombre entero. */
 .se-carta-lugar { perspective: 1000px; }
-.se-carta { --m1: #fff1c4; --m2: #e6c165; --m3: #a9792a; --tinta: #2b1f05; --borde: rgba(43,31,5,.4); --raya: rgba(120,80,10,.22); --l1: rgba(255,250,225,.55); container-type: inline-size; position: relative; width: min(66vw, 252px); aspect-ratio: 5 / 7.4; display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto; padding: 12% 8% 12.5%; color: var(--tinta); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.23, 1, .32, 1), filter .3s ease; filter: drop-shadow(0 26px 40px rgba(0,0,0,.55)); }
-.se-carta.nivel-bronce { --m1: #ecbf98; --m2: #b97a4c; --m3: #6f3d1e; --tinta: #2a1307; --borde: rgba(42,19,7,.35); --raya: rgba(255,230,205,.13); --l1: rgba(255,214,182,.32); }
-.se-carta.nivel-plata { --m1: #fdfeff; --m2: #c6ccd5; --m3: #858e9b; --tinta: #161a21; --borde: rgba(22,26,33,.32); --raya: rgba(255,255,255,.16); --l1: rgba(255,255,255,.6); }
-.se-carta.nivel-especial { --m1: #34343a; --m2: #121215; --m3: #050506; --tinta: #f7d77e; --borde: #e3bb59; --raya: rgba(232,193,95,.2); --l1: rgba(247,215,126,.16); filter: drop-shadow(0 26px 40px rgba(0,0,0,.55)) drop-shadow(0 0 24px rgba(247,207,107,.32)); }
+.se-carta { --m1: #fff1c4; --m2: #e6c165; --m3: #a9792a; --tinta: #2b1f05; --borde: rgba(43,31,5,.42); --raya: rgba(120,80,10,.22); --l1: rgba(255,250,225,.6); --relieve: rgba(255,246,214,.55); container-type: inline-size; position: relative; width: min(66vw, 252px); aspect-ratio: 5 / 7.4; display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto auto; padding: 11% 9% 13%; color: var(--tinta); transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.23, 1, .32, 1), filter .3s ease; filter: drop-shadow(0 26px 40px rgba(0,0,0,.55)); }
+.se-carta.nivel-bronce { --m1: #ecbf98; --m2: #b97a4c; --m3: #6f3d1e; --tinta: #2a1307; --borde: rgba(42,19,7,.38); --raya: rgba(255,230,205,.13); --l1: rgba(255,214,182,.34); --relieve: rgba(255,222,196,.35); }
+.se-carta.nivel-plata { --m1: #fdfeff; --m2: #c6ccd5; --m3: #858e9b; --tinta: #161a21; --borde: rgba(22,26,33,.34); --raya: rgba(255,255,255,.16); --l1: rgba(255,255,255,.62); --relieve: rgba(255,255,255,.6); }
+.se-carta.nivel-especial { --m1: #34343a; --m2: #121215; --m3: #050506; --tinta: #f7d77e; --borde: #e3bb59; --raya: rgba(232,193,95,.2); --l1: rgba(247,215,126,.15); --relieve: rgba(0,0,0,.6); filter: drop-shadow(0 26px 40px rgba(0,0,0,.55)) drop-shadow(0 0 24px rgba(247,207,107,.3)); }
 .se-carta.gris { filter: grayscale(.85) brightness(.72); opacity: .8; }
 .se-carta-fondo { position: absolute; inset: 0; width: 100%; height: 100%; }
 .se-carta-fondo .m1 { stop-color: var(--m1); } .se-carta-fondo .m2 { stop-color: var(--m2); } .se-carta-fondo .m3 { stop-color: var(--m3); }
 .se-carta-fondo .l1 { stop-color: var(--l1); } .se-carta-fondo .l2 { stop-color: transparent; }
 .se-carta-fondo .raya { fill: var(--raya); }
-.se-carta-fondo .rombo { stroke: var(--raya); }
-.se-carta-fondo .borde { fill: none; stroke: var(--borde); stroke-width: .6; vector-effect: non-scaling-stroke; }
-.se-carta.nivel-especial .se-carta-fondo .borde { stroke-width: 1.4; }
-.se-carta-fondo .filete { fill: none; stroke: rgba(232,193,95,.2); stroke-width: .5; vector-effect: non-scaling-stroke; }
-.se-carta-brillo { position: absolute; inset: 0; pointer-events: none; clip-path: polygon(50% 0, 62% 3.2%, 82% 3.2%, 92% 8.6%, 100% 8.6%, 100% 84%, 54% 99.4%, 46% 99.4%, 0 84%, 0 8.6%, 8% 8.6%, 18% 3.2%, 38% 3.2%); background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 46%, transparent 58%); background-size: 260% 100%; animation: seBrillo 3.8s ease-in-out infinite; mix-blend-mode: overlay; }
+.se-carta-fondo .borde { fill: none; stroke: var(--borde); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
+.se-carta-fondo .borde.fino { stroke-width: .5; opacity: .7; }
+.se-carta-fondo .piedra { fill: var(--borde); }
+.se-carta.nivel-especial .se-carta-fondo .borde { stroke-width: 1.6; }
+.se-carta-brillo { position: absolute; inset: 0; pointer-events: none; -webkit-mask: var(--escudo) 0 0 / 100% 100% no-repeat; mask: var(--escudo) 0 0 / 100% 100% no-repeat; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 46%, transparent 58%); background-size: 260% 100%; animation: seBrillo 3.8s ease-in-out infinite; mix-blend-mode: overlay; }
 .se-carta.nivel-especial .se-carta-brillo { background: linear-gradient(115deg, transparent 30%, rgba(255,120,200,.22) 40%, rgba(120,220,255,.28) 48%, rgba(255,230,140,.3) 56%, transparent 66%); background-size: 260% 100%; mix-blend-mode: screen; }
 .se-carta.nivel-bronce .se-carta-brillo { opacity: .45; }
+.se-carta-rayos { position: absolute; inset: 0; pointer-events: none; background: repeating-conic-gradient(from 0deg at 62% 30%, rgba(255,255,255,.18) 0 5deg, transparent 5deg 13deg); -webkit-mask: var(--escudo) 0 0 / 100% 100% no-repeat, radial-gradient(70% 50% at 62% 30%, #000, transparent); -webkit-mask-composite: source-in; mask: var(--escudo) 0 0 / 100% 100% no-repeat intersect, radial-gradient(70% 50% at 62% 30%, #000, transparent); mix-blend-mode: soft-light; }
+.se-carta.nivel-especial .se-carta-rayos { background: repeating-conic-gradient(from 0deg at 62% 30%, rgba(247,215,126,.2) 0 4deg, transparent 4deg 12deg); mix-blend-mode: normal; }
 .se-carta-chispas { position: absolute; inset: 0; pointer-events: none; }
 .se-carta-chispas i { position: absolute; width: 10px; height: 10px; background: #ffe7a3; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; animation: seChispa 2.6s ease-in-out infinite; }
-.se-carta-chispas i:nth-child(1) { top: 14%; right: 18%; } .se-carta-chispas i:nth-child(2) { top: 40%; left: 10%; animation-delay: .7s; width: 7px; height: 7px; } .se-carta-chispas i:nth-child(3) { top: 56%; right: 12%; animation-delay: 1.3s; } .se-carta-chispas i:nth-child(4) { bottom: 18%; left: 22%; animation-delay: 1.9s; width: 6px; height: 6px; } .se-carta-chispas i:nth-child(5) { top: 6%; left: 46%; animation-delay: 2.2s; width: 6px; height: 6px; }
+.se-carta-chispas i:nth-child(1) { top: 14%; right: 16%; } .se-carta-chispas i:nth-child(2) { top: 42%; left: 9%; animation-delay: .7s; width: 7px; height: 7px; } .se-carta-chispas i:nth-child(3) { top: 52%; right: 10%; animation-delay: 1.3s; } .se-carta-chispas i:nth-child(4) { bottom: 16%; left: 22%; animation-delay: 1.9s; width: 6px; height: 6px; } .se-carta-chispas i:nth-child(5) { top: 7%; left: 30%; animation-delay: 2.2s; width: 6px; height: 6px; }
 @keyframes seChispa { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
-.se-carta-arriba { position: relative; display: grid; grid-template-columns: 27% minmax(0, 1fr); min-height: 0; }
-.se-carta-col { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; gap: 2px; padding-top: 4%; }
-.se-carta-media { font-size: 21cqw; line-height: .82; font-weight: 900; font-stretch: 68%; letter-spacing: -0.03em; }
-.se-carta-pos { font-size: max(11px, 6.6cqw); font-weight: 850; line-height: 1; }
-.se-carta-raya { width: 70%; height: 1px; margin: 4px 0 3px; background: currentColor; opacity: .35; }
-.se-carta-escudo { position: relative; width: 10cqw; display: grid; place-items: center; }
-.se-carta-escudo svg { width: 100%; fill: color-mix(in oklab, var(--c) 66%, #6a6c72); stroke: rgba(255,255,255,.55); stroke-width: 1.4; }
+.se-carta-arriba { position: relative; display: grid; grid-template-columns: 25% minmax(0, 1fr); min-height: 0; }
+.se-carta-col { position: relative; z-index: 1; display: grid; justify-items: center; align-content: start; gap: 3px; padding-top: 7%; }
+.se-carta-media { font-size: 20cqw; line-height: .8; font-weight: 900; font-stretch: 66%; letter-spacing: -0.04em; text-shadow: 0 1.5px 0 var(--relieve); }
+.se-carta.nivel-especial .se-carta-media { background: linear-gradient(180deg, #fff2c0, #e9be55 60%, #b8892c); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 8px rgba(247,207,107,.35)); }
+.se-carta-pos { font-size: max(11px, 6.4cqw); font-weight: 850; line-height: 1; letter-spacing: .03em; padding-bottom: 5px; border-bottom: 1px solid color-mix(in oklab, currentColor 35%, transparent); }
+.se-carta-escudo { position: relative; width: 10cqw; margin-top: 4px; display: grid; place-items: center; }
+.se-carta-escudo svg { width: 100%; fill: color-mix(in oklab, var(--c) 66%, #6a6c72); stroke: rgba(255,255,255,.55); stroke-width: 1.4; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.3)); }
 .se-carta-escudo b { position: absolute; top: 18%; font-size: max(11px, 5cqw); font-weight: 900; color: #fff; }
-.se-carta-semana { margin-top: 4px; padding: 1px 4px; border-radius: 4px; font-size: max(11px, 4.6cqw); font-weight: 850; line-height: 1.2; box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 45%, transparent); }
-.se-carta-jugador { position: relative; display: grid; place-items: end center; min-height: 0; margin: 0 -3% 0 -6%; overflow: hidden; }
-.se-carta-jugador img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; -webkit-mask: radial-gradient(ellipse 50% 50% at 50% 46%, #000 52%, transparent 97%); mask: radial-gradient(ellipse 50% 50% at 50% 46%, #000 52%, transparent 97%); filter: saturate(.92) contrast(1.06); }
-.se-carta-jugador svg { width: 96%; }
-.se-carta-rayos { position: absolute; inset: 0; pointer-events: none; clip-path: polygon(50% 0, 62% 3.2%, 82% 3.2%, 92% 8.6%, 100% 8.6%, 100% 84%, 54% 99.4%, 46% 99.4%, 0 84%, 0 8.6%, 8% 8.6%, 18% 3.2%, 38% 3.2%); background: repeating-conic-gradient(from 0deg at 60% 32%, rgba(255,255,255,.16) 0 5deg, transparent 5deg 13deg); -webkit-mask: radial-gradient(70% 55% at 60% 32%, #000, transparent); mask: radial-gradient(70% 55% at 60% 32%, #000, transparent); mix-blend-mode: soft-light; }
-.se-carta.nivel-especial .se-carta-rayos { background: repeating-conic-gradient(from 0deg at 60% 32%, rgba(247,215,126,.2) 0 4deg, transparent 4deg 12deg); mix-blend-mode: normal; }
-.se-carta-sello { position: relative; margin: 0; text-align: center; font-size: max(11px, 4.8cqw); font-weight: 850; letter-spacing: .03em; color: #f7d77e; }
-.se-carta-nombre { position: relative; margin: 0; padding: 1.5% 0 2.5%; text-align: center; font-size: 11cqw; line-height: 1; font-weight: 900; font-stretch: 64%; white-space: nowrap; overflow: hidden; border-bottom: 1px solid color-mix(in oklab, currentColor 30%, transparent); }
-.se-carta-atributos { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); gap: 0 4%; padding-top: 3%; }
-.se-carta-atributos > div { display: grid; }
-.se-carta-atributos > i { background: currentColor; opacity: .3; margin: 8% 0 14%; }
-.se-carta-atributos button { display: flex; align-items: baseline; justify-content: center; gap: 6%; min-height: 30px; border-radius: 8px; color: inherit; transition: background-color .2s ease, transform .12s ease; }
-.se-carta-atributos button:disabled { cursor: default; }
-.se-carta-atributos button:not(:disabled):active { transform: scale(.94); }
-.se-carta-atributos button.on { background: color-mix(in oklab, currentColor 16%, transparent); }
-.se-carta-atributos b { font-size: max(15px, 8.6cqw); font-weight: 900; line-height: 1; }
-.se-carta-atributos small { font-size: max(11px, 5.2cqw); font-weight: 800; opacity: .8; }
-.se-carta-marca { position: absolute; left: 50%; bottom: 4.6%; width: 6cqw; translate: -50% 0; color: currentColor; opacity: .45; }
+.se-carta-arte { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 0; margin: 2% -4% 0 -2%; }
+.se-cuerpo { height: 100%; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 0; }
+.se-cuerpo-vista { height: 100%; width: auto; max-width: 50%; flex: 0 1 auto; overflow: visible; }
+.se-cuerpo .m { fill: currentColor; opacity: .14; }
+.se-cuerpo .m.on { opacity: var(--f); }
+.se-carta.nivel-especial .se-cuerpo .m { opacity: .16; }
+.se-carta.nivel-especial .se-cuerpo .m.on { fill: #f3cf6e; opacity: var(--f); filter: drop-shadow(0 0 2px rgba(247,207,107,.6)); }
+.se-carta-sello { position: relative; margin: 4px 0 0; text-align: center; font-size: max(11px, 4.6cqw); font-weight: 850; letter-spacing: .04em; color: #f7d77e; }
+.se-carta-nombre { position: relative; margin: 0; padding: 3% 0 2.5%; display: flex; align-items: center; gap: 6%; }
+.se-carta-nombre::before, .se-carta-nombre::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in oklab, currentColor 45%, transparent)); }
+.se-carta-nombre::after { background: linear-gradient(270deg, transparent, color-mix(in oklab, currentColor 45%, transparent)); }
+.se-carta-nombre span { flex: none; max-width: 76%; overflow: hidden; font-size: 10.5cqw; line-height: 1; font-weight: 900; font-stretch: 64%; white-space: nowrap; text-shadow: 0 1px 0 var(--relieve); }
+.se-carta-atributos { position: relative; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1px; }
+.se-carta-atributos > div { display: flex; align-items: baseline; gap: 5%; padding: 4% 0 4% 7%; min-width: 0; }
+.se-carta-atributos > div:nth-child(even) { border-left: 1px solid color-mix(in oklab, currentColor 28%, transparent); }
+.se-carta-atributos dd { order: -1; margin: 0; font-size: max(15px, 8.8cqw); line-height: .9; font-weight: 900; font-stretch: 70%; text-shadow: 0 1px 0 var(--relieve); }
+.se-carta-atributos dt { font-size: max(11px, 4.5cqw); font-weight: 750; opacity: .82; white-space: nowrap; overflow: hidden; }
+@container (max-width: 236px) {
+  .se-carta-atributos > div { flex-direction: column; align-items: center; gap: 1px; padding: 3% 0; }
+  .se-carta-atributos dd { font-size: max(15px, 9.4cqw); }
+}
+.se-carta-pie { position: relative; display: flex; justify-content: center; padding-top: 3%; opacity: .5; }
+.se-carta-pie svg { width: 6.5cqw; }
 .se-carta-lugar.chica .se-carta { width: min(56vw, 216px); }
-.se-carta-lugar.mini .se-carta { width: 104px; padding: 14% 8% 16%; grid-template-rows: minmax(0, 1fr) auto; }
+.se-carta-lugar.mini .se-carta { width: 104px; padding: 15% 9% 17%; grid-template-rows: minmax(0, 1fr) auto; }
 .se-carta-lugar.mini .se-carta-arriba { grid-template-columns: 1fr; }
-.se-carta-lugar.mini .se-carta-jugador { display: none; }
-.se-carta-lugar.mini .se-carta-col { padding-top: 16%; }
+.se-carta-lugar.mini .se-carta-col { padding-top: 14%; }
 .se-carta-lugar.mini .se-carta-media { font-size: 34cqw; }
-.se-carta-lugar.mini .se-carta-pos { font-size: 12px; }
-.se-carta-lugar.mini .se-carta-nombre { font-size: 12px; font-stretch: 80%; font-weight: 800; border-bottom: 0; }
+.se-carta-lugar.mini .se-carta-pos { font-size: 12px; border-bottom: 0; padding-bottom: 0; }
+.se-carta-lugar.mini .se-carta-nombre span { font-size: 12px; font-stretch: 80%; font-weight: 800; }
+.se-carta-lugar.mini .se-carta-nombre::before, .se-carta-lugar.mini .se-carta-nombre::after { display: none; }
+.se-carta-lugar.mini .se-carta-nombre { justify-content: center; }
+/* El dorso: la carta dada vuelta, con el borde y la pesa del color de su nivel. */
+.se-dorso { --c: var(--luz-carta, var(--luz)); position: relative; width: min(66vw, 252px); aspect-ratio: 5 / 7.4; display: grid; place-items: center; filter: drop-shadow(0 0 26px color-mix(in oklab, var(--c) 45%, transparent)) drop-shadow(0 22px 34px rgba(0,0,0,.5)); }
+.se-dorso .dorso-fondo { fill: #111216; }
+.se-dorso .borde { fill: none; stroke: var(--c); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.se-dorso .borde.fino { stroke-width: .6; opacity: .6; }
+.se-dorso-rayos { position: absolute; inset: 0; background: repeating-conic-gradient(from 0deg at 50% 46%, color-mix(in oklab, var(--c) 30%, transparent) 0 5deg, transparent 5deg 13deg); -webkit-mask: var(--escudo) 0 0 / 100% 100% no-repeat, radial-gradient(60% 45% at 50% 46%, #000, transparent); -webkit-mask-composite: source-in; mask: var(--escudo) 0 0 / 100% 100% no-repeat intersect, radial-gradient(60% 45% at 50% 46%, #000, transparent); }
+.se-dorso-pesa { position: relative; width: 32%; color: var(--c); filter: drop-shadow(0 0 14px color-mix(in oklab, var(--c) 70%, transparent)); }
+.se-dorso .se-carta-brillo { mix-blend-mode: screen; opacity: .5; }
+.se-dorso.en-sobre { position: absolute; left: 8%; top: 7%; width: 84%; z-index: 0; }
+.se-sobre-mano.roto .se-dorso.en-sobre { animation: seDorsoSube 1s cubic-bezier(.2, .8, .3, 1) .3s forwards; }
+@keyframes seDorsoSube { to { transform: translateY(-62%) scale(1.04); } }
+.se-dorso.flotando { width: min(44vw, 176px); animation: seDorsoEntra .6s cubic-bezier(.23, 1, .32, 1) both, seFlota 3s ease-in-out .6s infinite; }
+@keyframes seDorsoEntra { from { opacity: 0; transform: translateY(-30px) scale(.9); } }
 /* La mejora: tu carta de la semana pasada contra ésta. */
 .se-mejora { display: grid; justify-items: center; gap: 20px; }
 .se-mejora-fila { display: flex; align-items: center; gap: 12px; }
@@ -3349,12 +3378,26 @@ button.chip-reloj { cursor: pointer; }
 .se-delta.baja { color: #ffa395; background: rgba(255,163,149,.12); }
 .se-cambio { margin: 0; font-size: 16px; font-weight: 650; color: rgba(255,255,255,.72); animation-delay: 1.3s; }
 .se-cambio b { color: var(--luz); }
-/* Los atributos: la carta y, debajo, el detalle del número que tocaste. */
+/* Los atributos: tu media, de qué está hecha, y el detalle de cada nota. */
 .se-atributos { display: grid; justify-items: center; gap: 14px; width: 100%; }
-.se-detalle { display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 340px; padding: 14px 16px 16px; border-radius: 22px; background: rgba(255,255,255,.055); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); animation: spSube .4s cubic-bezier(.23, 1, .32, 1) both; }
-.se-detalle-titulo { margin: 0; width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 800; color: rgba(255,255,255,.88); }
-.se-detalle-titulo b { font-size: 32px; line-height: .9; font-weight: 900; color: var(--luz); }
-.se-detalle-pie { margin: 0; font-size: 14px; font-weight: 600; text-align: center; color: rgba(255,255,255,.66); }
+.se-media { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 340px; animation: spSube .5s cubic-bezier(.23, 1, .32, 1) both; }
+.se-media .se-carta-lugar.mini .se-carta { width: 92px; }
+.se-media-texto { display: grid; gap: 4px; }
+.se-media-titulo { margin: 0; font-size: 26px; line-height: 1; font-weight: 900; font-stretch: 72%; color: var(--luz); }
+.se-media-cuenta { margin: 0; font-size: 14px; line-height: 1.35; font-weight: 600; color: rgba(255,255,255,.72); text-wrap: balance; }
+.se-notas { display: grid; gap: 6px; width: 100%; max-width: 340px; }
+.se-notas button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(48px, 30%) 2.2em; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 14px; text-align: left; color: #fff; background: rgba(255,255,255,.045); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); transition: background-color .2s ease, box-shadow .2s ease, transform .12s cubic-bezier(.23, 1, .32, 1); animation: spSube .45s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
+.se-notas button:active { transform: scale(.98); }
+.se-notas button.on { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz) 75%, transparent); }
+.se-notas button:disabled { opacity: .45; }
+.se-notas span { font-size: 15px; font-weight: 750; }
+.se-notas i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--luz) calc(var(--f) * 100%), rgba(255,255,255,.12) 0); }
+.se-notas b { font-size: 24px; line-height: 1; font-weight: 900; font-stretch: 72%; text-align: right; }
+.se-notas button.on b { color: var(--luz); }
+.se-detalle { display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 340px; padding: 14px 16px 16px; border-radius: 20px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); animation: spSube .4s cubic-bezier(.23, 1, .32, 1) both; }
+.se-detalle-que { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; text-align: center; color: rgba(255,255,255,.8); text-wrap: pretty; }
+.se-detalle-pie { margin: 0; font-size: 14px; font-weight: 700; text-align: center; color: var(--luz); }
+.se-extras { margin: 0; font-size: 14px; font-weight: 650; color: rgba(255,255,255,.66); animation: spSube .5s ease 1s both; }
 .se-tildes { width: 100%; max-width: 290px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .se-tildes span { display: grid; justify-items: center; gap: 4px; min-width: 0; font-size: 11px; font-weight: 750; color: rgba(255,255,255,.55); }
 .se-tildes span > svg { width: 100%; max-width: 34px; height: auto; aspect-ratio: 1; padding: 8px; border-radius: 999px; color: #101114; background: var(--luz); animation: seDisco .45s cubic-bezier(.2, 1.5, .4, 1) var(--d) both; }
@@ -15322,19 +15365,15 @@ function nivelDeCarta(media) {
 }
 // El escudo de la carta (el contorno de las cartas de fútbol), en un SVG
 // que se estira al tamaño de la carta.
-const ESCUDO = "M50 0 L62 3.2 L82 3.2 L92 8.6 L100 8.6 L100 84 Q100 88 96 90 L54 99.4 Q50 100.4 46 99.4 L4 90 Q0 88 0 84 L0 8.6 L8 8.6 L18 3.2 L38 3.2 Z";
-// Tu foto y tu nombre (la foto del carnet de Perfil, guardada en el teléfono).
+const ESCUDO = "M50 0 C55 3.2 62 4.6 70 4.6 L86 4.6 C90.5 4.6 93 6 94.6 9 L100 9 L100 80 C100 85 97.6 87.6 93.6 89.4 L57 98.4 C52.4 99.6 47.6 99.6 43 98.4 L6.4 89.4 C2.4 87.6 0 85 0 80 L0 9 L5.4 9 C7 6 9.5 4.6 14 4.6 L30 4.6 C38 4.6 45 3.2 50 0 Z";
+// El mismo contorno como máscara de CSS (para el brillo y los rayos).
+const ESCUDO_MASCARA = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='${ESCUDO}'/></svg>`)}")`;
+// Tu nombre y tu sexo (para el muñeco de la carta).
 function useFotoDelPerfil() {
-  const [foto, setFoto] = useState(null);
   const perfil = (() => { try { return loadActive(); } catch { return null; } })();
-  const nombre = (() => { try { const p = loadProfiles()[perfil]; return String(p?.name || perfil || "").trim().split(/\s+/)[0] || ""; } catch { return ""; } })();
-  useEffect(() => {
-    if (!perfil) return undefined;
-    let vivo = true;
-    idbGet(`avatar_${perfil}`).then((d) => { if (vivo) setFoto(d || null); }).catch(() => {});
-    return () => { vivo = false; };
-  }, [perfil]);
-  return { foto, nombre };
+  const p = (() => { try { return loadProfiles()[perfil] || null; } catch { return null; } })();
+  const nombre = String(p?.name || perfil || "").trim().split(/\s+/)[0] || "";
+  return { nombre, mujer: p?.sex === "F" };
 }
 // La pesa rusa del sobre y del pie de la carta (la marca, en vez de la mancuerna).
 function MarcaPesa({ className = "" }) {
@@ -15345,7 +15384,72 @@ function MarcaPesa({ className = "" }) {
     </svg>
   );
 }
-function CartaSemana({ media, nivel, posicion, nombre, foto, semana, atributos, rutina, chica = false, mini = false, onAtributo, abierto, gris = false }) {
+// TU CUERPO DE LA SEMANA (la "foto" de la carta; 04/12, pedido: "pensemos qué
+// poner en la foto de la carta"): el muñeco de facetas de la app, de frente y
+// de espaldas, grabado en el metal; cada músculo que entrenaste, más marcado
+// cuantas más series le diste. Con `silueta`, el muñeco entero en dorado (el
+// sobre: todavía no sabés qué trabajaste).
+let GRUPO_DE_MUSCULO = null;
+function grupoDeMusculo(nombre) {
+  if (!GRUPO_DE_MUSCULO) {
+    GRUPO_DE_MUSCULO = {};
+    MUSCLE_GROUPS.forEach((g) => { GRUPO_DE_MUSCULO[g.label] = g.key; });
+    EXERCISE_LIBRARY.forEach((e) => { if (e.muscle && e.group && !GRUPO_DE_MUSCULO[e.muscle]) GRUPO_DE_MUSCULO[e.muscle] = e.group; });
+  }
+  return GRUPO_DE_MUSCULO[nombre] || null;
+}
+function CuerpoCarta({ musculos = [], mujer = false, silueta = false, id = "c" }) {
+  const max = Math.max(1, ...musculos.map((m) => m.series || 0));
+  const nivel = {};
+  musculos.forEach((m) => {
+    const slug = BODY_HIGHLIGHTER_SLUG_MAP[grupoDeMusculo(m.nombre)];
+    if (slug) nivel[slug] = Math.max(nivel[slug] || 0, (m.series || 0) / max);
+  });
+  if (nivel.trapezius) nivel.neck = nivel.trapezius;
+  if (nivel.calves) { nivel["left-soleus"] = nivel.calves; nivel["right-soleus"] = nivel.calves; }
+  const vista = (orden, puntos, lado) => (
+    <svg viewBox="0 0 100 200" className={`se-cuerpo-vista ${lado}`} aria-hidden="true">
+      {silueta && <defs><linearGradient id={`se-oro-${id}-${lado}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3c8" /><stop offset=".45" stopColor="#d9ad4c" /><stop offset=".7" stopColor="#f3d98a" /><stop offset="1" stopColor="#a87a26" /></linearGradient></defs>}
+      {orden.map(([slug]) => (puntos[slug] || []).map((pts, i) => (
+        <polygon key={`${slug}${i}`} points={pts}
+          className={silueta ? "s" : nivel[slug] ? "m on" : "m"}
+          fill={silueta ? `url(#se-oro-${id}-${lado})` : undefined}
+          style={!silueta && nivel[slug] ? { "--f": (0.4 + 0.6 * nivel[slug]).toFixed(2) } : undefined} />
+      )))}
+    </svg>
+  );
+  const ant = mujer ? MUJER_ANTERIOR_POLY_POINTS : ANTERIOR_POLY_POINTS;
+  const post = mujer ? MUJER_POSTERIOR_POLY_POINTS : POSTERIOR_POLY_POINTS;
+  return (
+    <div className={`se-cuerpo ${silueta ? "silueta" : ""}`}>
+      {vista(ANTERIOR_POLY_ORDER, ant, "frente")}
+      {!silueta && vista(POSTERIOR_POLY_ORDER, post, "espalda")}
+    </div>
+  );
+}
+// El fondo de metal de la carta y del dorso: el escudo, el dibujo de su nivel,
+// la luz de arriba, el marco de adentro y la piedrita de la punta.
+function MetalCarta({ nivel, id }) {
+  return (
+    <svg className="se-carta-fondo" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={`se-metal-${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="m1" /><stop offset=".42" className="m2" /><stop offset=".68" className="m3" /><stop offset="1" className="m2" /></linearGradient>
+        <pattern id={`se-dibujo-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={nivel.k === "bronce" ? "rotate(0)" : "rotate(-32)"}>
+          {nivel.k === "bronce" && <rect width="6" height=".35" y="2" className="raya" />}
+          {nivel.k === "plata" && <rect width="1.6" height="6" className="raya" />}
+        </pattern>
+        <radialGradient id={`se-luz-${id}`} cx=".55" cy=".3" r=".6"><stop offset="0" className="l1" /><stop offset="1" className="l2" /></radialGradient>
+      </defs>
+      <path d={ESCUDO} fill={`url(#se-metal-${id})`} />
+      <path d={ESCUDO} fill={`url(#se-dibujo-${id})`} />
+      <path d={ESCUDO} fill={`url(#se-luz-${id})`} />
+      <path d={ESCUDO} className="borde" transform="translate(3.4 3.6) scale(.932)" />
+      <path d={ESCUDO} className="borde fino" transform="translate(5.2 5.6) scale(.896)" />
+      <path d="M50 1.6 L52.2 4.6 L50 7.6 L47.8 4.6 Z" className="piedra" />
+    </svg>
+  );
+}
+function CartaSemana({ media, nivel, posicion, nombre, musculos = [], mujer = false, atributos, rutina, chica = false, mini = false, gris = false }) {
   const carta = useRef(null);
   const inclinar = (e) => {
     const el = carta.current;
@@ -15353,34 +15457,13 @@ function CartaSemana({ media, nivel, posicion, nombre, foto, semana, atributos, 
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
     el.style.setProperty("--rx", `${-y * 12}deg`); el.style.setProperty("--ry", `${x * 14}deg`);
-    el.style.setProperty("--gx", `${50 + x * 80}%`);
   };
-  const soltar = () => { const el = carta.current; if (!el) return; el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); el.style.removeProperty("--gx"); };
-  const id = `${nivel.k}-${mini ? "m" : chica ? "c" : "g"}`;
-  const izq = atributos.slice(0, 3), der = atributos.slice(3, 6);
-  const Atributo = (a) => (
-    <button key={a.k} disabled={!onAtributo || !a.detalle} onClick={() => onAtributo?.(a.k)} className={abierto === a.k ? "on" : ""} aria-label={`${a.largo}: ${a.v}`} aria-pressed={onAtributo ? abierto === a.k : undefined}>
-      <b className="num-display">{a.v}</b><small>{a.t}</small>
-    </button>
-  );
+  const soltar = () => { const el = carta.current; if (!el) return; el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); };
+  const id = `${nivel.k}-${mini ? "m" : chica ? "c" : "g"}${gris ? "-g" : ""}`;
   return (
     <div className={`se-carta-lugar ${chica ? "chica" : ""} ${mini ? "mini" : ""}`}>
-      <div ref={carta} className={`se-carta nivel-${nivel.k} ${gris ? "gris" : ""}`} onPointerMove={inclinar} onPointerLeave={soltar} onPointerUp={soltar}>
-        <svg className="se-carta-fondo" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id={`se-metal-${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="m1" /><stop offset=".42" className="m2" /><stop offset=".68" className="m3" /><stop offset="1" className="m2" /></linearGradient>
-            <pattern id={`se-dibujo-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform={nivel.k === "bronce" ? "rotate(0)" : nivel.k === "plata" ? "rotate(-32)" : "rotate(45)"}>
-              {nivel.k === "bronce" && <rect width="6" height=".35" y="2" className="raya" />}
-              {nivel.k === "plata" && <rect width="1.6" height="6" className="raya" />}
-            </pattern>
-            <radialGradient id={`se-luz-${id}`} cx=".5" cy=".28" r=".6"><stop offset="0" className="l1" /><stop offset="1" className="l2" /></radialGradient>
-          </defs>
-          <path d={ESCUDO} fill={`url(#se-metal-${id})`} />
-          <path d={ESCUDO} fill={`url(#se-dibujo-${id})`} />
-          <path d={ESCUDO} fill={`url(#se-luz-${id})`} />
-          <path d={ESCUDO} className="borde" transform="translate(3.2 3.2) scale(.936)" />
-          {nivel.k === "especial" && <path d="M8 60 Q30 52 50 64 Q70 76 92 66 M8 66 Q30 58 50 70 Q70 82 92 72" className="filete" />}
-        </svg>
+      <div ref={carta} className={`se-carta nivel-${nivel.k} ${gris ? "gris" : ""}`} style={{ "--escudo": ESCUDO_MASCARA }} onPointerMove={inclinar} onPointerLeave={soltar} onPointerUp={soltar}>
+        <MetalCarta nivel={nivel} id={id} />
         {(nivel.k === "oro" || nivel.k === "especial") && <span className="se-carta-rayos" aria-hidden="true" />}
         <span className="se-carta-brillo" aria-hidden="true" />
         {nivel.k === "especial" && <span className="se-carta-chispas" aria-hidden="true"><i /><i /><i /><i /><i /></span>}
@@ -15388,40 +15471,49 @@ function CartaSemana({ media, nivel, posicion, nombre, foto, semana, atributos, 
           <div className="se-carta-col">
             <span className="se-carta-media num-display">{media ?? "–"}</span>
             <span className="se-carta-pos">{posicion}</span>
-            {!mini && <i className="se-carta-raya" aria-hidden="true" />}
             {!mini && rutina && (
-              <span className="se-carta-escudo" style={{ "--c": rutina.color || "#8a8c92" }} aria-hidden="true">
+              <span className="se-carta-escudo" style={{ "--c": rutina.color || "#8a8c92" }} title={rutina.nombre} aria-hidden="true">
                 <svg viewBox="0 0 24 28"><path d="M12 1 L22 4.5 V13 C22 20 17.5 24.6 12 27 C6.5 24.6 2 20 2 13 V4.5 Z" /></svg>
                 <b>{rutina.nombre.slice(0, 1)}</b>
               </span>
             )}
-            {!mini && semana && <span className="se-carta-semana num-display" aria-hidden="true">S{semana}</span>}
           </div>
-          <div className={`se-carta-jugador ${foto ? "con-foto" : ""}`} aria-hidden="true">
-            {foto
-              ? <img src={foto} alt="" />
-              : <svg viewBox="0 0 100 100"><defs><linearGradient id={`se-silueta-${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".34" /><stop offset="1" stopColor="currentColor" stopOpacity=".06" /></linearGradient></defs><g fill={`url(#se-silueta-${id})`}><path d="M50 16 C60 16 66.5 24 66.5 34.5 C66.5 46 59.5 54 50 54 C40.5 54 33.5 46 33.5 34.5 C33.5 24 40 16 50 16 Z" /><path d="M43 55 L57 55 L58 60 C76 62.5 87 70 89 84 L90 100 L10 100 L11 84 C13 70 24 62.5 42 60 Z" /></g></svg>}
-          </div>
+          {!mini && <div className="se-carta-arte" aria-hidden="true"><CuerpoCarta musculos={musculos} mujer={mujer} id={id} /></div>}
         </div>
         {nivel.k === "especial" && !mini && <p className="se-carta-sello">Equipo de la semana</p>}
-        <p className="se-carta-nombre">{nombre || "Vos"}</p>
+        <p className="se-carta-nombre"><span>{nombre || "Vos"}</span></p>
         {!mini && (
-          <div className="se-carta-atributos">
-            <div>{izq.map(Atributo)}</div>
-            <i aria-hidden="true" />
-            <div>{der.map(Atributo)}</div>
-          </div>
+          <dl className="se-carta-atributos">
+            {atributos.map((a) => <div key={a.k}><dt>{a.largo}</dt><dd className="num-display">{a.v}</dd></div>)}
+          </dl>
         )}
-        {!mini && <MarcaPesa className="se-carta-marca" />}
+        {!mini && <span className="se-carta-pie" aria-hidden="true"><MarcaPesa /></span>}
       </div>
+    </div>
+  );
+}
+// El dorso: la carta dada vuelta, oscura, con el borde y la pesa del color de
+// su nivel. Es lo que sale del sobre antes de darse vuelta.
+function DorsoCarta({ nivel, className = "" }) {
+  return (
+    <div className={`se-dorso nivel-${nivel.k} ${className}`} style={{ "--escudo": ESCUDO_MASCARA }} aria-hidden="true">
+      <svg className="se-carta-fondo" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d={ESCUDO} className="dorso-fondo" />
+        <path d={ESCUDO} className="borde" transform="translate(3.4 3.6) scale(.932)" />
+        <path d={ESCUDO} className="borde fino" transform="translate(5.2 5.6) scale(.896)" />
+      </svg>
+      <span className="se-dorso-rayos" />
+      <MarcaPesa className="se-dorso-pesa" />
+      <span className="se-carta-brillo" />
     </div>
   );
 }
 // EL SOBRE QUE SE ROMPE: deslizás el dedo por la línea de arriba y la tira se
 // va despegando hasta donde llegó el dedo (si frenás, frena); por la
-// rajadura sale la luz del nivel de la carta. Con el teclado, Enter lo abre
-// solo; un toque sin deslizar muestra cómo.
-function SobreRompible({ numero, dias, luz, onAbierto, enCurso }) {
+// rajadura sale la luz del nivel. Roto, la carta (dada vuelta) sube y sale del
+// sobre, que cae. Con el teclado, Enter lo abre solo; un toque sin deslizar
+// muestra cómo.
+function SobreRompible({ numero, dias, nivel, onAbierto, enCurso }) {
   const sobre = useRef(null);
   const p = useRef(0);
   const desde = useRef(null);
@@ -15435,8 +15527,8 @@ function SobreRompible({ numero, dias, luz, onAbierto, enCurso }) {
     if (roto.current) return;
     roto.current = true;
     pintar(1); setEstado("roto");
-    haptic([0, 30, 40, 60]);
-    setTimeout(onAbierto, 950);
+    haptic([0, 30, 40, 60, 120, 20]);
+    setTimeout(onAbierto, 1750);
   };
   const autoAbrir = () => {
     const t0 = performance.now(), p0 = p.current;
@@ -15444,14 +15536,14 @@ function SobreRompible({ numero, dias, luz, onAbierto, enCurso }) {
     requestAnimationFrame(paso);
   };
   const bajar = (e) => {
-    if (estado === "roto") return;
+    if (roto.current) return;
     desde.current = { x: e.clientX, p: p.current, ancho: sobre.current?.getBoundingClientRect().width || 200 };
     movio.current = false;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
   };
   const mover = (e) => {
     const d = desde.current;
-    if (!d || estado === "roto") return;
+    if (!d || roto.current) return;
     const dx = e.clientX - d.x;
     if (Math.abs(dx) > 6) movio.current = true;
     const v = Math.max(p.current, Math.min(1, d.p + Math.max(0, dx) / (d.ancho * 0.92)));
@@ -15463,27 +15555,31 @@ function SobreRompible({ numero, dias, luz, onAbierto, enCurso }) {
   };
   const soltar = () => {
     desde.current = null;
-    if (estado !== "roto" && p.current >= 0.86) autoAbrir();
+    if (!roto.current && p.current >= 0.86) autoAbrir();
   };
   const tocar = (e) => {
-    if (estado === "roto") return;
+    if (roto.current) return;
     if (e.detail === 0) { autoAbrir(); return; }
     if (!movio.current && p.current < 0.05) { setPista(false); requestAnimationFrame(() => setPista(true)); haptic(10); }
   };
   return (
     <div className="se-sobre-escena">
       <p className="sp-frase sp-entra">{enCurso ? "Tu sobre de esta semana" : "Llegó tu sobre"}</p>
-      <div className="se-sobre-mano" style={{ "--luz-carta": luz }}>
+      <div className={`se-sobre-mano ${estado}`} style={{ "--luz-carta": nivel.luz }}>
+        <DorsoCarta nivel={nivel} className="en-sobre" />
         <button ref={sobre} type="button" className={`se-sobre ${estado} ${pista ? "pista" : ""}`}
           onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
           aria-label="Abrir el sobre: deslizá el dedo por la línea de arriba, o tocá Enter">
           <span className="se-sobre-cuerpo">
             <span className="se-sobre-foil" aria-hidden="true" />
+            <span className="se-sobre-abanico" aria-hidden="true" />
+            <span className="se-sobre-figura" aria-hidden="true"><CuerpoCarta silueta id="sobre" /></span>
             <span className="se-sobre-brillo" aria-hidden="true" />
-            <span className="se-sobre-escudo" aria-hidden="true"><MarcaPesa /></span>
-            <b className="se-sobre-titulo">Semana {numero}</b>
-            <small className="se-sobre-sub">{dias} {dias === 1 ? "día" : "días"} · 1 carta</small>
-            <span className="se-sobre-marca" aria-hidden="true">Modus Fit</span>
+            <span className="se-sobre-placa" aria-hidden="true">
+              <b className="se-sobre-titulo">Semana {numero}</b>
+              <small className="se-sobre-sub">{dias} {dias === 1 ? "día" : "días"} · 1 carta</small>
+            </span>
+            <span className="se-sobre-marca" aria-hidden="true"><MarcaPesa />Modus Fit</span>
           </span>
           <span className="se-sobre-tapa entera" aria-hidden="true"><span className="se-sobre-foil" /></span>
           <span className="se-sobre-tapa rota" aria-hidden="true"><span className="se-sobre-foil" /></span>
@@ -15491,7 +15587,6 @@ function SobreRompible({ numero, dias, luz, onAbierto, enCurso }) {
           <span className="se-sobre-grieta" aria-hidden="true" />
           <span className="se-sobre-rayos" aria-hidden="true" />
         </button>
-        {estado === "roto" && <span className="se-flash" aria-hidden="true" />}
         {estado === "entero" && <span className="se-sobre-dedo" aria-hidden="true"><i /></span>}
       </div>
       <p className="sp-ayuda">{estado === "roto" ? "" : pista ? "Deslizá el dedo por la línea de arriba" : "Deslizá para abrir"}</p>
@@ -15515,15 +15610,13 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const u = weightLabel(unit);
-  const perfilFoto = useFotoDelPerfil();
-  const foto = (import.meta.env.DEV && typeof window !== "undefined" && window.__fotoCarta) || perfilFoto.foto;
-  const nombre = perfilFoto.nombre;
+  const { nombre, mujer } = useFotoDelPerfil();
   const [paso, setPaso] = useState(0);
   const [revela, setRevela] = useState(0);
   const [atributo, setAtributo] = useState("asistencia");
   useEffect(() => {
     if (paso !== 1 || revela >= 4) return undefined;
-    const t = setTimeout(() => { setRevela((r) => r + 1); haptic(revela === 3 ? [0, 30, 60, 30] : 10); }, revela === 0 ? 700 : 1250);
+    const t = setTimeout(() => { setRevela((r) => r + 1); haptic(revela === 3 ? [0, 30, 60, 30] : 10); }, revela === 0 ? 500 : 1250);
     return () => clearTimeout(t);
   }, [revela, paso]);
   const p = data?.puntajes || {};
@@ -15546,24 +15639,33 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
   const rutina = (() => { const n = {}; dias.forEach((d) => { if (!d.etiqueta) return; n[d.etiqueta] = n[d.etiqueta] || { c: 0, color: d.color }; n[d.etiqueta].c++; }); const e = Object.entries(n).sort((a, b) => b[1].c - a[1].c)[0]; return e ? { nombre: e[0], color: e[1].color } : null; })();
   const musculo = data.topMusculo?.nombre ? musculoPrincipal(data.topMusculo.nombre) : null;
   const posicion = (() => {
-    const m = String(musculo || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-    const tabla = [["pecho", "Pec"], ["espalda", "Esp"], ["dorsal", "Esp"], ["hombro", "Hom"], ["deltoid", "Hom"], ["cuadri", "Pie"], ["isquio", "Pie"], ["pierna", "Pie"], ["gemelo", "Pie"], ["glute", "Glu"], ["bicep", "Bra"], ["tricep", "Bra"], ["antebrazo", "Bra"], ["abdom", "Cor"], ["core", "Cor"], ["trapecio", "Esp"]];
+    const m = String(musculo || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const tabla = [["pecho", "Pec"], ["pectoral", "Pec"], ["espalda", "Esp"], ["dorsal", "Esp"], ["hombro", "Hom"], ["deltoid", "Hom"], ["cuadri", "Pie"], ["isquio", "Pie"], ["femoral", "Pie"], ["pierna", "Pie"], ["gemelo", "Pie"], ["pantorr", "Pie"], ["glute", "Glu"], ["bicep", "Bra"], ["tricep", "Bra"], ["antebrazo", "Bra"], ["abdom", "Cor"], ["core", "Cor"], ["trapecio", "Esp"]];
     return (tabla.find(([k]) => m.includes(k)) || [null, "Gym"])[1];
   })();
   const v10 = (x) => (x == null ? "–" : Math.min(99, Math.round(x * 10)));
   const autos = Math.max(1, Math.round((data.volumen || 0) / 1500));
+  const asis = p.asistencia || {}, mej = p.mejor || {}, car = p.carga || {};
+  // Las cuatro notas que arman la media, con qué mide cada una y cómo se calcula.
   const atributos = [
-    { k: "asistencia", t: "Asi", largo: "Asistencia", v: v10(notas.asistencia), detalle: true },
-    { k: "mejor", t: "Ren", largo: "Rendimiento", v: v10(notas.mejor), detalle: true },
-    { k: "carga", t: "Car", largo: "Carga", v: v10(notas.carga), detalle: true },
-    { k: "constancia", t: "Con", largo: "Constancia", v: v10(notas.constancia), detalle: true },
-    { k: "series", t: "Ser", largo: "Series", v: data.series || 0 },
-    { k: "records", t: "Réc", largo: "Récords", v: data.records || 0 },
+    { k: "asistencia", largo: "Asistencia", v: v10(notas.asistencia), n: notas.asistencia,
+      que: "Si fuiste los días que pide tu cronograma (vale el 60 %) y si completaste cada día (el 40 %).",
+      dato: `${asis.dias || 0} de ${asis.planeados || 0} días · ${asis.cumplimiento || 0}\u00a0% completado` },
+    { k: "mejor", largo: "Rendimiento", v: v10(notas.mejor), n: notas.mejor,
+      que: "Tu mejor serie de cada ejercicio contra tu mejor marca de siempre. En tu marca es 99; cada 1 % por debajo resta 5.",
+      dato: `${mej.enSuMejor || 0} de ${mej.ejercicios || 0} ejercicios en tu mejor marca` },
+    { k: "carga", largo: "Carga", v: v10(notas.carga), n: notas.carga,
+      que: "Lo que levantaste contra tu promedio de las semanas anteriores. Llegar al promedio es 99.",
+      dato: `${volumenEnTexto(data.volumen, unit)} ${u}, como ${autos} ${autos === 1 ? "auto" : "autos"}${typeof car.pct === "number" ? ` · ${car.pct >= 0 ? "+" : "−"}${Math.abs(car.pct)}\u00a0% contra tu promedio` : ""}` },
+    { k: "constancia", largo: "Constancia", v: v10(notas.constancia), n: notas.constancia,
+      que: "Las semanas seguidas que entrenaste, contando ésta. Cuatro seguidas es 99.",
+      dato: `${data.rachaSemanas || 0} ${data.rachaSemanas === 1 ? "semana seguida" : "semanas seguidas"}` },
   ];
+  const conNota = atributos.filter((a) => a.n != null);
   const subir = (() => {
     if (!masBaja) return media >= 90 ? "Seguís en el equipo de la semana." : null;
-    if (masBaja === "asistencia") { const f = Math.max(0, (p.asistencia?.planeados || 0) - (p.asistencia?.dias || 0)); return f ? `${f === 1 ? "Un día más" : `${f} días más`} y tu asistencia pasa de 90.` : "Completá cada día entero."; }
-    if (masBaja === "mejor") { const peor = (p.mejor?.filas || [])[0]; return peor ? `Igualá tu marca en ${peor.nombre}.` : null; }
+    if (masBaja === "asistencia") { const f = Math.max(0, (asis.planeados || 0) - (asis.dias || 0)); return f ? `${f === 1 ? "Un día más" : `${f} días más`} y tu asistencia pasa de 90.` : "Completá cada día entero."; }
+    if (masBaja === "mejor") { const peor = (mej.filas || [])[0]; return peor ? `Igualá tu marca en ${peor.nombre}.` : null; }
     if (masBaja === "carga") return "Una sesión más y llegás a tu carga de siempre.";
     return "Entrená la semana que viene y sube tu constancia.";
   })();
@@ -15573,26 +15675,15 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
   const seguir = () => setPaso((n) => Math.min(n + 1, pasos.length - 1));
   const sube = mediaAntes != null && media != null ? media - mediaAntes : 0;
   const listoSalida = actual !== "salida" || revela >= 4;
-  const carta = (extra = {}) => <CartaSemana media={media} nivel={nivel} posicion={posicion} nombre={nombre} foto={foto} semana={numero} atributos={atributos} rutina={rutina} {...extra} />;
-  const detalle = {
-    asistencia: (<>
-      <div className="se-tildes">{dias.map((d, i) => <span key={d.f} className={d.series ? "fue" : ""} style={{ "--d": `${i * 60}ms` }}>{d.series ? <Check size={15} strokeWidth={3} /> : null}<small>{d.l}</small></span>)}</div>
-      <p className="se-detalle-pie">{p.asistencia?.dias || 0} de {p.asistencia?.planeados || 0} días · {p.asistencia?.cumplimiento || 0}&nbsp;% completado</p>
-    </>),
-    mejor: (<>
-      <ul className="se-marcas">{(p.mejor?.filas || []).slice(-4).reverse().map((f, i) => <li key={f.id} style={{ "--d": `${i * 70}ms` }}><span>{f.nombre}</span><i style={{ "--f": f.ratio }} /><b>{f.ratio >= 0.999 ? "marca" : `−${Math.round((1 - f.ratio) * 100)}\u00a0%`}</b></li>)}</ul>
-      <p className="se-detalle-pie">{p.mejor?.enSuMejor || 0} de {p.mejor?.ejercicios || 0} en tu mejor marca</p>
-    </>),
-    carga: (<>
-      <div className="se-columnas">{(() => { const mx = Math.max(1, ...historia.map((h) => h.volumen)); return historia.map((h, j) => <span key={j} className={h.actual ? "actual" : ""}><i style={{ "--f": h.volumen / mx, "--d": `${j * 45}ms` }} /></span>); })()}</div>
-      <p className="se-detalle-pie">{volumenEnTexto(data.volumen, unit)} {u} · como {autos} {autos === 1 ? "auto" : "autos"}</p>
-    </>),
-    constancia: (<>
-      <MarcasTiza dias={Math.min(20, data.rachaSemanas || 0)} max={20} alto={22} />
-      <p className="se-detalle-pie">{data.rachaSemanas || 0} {data.rachaSemanas === 1 ? "semana seguida" : "semanas seguidas"}</p>
-    </>),
+  const carta = (extra = {}) => <CartaSemana media={media} nivel={nivel} posicion={posicion} nombre={nombre} musculos={data.musculos || []} mujer={mujer} atributos={atributos} rutina={rutina} {...extra} />;
+  const extras = <p className="se-extras">{data.series || 0} series · {data.records || 0} {data.records === 1 ? "récord" : "récords"} · {data.dias} {data.dias === 1 ? "día" : "días"}</p>;
+  const grafico = {
+    asistencia: <div className="se-tildes">{dias.map((d, i) => <span key={d.f} className={d.series ? "fue" : ""} style={{ "--d": `${i * 60}ms` }}>{d.series ? <Check size={15} strokeWidth={3} /> : null}<small>{d.l}</small></span>)}</div>,
+    mejor: <ul className="se-marcas">{(mej.filas || []).slice(-4).reverse().map((f, i) => <li key={f.id} style={{ "--d": `${i * 70}ms` }}><span>{f.nombre}</span><i style={{ "--f": f.ratio }} /><b>{f.ratio >= 0.999 ? "marca" : `−${Math.round((1 - f.ratio) * 100)}\u00a0%`}</b></li>)}</ul>,
+    carga: <div className="se-columnas">{(() => { const mx = Math.max(1, ...historia.map((h) => h.volumen)); return historia.map((h, j) => <span key={j} className={h.actual ? "actual" : ""}><i style={{ "--f": h.volumen / mx, "--d": `${j * 45}ms` }} /></span>); })()}</div>,
+    constancia: <MarcasTiza dias={Math.min(20, data.rachaSemanas || 0)} max={20} alto={22} />,
   };
-  const elegido = atributos.find((a) => a.k === atributo);
+  const elegido = atributos.find((a) => a.k === atributo) || atributos[0];
   return createPortal(
     <div className={`se-pantalla nivel-${nivel.k} paso-${actual}`} style={{ "--luz": actual === "sobre" ? "#cfd3dc" : nivel.luz }} role="dialog" aria-modal="true" aria-label={`Tu semana ${numero}`}>
       <div className="se-estadio" aria-hidden="true"><i /><i /><span /></div>
@@ -15601,27 +15692,35 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
         <button onClick={onClose} aria-label="Cerrar" className="sp-redondo"><X size={18} /></button>
       </div>
       <div key={actual} className="sp-escena">
-        {actual === "sobre" && <SobreRompible numero={numero} dias={data.dias} luz={nivel.luz} enCurso={enCurso} onAbierto={() => { setRevela(0); setPaso(1); }} />}
+        {actual === "sobre" && <SobreRompible numero={numero} dias={data.dias} nivel={nivel} enCurso={enCurso} onAbierto={() => { setRevela(0); setPaso(1); }} />}
         {actual === "salida" && (
           <div className="se-salida" onClick={revela < 4 ? () => setRevela(4) : undefined}>
             <span className="se-haz" aria-hidden="true" />
             <span className="se-polvo" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i }} />)}</span>
-            {revela >= 1 && revela < 4 && (
-              <div key={revela} className="se-dato" aria-live="polite">
-                <span className="se-dato-icono" aria-hidden="true">
-                  {revela === 1 && <Calendar size={26} />}
-                  {revela === 2 && (rutina ? <span className="se-dato-escudo" style={{ "--c": rutina.color || "#8a8c92" }}><svg viewBox="0 0 24 28"><path d="M12 1 L22 4.5 V13 C22 20 17.5 24.6 12 27 C6.5 24.6 2 20 2 13 V4.5 Z" /></svg><b>{rutina.nombre.slice(0, 1)}</b></span> : <MarcaPesa />)}
-                  {revela === 3 && <b className="se-dato-pos">{posicion}</b>}
-                </span>
-                {revela === 1 && (<><small>Tu mejor día</small><b>{mejorDia ? capitalizar(mejorDia.nombre) : "–"}</b></>)}
-                {revela === 2 && (<><small>Tu rutina</small><b>{rutina?.nombre || "Libre"}</b></>)}
-                {revela === 3 && (<><small>Tu músculo</small><b>{musculo || "Todo"}</b></>)}
+            {revela < 4 && (
+              <div className="se-revela">
+                <div className="se-revela-dato">
+                  {revela >= 1 && (
+                    <div key={revela} className="se-dato" aria-live="polite">
+                      <span className="se-dato-icono" aria-hidden="true">
+                        {revela === 1 && <Calendar size={26} />}
+                        {revela === 2 && (rutina ? <span className="se-dato-escudo" style={{ "--c": rutina.color || "#8a8c92" }}><svg viewBox="0 0 24 28"><path d="M12 1 L22 4.5 V13 C22 20 17.5 24.6 12 27 C6.5 24.6 2 20 2 13 V4.5 Z" /></svg><b>{rutina.nombre.slice(0, 1)}</b></span> : <MarcaPesa />)}
+                        {revela === 3 && <b className="se-dato-pos">{posicion}</b>}
+                      </span>
+                      {revela === 1 && (<><small>Tu mejor día</small><b>{mejorDia ? capitalizar(mejorDia.nombre) : "–"}</b></>)}
+                      {revela === 2 && (<><small>Tu rutina</small><b>{rutina?.nombre || "Libre"}</b></>)}
+                      {revela === 3 && (<><small>Tu músculo</small><b>{musculo || "Todo"}</b></>)}
+                    </div>
+                  )}
+                </div>
+                <DorsoCarta nivel={nivel} className="flotando" />
               </div>
             )}
             {revela >= 4 && (
               <div className="se-aparece">
                 <p className="se-nivel">{nivel.k === "especial" ? "Carta especial" : nivel.nombre}</p>
                 {carta()}
+                {extras}
               </div>
             )}
           </div>
@@ -15641,15 +15740,31 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
             <p className={`se-delta num-display ${sube > 0 ? "sube" : sube < 0 ? "baja" : ""}`}>{sube > 0 ? `+${sube}` : sube < 0 ? `−${Math.abs(sube)}` : "±0"}</p>
             {nivelAntes && nivelAntes.k !== nivel.k
               ? <p className="se-cambio sp-entra">{sube > 0 ? "Subiste a" : "Bajaste a"} <b>{nivel.nombre}</b></p>
-              : <p className="se-cambio sp-entra">{sube > 0 ? "Sigue así y tu carta sube de nivel" : sube < 0 ? `Seguís en ${nivel.nombre}` : `Seguís en ${nivel.nombre}`}</p>}
+              : <p className="se-cambio sp-entra">Seguís en {nivel.nombre}</p>}
           </div>
         )}
         {actual === "atributos" && (
           <div className="se-atributos">
-            {carta({ chica: true, onAtributo: (k) => { haptic(8); setAtributo(k); }, abierto: atributo })}
-            <div key={atributo} className="se-detalle" aria-live="polite">
-              <p className="se-detalle-titulo"><span>{elegido?.largo}</span><b className="num-display">{elegido?.v}</b></p>
-              {detalle[atributo]}
+            <div className="se-media">
+              <CartaSemana mini media={media} nivel={nivel} posicion={posicion} nombre={nombre} atributos={atributos} />
+              <div className="se-media-texto">
+                <p className="se-media-titulo">Tu media</p>
+                <p className="se-media-cuenta">El promedio de {conNota.length === 4 ? "tus cuatro notas" : `tus ${conNota.length} notas`}{conNota.length < 4 ? " (las demás todavía no se pueden calcular)" : ""}</p>
+              </div>
+            </div>
+            <div className="se-notas" role="tablist" aria-label="Tus notas">
+              {atributos.map((a, i) => (
+                <button key={a.k} role="tab" aria-selected={atributo === a.k} className={atributo === a.k ? "on" : ""} disabled={a.n == null} onClick={() => { haptic(8); setAtributo(a.k); }} style={{ "--d": `${i * 70}ms`, "--f": a.n == null ? 0 : Math.min(1, a.n / 10) }}>
+                  <span>{a.largo}</span>
+                  <i aria-hidden="true" />
+                  <b className="num-display">{a.v}</b>
+                </button>
+              ))}
+            </div>
+            <div key={atributo} className="se-detalle" role="tabpanel" aria-live="polite">
+              <p className="se-detalle-que">{elegido.que}</p>
+              {grafico[atributo]}
+              <p className="se-detalle-pie">{elegido.dato}</p>
             </div>
           </div>
         )}
