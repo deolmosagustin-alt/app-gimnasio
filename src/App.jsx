@@ -3209,6 +3209,9 @@ button.chip-reloj { cursor: pointer; }
    se rompió: lo pone el dedo. */
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
 .se-sobre-escena { display: grid; justify-items: center; gap: 22px; }
+.se-sobre-titulos { display: grid; justify-items: center; gap: 6px; padding: 0 12px; }
+.se-sobre-explica { margin: 0; max-width: 30ch; font-size: 14px; line-height: 1.35; font-weight: 600; text-align: center; text-wrap: balance; color: rgba(255,255,255,.62); animation: spSube .6s cubic-bezier(.23, 1, .32, 1) .3s both; }
+.se-pantalla.paso-sobre .se-sobre-explica { animation-delay: 2.1s; }
 .se-sobre-mano { position: relative; perspective: 900px; }
 /* EL SOBRE DE SUPLEMENTO (04/12, cuarta vuelta; pedido: "que tenga relieve y
    parezca un paquete", "que tenga una estética similar al resto de la app"):
@@ -3250,7 +3253,7 @@ button.chip-reloj { cursor: pointer; }
 .se-pantalla.paso-sobre::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 55% at 50% 108%, color-mix(in oklab, var(--luz) 20%, #0c0d12), #07080b 68%); animation: seOscurece .9s ease .1s both; }
 @keyframes seOscurece { from { opacity: 0; } }
 .se-pantalla.paso-sobre .se-estadio, .se-pantalla.paso-sobre .sp-arriba, .se-pantalla.paso-sobre .sp-abajo { animation: seOscurece .6s ease 1s both; }
-.se-pantalla.paso-sobre .se-sobre-escena > .sp-frase, .se-pantalla.paso-sobre .se-sobre-escena > .sp-ayuda { animation-delay: 2s; }
+.se-pantalla.paso-sobre .se-sobre-titulos > .sp-frase, .se-pantalla.paso-sobre .se-sobre-escena > .sp-ayuda { animation-delay: 2s; }
 /* El paquete dibujado. */
 .se-paquete { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .se-paquete .pq-arrugas path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
@@ -3322,7 +3325,8 @@ button.chip-reloj { cursor: pointer; }
 @keyframes seVoltea { 0% { opacity: .2; transform: perspective(900px) rotateY(180deg) scale(.72); filter: brightness(2.2); } 55% { opacity: 1; } 100% { transform: perspective(900px) rotateY(0) scale(1); filter: none; } }
 .se-revela { position: relative; display: grid; justify-items: center; gap: 16px; }
 .se-revela-dato { min-height: 168px; display: grid; place-items: end center; }
-.se-nivel { margin: 0; font-size: 15px; font-weight: 800; color: var(--luz); animation: spSube .5s ease .9s both; }
+.se-nivel { margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 15px; font-weight: 800; color: var(--luz); animation: spSube .5s ease .9s both; }
+.se-nivel small { font-size: 12px; font-weight: 650; color: rgba(255,255,255,.6); }
 /* La carta (04/12, tercera vuelta): el escudo con hombros curvos, doble
    marco y la piedrita de la punta; tu cuerpo de la semana grabado en el
    metal; la media con relieve; el nombre entre dos filetes y las cuatro notas
@@ -3494,7 +3498,7 @@ button.chip-reloj { cursor: pointer; }
 .me-enorme { margin: 0; font-size: clamp(6.5rem, 34vw, 9.5rem); line-height: .82; font-weight: 900; font-stretch: 70%; letter-spacing: -0.045em; color: var(--luz); }
 .me-enorme small { font-size: .22em; font-weight: 750; margin-left: 8px; letter-spacing: 0; color: rgba(255,255,255,.75); }
 /* Portada */
-.me-portada { --b: color-mix(in oklab, var(--mes) 30%, #0b0d1a); --luz: color-mix(in oklab, var(--mes) 50%, white); min-height: 100svh; padding-top: calc(env(safe-area-inset-top, 0px) + 80px); background: radial-gradient(130% 80% at 15% 0%, color-mix(in oklab, var(--mes) 55%, #101225), var(--b) 70%); }
+.me-portada { --b: color-mix(in oklab, var(--mes) 12%, #08090c); --luz: color-mix(in oklab, var(--mes) 50%, white); min-height: 100svh; padding-top: calc(env(safe-area-inset-top, 0px) + 80px); background: radial-gradient(90% 55% at 15% 0%, color-mix(in oklab, var(--mes) 42%, #0b0c12), var(--b) 75%); }
 .me-titulo { margin: 0; font-size: min(132px, calc((100vw - 48px) / (var(--letras, 8) * .42))); line-height: .82; font-weight: 900; font-stretch: 62%; letter-spacing: -0.035em; white-space: nowrap; }
 .me-colgada { position: relative; justify-self: start; width: 92px; margin-bottom: 4px; z-index: 2; transform-origin: 50% 0; }
 .me-franja.vista .me-colgada { animation: meCuelga 1.6s cubic-bezier(.3, 1.4, .5, 1) .3s both; }
@@ -3507,7 +3511,7 @@ button.chip-reloj { cursor: pointer; }
 .me-baja { margin: 18px 0 0; display: flex; justify-content: center; color: rgba(255,255,255,.6); animation: meBaja 1.8s ease-in-out 2s infinite; }
 @keyframes meBaja { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 /* Días */
-.me-dias { --b: #101114; --luz: color-mix(in oklab, var(--mes) 45%, white); }
+.me-dias { --b: #0b0c0f; --luz: color-mix(in oklab, var(--mes) 45%, white); }
 .me-cal { display: grid; gap: 0; }
 .me-cal-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 28px; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); }
 .me-cal-fila.cab { border-top: 0; padding-bottom: 8px; }
@@ -3529,14 +3533,14 @@ button.chip-reloj { cursor: pointer; }
 .me-det b { font-size: 15px; } .me-det small { font-size: 12px; color: rgba(255,255,255,.65); }
 .me-det .rec { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #2e2307; background: #f1d58e; white-space: nowrap; }
 /* Toneladas */
-.me-ton { --b: #0d3d36; --luz: #8fe0cf; background: radial-gradient(120% 70% at 85% 10%, #14594f, #0d3d36 70%); }
+.me-ton { --b: #08100e; --luz: #8fe0cf; background: radial-gradient(90% 55% at 85% 8%, #0f342d, #08100e 75%); }
 .me-autos { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 9px 8px; margin-top: 6px; }
 .me-autos svg { width: 100%; height: auto; opacity: 0; transform: translateX(-14px); }
 .me-franja.vista .me-autos svg { animation: meAuto .5s cubic-bezier(.23, 1, .32, 1) var(--d) forwards; }
 @keyframes meAuto { to { opacity: 1; transform: none; } }
 .me-autos path { fill: var(--luz); }
 /* Ejercicio */
-.me-ej { --b: #4a1825; --luz: #f3a9b8; background: radial-gradient(120% 70% at 50% 100%, #6b2236, #4a1825 70%); text-align: center; justify-items: center; }
+.me-ej { --b: #120709; --luz: #f3a9b8; background: radial-gradient(90% 55% at 50% 100%, #3d1320, #120709 75%); text-align: center; justify-items: center; }
 .me-ej .me-contenido { justify-items: center; }
 .me-ej-nombre { margin: 0; font-size: clamp(42px, 14vw, 58px); line-height: .88; font-weight: 900; font-stretch: 62%; letter-spacing: -0.02em; text-wrap: balance; }
 .me-barra { position: relative; width: 100%; max-width: 360px; height: 100px; }
@@ -3553,7 +3557,7 @@ button.chip-reloj { cursor: pointer; }
 .me-viaje small { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.65); }
 .me-viaje b { font-size: 15px; color: var(--luz); }
 /* El día más pesado */
-.me-pesado { --b: color-mix(in oklab, var(--mes) 22%, #0e0f13); --luz: color-mix(in oklab, var(--mes) 45%, white); --tinta: color-mix(in oklab, var(--mes) 70%, #15161b); background: radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, var(--mes) 34%, #121318), var(--b) 70%); }
+.me-pesado { --b: color-mix(in oklab, var(--mes) 10%, #08090c); --luz: color-mix(in oklab, var(--mes) 45%, white); --tinta: color-mix(in oklab, var(--mes) 70%, #15161b); background: radial-gradient(90% 55% at 50% 0%, color-mix(in oklab, var(--mes) 30%, #0c0d11), var(--b) 75%); }
 /* La entrada del recital: el papel, el evento grande, los datos en campos,
    el corte con las muescas y el talón con el día y el código de barras. */
 .me-entrada { --papel: #f4f0e4; position: relative; display: grid; color: #17181d; filter: drop-shadow(0 26px 40px rgba(0,0,0,.5)); transform: rotate(-2.5deg); }
@@ -3578,7 +3582,7 @@ button.chip-reloj { cursor: pointer; }
 .me-entrada-dia small { font-size: 12px; font-weight: 800; color: #6a6c73; }
 .me-entrada-codigo { flex: 1; max-width: 170px; height: 40px; fill: #17181d; }
 /* Récords */
-.me-recs { --b: #4a3810; --luz: #f1d58e; background: radial-gradient(110% 80% at 0% 0%, #6b5216, #4a3810 65%); }
+.me-recs { --b: #110d05; --luz: #f1d58e; background: radial-gradient(90% 55% at 0% 0%, #3a2c0c, #110d05 75%); }
 .me-recs-cab { display: flex; align-items: center; gap: 18px; }
 .me-copa { width: 74px; height: 74px; border-radius: 24px; display: grid; place-items: center; color: #3a2a07; background: linear-gradient(160deg, #f8e6b0, #d7ae4f); box-shadow: 0 12px 26px rgba(0,0,0,.3); }
 .me-franja.vista .me-copa { animation: meCopa 1s cubic-bezier(.2, 1.4, .4, 1) .2s both; }
@@ -3591,7 +3595,7 @@ button.chip-reloj { cursor: pointer; }
 .me-lista .m small { font-size: 11px; color: rgba(255,255,255,.55); max-height: 0; overflow: hidden; transition: max-height .3s cubic-bezier(.23, 1, .32, 1); }
 .me-lista button.abierto .m small { max-height: 18px; }
 /* Costumbre */
-.me-cost { --b: #17142a; --luz: #c9b8ff; background: radial-gradient(120% 80% at 100% 100%, #2a2252, #17142a 70%); }
+.me-cost { --b: #0b0a13; --luz: #c9b8ff; background: radial-gradient(90% 55% at 100% 100%, #241d48, #0b0a13 75%); }
 .me-barras7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 8px; height: 150px; }
 .me-barras7 span { display: grid; justify-items: center; align-content: end; gap: 6px; height: 100%; }
 .me-barras7 i { width: 100%; height: calc(8px + var(--f) * 112px); border-radius: 12px 12px 5px 5px; background: rgba(255,255,255,.12); transform-origin: bottom; transform: scaleY(.05); }
@@ -3600,9 +3604,90 @@ button.chip-reloj { cursor: pointer; }
 .me-barras7 .top i { background: linear-gradient(180deg, #e1d6ff, #8f78e6); }
 .me-barras7 small { font-size: 11px; font-weight: 750; color: rgba(255,255,255,.5); }
 /* Fin */
-.me-fin { --b: color-mix(in oklab, var(--mes) 28%, #0b0d1a); --luz: color-mix(in oklab, var(--mes) 50%, white); min-height: 70svh; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); background: radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--mes) 45%, #101225), var(--b) 70%); }
+.me-fin { --b: color-mix(in oklab, var(--mes) 12%, #08090c); --luz: color-mix(in oklab, var(--mes) 50%, white); min-height: 70svh; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); background: radial-gradient(90% 60% at 50% 0%, color-mix(in oklab, var(--mes) 40%, #0b0c12), var(--b) 75%); }
 .me-fin .me-contenido { justify-items: stretch; }
 .me-fin .sp-pildora { margin-left: 0; }
+/* ===== LOS JUEGOS DE LOS RESÚMENES (04/12) ===== */
+.jg-estallido { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.jg-estallido i { position: absolute; left: -2px; top: 0; width: 4px; height: calc(var(--r) * .3); border-radius: 4px; background: linear-gradient(180deg, var(--c), transparent); transform-origin: 50% 0; transform: rotate(var(--a)) translateY(8px) scaleY(.2); opacity: 0; animation: jgChispa .8s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes jgChispa { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--r) * var(--l))) scaleY(1); } }
+/* La raspadita */
+.jg-raspa { position: relative; width: 100%; border-radius: 18px; overflow: visible; touch-action: none; }
+.jg-raspa-premio { border-radius: 18px; }
+.jg-raspa-capa { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 18px; cursor: grab; transition: opacity .5s ease, transform .5s cubic-bezier(.23, 1, .32, 1); box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+.jg-raspa.listo .jg-raspa-capa { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.jg-raspa-teclado { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.jg-raspa-teclado:focus-visible { position: absolute; left: 50%; bottom: -52px; width: auto; height: 44px; clip: auto; translate: -50% 0; padding: 0 16px; border-radius: 999px; background: #f4f3ef; color: #0d0d10; font-weight: 800; }
+.jg-raspa.listo .jg-raspa-premio { animation: jgPremio .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes jgPremio { 0% { transform: scale(.96); } 50% { transform: scale(1.04); } 100% { transform: none; } }
+/* Adiviná deslizando */
+.jg-desliza { position: relative; display: grid; justify-items: center; gap: 14px; width: 100%; }
+.jg-desliza .sp-veredicto { font-size: 22px; line-height: 1.2; max-width: 22ch; text-wrap: balance; }
+.jg-desliza-numero { font-size: clamp(5.5rem, 30vw, 8rem) !important; }
+.jg-desliza-pista { position: relative; width: 100%; max-width: 320px; padding: 22px 0 26px; }
+.jg-desliza-pista input { width: 100%; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.jg-desliza-pista input::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--luz) calc(var(--tu) * 100%), rgba(255,255,255,.14) 0); }
+.jg-desliza-pista input::-moz-range-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--luz) calc(var(--tu) * 100%), rgba(255,255,255,.14) 0); }
+.jg-desliza-pista input::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -12px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 6px color-mix(in oklab, var(--luz) 40%, transparent), 0 6px 14px rgba(0,0,0,.4); }
+.jg-desliza-pista input::-moz-range-thumb { width: 34px; height: 34px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 0 0 6px color-mix(in oklab, var(--luz) 40%, transparent); }
+.jg-marca { position: absolute; top: 50%; width: 3px; height: 34px; translate: -50% -50%; border-radius: 3px; animation: spSube .5s ease both; }
+.jg-marca small { position: absolute; left: 50%; top: -22px; translate: -50% 0; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.jg-marca.tu { left: calc(var(--tu) * 100%); background: rgba(255,255,255,.8); }
+.jg-marca.real { left: calc(var(--real) * 100%); background: #fff; box-shadow: 0 0 14px var(--luz); animation-delay: .6s; }
+.jg-marca.real small { top: auto; bottom: -22px; color: var(--luz); }
+/* La ruleta de los meses */
+.jg-ruleta-escena { position: relative; display: grid; justify-items: center; gap: 18px; width: 100%; }
+.jg-ruleta { width: min(78vw, 300px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 6px rgba(255,255,255,.1), 0 0 60px color-mix(in oklab, var(--luz) 30%, transparent); }
+.jg-ruleta.gira { transition: transform 3.3s cubic-bezier(.12, .6, .08, 1); }
+.jg-ruleta svg { width: 100%; height: 100%; display: block; }
+.jg-ruleta .gajo { fill: color-mix(in oklab, var(--luz2) calc(20% + var(--f) * 50%), #0d0d12); stroke: rgba(255,255,255,.14); stroke-width: .6; }
+.jg-ruleta .gajo.par { fill: color-mix(in oklab, var(--luz2) calc(12% + var(--f) * 50%), #0d0d12); }
+.jg-ruleta .gajo.top { fill: color-mix(in oklab, var(--luz) 85%, white); }
+.jg-ruleta text { font-size: 10px; font-weight: 800; fill: rgba(255,255,255,.9); }
+.jg-ruleta text.dias { font-size: 9px; font-weight: 700; fill: rgba(255,255,255,.6); }
+.jg-ruleta .eje { fill: #f4f3ef; }
+.jg-ruleta-flecha { position: absolute; z-index: 2; top: -8px; left: 50%; width: 0; height: 0; translate: -50% 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 24px solid #fff; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+.jg-ruleta-boton { margin: 0 auto !important; }
+/* Dar vuelta */
+.jg-vuelta { position: relative; width: 150px; height: 150px; perspective: 800px; border-radius: 999px; }
+.jg-vuelta-cara { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 999px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
+.jg-vuelta-cara.dorso { font-size: 15px; font-weight: 800; color: #fff; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.08) 0 10deg, rgba(255,255,255,.02) 10deg 20deg), radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 40%, #1b1b24), #101016); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--luz) 60%, transparent), 0 0 40px color-mix(in oklab, var(--luz) 30%, transparent); animation: jgLatir 1.6s ease-in-out infinite; }
+.jg-vuelta-cara.frente { color: #0d0d10; background: radial-gradient(circle at 35% 30%, #fff, var(--luz) 55%, var(--luz2)); box-shadow: 0 0 0 10px rgba(255,255,255,.08), 0 0 60px color-mix(in oklab, var(--luz) 55%, transparent); transform: rotateY(180deg); }
+.jg-vuelta.vuelta .dorso { transform: rotateY(-180deg); animation: none; }
+.jg-vuelta.vuelta .frente { transform: rotateY(0); }
+@keyframes jgLatir { 0%, 100% { scale: 1; } 50% { scale: 1.05; } }
+/* El mes: levantar los autos */
+.me-ton .me-contenido { min-height: 70svh; align-content: center; }
+.me-estacionamiento { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px 8px; min-height: 96px; padding: 10px 8px; border-radius: 14px; background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), rgba(255,255,255,.08) calc(12.5% - 1px) 12.5%), rgba(0,0,0,.25); overflow: hidden; }
+.me-auto { display: block; transform: translateX(-110vw); transition: transform .9s cubic-bezier(.2, .9, .25, 1); }
+.me-auto.llego { transform: none; }
+.me-auto svg { width: 100%; height: auto; display: block; overflow: visible; }
+.me-auto .carro { fill: var(--luz); }
+.me-auto .rueda circle { fill: #0b0c0f; stroke: var(--luz); stroke-width: .8; }
+.me-auto .rueda path { stroke: var(--luz); stroke-width: .6; }
+.me-auto.llego .rueda { animation: meRueda .9s cubic-bezier(.2, .9, .25, 1); }
+@keyframes meRueda { from { transform: rotate(-1080deg); } }
+.me-levantar { position: relative; display: grid; justify-items: center; gap: 8px; width: 100%; min-height: 96px; padding: 14px 16px 18px; border-radius: 22px; color: #f3f2ee; font-size: 15px; font-weight: 800; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz) 45%, transparent); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .14s cubic-bezier(.23, 1, .32, 1); }
+.me-levantar:active, .me-levantar.apretando { transform: scale(.98); }
+.me-levantar-barra { width: 150px; height: auto; fill: var(--luz); transform: translateY(calc((1 - var(--p)) * 8px - var(--p) * 10px)); transition: transform .1s linear; }
+.me-levantar:not(.apretando) .me-levantar-barra { animation: meBarraInvita 1.6s ease-in-out infinite; }
+@keyframes meBarraInvita { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+.me-levantar-carga { position: absolute; left: 0; bottom: 0; height: 5px; width: calc(var(--p) * 100%); background: var(--luz); box-shadow: 0 0 14px var(--luz); }
+.me-ton-final small { font-size: 13px; color: rgba(255,255,255,.55); font-weight: 650; }
+/* El mes: la raspadita del mejor récord */
+.me-raspa { margin: 4px 0 6px; }
+.me-premio { display: grid; gap: 4px; justify-items: start; padding: 18px 20px; border-radius: 18px; color: #2e2307; background: linear-gradient(150deg, #fbeec2, #e3c26c 55%, #c99a3b); box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+.me-premio small { font-size: 12px; font-weight: 800; color: #6b5216; }
+.me-premio b { font-size: 22px; line-height: 1.05; font-weight: 900; font-stretch: 78%; }
+.me-premio .num-display { font-size: 40px; line-height: .95; font-weight: 900; font-stretch: 70%; }
+.me-premio .num-display small { font-size: 15px; }
+/* El calendario: la copa del día con récord y el rótulo de las veces */
+.me-cal button { position: relative; }
+.me-cal-copa { position: absolute; top: 3px; right: 3px; color: #6b5216; }
+.me-cal-veces-cab { font-size: 11px !important; }
+@media (prefers-reduced-motion: reduce) {
+  .jg-estallido i, .jg-vuelta-cara, .jg-ruleta.gira, .me-auto, .me-auto .rueda, .me-levantar-barra, .jg-vuelta-cara.dorso { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
 
 /* ===== TU AÑO: el Wrapped ===== */
 .ya { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; color: #fff; background: #09090d; padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(16px, env(safe-area-inset-left, 0px)); }
@@ -3672,6 +3757,45 @@ button.chip-reloj { cursor: pointer; }
 .ya-tarjeta-numeros b { font-size: 34px; line-height: .95; font-weight: 900; color: var(--luz); overflow-wrap: anywhere; }
 .ya-tarjeta-numeros b:not(.num-display) { font-size: 20px; line-height: 1.1; }
 .ya .marcas-tiza { color: #ecebe4; }
+/* TU AÑO, ÉPICO (04/12): romper la tapa, la cuenta regresiva, la tarjeta
+   que brilla, más luz y entradas más fuertes. */
+.ya-luces i { opacity: .72; }
+.ya-historia { animation: yaHistoriaEpica .7s cubic-bezier(.2, 1, .3, 1) both; }
+@keyframes yaHistoriaEpica { from { opacity: 0; transform: scale(.9); filter: blur(10px); } }
+.ya-romper { position: relative; display: grid; justify-items: center; gap: 18px; width: 100%; }
+.ya-vidrio { position: relative; width: min(62vw, 240px); aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 6px; border-radius: 50%; color: #fff; background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 35%, #1d1d28), #0d0d13 70%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--luz) 55%, transparent), 0 0 70px color-mix(in oklab, var(--luz) 35%, transparent), inset 0 -20px 40px rgba(0,0,0,.4); animation: yaVidrioLate 1.8s ease-in-out infinite; }
+.ya-vidrio.golpe-1, .ya-vidrio.golpe-2 { animation: yaGolpe .38s cubic-bezier(.36, .07, .19, .97) both, yaVidrioLate 1.8s ease-in-out .4s infinite; }
+.ya-vidrio svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ya-vidrio .aro { fill: none; stroke: color-mix(in oklab, var(--luz) 70%, white); stroke-width: 1.2; stroke-dasharray: 4 6; animation: yaAroGira 12s linear infinite; transform-origin: 100px 100px; }
+.ya-vidrio .grieta { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--luz)); stroke-dasharray: 260; stroke-dashoffset: 260; animation: yaGrieta .35s ease-out forwards; }
+.ya-vidrio b { position: relative; font-size: 96px; line-height: .8; font-weight: 900; color: color-mix(in oklab, var(--luz) 70%, white); }
+.ya-vidrio small { position: relative; font-size: 15px; font-weight: 800; color: rgba(255,255,255,.85); }
+@keyframes yaVidrioLate { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
+@keyframes yaGolpe { 10%, 90% { transform: translateX(-2px) rotate(-1deg); } 30%, 70% { transform: translateX(6px) rotate(2deg) scale(.97); } 50% { transform: translateX(-6px) rotate(-2deg); } }
+@keyframes yaAroGira { to { transform: rotate(360deg); } }
+@keyframes yaGrieta { to { stroke-dashoffset: 0; } }
+.ya-golpes { display: flex; gap: 8px; }
+.ya-golpes i { width: 10px; height: 10px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); transition: background-color .2s ease; }
+.ya-golpes i.on { background: var(--luz); box-shadow: 0 0 10px var(--luz); }
+.ya-anio-sale { position: relative; display: grid; justify-items: center; gap: 10px; }
+.ya-anio-sale .ya-anio { animation: yaAnioSale .9s cubic-bezier(.2, 1.4, .35, 1) both; }
+@keyframes yaAnioSale { 0% { opacity: 0; transform: scale(2.2); filter: blur(14px); } 60% { opacity: 1; filter: blur(0); } 100% { transform: none; } }
+.ya-aparece { animation: spGolpe .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+/* La cuenta regresiva */
+.ya-cuenta { display: grid; justify-items: center; gap: 16px; width: 100%; }
+.ya-top li.oculto { opacity: .35; }
+.ya-tapa.vacia { color: rgba(255,255,255,.6) !important; background: rgba(255,255,255,.08) !important; }
+.ya-top li.aparece { animation: yaAparece .6s cubic-bezier(.2, 1.3, .4, 1) both; }
+.ya-top li.aparece .ya-tapa { position: relative; }
+@keyframes yaAparece { from { opacity: 0; transform: translateX(-24px) scale(.94); filter: blur(6px); } }
+/* La tarjeta final que brilla */
+.ya-tarjeta-lugar { position: relative; width: 100%; perspective: 900px; }
+.ya-tarjeta-lugar .ya-tarjeta { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.23, 1, .32, 1); }
+.ya-tarjeta-holo { position: absolute; inset: 0; border-radius: 28px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at var(--gx, 30%) var(--gy, 20%), rgba(255,255,255,.28), transparent 45%), linear-gradient(115deg, transparent 30%, rgba(255,120,200,.14) 42%, rgba(120,220,255,.16) 50%, rgba(255,230,140,.16) 58%, transparent 70%); background-size: 100% 100%, 220% 100%; animation: yaHolo 4s ease-in-out infinite; }
+@keyframes yaHolo { 0%, 100% { background-position: 0 0, 100% 0; } 50% { background-position: 0 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ya-vidrio, .ya-vidrio .aro, .ya-vidrio .grieta, .ya-anio-sale .ya-anio, .ya-top li.aparece, .ya-tarjeta-holo, .ya-historia { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
 @media (prefers-reduced-motion: reduce) {
   .se-estadio i, .se-sobre, .se-sobre-brillo, .se-carta-brillo, .se-haz, .se-dato, .se-aparece, .sp-frase, .sp-enorme, .sp-sub, .sp-ayuda, .sp-entra, .sp-siguiente, .sp-opciones button, .ya-luces i, .ya-luces ellipse, .ya-historia, .ya-anio, .ya-grande, .ya-sello, .ya-medalla, .ya-top li, .ya-tarjeta, .ya-entrada, .ya-puntos, .me-baja { animation-duration: .01ms !important; animation-delay: 0ms !important; }
   .me-contenido > * { transition: none !important; }
@@ -3715,6 +3839,9 @@ button.chip-reloj { cursor: pointer; }
 .encuesta-opciones.chicas .ia-opcion { min-width: 48px; justify-content: center; }
 .encuesta-rutina .ia-opcion:disabled:not(.elegida) { opacity: .35; }
 .encuesta-nota { min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14px; color: var(--text-strong); background: var(--panel-sunken); border: 1px solid var(--hairline); }
+.encuesta-otra { width: 100%; max-width: 260px; }
+.encuesta-falta { margin: 0; font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.encuesta-armar:disabled { opacity: .45; }
 .encuesta-nota:focus { outline: 2px solid color-mix(in oklab, var(--tono) 60%, transparent); outline-offset: 1px; }
 /* MAX, EL PROFE (03/12): el avatar chico del Entrenador IA. */
 .avatar-profe { --tam: 24px; display: inline-grid; place-items: center; width: var(--tam); height: var(--tam); flex: none; }
@@ -9638,6 +9765,36 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
   box-shadow: inset 0 0 0 7px #5b4a39, inset 0 0 0 8px rgba(0,0,0,.35), inset 0 3px 16px rgba(0,0,0,.55), 0 16px 32px -22px rgba(0,0,0,.95); }
 .pizarra-ia-saludo { font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 25px; font-weight: 600; line-height: 1; color: var(--tiza-suave); }
 .pizarra-ia-pregunta { font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 37px; font-weight: 700; line-height: .95; letter-spacing: 0; color: var(--tiza); text-shadow: 0 0 1px rgba(236,235,228,.35); }
+
+/* KETTLE CON VIDA (04/12, pedido: "que no parezca un PNG puesto y listo; en el
+   ?, que salga del recuadro, que vaya flotando y se mueva mientras te guía"):
+   en el recorrido se sienta afuera de la tarjeta, arriba a la derecha, flota,
+   mira hacia la pieza (--mira) y en cada paso salta y asiente. En la
+   bienvenida del ? sale de adentro de la tarjeta y saluda. */
+.recorrido-tarjeta { overflow: visible; }
+.recorrido-kettle { position: absolute; z-index: 3; top: -40px; right: 46px; pointer-events: none; transform-origin: 50% 100%; animation: kettleSalta .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+.recorrido-kettle .avatar-profe { animation: kettleFlota 2.6s ease-in-out .7s infinite; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+.recorrido-kettle .avatar-profe svg { transform: rotate(var(--mira, 0deg)); transition: transform .5s cubic-bezier(.23, 1, .32, 1); }
+@keyframes kettleSalta { 0% { transform: translateY(14px) scale(.7); opacity: 0; } 45% { transform: translateY(-14px) scale(1.06); opacity: 1; } 70% { transform: translateY(2px) scale(.97, 1.03); } 100% { transform: none; } }
+@keyframes kettleFlota { 0%, 100% { translate: 0 0; rotate: -3deg; } 50% { translate: 0 -6px; rotate: 3deg; } }
+.recorrido-bienvenida { overflow: visible; }
+.recorrido-bienvenida-icono { position: absolute; left: 50%; top: -48px; width: 76px; height: 76px; translate: -50% 0; animation: kettleAsoma .9s cubic-bezier(.3, 1.5, .5, 1) .15s both; }
+.recorrido-bienvenida-icono .avatar-profe { animation: kettleFlota 2.6s ease-in-out 1.1s infinite; filter: drop-shadow(0 10px 14px rgba(0,0,0,.35)); }
+.recorrido-bienvenida-titulo { margin-top: 26px !important; }
+@keyframes kettleAsoma { 0% { transform: translateY(46px) scale(.6); opacity: 0; } 60% { transform: translateY(-8px) scale(1.05); opacity: 1; } 100% { transform: none; } }
+.icono-kettle { width: 20px; height: 20px; }
+/* La pizarra que resume la charla: se borra y la tiza escribe el tema y los
+   puntos de a uno. */
+.pizarra-resumen { display: grid; gap: 8px; animation: pizarraResumen .5s ease both; }
+@keyframes pizarraResumen { from { opacity: 0; } }
+.pizarra-resumen-tema { clip-path: inset(0 100% 0 0); animation: tizaEscribe 1s steps(16) .15s forwards; }
+@keyframes tizaEscribe { to { clip-path: inset(0 0 0 0); } }
+.pizarra-resumen-puntos { margin: 2px 0 4px; padding: 0; list-style: none; display: grid; gap: 4px; }
+.pizarra-resumen-puntos li { position: relative; padding-left: 20px; font-size: 22px; line-height: 1.1; color: var(--tiza); clip-path: inset(0 100% 0 0); animation: tizaEscribe .8s steps(12) var(--d) forwards; }
+.pizarra-resumen-puntos li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 10px; height: 2px; border-radius: 2px; background: var(--tiza-suave); }
+@media (prefers-reduced-motion: reduce) {
+  .recorrido-kettle, .recorrido-kettle .avatar-profe, .recorrido-bienvenida-icono, .recorrido-bienvenida-icono .avatar-profe, .pizarra-resumen-tema, .pizarra-resumen-puntos li { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
+}
 .pizarra-ia-bajada { max-width: 34ch; margin-top: 4px; font-size: 14px; line-height: 1.45; color: var(--tiza-suave); }
 .pizarra-ia .ia-tarjetas { margin-top: 12px; gap: 10px; }
 .ia-tarjeta.postit { --tinta-postit: #2b2a24; min-height: 98px; padding: 12px 12px 10px; border-radius: 2px 2px 16px 2px; color: var(--tinta-postit); background: var(--postit, #ebe4bc); box-shadow: 0 9px 14px -9px rgba(0,0,0,.75), inset 0 -12px 16px -14px rgba(0,0,0,.25); rotate: -1.6deg; }
@@ -14711,6 +14868,81 @@ function AnioEnPuntos({ anio, dias = [] }) {
     </svg>
   );
 }
+// ROMPER LA TAPA (Tu año): tres toques y el año sale con un estallido. Cada
+// toque raja un poco más el vidrio.
+const GRIETAS = ["M100 100 L62 40 L54 18 M100 100 L150 52 L172 44", "M100 100 L40 120 L14 116 M100 100 L128 160 L134 186 M62 40 L40 52", "M100 100 L168 128 L190 140 M100 100 L84 170 L70 190 M150 52 L146 24 M40 120 L30 150"];
+function RomperTapa({ anio, nombre, onListo }) {
+  const [golpes, setGolpes] = useState(0);
+  const roto = golpes >= 3;
+  const golpear = () => {
+    if (roto) return;
+    const g = golpes + 1;
+    setGolpes(g);
+    haptic(g >= 3 ? [0, 40, 30, 80] : 18);
+    if (g >= 3) setTimeout(() => onListo?.(), 900);
+  };
+  return (
+    <div className={`ya-romper ${roto ? "roto" : ""}`}>
+      <p className="sp-frase">{nombre ? `${nombre}, llegó tu año` : "Llegó tu año"}</p>
+      {!roto ? (
+        <button type="button" key={golpes} className={`ya-vidrio golpe-${golpes}`} onClick={golpear} aria-label={`Tocá para romper (${3 - golpes} ${3 - golpes === 1 ? "toque" : "toques"})`}>
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="92" className="aro" />
+            {GRIETAS.slice(0, golpes).map((d, k) => <path key={k} d={d} className="grieta" />)}
+          </svg>
+          <b className="num-display" aria-hidden="true">?</b>
+          <small>{golpes === 0 ? "Tocá para romper" : golpes === 1 ? "Otra vez" : "Una más"}</small>
+        </button>
+      ) : (
+        <div className="ya-anio-sale">
+          <Estallido n={22} radio={200} color="var(--luz)" />
+          <p className="ya-anio num-display">{anio}</p>
+          <p className="sp-sub">en el gimnasio</p>
+        </div>
+      )}
+      {!roto && <span className="ya-golpes" aria-hidden="true">{[0, 1, 2].map((k) => <i key={k} className={k < golpes ? "on" : ""} />)}</span>}
+    </div>
+  );
+}
+// LA CUENTA REGRESIVA (Tu año): tus cinco ejercicios, del quinto al primero,
+// uno por toque; el primero sale con estallido.
+function CuentaRegresiva({ items, render, onListo }) {
+  const [vistos, setVistos] = useState(0);
+  const n = items.length;
+  const listo = vistos >= n;
+  const ver = () => {
+    if (listo) return;
+    const v = vistos + 1;
+    setVistos(v);
+    haptic(v >= n ? [0, 40, 40, 80] : 12);
+    if (v >= n) setTimeout(() => onListo?.(), 700);
+  };
+  return (
+    <div className="ya-cuenta">
+      <ol className="ya-top">
+        {items.map((e, k) => {
+          const visible = k >= n - vistos;
+          return visible ? render(e, k) : <li key={k} className={`oculto ${k === 0 ? "uno" : ""}`}><b className="num-display">{k + 1}</b><span className="ya-tapa vacia" aria-hidden="true">?</span><span className="ya-top-txt"><strong>···</strong></span></li>;
+        })}
+      </ol>
+      {!listo && <button className="sp-pildora" onClick={ver}>{vistos === n - 1 ? "Ver tu número 1" : `Ver el número ${n - vistos}`}</button>}
+    </div>
+  );
+}
+// LA TARJETA FINAL (Tu año): se inclina con el dedo y el brillo la sigue.
+function TarjetaQueBrilla({ children }) {
+  const ref = useRef(null);
+  const mover = (e) => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    el.style.setProperty("--rx", `${(0.5 - y) * 14}deg`); el.style.setProperty("--ry", `${(x - 0.5) * 16}deg`);
+    el.style.setProperty("--gx", `${x * 100}%`); el.style.setProperty("--gy", `${y * 100}%`);
+  };
+  const soltar = () => { const el = ref.current; if (!el) return; ["--rx", "--ry", "--gx", "--gy"].forEach((v) => el.style.removeProperty(v)); };
+  return <div ref={ref} className="ya-tarjeta-lugar" onPointerMove={mover} onPointerLeave={soltar} onPointerUp={soltar}>{children}<span className="ya-tarjeta-holo" aria-hidden="true" /></div>;
+}
 const ICONO_ESTILO = { imparable: Flame, reloj: Clock, fiel: Target, explorador: Layers, temporadas: Calendar, constante: Activity };
 function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   useAndroidBack(onClose);
@@ -14727,6 +14959,9 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   const [pausa, setPausa] = useState(false);
   const [adivino, setAdivino] = useState(null);
   const [anioViejo, setAnioViejo] = useState(null);
+  // Las historias con juego no avanzan solas hasta que lo resolvés.
+  const [resueltas, setResueltas] = useState(() => new Set());
+  const resolver = (k) => setResueltas((r) => new Set(r).add(k));
   const estilo = data ? estiloDelAnio({ data, hora, racha }) : null;
   const primera = useMemo(() => {
     if (!data?.primerDia) return null;
@@ -14740,20 +14975,20 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   const elefantes = toneladas / 6;
   const PARES = [["#c9b8ff", "#6f5cff"], ["#8fe0cf", "#2f8f7d"], ["#f3a99b", "#c2453a"], ["#f1d58e", "#c08a1e"], ["#a9c8ff", "#3e63d6"], ["#f3a9c8", "#b9437a"], ["#c6e58f", "#5f8f2a"], ["#8fd3e0", "#2b7f91"], ["#f5c48f", "#c26a1f"]];
   const pantallas = data ? [
-    { k: "tapa" },
+    { k: "tapa", juego: true },
     ...(primera ? [{ k: "primera" }] : []),
     ...(typeof data.diasAnterior === "number" && data.diasAnterior > 0 ? [{ k: "adivina", quieta: true }] : []),
     { k: "dias" },
-    { k: "kilos" },
-    ...(estilo ? [{ k: "estilo" }] : []),
-    ...(mesTop?.dias ? [{ k: "mes" }] : []),
-    ...(top5.length >= 3 ? [{ k: "top" }] : []),
+    { k: "kilos", juego: true },
+    ...(estilo ? [{ k: "estilo", juego: true }] : []),
+    ...(mesTop?.dias ? [{ k: "mes", juego: true }] : []),
+    ...(top5.length >= 3 ? [{ k: "top", juego: true }] : []),
     ...(racha >= 2 ? [{ k: "racha" }] : []),
     ...(anteriores.length ? [{ k: "tiempo", quieta: true }] : []),
     { k: "final" },
   ].map((p, n) => ({ ...p, luz: PARES[n % PARES.length][0], luz2: PARES[n % PARES.length][1] })) : [];
   const ultima = i === pantallas.length - 1;
-  const quieta = !!pantallas[i]?.quieta;
+  const quieta = !!pantallas[i]?.quieta || (!!pantallas[i]?.juego && !resueltas.has(pantallas[i]?.k));
   useEffect(() => {
     if (pausa || ultima || !pantallas.length || quieta) return undefined;
     const t = setTimeout(() => setI((n) => Math.min(n + 1, pantallas.length - 1)), 6800);
@@ -14782,11 +15017,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
       </div>
       <div className="ya-escena" onClick={tocar} onPointerDown={(e) => { if (!e.target.closest("button")) setPausa(true); }} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
         <div key={p.k} className={`ya-historia de-${p.k}`} aria-live="polite">
-          {p.k === "tapa" && (<>
-            <p className="sp-frase">{nombre ? `${nombre}, este fue tu` : "Este fue tu"}</p>
-            <p className="ya-anio num-display">{anio}</p>
-            <p className="sp-sub">en el gimnasio</p>
-          </>)}
+          {p.k === "tapa" && <RomperTapa anio={anio} nombre={nombre} onListo={() => resolver("tapa")} />}
           {p.k === "primera" && (<>
             <p className="sp-frase">Todo empezó un</p>
             <p className="ya-grande">{capitalizar(new Date(`${primera.fecha}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long" }))} {Number(primera.fecha.slice(8, 10))} de {NOMBRES_MES[Number(primera.fecha.slice(5, 7)) - 1]}</p>
@@ -14808,35 +15039,39 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
             <p className="sp-sub">{data.dias === 1 ? "día" : "días"} al gimnasio{data.minutos ? `, ${numeroAR(Math.round(data.minutos / 60))} horas` : ""}</p>
             <AnioEnPuntos anio={anio} dias={data.diasVolumen} />
           </>)}
-          {p.k === "kilos" && (<>
+          {p.k === "kilos" && !resueltas.has("kilos") && (
+            <AdivinaDeslizando real={toneladas} max={Math.max(10, Math.ceil((toneladas * 2.2) / 10) * 10)} unidad="t" pregunta={`¿Cuántas toneladas levantaste en ${anio}?`} onListo={() => resolver("kilos")} />
+          )}
+          {p.k === "kilos" && resueltas.has("kilos") && (<>
             <p className="sp-frase">Levantaste</p>
             <p className="sp-enorme num-display"><ContadorAnio valor={Math.round(toneladas)} /></p>
             <p className="sp-sub">toneladas</p>
             {elefantes >= 1 ? <><IlusElefantes n={Math.min(12, Math.round(elefantes))} /><p className="ya-nota">Como {numeroAR(Math.round(elefantes))} {Math.round(elefantes) === 1 ? "elefante" : "elefantes"}</p></> : <p className="ya-nota">Como {numeroAR(Math.max(1, Math.round(toneladas / 1.5)))} autos</p>}
           </>)}
           {p.k === "estilo" && (<>
-            <p className="sp-frase">Tu estilo</p>
-            <span className="ya-sello" aria-hidden="true"><IconoEstilo size={54} strokeWidth={1.6} /></span>
-            <p className="ya-grande">{estilo.nombre}</p>
-            <p className="sp-sub">{estilo.texto}</p>
+            <p className="sp-frase">{resueltas.has("estilo") ? "Tu estilo" : "¿Qué clase de atleta fuiste?"}</p>
+            <DarVuelta dorso="Tocá para ver" frente={<IconoEstilo size={58} strokeWidth={1.6} />} onListo={() => resolver("estilo")} />
+            {resueltas.has("estilo") && <><p className="ya-grande ya-aparece">{estilo.nombre}</p><p className="sp-sub">{estilo.texto}</p></>}
           </>)}
-          {p.k === "mes" && (<>
+          {p.k === "mes" && !resueltas.has("mes") && (<>
+            <p className="sp-frase">¿Cuál fue tu mes más fuerte?</p>
+            <RuletaMeses meses={Array.from({ length: 12 }, (_, m) => (data.meses || []).find((x) => x.mes === m) || { mes: m, dias: 0 })} ganador={mesTop.mes} onListo={() => resolver("mes")} />
+          </>)}
+          {p.k === "mes" && resueltas.has("mes") && (<>
             <p className="sp-frase">Tu mes más fuerte</p>
-            <div className="ya-medalla"><MedallaMes prefijo={mesTop.prefijo} numero={mesTop.dias} /></div>
+            <div className="ya-medalla"><Estallido n={18} radio={170} color="var(--luz)" /><MedallaMes prefijo={mesTop.prefijo} numero={mesTop.dias} /></div>
             <p className="ya-grande">{nombreMes(mesTop.mes)}</p>
             <p className="sp-sub">{mesTop.dias} días</p>
           </>)}
           {p.k === "top" && (<>
-            <p className="sp-frase">Tus ejercicios</p>
-            <ol className="ya-top">
-              {top5.map((e, k) => (
-                <li key={e.nombre} style={{ "--d": `${k === 0 ? 300 : 700 + k * 140}ms` }} className={k === 0 ? "uno" : ""}>
-                  <b className="num-display">{k + 1}</b>
-                  <span className="ya-tapa" style={{ "--h": (k * 47 + 200) % 360 }} aria-hidden="true">{e.nombre.slice(0, 1)}</span>
-                  <span className="ya-top-txt"><strong>{e.nombre}</strong><small>{e.dias} días{kgDe(e) ? ` · ${kgDe(e)}` : ""}</small></span>
-                </li>
-              ))}
-            </ol>
+            <p className="sp-frase">Tus ejercicios del año</p>
+            <CuentaRegresiva items={top5} onListo={() => resolver("top")} render={(e, k) => (
+              <li key={e.nombre} className={`aparece ${k === 0 ? "uno" : ""}`}>
+                <b className="num-display">{k + 1}</b>
+                <span className="ya-tapa" style={{ "--h": (k * 47 + 200) % 360 }} aria-hidden="true">{e.nombre.slice(0, 1)}{k === 0 && <Estallido n={14} radio={110} />}</span>
+                <span className="ya-top-txt"><strong>{e.nombre}</strong><small>{e.dias} días{kgDe(e) ? ` · ${kgDe(e)}` : ""}</small></span>
+              </li>
+            )} />
           </>)}
           {p.k === "racha" && (<>
             <p className="sp-frase">Tu mejor racha</p>
@@ -14858,6 +15093,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
             </>);
           })()}
           {p.k === "final" && (
+            <TarjetaQueBrilla>
             <div className="ya-tarjeta">
               <LucesAnio luz={p.luz} luz2={p.luz2} />
               <p className="ya-tarjeta-marca">Modus Fit · {anio}</p>
@@ -14872,6 +15108,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
                 {estilo && <span><small>Estilo</small><b>{estilo.nombre}</b></span>}
               </div>
             </div>
+            </TarjetaQueBrilla>
           )}
         </div>
       </div>
@@ -15720,7 +15957,10 @@ function SobreRompible({ numero, dias, series = 0, fechas = "", nivel, onAbierto
   };
   return (
     <div className="se-sobre-escena">
-      <p className="sp-frase sp-entra">{enCurso ? "Tu sobre de esta semana" : "Llegó tu sobre"}</p>
+      <div className="se-sobre-titulos">
+        <p className="sp-frase sp-entra">{enCurso ? "Tu sobre de esta semana" : "Llegó tu sobre"}</p>
+        <p className="se-sobre-explica">Adentro está tu carta: no es suerte, es tu semana puntuada.</p>
+      </div>
       <div ref={mano} className={`se-sobre-mano ${estado} ${conIntro ? "con-intro" : ""} ${intro ? "en-intro" : ""}`} style={{ "--luz-carta": nivel.luz }}>
         <DorsoCarta nivel={nivel} className="en-sobre" />
         {intro && <span ref={silueta} className="se-intro" aria-hidden="true"><CuerpoCarta silueta id="intro" /><span className="se-intro-scan" /></span>}
@@ -15732,7 +15972,7 @@ function SobreRompible({ numero, dias, series = 0, fechas = "", nivel, onAbierto
             <span className="se-sobre-abanico" aria-hidden="true" />
             <span className="se-sobre-figura" aria-hidden="true"><CuerpoCarta silueta id="sobre" /></span>
             <span className="se-sobre-etiqueta" aria-hidden="true">
-              <span className="se-etq-marca"><MarcaPesa />Modus Fit<em>1 carta</em></span>
+              <span className="se-etq-marca"><MarcaPesa />Modus Fit<em>Tu carta</em></span>
               <b className="se-etq-titulo">Semana {numero}</b>
               {fechas && <small className="se-etq-fechas">{fechas}</small>}
               <span className="se-etq-tabla"><span>{dias} {dias === 1 ? "día" : "días"}<b>{series} series</b></span></span>
@@ -15881,7 +16121,7 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
             )}
             {revela >= 4 && (
               <div className="se-aparece">
-                <p className="se-nivel">{nivel.k === "especial" ? "Carta especial" : nivel.nombre}</p>
+                <p className="se-nivel">{nivel.k === "especial" ? "Carta especial" : `Carta de ${nivel.nombre.toLowerCase()}`}<small>Tu puntuación de la semana</small></p>
                 {carta()}
                 {extras}
               </div>
@@ -15957,6 +16197,225 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
 }
 const volumenEnTexto = (kg, unit) => { const v = Math.round(kgToDisplay(kg || 0, unit)); return v >= 10000 ? `${numeroAR(v / 1000, 1)} mil` : numeroAR(v, 0); };
 
+// ===================== LOS JUEGOS DE LOS RESÚMENES (04/12) =====================
+// Pedido: "el mensual, una o dos cosas interactivas para que sea más
+// dopamínico que el semanal", "el anual, épico, con muchas cosas
+// interactivas". Cada resumen tiene los suyos y no se repiten: la semana
+// rompe el sobre; el mes, mantener apretado para levantar y la raspadita; el
+// año, tocar para romper la tapa, adivinar deslizando, la ruleta de los
+// meses, dar vuelta el sello y la cuenta regresiva de tus ejercicios.
+
+// Chispas que salen de un punto (los momentos de "¡ahí está!").
+function Estallido({ n = 14, color = "#fff", radio = 120 }) {
+  return (
+    <span className="jg-estallido" aria-hidden="true" style={{ "--c": color, "--r": `${radio}px` }}>
+      {Array.from({ length: n }, (_, i) => <i key={i} style={{ "--a": `${(360 / n) * i + (i % 2) * 9}deg`, "--l": `${0.55 + ((i * 37) % 45) / 100}` }} />)}
+    </span>
+  );
+}
+
+// MANTENER APRETADO (el mes): mientras apretás, p sube de 0 a 1 en `dura` ms;
+// si soltás, frena donde quedó; al llegar a 1, listo.
+function useMantener(dura, onListo) {
+  const [p, setP] = useState(0);
+  const valor = useRef(0);
+  const raf = useRef(0);
+  const listo = useRef(false);
+  const ultimoTic = useRef(0);
+  const soltar = () => { cancelAnimationFrame(raf.current); raf.current = 0; };
+  const apretar = (e) => {
+    if (listo.current) return;
+    e?.preventDefault?.();
+    try { e?.currentTarget?.setPointerCapture?.(e.pointerId); } catch { /* sin captura */ }
+    let t0 = null;
+    const paso = (t) => {
+      if (t0 == null) t0 = t;
+      valor.current = Math.min(1, valor.current + Math.min(64, Math.max(0, t - t0)) / dura);
+      t0 = t;
+      setP(valor.current);
+      if (valor.current - ultimoTic.current >= 0.1) { ultimoTic.current = valor.current; haptic(6); }
+      if (valor.current >= 1) { listo.current = true; raf.current = 0; haptic([0, 30, 40, 60]); onListo?.(); return; }
+      raf.current = requestAnimationFrame(paso);
+    };
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(paso);
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  const teclado = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!raf.current) apretar(); } };
+  const teclaArriba = (e) => { if (e.key === "Enter" || e.key === " ") soltar(); };
+  return { p, props: { onPointerDown: apretar, onPointerUp: soltar, onPointerCancel: soltar, onPointerLeave: soltar, onKeyDown: teclado, onKeyUp: teclaArriba, onContextMenu: (e) => e.preventDefault() } };
+}
+
+// LA RASPADITA (el mes): una capa plateada encima de lo que esconde; se raspa
+// con el dedo y, pasada la mitad, se cae sola.
+function Raspadita({ children, texto = "Raspá acá", onListo, className = "" }) {
+  const lienzo = useRef(null);
+  const caja = useRef(null);
+  const [listo, setListo] = useState(false);
+  const raspando = useRef(false);
+  const ultimo = useRef(null);
+  const toques = useRef(0);
+  useLayoutEffect(() => {
+    const c = lienzo.current, box = caja.current;
+    if (!c || !box) return;
+    const r = box.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+    const ctx = c.getContext("2d");
+    ctx.scale(dpr, dpr);
+    const g = ctx.createLinearGradient(0, 0, r.width, r.height);
+    g.addColorStop(0, "#c9ccd3"); g.addColorStop(0.35, "#f4f5f7"); g.addColorStop(0.55, "#a9adb6"); g.addColorStop(0.8, "#e3e5e9"); g.addColorStop(1, "#9a9ea8");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, r.width, r.height);
+    ctx.globalAlpha = 0.18; ctx.fillStyle = "#000";
+    for (let y = 0; y < r.height; y += 3) for (let x = (y / 3) % 2 ? 0 : 3; x < r.width; x += 6) ctx.fillRect(x, y, 1, 1);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#4a4e57"; ctx.font = "800 15px 'Mona Sans', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(texto, r.width / 2, r.height / 2);
+    ctx.globalCompositeOperation = "destination-out";
+  }, [texto]);
+  const medir = () => {
+    const c = lienzo.current;
+    if (!c) return 0;
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let claro = 0, total = 0;
+    for (let i = 3; i < d.length; i += 4 * 24) { total++; if (d[i] < 40) claro++; }
+    return total ? claro / total : 0;
+  };
+  const terminar = () => { if (listo) return; setListo(true); haptic([0, 30, 40, 80]); onListo?.(); };
+  const rascar = (e) => {
+    const c = lienzo.current;
+    if (!c || !raspando.current || listo) return;
+    const r = c.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const ctx = c.getContext("2d");
+    ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = 34;
+    ctx.beginPath();
+    const a = ultimo.current || { x, y };
+    ctx.moveTo(a.x, a.y); ctx.lineTo(x, y); ctx.stroke();
+    ultimo.current = { x, y };
+    toques.current++;
+    if (toques.current % 6 === 0) { haptic(4); if (medir() > 0.5) terminar(); }
+  };
+  return (
+    <div ref={caja} className={`jg-raspa ${listo ? "listo" : ""} ${className}`}>
+      <div className="jg-raspa-premio">{children}</div>
+      <canvas ref={lienzo} className="jg-raspa-capa" aria-hidden="true"
+        onPointerDown={(e) => { raspando.current = true; ultimo.current = null; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sin captura */ } rascar(e); }}
+        onPointerMove={rascar} onPointerUp={() => { raspando.current = false; ultimo.current = null; }} onPointerCancel={() => { raspando.current = false; }} />
+      {!listo && <button type="button" className="jg-raspa-teclado" onClick={terminar}>Descubrir</button>}
+      {listo && <Estallido color="#f1d58e" />}
+    </div>
+  );
+}
+
+// ADIVINÁ DESLIZANDO (el año): ponés tu apuesta con la barra y después ves
+// el número de verdad al lado de la tuya.
+function AdivinaDeslizando({ real, max, unidad, pregunta, onListo }) {
+  const [v, setV] = useState(Math.round(max / 2));
+  const [listo, setListo] = useState(false);
+  const dif = Math.round(v - real);
+  const cerca = Math.abs(dif) <= Math.max(2, real * 0.1);
+  return (
+    <div className="jg-desliza">
+      <p className="sp-frase">{pregunta}</p>
+      <p className="sp-enorme num-display jg-desliza-numero">{listo ? <ContadorAnio valor={Math.round(real)} /> : v}<small>{unidad}</small></p>
+      <div className="jg-desliza-pista" style={{ "--tu": v / max, "--real": Math.min(1, real / max) }}>
+        <input type="range" min="0" max={max} step="1" value={v} disabled={listo} aria-label={pregunta} onChange={(e) => { setV(Number(e.target.value)); haptic(3); }} />
+        {listo && <><span className="jg-marca tu" aria-hidden="true"><small>Vos</small></span><span className="jg-marca real" aria-hidden="true"><small>Real</small></span></>}
+      </div>
+      {!listo
+        ? <button className="sp-pildora" onClick={() => { setListo(true); haptic(cerca ? [0, 30, 40, 30] : 14); setTimeout(() => onListo?.(cerca), 2400); }}>Esa es mi apuesta</button>
+        : <p className="sp-veredicto" aria-live="polite">{cerca ? "Le pegaste" : dif < 0 ? `Levantaste ${numeroAR(-dif)} ${unidad} más de lo que creías` : `Te pasaste por ${numeroAR(dif)} ${unidad}`}</p>}
+      {listo && cerca && <Estallido />}
+    </div>
+  );
+}
+
+// LA RULETA DE LOS MESES (el año): girás y cae en tu mes más fuerte.
+function RuletaMeses({ meses = [], ganador, onListo }) {
+  const [giro, setGiro] = useState(null);
+  const n = 12, paso = 360 / n;
+  const girar = () => {
+    if (giro != null) return;
+    haptic([0, 12, 40, 12, 40, 12]);
+    const vueltas = 5 * 360;
+    setGiro(vueltas + (360 - ganador * paso));
+    setTimeout(() => { haptic([0, 40, 60, 40]); onListo?.(); }, 3400);
+  };
+  const max = Math.max(1, ...meses.map((m) => m.dias || 0));
+  return (
+    <div className="jg-ruleta-escena">
+      <div className="jg-ruleta-flecha" aria-hidden="true" />
+      <div className={`jg-ruleta ${giro != null ? "gira" : ""}`} style={{ transform: `rotate(${giro || 0}deg)` }} aria-hidden="true">
+        <svg viewBox="-110 -110 220 220">
+          {Array.from({ length: n }, (_, k) => {
+            const a0 = ((k * paso - 90 - paso / 2) * Math.PI) / 180, a1 = (((k + 1) * paso - 90 - paso / 2) * Math.PI) / 180;
+            const d = meses[k]?.dias || 0;
+            return (
+              <g key={k}>
+                <path d={`M0 0 L${100 * Math.cos(a0)} ${100 * Math.sin(a0)} A100 100 0 0 1 ${100 * Math.cos(a1)} ${100 * Math.sin(a1)} Z`} className={k === ganador ? "gajo top" : k % 2 ? "gajo" : "gajo par"} style={{ "--f": d / max }} />
+                <text x="0" y="-78" transform={`rotate(${k * paso})`} textAnchor="middle">{NOMBRES_MES[k].slice(0, 3)}</text>
+                <text x="0" y="-56" transform={`rotate(${k * paso})`} textAnchor="middle" className="dias">{d || ""}</text>
+              </g>
+            );
+          })}
+          <circle r="22" className="eje" />
+        </svg>
+      </div>
+      {giro == null && <button className="sp-pildora jg-ruleta-boton" onClick={girar}>Girar</button>}
+    </div>
+  );
+}
+
+// DAR VUELTA (el año): el sello de tu estilo, boca abajo hasta que lo tocás.
+function DarVuelta({ frente, dorso, onListo }) {
+  const [vuelta, setVuelta] = useState(false);
+  return (
+    <button type="button" className={`jg-vuelta ${vuelta ? "vuelta" : ""}`} aria-pressed={vuelta} aria-label={vuelta ? "Tu estilo" : "Dar vuelta"} onClick={() => { if (vuelta) return; setVuelta(true); haptic([0, 20, 30, 40]); setTimeout(() => onListo?.(), 700); }}>
+      <span className="jg-vuelta-cara dorso">{dorso}</span>
+      <span className="jg-vuelta-cara frente">{frente}</span>
+      {vuelta && <Estallido />}
+    </button>
+  );
+}
+
+// LAS TONELADAS DEL MES, PARA LEVANTARLAS (04/12, pedido: "levantaste 31 autos
+// medianos, y ahí meto una animación de algún auto"): mantenés apretada la
+// barra y el número sube mientras los autos llegan manejando a estacionarse;
+// si soltás, frena.
+function AutoConRuedas() {
+  return (
+    <svg viewBox="0 0 30 18" aria-hidden="true">
+      <path fillRule="evenodd" d={AUTO_PATH} className="carro" />
+      <g className="rueda" style={{ transformOrigin: "7.75px 15px" }}><circle cx="7.75" cy="15" r="2.3" /><path d="M7.75 13 V17 M5.75 15 H9.75" /></g>
+      <g className="rueda" style={{ transformOrigin: "22.25px 15px" }}><circle cx="22.25" cy="15" r="2.3" /><path d="M22.25 13 V17 M20.25 15 H24.25" /></g>
+    </svg>
+  );
+}
+function ToneladasMes({ volumen, unit, autos }) {
+  const [listo, setListo] = useState(false);
+  const { p, props } = useMantener(2400, () => setListo(true));
+  const total = kgToDisplay(volumen, unit) / 1000;
+  const n = Math.min(autos, 40);
+  const llegaron = Math.round(p * n);
+  return (<>
+    <p className="me-frase">{listo ? "Levantaste" : p > 0 ? "Seguí apretando" : "¿Cuánto levantaste este mes?"}</p>
+    <p className="me-enorme num-display">{numeroAR(total * p, 1)}<small>{unit === "lbs" ? "mil lb" : "t"}</small></p>
+    <div className="me-estacionamiento" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => <span key={i} className={`me-auto ${i < llegaron ? "llego" : ""}`} style={{ "--i": i % 8 }}><AutoConRuedas /></span>)}
+    </div>
+    {listo
+      ? <p className="me-frase me-ton-final">Como <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
+      : (
+        <button type="button" className={`me-levantar ${p > 0 ? "apretando" : ""}`} style={{ "--p": p }} {...props} aria-label="Mantené apretado para levantar">
+          <svg viewBox="0 0 120 40" className="me-levantar-barra" aria-hidden="true"><rect x="4" y="18" width="112" height="4" rx="2" /><rect x="14" y="6" width="9" height="28" rx="2.5" /><rect x="24" y="10" width="7" height="20" rx="2" /><rect x="97" y="6" width="9" height="28" rx="2.5" /><rect x="89" y="10" width="7" height="20" rx="2" /></svg>
+          <span>Mantené apretado para levantar</span>
+          <i className="me-levantar-carga" aria-hidden="true" />
+        </button>
+      )}
+  </>);
+}
+
 // ===================== EL MES: FRANJAS EN DIAGONAL =====================
 // Se baja con el dedo y cada franja ocupa casi la pantalla, con su color
 // profundo, las curvas de nivel del Wrapped 2026 de fondo y una frase corta con
@@ -16024,6 +16483,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const porFechaDia = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
   const [elegido, setElegido] = useState(data.mejorDia?.date || (data.diasDetalle || [])[0]?.date || null);
   const [abierto, setAbierto] = useState(null);
+  const [raspado, setRaspado] = useState(false);
   if (typeof document === "undefined") return null;
   const ant = data.anterior || null;
   const vacios = (new Date(anio, m0, 1).getDay() + 6) % 7;
@@ -16041,6 +16501,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const topDia = porDia.indexOf(maxDia);
   const nombreTop = DIAS_DE_LA_SEMANA[topDia] || "";
   const marcas = data.todasMarcas || data.marcas || [];
+  const mejorMarca = marcas.reduce((m, x) => (x?.kg > 0 && (!m || estimate1RM(x.kg, x.reps) > estimate1RM(m.kg, m.reps)) ? x : m), null);
   const pesado = (data.diasDetalle || []).reduce((m, d) => (!m || (d.volumen || 0) > (m.volumen || 0) ? d : m), null);
   const fechaCorta = (f) => `${Number(f.slice(8, 10))} de ${NOMBRES_MES[Number(f.slice(5, 7)) - 1]}`;
   const diaSemana = (f) => capitalizar(DIAS_DE_LA_SEMANA[(new Date(`${f}T12:00:00`).getDay() + 6) % 7]);
@@ -16064,7 +16525,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
         <Franja clase="me-dias" derecha semilla={7} etiqueta="Los días que fuiste">
           <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{conSigno(data.dias - ant.dias, 0)} contra {mesAntes}</span></> : null}</p>
           <div className="me-cal" role="grid" aria-label={`Los días de ${NOMBRES_MES[m0]}`}>
-            <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}<small aria-hidden="true" /></div>
+            <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}<small aria-hidden="true" className="me-cal-veces-cab">Veces</small></div>
             {Array.from({ length: Math.ceil((vacios + total) / 7) }, (_, fila) => {
               let veces = 0;
               const celdas = Array.from({ length: 7 }, (_, col) => {
@@ -16075,7 +16536,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
                 if (d) veces++;
                 return <button key={f} role="gridcell" disabled={!d} onClick={() => { haptic(8); setElegido(f); }} aria-pressed={elegido === f}
                   aria-label={d ? `${n}: ${d.etiqueta || "entrenaste"}, ${d.series} series` : `${n}: sin entrenar`}
-                  className={`${d ? "fue" : ""} ${d?.records ? "con-record" : ""} ${elegido === f ? "elegido" : ""} ${f > hoy ? "futuro" : ""} ${f === hoy ? "hoy" : ""}`} style={{ "--d": `${(col + fila) * 45}ms` }}>{n}</button>;
+                  className={`${d ? "fue" : ""} ${d?.records ? "con-record" : ""} ${elegido === f ? "elegido" : ""} ${f > hoy ? "futuro" : ""} ${f === hoy ? "hoy" : ""}`} style={{ "--d": `${(col + fila) * 45}ms` }}>{n}{d?.records ? <Trophy size={9} strokeWidth={2.6} className="me-cal-copa" aria-hidden="true" /> : null}</button>;
               });
               return <div key={fila} className="me-cal-fila" role="row">{celdas}<b className={`me-cal-veces ${veces ? "" : "cero"}`} aria-label={`${veces} ${veces === 1 ? "día" : "días"} esa semana`}>{veces || "–"}</b></div>;
             })}
@@ -16090,12 +16551,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
 
         {(data.volumen || 0) > 0 && (
           <Franja clase="me-ton" semilla={3} etiqueta="Lo que levantaste">
-            <p className="me-frase">Levantaste</p>
-            <p className="me-enorme num-display">{numeroAR(kgToDisplay(data.volumen, unit) / 1000, 1)}<small>{unit === "lbs" ? "mil lb" : "t"}</small></p>
-            <p className="me-frase">Como <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
-            <div className="me-autos" aria-hidden="true">
-              {Array.from({ length: Math.min(autos, 40) }, (_, i) => <svg key={i} viewBox="0 0 30 18" style={{ "--d": `${200 + i * 30}ms` }}><path fillRule="evenodd" d={AUTO_PATH} /></svg>)}
-            </div>
+            <ToneladasMes volumen={data.volumen} unit={unit} autos={autos} />
           </Franja>
         )}
 
@@ -16144,7 +16600,16 @@ function ResumenMes({ data, onClose, enCurso = false }) {
               <p className="me-enorme num-display">{marcas.length}</p>
             </div>
             <p className="me-frase">{marcas.length === 1 ? "récord nuevo" : "récords nuevos"}</p>
-            <div className="me-lista">
+            {mejorMarca && (
+              <Raspadita texto="Raspá tu mejor récord" className="me-raspa" onListo={() => setRaspado(true)}>
+                <div className="me-premio">
+                  <small>Tu mejor récord del mes</small>
+                  <b>{mejorMarca.exercise}</b>
+                  <span className="num-display">{mejorMarca.reps} × {conComa(Math.round(kgToDisplay(mejorMarca.kg, unit) * 10) / 10)} <small>{u}</small></span>
+                </div>
+              </Raspadita>
+            )}
+            {(raspado || !mejorMarca) && <div className="me-lista">
               {marcas.slice(0, 5).map((m, i) => {
                 const ab = abierto === m.exercise;
                 const kg = Math.round(kgToDisplay(m.kg, unit) * 10) / 10;
@@ -16155,7 +16620,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
                   </button>
                 );
               })}
-            </div>
+            </div>}
           </Franja>
         )}
 
@@ -32121,7 +32586,7 @@ function buildActionPlan(action, ctx) {
   // Ir directo a una pestaña — la IA como atajo de navegación, no solo de
   // datos: útil cuando la respuesta natural es "mirá tal pantalla".
   if (action.type === "navegar") {
-    const TAB_LABELS = { rutina: "Rutina", progreso: "Progreso", rutinas: "Rutinas", descarga: "Descarga", perfil: "Perfil", entrenador_ia: "Chatbot" };
+    const TAB_LABELS = { rutina: "Rutina", progreso: "Progreso", rutinas: "Rutinas", descarga: "Descarga", perfil: "Perfil", entrenador_ia: "Kettle" };
     if (!onNavigate || !TAB_LABELS[action.destino]) return null;
     return { kind: "list", title: `Ir a "${TAB_LABELS[action.destino]}"`, items: [`Te lleva directo a esa pestaña.`], confirmLabel: `Ir a ${TAB_LABELS[action.destino]}`, confirm: () => onNavigate(action.destino) };
   }
@@ -32936,11 +33401,22 @@ const ATAJOS_IA = [
 
 // La encuesta de la rutina: cinco preguntas y una nota, todo de un toque.
 const ENCUESTA_RUTINA = {
-  objetivo: { t: "Objetivo", opciones: [{ k: "musculo", t: "Músculo", largo: "ganar músculo" }, { k: "fuerza", t: "Fuerza", largo: "ganar fuerza" }, { k: "grasa", t: "Bajar grasa", largo: "bajar grasa" }, { k: "forma", t: "En forma", largo: "estar en forma" }] },
+  objetivo: { t: "Objetivo", opciones: [{ k: "musculo", t: "Músculo", largo: "ganar músculo" }, { k: "fuerza", t: "Fuerza", largo: "ganar fuerza" }, { k: "potencia", t: "Potencia", largo: "ganar potencia (fuerza explosiva)" }, { k: "grasa", t: "Bajar grasa", largo: "bajar grasa" }, { k: "forma", t: "En forma", largo: "estar en forma" }] },
   dias: { t: "Días", opciones: [2, 3, 4, 5, 6].map((n) => ({ k: n, t: String(n) })) },
   nivel: { t: "Experiencia", opciones: [{ k: "nuevo", t: "Empiezo", largo: "recién empieza" }, { k: "menos1", t: "Menos de 1 año", largo: "menos de un año" }, { k: "1a3", t: "1 a 3 años", largo: "de 1 a 3 años" }, { k: "mas3", t: "Más de 3", largo: "más de 3 años" }] },
   minutos: { t: "Minutos", opciones: [45, 60, 75, 90].map((n) => ({ k: n, t: String(n) })) },
   lugar: { t: "Dónde", opciones: [{ k: "gimnasio", t: "Gimnasio", largo: "un gimnasio completo" }, { k: "chico", t: "Gimnasio chico", largo: "un gimnasio chico" }, { k: "casa", t: "Casa", largo: "casa con mancuernas" }] },
+};
+// "Otra" en cada pregunta (04/12, pedido: "que puedas poner otra cosa, por
+// ejemplo potencia; en días y minutos, el número que se me cante"): se escribe
+// a mano; días de 1 a 7 y minutos de 10 a 240.
+const ENCUESTA_NUMERO = { dias: [1, 7], minutos: [10, 240] };
+const valorDeEncuesta = (e, k) => {
+  if (e[k] !== "otra") { const o = ENCUESTA_RUTINA[k].opciones.find((x) => x.k === e[k]); return o?.largo || o?.t || e[k]; }
+  const v = String(e[`${k}Otra`] || "").trim();
+  if (!ENCUESTA_NUMERO[k]) return v;
+  const [a, b] = ENCUESTA_NUMERO[k], n = Math.round(Number(v.replace(",", ".")));
+  return Number.isFinite(n) && n >= a && n <= b ? n : "";
 };
 const pideRutinaNueva = (t) => /\b(arm|cre|hac|dise|pas|dam|dame|quiero|necesito|nueva)\w*\b.{0,30}\brutina/i.test(t) && !/(edit|cambi|modific|activ|borr|elimin|renombr|agreg|sac|quit)/i.test(t) && t.length < 220;
 function EncuestaRutina({ valor, onEnviar }) {
@@ -32956,14 +33432,29 @@ function EncuestaRutina({ valor, onEnviar }) {
             {campo.opciones.map((o) => (
               <button key={o.k} role="radio" aria-checked={e[k] === o.k} disabled={enviada && e[k] !== o.k} onClick={() => poner(k, o.k)} className={`ia-opcion ${e[k] === o.k ? "elegida" : ""}`}>{o.t}</button>
             ))}
+            <button role="radio" aria-checked={e[k] === "otra"} disabled={enviada && e[k] !== "otra"} onClick={() => poner(k, "otra")} className={`ia-opcion ${e[k] === "otra" ? "elegida" : ""}`}>Otra</button>
           </div>
+          {e[k] === "otra" && (
+            <input autoFocus={!enviada} value={e[`${k}Otra`] || ""} disabled={enviada}
+              inputMode={ENCUESTA_NUMERO[k] ? "numeric" : "text"} enterKeyHint="done"
+              aria-label={`${campo.t}: escribí la tuya`}
+              placeholder={k === "dias" ? "De 1 a 7" : k === "minutos" ? "De 10 a 240" : k === "objetivo" ? "Ej.: correr más rápido" : "Escribí la tuya"}
+              onChange={(ev) => { const v = ENCUESTA_NUMERO[k] ? ev.target.value.replace(/[^0-9]/g, "").slice(0, 3) : ev.target.value.slice(0, 60); setE((x) => ({ ...x, [`${k}Otra`]: v })); }}
+              className="encuesta-nota encuesta-otra" />
+          )}
         </div>
       ))}
       <label className="encuesta-fila">
         <p>Nota <small>(opcional)</small></p>
         <input value={e.nota || ""} disabled={enviada} onChange={(ev) => setE((x) => ({ ...x, nota: ev.target.value.slice(0, 160) }))} placeholder="Una molestia, algo para priorizar…" className="encuesta-nota" />
       </label>
-      {!enviada && <button onClick={() => onEnviar(e)} className="boton-pildora w-full encuesta-armar">Armar mi rutina</button>}
+      {!enviada && (() => {
+        const falta = Object.keys(ENCUESTA_RUTINA).find((k) => e[k] === "otra" && valorDeEncuesta(e, k) === "");
+        return (<>
+          {falta && <p className="encuesta-falta">{ENCUESTA_NUMERO[falta] ? `En ${ENCUESTA_RUTINA[falta].t.toLowerCase()}, poné un número de ${ENCUESTA_NUMERO[falta][0]} a ${ENCUESTA_NUMERO[falta][1]}.` : `Escribí tu respuesta en ${ENCUESTA_RUTINA[falta].t.toLowerCase()}.`}</p>}
+          <button onClick={() => onEnviar(e)} disabled={!!falta} className="boton-pildora w-full encuesta-armar">Armar mi rutina</button>
+        </>);
+      })()}
     </div>
   );
 }
@@ -33680,14 +34171,15 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
     const nivel = { principiante: "nuevo", intermedio: "1a3", avanzado: "mas3" }[settings?.planNivel] || "1a3";
     const objetivo = { fuerza: "fuerza", hipertrofia: "musculo", mantenimiento: "forma" }[settings?.planObjetivo] || "musculo";
     const base = pedido ? [...messages, { role: "user", text: pedido, date: new Date().toISOString() }] : messages;
-    const diasPedidos = Number((String(pedido || "").match(/\b([2-6])\s*d[ií]as?/i) || [])[1]) || 0;
-    setMessages([...base, { role: "assistant", text: "Armemos tu rutina.", encuesta: { objetivo, dias: diasPedidos || (dias >= 2 && dias <= 6 ? dias : 3), nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
+    const diasPedidos = Number((String(pedido || "").match(/\b([1-7])\s*d[ií]as?/i) || [])[1]) || 0;
+    const diasElegidos = diasPedidos || dias || 3;
+    const enLista = diasElegidos >= 2 && diasElegidos <= 6;
+    setMessages([...base, { role: "assistant", text: "Armemos tu rutina.", encuesta: { objetivo, dias: enLista ? diasElegidos : "otra", diasOtra: enLista ? "" : String(diasElegidos), nivel, minutos: 60, lugar: "gimnasio", nota: pedido || "" }, date: new Date().toISOString() }]);
   };
   const enviarEncuesta = (msgIndex, e) => {
-    const T = ENCUESTA_RUTINA;
-    const t = (k) => { const o = T[k].opciones.find((x) => x.k === e[k]); return o?.largo || o?.t || e[k]; };
+    const t = (k) => String(valorDeEncuesta(e, k));
     setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, encuesta: { ...e, enviada: true } } : m)));
-    const texto = `Armame una rutina con esto: objetivo, ${t("objetivo").toLowerCase()}; ${e.dias} días por semana; experiencia, ${t("nivel").toLowerCase()}; sesiones de ${e.minutos} minutos; entreno en ${t("lugar").toLowerCase()}${e.nota?.trim() ? `; tené en cuenta: ${e.nota.trim()}` : ""}.`;
+    const texto = `Armame una rutina con esto: objetivo, ${t("objetivo").toLowerCase()}; ${t("dias")} días por semana; experiencia, ${t("nivel").toLowerCase()}; sesiones de ${t("minutos")} minutos; entreno en ${t("lugar").toLowerCase()}${e.nota?.trim() ? `; tené en cuenta: ${e.nota.trim()}` : ""}.`;
     setTimeout(() => enviarMensajeIA(texto, null, { rutina: true }), 0);
   };
 
@@ -33800,6 +34292,27 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   }, [logs, profile]);
   // Una conversación que todavía no empezó: sólo el saludo de la IA.
   const esInicio = messages.length <= 1 && (!messages[0] || messages[0].text === AI_CHAT_WELCOME.text) && !isSending;
+  // LA PIZARRA QUE RESUME LA CHARLA (04/12, pedido: "que la pizarra de ¿en qué
+  // te ayudo hoy? se transforme en un resumen de lo que estás hablando"): el
+  // tema (el pedido que la empezó) y lo que quedó remarcado en las respuestas
+  // de Kettle (las negritas), escrito con tiza. Sin pedirle nada a la IA.
+  const resumenCharla = (() => {
+    if (esInicio) return null;
+    const recortar = (t, n) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? `${x.slice(0, n - 1).replace(/\s\S*$/, "")}…` : x; };
+    const deUsuario = messages.filter((m) => m.role === "user" && m.text);
+    const deKettle = messages.filter((m) => m.role === "assistant" && m.text && m.text !== AI_CHAT_WELCOME.text);
+    const primero = deUsuario[0]?.text || "";
+    const atajo = ATAJOS_IA.find((c) => c.prompt && primero.startsWith(c.prompt.slice(0, 24)));
+    const tema = atajo?.titulo || (/^Armame una rutina/i.test(primero) ? "Tu rutina nueva" : recortar(primero, 44)) || "Tu charla";
+    const puntos = [];
+    deKettle.slice(-4).forEach((m) => { for (const x of String(m.text).replace(/###[\s\S]*$/, "").matchAll(/\*\*([^*\n]{3,46})\*\*/g)) { const t = x[1].trim().replace(/[:.]$/, ""); if (!puntos.some((p) => p.toLowerCase() === t.toLowerCase())) puntos.push(t); } });
+    const ultimos = puntos.slice(-3);
+    if (!ultimos.length && deKettle.length) {
+      const frase = String(deKettle[deKettle.length - 1].text).replace(/###[\s\S]*$/, "").replace(/[*#>_`]/g, "").split(/(?<=[.?!])\s/)[0];
+      if (frase) ultimos.push(recortar(frase, 64));
+    }
+    return { tema, puntos: ultimos, pedidos: deUsuario.length };
+  })();
   const primerNombre = String(profileName || "").trim().split(/\s+/)[0] || "";
   const fechaReceta = capitalizar(new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }));
   return (
@@ -33837,9 +34350,21 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       <section className={`ia-inicio ${esInicio ? "" : "con-charla"}`} aria-label={esInicio ? "Empezar una conversación" : "Pedidos para el entrenador"}>
           <div className={`pizarra-ia ${tizaHoy || borrando ? "escribe" : ""} ${borrando ? "borrando" : ""}`}>
           {borrando && <span className="pizarra-ia-borrador-pasa" aria-hidden="true" />}
+          {resumenCharla ? (
+            <div key={resumenCharla.tema} className="pizarra-resumen" aria-live="polite">
+              <p className="pizarra-ia-saludo"><AvatarProfe tam={30} pensando={isSending} className="en-pizarra" />Estamos viendo</p>
+              <h2 className="pizarra-ia-pregunta pizarra-resumen-tema">{resumenCharla.tema}</h2>
+              {resumenCharla.puntos.length > 0 && (
+                <ul className="pizarra-resumen-puntos">
+                  {resumenCharla.puntos.map((t, k) => <li key={t} className="a-mano" style={{ "--d": `${250 + k * 260}ms` }}>{t}</li>)}
+                </ul>
+              )}
+            </div>
+          ) : (<>
           <p className="pizarra-ia-saludo"><AvatarProfe tam={30} saluda className="en-pizarra" />{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
           <h2 className="pizarra-ia-pregunta">¿En qué te ayudo hoy?</h2>
-          <div className="ia-tarjetas">
+          </>)}
+          {!resumenCharla && <div className="ia-tarjetas">
             {ATAJOS_IA.slice(0, 4).map((c, k) => {
               const { flojo, dia, yaEntreno } = pistasInicio;
               const dato = c.label === "Punto débil" && flojo ? { texto: `${flojo.label}: ${flojo.tier} ${flojo.sub}`, color: flojo.color }
@@ -33862,9 +34387,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
                 </button>
               );
             })}
-          </div>
+          </div>}
           <div className="ia-mas">
-            {ATAJOS_IA.slice(4).map((c) => (
+            {(resumenCharla ? ATAJOS_IA.slice(0, 4) : ATAJOS_IA.slice(4)).map((c) => (
               <button key={c.label} onClick={() => handleQuickPrompt(c)} disabled={isSending} className="chip-accion">
                 {c.icon}<span>{c.label}</span>
               </button>
@@ -36247,7 +36772,7 @@ const NAV_TABS = [
   { key: "progreso", icon: <BarChart3 size={20} />, label: "Progreso", color: "#3B82F6" },
   { key: "social", icon: <Users size={20} />, label: "Social", color: SOCIAL_COLOR },
   { key: "rutinas", icon: <Layers size={20} />, label: "Rutinas", color: "#3B82F6" },
-  { key: "entrenador_ia", icon: <Sparkles size={20} />, label: "Chatbot", color: "#14B8A6" },
+  { key: "entrenador_ia", icon: <MarcaPesa className="icono-kettle" />, label: "Kettle", color: "#14B8A6" },
 ];
 
 // Avatar del header móvil: muestra la foto de perfil si existe, con la
@@ -36753,7 +37278,7 @@ const RECORRIDOS = {
 // pedido del 03/11: "adaptalo a la ? de la app"): al terminar una pestaña,
 // "Seguir con…" lleva a la siguiente.
 const ORDEN_RECORRIDO = ["rutina", "progreso", "social", "rutinas", "entrenador_ia"];
-const NOMBRE_RECORRIDO = { rutina: "Rutina", progreso: "Progreso", social: "Social", rutinas: "Rutinas", entrenador_ia: "el Chatbot" };
+const NOMBRE_RECORRIDO = { rutina: "Rutina", progreso: "Progreso", social: "Social", rutinas: "Rutinas", entrenador_ia: "Kettle" };
 const siguienteRecorrido = (tab) => ORDEN_RECORRIDO[ORDEN_RECORRIDO.indexOf(tab) + 1] || null;
 // LA BIENVENIDA AL RECORRIDO: lo que abre el "?" (y la primera vez en cada
 // pestaña), como el primer paso del tour de autogestión: qué vas a ver, cuánto
@@ -36766,8 +37291,8 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
     <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in" onClick={onCerrar}>
       <div className="recorrido-bienvenida modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="recorrido-bienvenida-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
-        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={34} /></span>
-        <h2 id="recorrido-bienvenida-titulo" className="recorrido-bienvenida-titulo">{tab === "entrenador_ia" ? "Conocé el Chatbot" : `Conocé ${NOMBRE_RECORRIDO[tab] || "la app"}`}</h2>
+        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={72} saluda /></span>
+        <h2 id="recorrido-bienvenida-titulo" className="recorrido-bienvenida-titulo">{tab === "entrenador_ia" ? "Conocé a Kettle" : `Conocé ${NOMBRE_RECORRIDO[tab] || "la app"}`}</h2>
         <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}. Te muestro cada parte.</p>
         {pasos.length > 0 && (
           <ol className="recorrido-bienvenida-lista">
@@ -36893,8 +37418,9 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
       {caja && <div className="recorrido-hueco" style={{ transform: `translate(${Math.round(caja.left)}px, ${Math.round(caja.top)}px)`, width: caja.width, height: caja.height, borderRadius: caja.radio }} aria-hidden="true" />}
       <div ref={tarjetaRef} tabIndex={-1} className={`recorrido-tarjeta ${caja ? (abajo ? "flecha-arriba" : "flecha-abajo") : ""}`} role="dialog" aria-modal="true" aria-labelledby="recorrido-titulo" style={{ ...posicion, "--flecha-x": flechaX != null ? `${flechaX}px` : undefined }}>
         <button onClick={onTerminar} aria-label="Cerrar el recorrido" className="recorrido-cerrar-chico"><X size={16} /></button>
+        <span key={`k${i}`} className="recorrido-kettle" style={{ "--mira": flechaX != null ? `${Math.round((flechaX / anchoTarjeta - 0.5) * 30)}deg` : "0deg" }} aria-hidden="true"><AvatarProfe tam={52} asiente /></span>
         <div key={i} className="recorrido-cuerpo">
-          <h3 id="recorrido-titulo" className="recorrido-titulo"><AvatarProfe tam={22} className="en-recorrido" />{paso.titulo}</h3>
+          <h3 id="recorrido-titulo" className="recorrido-titulo">{paso.titulo}</h3>
           <p className="recorrido-texto">{paso.texto}</p>
           {paso.accion && <p className="recorrido-accion"><Hand size={16} aria-hidden="true" />{paso.accion}</p>}
         </div>
@@ -36941,7 +37467,7 @@ function PrimeraVezRecorrido({ tab, nuevo, activo, onEmpezar }) {
   return null;
 }
 
-const TAB_TITLES = { rutinas: "Rutinas", rutina: "Rutina", progreso: "Progreso", descarga: "Descarga", perfil: "Perfil", entrenador_ia: "Chatbot", social: "Social" };
+const TAB_TITLES = { rutinas: "Rutinas", rutina: "Rutina", progreso: "Progreso", descarga: "Descarga", perfil: "Perfil", entrenador_ia: "Kettle", social: "Social" };
 // Pestañas "secundarias" (se entra desde otra, no desde la barra de abajo)
 // y a cuál vuelve el botón "atrás" del header en cada una. Social pasó a
 // ser una pestaña principal (barra de navegación, entre Progreso y
