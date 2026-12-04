@@ -9902,9 +9902,15 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 @media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
 `);
 
-function StyleInjector() {
-  return <style dangerouslySetInnerHTML={{ __html: ANIMATION_CSS }} />;
-}
+// La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
+// trabando"): React vuelve a poner innerHTML cada vez que el objeto
+// { __html } es otro, y como se creaba en cada render, el navegador volvía a
+// leer los 654 KB de CSS y recalculaba la página entera en cada cambio de la
+// app (pestañas, series, el reloj). El objeto fijo y el memo lo evitan.
+const HOJA_DE_ESTILOS = { __html: ANIMATION_CSS };
+const StyleInjector = React.memo(function StyleInjector() {
+  return <style dangerouslySetInnerHTML={HOJA_DE_ESTILOS} />;
+});
 
 /* ============================================================================
    PR CONFETTI — portaled to document.body so it can burst outside collapsed/
@@ -37021,8 +37027,16 @@ const TAB_ORDER = ["rutina", "progreso", "social", "descarga", "rutinas", "entre
 // al volver se muestra con los datos al día y como la dejaste (la sección de
 // Progreso, lo abierto). Lo que busque piezas en la pantalla tiene que usar
 // buscarVisible: las pestañas ocultas siguen en el documento.
+// Al irte de una pestaña, se esconde con lo que ya tenía (04/12): antes se
+// volvía a dibujar entera con las props nuevas sólo para ocultarse, y eso era
+// casi la mitad del corte al cambiar de pestaña. Al volver, recibe las nuevas.
 const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", children }) {
-  return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""}`} hidden={!activa}>{children}</div></PestanaActiva.Provider>;
+  const guardado = useRef(children);
+  // eslint-disable-next-line react-hooks/refs -- el contenido de la última vez que se vio, a propósito
+  if (activa) guardado.current = children;
+  // eslint-disable-next-line react-hooks/refs -- ídem
+  const contenido = activa ? children : guardado.current;
+  return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""}`} hidden={!activa}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
 function buscarVisible(sel) {
@@ -38089,6 +38103,30 @@ function OnboardingTasksCard({ profile, cycleStart, logs, onGoToProfile, onDone,
   );
 }
 
+// LA BARRA DE ARRIBA (04/12): se "arma" (fondo, borde y el título achicado)
+// recién cuando el título grande de la pestaña se fue de la pantalla. El
+// estado vive acá y no en App: al cruzar el título con el scroll se redibuja
+// sólo la barra, no la app entera (era el corte al bajar la pantalla).
+function CabeceraApp({ tab, children }) {
+  const [barraCompacta, setBarraCompacta] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const medir = () => {
+      raf = 0;
+      // Con un modal abierto el body queda fijo y scrollY vale 0: no es que
+      // hayas vuelto arriba, así que la barra no cambia.
+      if (document.body.style.position === "fixed") return;
+      setBarraCompacta(window.scrollY > 64);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(medir); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    raf = requestAnimationFrame(medir);
+    return () => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [tab]);
+  const compacta = barraCompacta || !TAB_INTRO[tab];
+  return <header className="app-bar" data-compacta={compacta ? "true" : "false"}>{children(compacta)}</header>;
+}
+
 export default function App() {
   const [profiles, setProfiles] = useState(loadProfiles);
   const [activeProfile, setActiveProfile] = useState(() => {
@@ -38131,24 +38169,6 @@ export default function App() {
     return nueva >= vieja ? "tab-slide-right" : "tab-slide-left";
   }, [tab]);
   useEffect(() => { prevTabRef.current = tab; }, [tab]);
-  // La barra de arriba se "arma" (fondo, borde y el título achicado) recién
-  // cuando el título grande de la pestaña se fue de la pantalla. Arriba de
-  // todo es transparente y el título se lee una sola vez.
-  const [barraCompacta, setBarraCompacta] = useState(false);
-  useEffect(() => {
-    let raf = 0;
-    const medir = () => {
-      raf = 0;
-      // Con un modal abierto el body queda fijo y scrollY vale 0: no es que
-      // hayas vuelto arriba, así que la barra no cambia.
-      if (document.body.style.position === "fixed") return;
-      setBarraCompacta(window.scrollY > 64);
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(medir); };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    raf = requestAnimationFrame(medir);
-    return () => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
-  }, [tab]);
   useEffect(() => {
     try { window.history.pushState({ __sentinela: true }, ""); } catch { /* ignorado a propósito */ }
     const onPop = () => {
@@ -39687,7 +39707,7 @@ export default function App() {
       {importRoutineError && <ImportRoutineErrorBanner onClose={() => setImportRoutineError(false)} />}
       <SideNav tab={tab} setTab={irAPestana} profileName={activeProfile} />
       <div className="flex-1 min-w-0" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
-        <header className="app-bar" data-compacta={barraCompacta || !TAB_INTRO[tab] ? "true" : "false"}>
+        <CabeceraApp tab={tab}>{(barraCompacta) => (<>
           <div className="max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
             {SECONDARY_TAB_BACK[tab] ? (
               <button onClick={() => setTab(SECONDARY_TAB_BACK[tab])} aria-label="Volver" className="boton-redondo lg:hidden"><ChevronDown size={18} className="rotate-90" /></button>
@@ -39705,7 +39725,7 @@ export default function App() {
               tab !== "perfil" && <button onClick={() => { if (RECORRIDOS[tab]) setBienvenidaRecorrido(tab); else { setHelpStartTab(tab); setShowHelp(true); } }} aria-label="Ayuda: recorrido de esta pestaña" className="boton-redondo"><HelpCircle size={18} /></button>
             )}
           </div>
-        </header>
+        </>)}</CabeceraApp>
         {/* El aire de abajo sigue al dock real (descanso en curso + sesión),
             que escribe su alto en --dock-alto: ya no hace falta adivinarlo
             según haya o no sesión. */}
