@@ -3209,46 +3209,92 @@ button.chip-reloj { cursor: pointer; }
    se rompió: lo pone el dedo. */
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
 .se-sobre-escena { display: grid; justify-items: center; gap: 22px; }
-.se-sobre-mano { position: relative; }
-.se-sobre { --p: 0; --corte: 15%; position: relative; display: block; width: min(58vw, 224px); aspect-ratio: 3 / 4.7; padding: 0; border: 0; background: none; color: #f6dc93; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; filter: drop-shadow(0 34px 44px rgba(0,0,0,.6)); }
-.se-sobre.entero { animation: seSobreLlega .9s cubic-bezier(.2, 1.3, .4, 1) .15s both, seFlota 3.4s ease-in-out 1.1s infinite; }
-.se-sobre.rompiendo { cursor: grabbing; transform: scale(1.02); transition: transform .2s cubic-bezier(.23, 1, .32, 1); }
+.se-sobre-mano { position: relative; perspective: 900px; }
+/* EL SOBRE DE SUPLEMENTO (04/12, cuarta vuelta; pedido: "que tenga relieve y
+   parezca un paquete", "que tenga una estética similar al resto de la app"):
+   foil grafito mate con forma de almohada, el sellado prensado arriba y abajo,
+   las muescas para abrirlo y una etiqueta de papel como la del ticket. */
+.se-sobre { --p: 0; --corte: 15%; --sello: 9%; container-type: inline-size; position: relative; z-index: 1; display: block; width: min(58vw, 224px); aspect-ratio: 3 / 4.6; padding: 0; border: 0; background: none; color: #17181d; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-style: preserve-3d; filter: drop-shadow(0 30px 30px rgba(0,0,0,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.4)); }
+.se-sobre.entero { animation: seSobreArma .75s cubic-bezier(.2, 1.1, .35, 1) 1.05s both, seMece 5s ease-in-out 1.8s infinite; }
+@keyframes seSobreArma { from { opacity: 0; transform: scale(1.12); filter: blur(6px) drop-shadow(0 30px 30px rgba(0,0,0,.55)); } }
+.se-dorso.en-sobre { animation: seDorsoAparece .1s linear 1.1s both; }
+@keyframes seDorsoAparece { from { opacity: 0; } }
+.se-sobre.rompiendo { cursor: grabbing; transform: rotateY(calc((var(--p) - .5) * -14deg)) rotateX(4deg) scale(1.03); transition: transform .25s cubic-bezier(.23, 1, .32, 1); }
 .se-sobre.pista { animation: seSobrePista .9s cubic-bezier(.23, 1, .32, 1); }
-@keyframes seSobreLlega { from { opacity: 0; transform: translateY(70px) rotate(-7deg) scale(.88); } }
+@keyframes seSobreLlega { from { opacity: 0; transform: translateY(70px) rotateX(30deg) rotate(-6deg) scale(.88); } }
+@keyframes seMece { 0%, 100% { transform: rotateY(-8deg) rotateX(3deg) translateY(0); } 50% { transform: rotateY(8deg) rotateX(-1deg) translateY(-6px); } }
 @keyframes seFlota { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -8px; rotate: .7deg; } }
 @keyframes seSobrePista { 0%, 100% { --p: 0; } 35% { --p: .14; } 60% { --p: .1; } }
 .se-sobre:focus-visible { outline: 2px solid #fff; outline-offset: 6px; border-radius: 6px; }
+/* El foil: grafito mate con un grano fino. */
 .se-sobre-foil { position: absolute; inset: 0; background:
-  linear-gradient(118deg, transparent 0 83%, #c99a3b 83.5%, #fbe8a8 85.5%, #b3832b 88%, #f3d98a 90%, transparent 90.6%, transparent 92.4%, #d9ad4c 92.7%, #f3d98a 93.4%, transparent 93.8%),
-  linear-gradient(118deg, transparent 0 15%, rgba(243,217,138,.55) 15.3%, transparent 15.9%),
-  repeating-linear-gradient(118deg, rgba(255,255,255,.035) 0 2px, transparent 2px 7px),
-  radial-gradient(120% 80% at 30% 18%, #2c2d36, #121318 58%, #0a0a0e); }
-.se-sobre-cuerpo { position: absolute; inset: 0; clip-path: inset(var(--corte) 0 0 0); -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 10px 7px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 10px 7px repeat-x; }
-.se-sobre-cuerpo::before { content: ""; position: absolute; inset: calc(var(--corte) + 10px) 10px 16px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(246,220,147,.32); z-index: 1; }
-.se-sobre-brillo { position: absolute; inset: 0; z-index: 2; background: linear-gradient(105deg, transparent 36%, rgba(255,255,255,.42) 50%, transparent 64%); background-size: 260% 100%; animation: seBrillo 3s ease-in-out infinite; mix-blend-mode: overlay; }
-@keyframes seBrillo { 0% { background-position: 130% 0; } 55%, 100% { background-position: -40% 0; } }
-.se-sobre-abanico { position: absolute; inset: 0; z-index: 1; background: repeating-conic-gradient(from 0deg at 50% 38%, rgba(243,217,138,.11) 0 5deg, transparent 5deg 13deg); -webkit-mask: radial-gradient(48% 34% at 50% 38%, #000, transparent); mask: radial-gradient(48% 34% at 50% 38%, #000, transparent); }
-.se-sobre-figura { position: absolute; z-index: 2; left: 50%; top: 19%; height: 44%; translate: -50% 0; filter: drop-shadow(0 6px 12px rgba(0,0,0,.55)); }
-.se-sobre-figura .se-cuerpo { height: 100%; }
-.se-sobre-figura .se-cuerpo-vista { max-width: none; }
-.se-sobre-placa { position: absolute; z-index: 2; left: 12%; right: 12%; top: 66%; display: grid; justify-items: center; gap: 4px; padding-top: 10px; border-top: 1px solid rgba(246,220,147,.3); }
-.se-sobre-titulo { font-size: 30px; line-height: .9; font-weight: 900; font-stretch: 62%; letter-spacing: -0.01em; background: linear-gradient(180deg, #fff3c8, #e2b858 60%, #b98a2f); -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
-.se-sobre-sub { font-size: 12px; font-weight: 750; color: rgba(246,220,147,.72); }
-.se-sobre-marca { position: absolute; z-index: 2; left: 0; right: 0; bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .1em; color: rgba(246,220,147,.55); }
-.se-sobre-marca svg { width: 11px; }
-.se-sobre { z-index: 1; }
-.se-sobre-tapa { position: absolute; inset: 0; z-index: 3; -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 7px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 10px 7px repeat-x; mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 7px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 10px 7px repeat-x; }
-.se-sobre-tapa .se-sobre-foil { filter: brightness(1.12); }
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+  linear-gradient(180deg, #2b2e35, #23262c 50%, #1d1f24); }
+/* La forma de almohada: oscuro en los costados y cerca de los sellos, la luz
+   en el medio; el brillo se corre con el sobre. */
+.se-sobre-volumen { position: absolute; inset: 0; z-index: 2; pointer-events: none; background:
+  radial-gradient(46% 7% at 50% calc(var(--corte) + 4%), rgba(255,255,255,.12), transparent),
+  radial-gradient(46% 6% at 50% calc(100% - var(--sello) - 3%), rgba(255,255,255,.07), transparent),
+  linear-gradient(180deg, rgba(0,0,0,.55) var(--corte), rgba(0,0,0,0) calc(var(--corte) + 9%), rgba(0,0,0,0) calc(100% - var(--sello) - 10%), rgba(0,0,0,.55) calc(100% - var(--sello))),
+  linear-gradient(90deg, rgba(0,0,0,.62), rgba(0,0,0,0) 16%, rgba(0,0,0,0) 84%, rgba(0,0,0,.66)); }
+.se-sobre-brillo { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(38% 46% at var(--bx, 34%) 42%, rgba(255,255,255,.2), transparent 70%), linear-gradient(100deg, transparent calc(var(--bx, 34%) - 14%), rgba(255,255,255,.1) var(--bx, 34%), transparent calc(var(--bx, 34%) + 14%)); mix-blend-mode: screen; animation: seBrilloMece 5s ease-in-out 1.1s infinite; }
+.se-sobre.rompiendo .se-sobre-brillo { animation: none; --bx: calc(20% + var(--p) * 60%); }
+@property --bx { syntax: "<percentage>"; inherits: true; initial-value: 34%; }
+@keyframes seBrilloMece { 0%, 100% { --bx: 26%; } 50% { --bx: 70%; } }
+/* Las arrugas donde el foil se junta con los sellos. */
+.se-sobre-arrugas { position: absolute; inset: 0; z-index: 2; pointer-events: none; background:
+  linear-gradient(55deg, transparent 46%, rgba(255,255,255,.07) 50%, transparent 54%) 0 var(--corte) / 16% 6% no-repeat,
+  linear-gradient(-55deg, transparent 46%, rgba(255,255,255,.07) 50%, transparent 54%) 100% var(--corte) / 16% 6% no-repeat,
+  linear-gradient(-55deg, transparent 46%, rgba(255,255,255,.06) 50%, transparent 54%) 0 calc(100% - var(--sello)) / 16% 6% no-repeat,
+  linear-gradient(55deg, transparent 46%, rgba(255,255,255,.06) 50%, transparent 54%) 100% calc(100% - var(--sello)) / 16% 6% no-repeat; }
+.se-sobre-abanico { position: absolute; inset: 0; z-index: 2; background: repeating-conic-gradient(from 0deg at 50% 36%, rgba(255,255,255,.06) 0 5deg, transparent 5deg 13deg); -webkit-mask: radial-gradient(42% 26% at 50% 36%, #000, transparent); mask: radial-gradient(42% 26% at 50% 36%, #000, transparent); }
+.se-sobre-figura { position: absolute; z-index: 2; left: 50%; top: 18%; height: 33%; translate: -50% 0; filter: drop-shadow(0 5px 8px rgba(0,0,0,.55)); }
+.se-sobre-figura .se-cuerpo, .se-intro .se-cuerpo { height: 100%; }
+.se-sobre-figura .se-cuerpo-vista, .se-intro .se-cuerpo-vista { max-width: none; }
+/* La entrada (04/12, pedido: "que se enfoque el muñeco de Progreso y haga la
+   transición al paquete usando el muñeco como imagen central"): el muñeco
+   grande, la luz que lo recorre de arriba abajo, se achica a su lugar y el
+   sobre se arma alrededor. */
+.se-intro { position: absolute; z-index: 4; left: 50%; top: 18%; height: 33%; translate: -50% 0; pointer-events: none; transform-origin: 50% 50%; animation: seIntro 1.55s cubic-bezier(.65, 0, .25, 1) both, seIntroFuera .25s linear 1.55s forwards; filter: drop-shadow(0 0 18px rgba(255,255,255,.18)); }
+@keyframes seIntro { 0% { opacity: 0; transform: translateY(18%) scale(2.3); filter: blur(8px); } 18% { opacity: 1; filter: blur(0); } 58% { transform: translateY(18%) scale(2.3); } 100% { opacity: 1; transform: none; } }
+@keyframes seIntroFuera { to { opacity: 0; visibility: hidden; } }
+.se-intro-aro { position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); animation: seIntroAro 1.2s ease-out .15s both; }
+@keyframes seIntroAro { from { opacity: 0; transform: scale(.6); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.15); } }
+.se-intro-scan { position: absolute; left: -20%; right: -20%; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); box-shadow: 0 0 12px 2px rgba(255,255,255,.4); opacity: 0; animation: seIntroScan .7s ease-in-out .25s both; }
+@keyframes seIntroScan { 0% { opacity: 0; top: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; top: 100%; } }
+/* Los sellos prensados: la franja con las estrías del prensado. */
+.se-sobre-sello { position: absolute; left: 0; right: 0; z-index: 2; background: repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 1.5px, rgba(0,0,0,.32) 1.5px 3.5px), linear-gradient(180deg, #34373e, #2a2d33); box-shadow: inset 0 -1px 0 rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
+.se-sobre-sello.arriba { top: 0; height: calc(var(--corte) - 4%); }
+.se-sobre-sello.abajo { bottom: 0; height: var(--sello); }
+.se-sobre-cuerpo { position: absolute; inset: 0; clip-path: inset(var(--corte) 0 0 0); -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 8px 6px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 8px 6px repeat-x; }
+/* La etiqueta: papel como el del ticket, pegada al frente. */
+.se-sobre-etiqueta { position: absolute; z-index: 2; left: 11%; right: 11%; top: 54%; display: grid; gap: 3px; padding: 8px 9px 5px; border-radius: 6px; background: #ece6d8; color: #17181d; box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 6px 14px rgba(0,0,0,.35); transform: translateZ(2px); }
+.se-etq-marca { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #5d6068; }
+.se-etq-marca svg { width: 11px; color: #17181d; }
+.se-etq-marca em { margin-left: auto; font-style: normal; letter-spacing: 0; color: #17181d; }
+.se-sobre-etiqueta > * { min-width: 0; }
+.se-etq-titulo { white-space: nowrap; font-size: clamp(22px, 15cqw, 30px); line-height: .86; font-weight: 900; font-stretch: 62%; letter-spacing: -0.01em; }
+.se-etq-fechas { white-space: nowrap; font-size: 11px; font-weight: 700; color: #4b4e55; }
+.se-etq-tabla { display: grid; margin-top: 2px; border-top: 2.5px solid #17181d; }
+.se-etq-tabla span { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0 1px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.se-etq-tabla b { font-weight: 900; }
+/* La tira de arriba: el sello, la muesca y "abrir acá". */
+.se-sobre-tapa { position: absolute; inset: 0; z-index: 3; -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 8px 6px repeat-x; mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 8px 6px repeat-x; }
 .se-sobre-tapa.entera { clip-path: inset(0 0 calc(100% - var(--corte)) calc(var(--p) * 100%)); }
-.se-sobre-tapa.rota { clip-path: inset(0 calc(100% - var(--p) * 100%) calc(100% - var(--corte)) 0); transform-origin: calc(var(--p) * 100%) var(--corte); transform: translateY(calc(var(--p) * -9px)) rotate(calc(var(--p) * -11deg)); }
-.se-sobre-tapa.rota .se-sobre-foil { filter: brightness(1.3); }
-.se-sobre-linea { position: absolute; z-index: 4; left: 6px; right: 6px; top: var(--corte); height: 2px; translate: 0 -50%; background: repeating-linear-gradient(90deg, rgba(246,220,147,.7) 0 5px, transparent 5px 10px); opacity: calc(1 - var(--p)); }
+.se-sobre-tapa.rota { clip-path: inset(0 calc(100% - var(--p) * 100%) calc(100% - var(--corte)) 0); transform-origin: calc(var(--p) * 100%) var(--corte); transform: translateY(calc(var(--p) * -10px)) rotate(calc(var(--p) * -12deg)); }
+.se-sobre-tapa.rota .se-sobre-foil { filter: brightness(1.25); }
+.se-sobre-linea { position: absolute; z-index: 4; left: 9px; right: 9px; top: var(--corte); height: 1.5px; translate: 0 -50%; background: repeating-linear-gradient(90deg, rgba(236,230,216,.4) 0 4px, transparent 4px 8px); opacity: calc(1 - var(--p)); }
+/* La boca: lo que se ve adentro cuando se abre, oscuro y con la luz. */
 .se-sobre-grieta { position: absolute; z-index: 4; left: 0; top: var(--corte); width: calc(var(--p) * 100%); height: 3px; translate: 0 -50%; border-radius: 3px; background: color-mix(in oklab, var(--luz-carta) 40%, white); box-shadow: 0 0 10px 3px var(--luz-carta), 0 0 34px 10px color-mix(in oklab, var(--luz-carta) 60%, transparent); opacity: min(1, calc(var(--p) * 8)); }
 .se-sobre-rayos { position: absolute; z-index: 2; left: -12%; right: -12%; bottom: calc(100% - var(--corte)); height: 80%; -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent); pointer-events: none; transform-origin: 50% 100%; transform: scaleY(calc(.2 + var(--p) * .8)); opacity: calc(var(--p) * .85); background: radial-gradient(55% 90% at calc(10% + var(--p) * 40%) 100%, color-mix(in oklab, var(--luz-carta) 75%, white), transparent 70%); filter: blur(8px); mix-blend-mode: screen; }
-.se-sobre-dedo { position: absolute; z-index: 5; left: 6%; top: calc(15% - 22px); width: 44px; height: 44px; pointer-events: none; animation: seDedo 2.2s cubic-bezier(.45, 0, .2, 1) 1.4s infinite; opacity: 0; }
+.se-sobre-dedo { position: absolute; z-index: 5; left: 6%; top: calc(15% - 22px); width: 44px; height: 44px; pointer-events: none; animation: seDedo 2.2s cubic-bezier(.45, 0, .2, 1) 2.3s infinite; opacity: 0; }
 .se-sobre-dedo i { position: absolute; inset: 10px; border-radius: 999px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 6px rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.4); }
+/* Las chispas al terminar de abrirlo. */
+.se-sobre-chispas { position: absolute; z-index: 6; left: 50%; top: 14%; width: 0; height: 0; pointer-events: none; }
+.se-sobre-chispas i { position: absolute; left: 0; top: 0; width: 3px; height: 26px; margin-left: -1.5px; border-radius: 3px; background: linear-gradient(180deg, color-mix(in oklab, var(--luz-carta) 30%, white), transparent); transform-origin: 50% 0; transform: rotate(var(--a)) translateY(10px) scaleY(.2); opacity: 0; animation: seChispaSale .7s cubic-bezier(.2, .8, .3, 1) .15s forwards; }
+@keyframes seChispaSale { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(120px) scaleY(1); } }
 @keyframes seDedo { 0% { opacity: 0; transform: translateX(0) scale(.8); } 12% { opacity: 1; transform: translateX(0) scale(1); } 70% { opacity: 1; transform: translateX(min(42vw, 160px)); } 85%, 100% { opacity: 0; transform: translateX(min(42vw, 160px)) scale(.8); } }
-/* Roto: la tira vuela, el sobre baja y la luz llena la pantalla. */
+/* Roto: la tira vuela, la carta sale, chispas, y el sobre cae. */
 .se-sobre.roto { animation: seSobreBaja .65s cubic-bezier(.55, 0, .75, .2) 1.05s forwards; }
 .se-sobre.roto .se-sobre-tapa { animation: seTapaVuela .55s cubic-bezier(.2, .7, .3, 1) forwards; }
 .se-sobre.roto .se-sobre-grieta { animation: seGrietaAbre .5s ease-out forwards; }
@@ -3332,16 +3378,18 @@ button.chip-reloj { cursor: pointer; }
 .se-carta-nombre::after { background: linear-gradient(270deg, transparent, color-mix(in oklab, currentColor 45%, transparent)); }
 .se-carta-nombre span { flex: none; max-width: 76%; overflow: hidden; font-size: 10.5cqw; line-height: 1; font-weight: 900; font-stretch: 64%; white-space: nowrap; text-shadow: 0 1px 0 var(--relieve); }
 .se-carta-atributos { position: relative; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1px; }
-.se-carta-atributos > div { display: flex; align-items: baseline; gap: 5%; padding: 4% 0 4% 7%; min-width: 0; }
+.se-carta-atributos > div { position: relative; display: flex; align-items: baseline; gap: 5%; padding: 4% 0 6% 7%; min-width: 0; }
+.se-carta-atributos > div > i { position: absolute; left: 7%; right: 12%; bottom: 3px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, currentColor calc(var(--f) * 100%), color-mix(in oklab, currentColor 18%, transparent) 0); opacity: .75; }
 .se-carta-atributos > div:nth-child(even) { border-left: 1px solid color-mix(in oklab, currentColor 28%, transparent); }
 .se-carta-atributos dd { order: -1; margin: 0; font-size: max(15px, 8.8cqw); line-height: .9; font-weight: 900; font-stretch: 70%; text-shadow: 0 1px 0 var(--relieve); }
 .se-carta-atributos dt { font-size: max(11px, 4.5cqw); font-weight: 750; opacity: .82; white-space: nowrap; overflow: hidden; }
 @container (max-width: 236px) {
-  .se-carta-atributos > div { flex-direction: column; align-items: center; gap: 1px; padding: 3% 0; }
+  .se-carta-atributos > div { flex-direction: column; align-items: center; gap: 1px; padding: 3% 0 6%; }
+  .se-carta-atributos > div > i { left: 22%; right: 22%; }
   .se-carta-atributos dd { font-size: max(15px, 9.4cqw); }
 }
-.se-carta-pie { position: relative; display: flex; justify-content: center; padding-top: 3%; opacity: .5; }
-.se-carta-pie svg { width: 6.5cqw; }
+.se-carta-pie { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; padding-top: 3%; font-size: max(11px, 4.3cqw); font-weight: 750; opacity: .62; white-space: nowrap; }
+.se-carta-pie svg { width: 5cqw; flex: none; }
 .se-carta-lugar.chica .se-carta { width: min(56vw, 216px); }
 .se-carta-lugar.mini .se-carta { width: 104px; padding: 15% 9% 17%; grid-template-rows: minmax(0, 1fr) auto; }
 .se-carta-lugar.mini .se-carta-arriba { grid-template-columns: 1fr; }
@@ -3421,7 +3469,7 @@ button.chip-reloj { cursor: pointer; }
 .se-objetivo-nivel { color: rgba(255,255,255,.7); font-size: 14px !important; }
 .se-objetivo-nivel b { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
-  .se-sobre-dedo, .se-polvo i, .se-carta-chispas i, .se-sobre.entero, .se-mejora-ahora, .se-delta { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
+  .se-intro, .se-intro-aro, .se-intro-scan, .se-dorso.en-sobre, .se-sobre-dedo, .se-polvo i, .se-carta-chispas i, .se-sobre.entero, .se-mejora-ahora, .se-delta { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
 
 /* ===== EL MES: las franjas ===== */
@@ -3464,17 +3512,22 @@ button.chip-reloj { cursor: pointer; }
 @keyframes meBaja { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 /* Días */
 .me-dias { --b: #101114; --luz: color-mix(in oklab, var(--mes) 45%, white); }
-.me-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.me-cal small { text-align: center; font-size: 11px; font-weight: 750; color: rgba(255,255,255,.45); }
-.me-cal button, .me-cal > span { aspect-ratio: 1; border-radius: 12px; }
-.me-cal button { font-size: 13px; font-weight: 650; color: rgba(255,255,255,.4); background: rgba(255,255,255,.05); transition: transform .14s ease; }
-.me-cal button.futuro { opacity: .35; }
-.me-cal button.fue { color: #101114; font-weight: 850; background: color-mix(in oklab, var(--luz) 82%, #101114); }
+.me-cal { display: grid; gap: 0; }
+.me-cal-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 28px; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.me-cal-fila.cab { border-top: 0; padding-bottom: 8px; }
+.me-cal-fila.cab small { text-align: center; font-size: 11px; font-weight: 750; color: rgba(255,255,255,.45); }
+.me-cal button, .me-cal-vacio { aspect-ratio: 1; border-radius: 12px; }
+.me-cal button { display: grid; place-items: center; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.42); background: none; transition: transform .14s ease; }
+.me-cal button.futuro { opacity: .4; }
+.me-cal button.hoy { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
+.me-cal button.fue { color: #101114; font-weight: 850; background: color-mix(in oklab, var(--luz) 78%, #101114); }
 .me-cal button.fue.con-record { background: var(--luz); }
-.me-franja.vista .me-cal button { animation: meCelda .5s cubic-bezier(.2, 1.4, .4, 1) var(--d) both; }
+.me-franja.vista .me-cal button.fue { animation: meCelda .5s cubic-bezier(.2, 1.4, .4, 1) var(--d) both; }
 @keyframes meCelda { from { opacity: 0; transform: scale(.6); } }
 .me-cal button.fue:active { transform: scale(.9); }
-.me-cal button.elegido { box-shadow: 0 0 0 2px #101114, 0 0 0 4px #f4f3ee; }
+.me-cal button.elegido { box-shadow: 0 0 0 2px var(--b, #101114), 0 0 0 4px #f4f3ee; }
+.me-cal-veces { text-align: center; font-size: 18px; font-weight: 900; font-stretch: 70%; color: var(--luz); }
+.me-cal-veces.cero { color: rgba(255,255,255,.25); font-weight: 600; }
 .me-det { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.06); box-shadow: inset 4px 0 0 var(--luz); animation: spSube .35s cubic-bezier(.23, 1, .32, 1) both; }
 .me-det > div { display: grid; gap: 3px; min-width: 0; }
 .me-det b { font-size: 15px; } .me-det small { font-size: 12px; color: rgba(255,255,255,.65); }
@@ -15409,7 +15462,7 @@ function CuerpoCarta({ musculos = [], mujer = false, silueta = false, id = "c" }
   if (nivel.calves) { nivel["left-soleus"] = nivel.calves; nivel["right-soleus"] = nivel.calves; }
   const vista = (orden, puntos, lado) => (
     <svg viewBox="0 0 100 200" className={`se-cuerpo-vista ${lado}`} aria-hidden="true">
-      {silueta && <defs><linearGradient id={`se-oro-${id}-${lado}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3c8" /><stop offset=".45" stopColor="#d9ad4c" /><stop offset=".7" stopColor="#f3d98a" /><stop offset="1" stopColor="#a87a26" /></linearGradient></defs>}
+      {silueta && <defs><linearGradient id={`se-oro-${id}-${lado}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6f6f3" /><stop offset=".45" stopColor="#aeb2ba" /><stop offset=".7" stopColor="#e4e5e8" /><stop offset="1" stopColor="#767b84" /></linearGradient></defs>}
       {orden.map(([slug]) => (puntos[slug] || []).map((pts, i) => (
         <polygon key={`${slug}${i}`} points={pts}
           className={silueta ? "s" : nivel[slug] ? "m on" : "m"}
@@ -15449,7 +15502,7 @@ function MetalCarta({ nivel, id }) {
     </svg>
   );
 }
-function CartaSemana({ media, nivel, posicion, nombre, musculos = [], mujer = false, atributos, rutina, chica = false, mini = false, gris = false }) {
+function CartaSemana({ media, nivel, posicion, nombre, musculos = [], mujer = false, fechas = "", atributos, rutina, chica = false, mini = false, gris = false }) {
   const carta = useRef(null);
   const inclinar = (e) => {
     const el = carta.current;
@@ -15484,10 +15537,10 @@ function CartaSemana({ media, nivel, posicion, nombre, musculos = [], mujer = fa
         <p className="se-carta-nombre"><span>{nombre || "Vos"}</span></p>
         {!mini && (
           <dl className="se-carta-atributos">
-            {atributos.map((a) => <div key={a.k}><dt>{a.largo}</dt><dd className="num-display">{a.v}</dd></div>)}
+            {atributos.map((a) => <div key={a.k} style={{ "--f": a.n == null ? 0 : Math.min(1, a.n / 10) }}><dt>{a.largo}</dt><dd className="num-display">{a.v}</dd><i aria-hidden="true" /></div>)}
           </dl>
         )}
-        {!mini && <span className="se-carta-pie" aria-hidden="true"><MarcaPesa /></span>}
+        {!mini && <span className="se-carta-pie" aria-hidden="true"><MarcaPesa />{fechas && <span>{fechas}</span>}</span>}
       </div>
     </div>
   );
@@ -15513,7 +15566,7 @@ function DorsoCarta({ nivel, className = "" }) {
 // rajadura sale la luz del nivel. Roto, la carta (dada vuelta) sube y sale del
 // sobre, que cae. Con el teclado, Enter lo abre solo; un toque sin deslizar
 // muestra cómo.
-function SobreRompible({ numero, dias, nivel, onAbierto, enCurso }) {
+function SobreRompible({ numero, dias, series = 0, fechas = "", nivel, onAbierto, enCurso }) {
   const sobre = useRef(null);
   const p = useRef(0);
   const desde = useRef(null);
@@ -15567,27 +15620,33 @@ function SobreRompible({ numero, dias, nivel, onAbierto, enCurso }) {
       <p className="sp-frase sp-entra">{enCurso ? "Tu sobre de esta semana" : "Llegó tu sobre"}</p>
       <div className={`se-sobre-mano ${estado}`} style={{ "--luz-carta": nivel.luz }}>
         <DorsoCarta nivel={nivel} className="en-sobre" />
+        <span className="se-intro" aria-hidden="true"><span className="se-intro-aro" /><CuerpoCarta silueta id="intro" /><span className="se-intro-scan" /></span>
         <button ref={sobre} type="button" className={`se-sobre ${estado} ${pista ? "pista" : ""}`}
           onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
           aria-label="Abrir el sobre: deslizá el dedo por la línea de arriba, o tocá Enter">
           <span className="se-sobre-cuerpo">
             <span className="se-sobre-foil" aria-hidden="true" />
+            <span className="se-sobre-volumen" aria-hidden="true" />
+            <span className="se-sobre-arrugas" aria-hidden="true" />
             <span className="se-sobre-abanico" aria-hidden="true" />
             <span className="se-sobre-figura" aria-hidden="true"><CuerpoCarta silueta id="sobre" /></span>
-            <span className="se-sobre-brillo" aria-hidden="true" />
-            <span className="se-sobre-placa" aria-hidden="true">
-              <b className="se-sobre-titulo">Semana {numero}</b>
-              <small className="se-sobre-sub">{dias} {dias === 1 ? "día" : "días"} · 1 carta</small>
+            <span className="se-sobre-etiqueta" aria-hidden="true">
+              <span className="se-etq-marca"><MarcaPesa />Modus Fit<em>1 carta</em></span>
+              <b className="se-etq-titulo">Semana {numero}</b>
+              {fechas && <small className="se-etq-fechas">{fechas}</small>}
+              <span className="se-etq-tabla"><span>{dias} {dias === 1 ? "día" : "días"}<b>{series} series</b></span></span>
             </span>
-            <span className="se-sobre-marca" aria-hidden="true"><MarcaPesa />Modus Fit</span>
+                        <span className="se-sobre-sello abajo" aria-hidden="true" />
+            <span className="se-sobre-brillo" aria-hidden="true" />
           </span>
-          <span className="se-sobre-tapa entera" aria-hidden="true"><span className="se-sobre-foil" /></span>
-          <span className="se-sobre-tapa rota" aria-hidden="true"><span className="se-sobre-foil" /></span>
+          <span className="se-sobre-tapa entera" aria-hidden="true"><span className="se-sobre-foil" /><span className="se-sobre-sello arriba" /><span className="se-sobre-volumen" /></span>
+          <span className="se-sobre-tapa rota" aria-hidden="true"><span className="se-sobre-foil" /><span className="se-sobre-sello arriba" /><span className="se-sobre-volumen" /></span>
           <span className="se-sobre-linea" aria-hidden="true" />
           <span className="se-sobre-grieta" aria-hidden="true" />
           <span className="se-sobre-rayos" aria-hidden="true" />
         </button>
         {estado === "entero" && <span className="se-sobre-dedo" aria-hidden="true"><i /></span>}
+        {estado === "roto" && <span className="se-sobre-chispas" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--a": `${-90 + i * (180 / 13)}deg` }} />)}</span>}
       </div>
       <p className="sp-ayuda">{estado === "roto" ? "" : pista ? "Deslizá el dedo por la línea de arriba" : "Deslizá para abrir"}</p>
     </div>
@@ -15635,6 +15694,10 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
   const porFechaDia = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
   const dias = LETRAS_SEMANA.map((l, i) => { const d = new Date(lunes); d.setDate(lunes.getDate() + i); const f = localDateStr(d); return { l, f, nombre: DIAS_DE_LA_SEMANA[i], ...(porFechaDia[f] || {}) }; });
   const historia = data.historia || [];
+  const domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
+  const fechas = lunes.getMonth() === domingo.getMonth()
+    ? `${lunes.getDate()} al ${domingo.getDate()} de ${NOMBRES_MES[domingo.getMonth()]}`
+    : `${lunes.getDate()} de ${NOMBRES_MES[lunes.getMonth()]} al ${domingo.getDate()} de ${NOMBRES_MES[domingo.getMonth()]}`;
   const mejorDia = [...dias].filter((d) => d.series).sort((a, b) => (b.volumen || 0) - (a.volumen || 0))[0] || null;
   const rutina = (() => { const n = {}; dias.forEach((d) => { if (!d.etiqueta) return; n[d.etiqueta] = n[d.etiqueta] || { c: 0, color: d.color }; n[d.etiqueta].c++; }); const e = Object.entries(n).sort((a, b) => b[1].c - a[1].c)[0]; return e ? { nombre: e[0], color: e[1].color } : null; })();
   const musculo = data.topMusculo?.nombre ? musculoPrincipal(data.topMusculo.nombre) : null;
@@ -15675,7 +15738,7 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
   const seguir = () => setPaso((n) => Math.min(n + 1, pasos.length - 1));
   const sube = mediaAntes != null && media != null ? media - mediaAntes : 0;
   const listoSalida = actual !== "salida" || revela >= 4;
-  const carta = (extra = {}) => <CartaSemana media={media} nivel={nivel} posicion={posicion} nombre={nombre} musculos={data.musculos || []} mujer={mujer} atributos={atributos} rutina={rutina} {...extra} />;
+  const carta = (extra = {}) => <CartaSemana media={media} nivel={nivel} posicion={posicion} nombre={nombre} musculos={data.musculos || []} mujer={mujer} fechas={fechas} atributos={atributos} rutina={rutina} {...extra} />;
   const extras = <p className="se-extras">{data.series || 0} series · {data.records || 0} {data.records === 1 ? "récord" : "récords"} · {data.dias} {data.dias === 1 ? "día" : "días"}</p>;
   const grafico = {
     asistencia: <div className="se-tildes">{dias.map((d, i) => <span key={d.f} className={d.series ? "fue" : ""} style={{ "--d": `${i * 60}ms` }}>{d.series ? <Check size={15} strokeWidth={3} /> : null}<small>{d.l}</small></span>)}</div>,
@@ -15692,7 +15755,7 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
         <button onClick={onClose} aria-label="Cerrar" className="sp-redondo"><X size={18} /></button>
       </div>
       <div key={actual} className="sp-escena">
-        {actual === "sobre" && <SobreRompible numero={numero} dias={data.dias} nivel={nivel} enCurso={enCurso} onAbierto={() => { setRevela(0); setPaso(1); }} />}
+        {actual === "sobre" && <SobreRompible numero={numero} dias={data.dias} series={data.series || 0} fechas={fechas} nivel={nivel} enCurso={enCurso} onAbierto={() => { setRevela(0); setPaso(1); }} />}
         {actual === "salida" && (
           <div className="se-salida" onClick={revela < 4 ? () => setRevela(4) : undefined}>
             <span className="se-haz" aria-hidden="true" />
@@ -15900,16 +15963,21 @@ function ResumenMes({ data, onClose, enCurso = false }) {
 
         <Franja clase="me-dias" derecha semilla={7} etiqueta="Los días que fuiste">
           <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{conSigno(data.dias - ant.dias, 0)} contra {mesAntes}</span></> : null}</p>
-          <div className="me-cal">
-            {LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}
-            {Array.from({ length: vacios }, (_, i) => <span key={`v${i}`} />)}
-            {Array.from({ length: total }, (_, i) => {
-              const f = `${data.prefijo}-${String(i + 1).padStart(2, "0")}`;
-              const d = porFechaDia[f];
-              const col = (vacios + i) % 7, fila = Math.floor((vacios + i) / 7);
-              return <button key={f} disabled={!d} onClick={() => { haptic(8); setElegido(f); }} aria-pressed={elegido === f}
-                aria-label={d ? `${i + 1}: ${d.etiqueta || "entrenaste"}, ${d.series} series` : `${i + 1}: sin entrenar`}
-                className={`${d ? "fue" : ""} ${d?.records ? "con-record" : ""} ${elegido === f ? "elegido" : ""} ${f > hoy ? "futuro" : ""}`} style={{ "--d": `${(col + fila) * 45}ms` }}>{i + 1}</button>;
+          <div className="me-cal" role="grid" aria-label={`Los días de ${NOMBRES_MES[m0]}`}>
+            <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}<small aria-hidden="true" /></div>
+            {Array.from({ length: Math.ceil((vacios + total) / 7) }, (_, fila) => {
+              let veces = 0;
+              const celdas = Array.from({ length: 7 }, (_, col) => {
+                const n = fila * 7 + col - vacios + 1;
+                if (n < 1 || n > total) return <span key={col} className="me-cal-vacio" />;
+                const f = `${data.prefijo}-${String(n).padStart(2, "0")}`;
+                const d = porFechaDia[f];
+                if (d) veces++;
+                return <button key={f} role="gridcell" disabled={!d} onClick={() => { haptic(8); setElegido(f); }} aria-pressed={elegido === f}
+                  aria-label={d ? `${n}: ${d.etiqueta || "entrenaste"}, ${d.series} series` : `${n}: sin entrenar`}
+                  className={`${d ? "fue" : ""} ${d?.records ? "con-record" : ""} ${elegido === f ? "elegido" : ""} ${f > hoy ? "futuro" : ""} ${f === hoy ? "hoy" : ""}`} style={{ "--d": `${(col + fila) * 45}ms` }}>{n}</button>;
+              });
+              return <div key={fila} className="me-cal-fila" role="row">{celdas}<b className={`me-cal-veces ${veces ? "" : "cero"}`} aria-label={`${veces} ${veces === 1 ? "día" : "días"} esa semana`}>{veces || "–"}</b></div>;
             })}
           </div>
           {sel && (
