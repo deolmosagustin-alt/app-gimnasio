@@ -2749,7 +2749,7 @@ const ANIMATION_CSS = letraEscalable(`
 /* Pulso lento e invitante (botón de iniciar sesión) */
 @keyframes invitePulse { 0% { opacity: .9; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(1.04, 1.3); } }
 .invite-pulse { position: relative; }
-.invite-pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--hairline-fuerte); animation: invitePulse 2.4s ease-out infinite; pointer-events: none; }
+.invite-pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--hairline-fuerte); will-change: transform, opacity; animation: invitePulse 2.4s ease-out 1s 4; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .invite-pulse::after { animation: none; opacity: 0; } }
 
 /* Entrada de las tarjetas al cambiar de día (según dirección) */
@@ -3229,7 +3229,7 @@ button.chip-reloj { cursor: pointer; }
 @keyframes seFlota { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -8px; rotate: .7deg; } }
 @keyframes seSobrePista { 0%, 100% { --p: 0; } 35% { --p: .14; } 60% { --p: .1; } }
 .se-sobre:focus-visible { outline: 2px solid #fff; outline-offset: 6px; border-radius: 6px; }
-.se-sobre-brillo { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(38% 46% at var(--bx, 34%) 42%, rgba(255,255,255,.2), transparent 70%), linear-gradient(100deg, transparent calc(var(--bx, 34%) - 14%), rgba(255,255,255,.1) var(--bx, 34%), transparent calc(var(--bx, 34%) + 14%)); mix-blend-mode: screen; animation: seBrilloMece 5s ease-in-out 1.1s infinite; }
+.se-sobre-brillo { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(38% 46% at var(--bx, 34%) 42%, rgba(255,255,255,.2), transparent 70%), linear-gradient(100deg, transparent calc(var(--bx, 34%) - 14%), rgba(255,255,255,.1) var(--bx, 34%), transparent calc(var(--bx, 34%) + 14%)); mix-blend-mode: screen; animation: seBrilloMece 5s ease-in-out 1.1s 3; }
 .se-sobre.rompiendo .se-sobre-brillo { animation: none; --bx: calc(20% + var(--p) * 60%); }
 @property --bx { syntax: "<percentage>"; inherits: true; initial-value: 34%; }
 @keyframes seBrilloMece { 0%, 100% { --bx: 26%; } 50% { --bx: 70%; } }
@@ -3345,7 +3345,7 @@ button.chip-reloj { cursor: pointer; }
 .se-carta-fondo .borde.fino { stroke-width: .5; opacity: .7; }
 .se-carta-fondo .piedra { fill: var(--borde); }
 .se-carta.nivel-especial .se-carta-fondo .borde { stroke-width: 1.6; }
-.se-carta-brillo { position: absolute; inset: 0; pointer-events: none; -webkit-mask: var(--escudo) 0 0 / 100% 100% no-repeat; mask: var(--escudo) 0 0 / 100% 100% no-repeat; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 46%, transparent 58%); background-size: 260% 100%; animation: seBrillo 3.8s ease-in-out infinite; mix-blend-mode: overlay; }
+.se-carta-brillo { position: absolute; inset: 0; pointer-events: none; -webkit-mask: var(--escudo) 0 0 / 100% 100% no-repeat; mask: var(--escudo) 0 0 / 100% 100% no-repeat; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 46%, transparent 58%); background-size: 260% 100%; animation: seBrillo 3.8s ease-in-out 3; mix-blend-mode: overlay; }
 .se-carta.nivel-especial .se-carta-brillo { background: linear-gradient(115deg, transparent 30%, rgba(255,120,200,.22) 40%, rgba(120,220,255,.28) 48%, rgba(255,230,140,.3) 56%, transparent 66%); background-size: 260% 100%; mix-blend-mode: screen; }
 .se-carta.nivel-bronce .se-carta-brillo { opacity: .45; }
 .se-carta-rayos { position: absolute; inset: 0; pointer-events: none; background: repeating-conic-gradient(from 0deg at 62% 30%, rgba(255,255,255,.18) 0 5deg, transparent 5deg 13deg); -webkit-mask: var(--escudo) 0 0 / 100% 100% no-repeat, radial-gradient(70% 50% at 62% 30%, #000, transparent); -webkit-mask-composite: source-in; mask: var(--escudo) 0 0 / 100% 100% no-repeat intersect, radial-gradient(70% 50% at 62% 30%, #000, transparent); mix-blend-mode: soft-light; }
@@ -3482,7 +3482,7 @@ button.chip-reloj { cursor: pointer; }
 .me-franja::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .12; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
 .me-curvas { position: absolute; inset: -10%; width: 120%; height: 120%; pointer-events: none; }
 .me-curvas path { fill: none; stroke: color-mix(in oklab, var(--luz) 40%, transparent); stroke-width: .35; opacity: 0; transform-origin: 50% 50%; transform-box: view-box; }
-.me-franja.vista .me-curvas path { animation: meCurva 1.4s cubic-bezier(.23, 1, .32, 1) calc(var(--k) * 70ms) forwards, meRespira 9s ease-in-out calc(1.4s + var(--k) * 70ms) infinite alternate; }
+.me-franja.vista .me-curvas path { animation: meCurva 1.4s cubic-bezier(.23, 1, .32, 1) calc(var(--k) * 70ms) forwards, meRespira 9s ease-in-out calc(1.4s + var(--k) * 70ms) 2 alternate; }
 @keyframes meCurva { from { opacity: 0; transform: scale(.7); } to { opacity: .8; transform: scale(1); } }
 @keyframes meRespira { from { transform: scale(1) rotate(0); } to { transform: scale(1.05) rotate(3deg); } }
 .me-contenido { position: relative; z-index: 1; display: grid; gap: 16px; }
@@ -3608,6 +3608,35 @@ button.chip-reloj { cursor: pointer; }
 .me-fin .me-contenido { justify-items: stretch; }
 .me-fin .sp-pildora { margin-left: 0; }
 
+/* Encontrá tu día más pesado (el mes) */
+.me-encontra { position: relative; display: grid; gap: 12px; }
+.me-encontra-estado { margin: 0; min-height: 1.4em; font-size: 15px; font-weight: 650; color: rgba(255,255,255,.72); }
+.me-encontra-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.me-encontra-cal small { text-align: center; font-size: 11px; font-weight: 750; color: rgba(255,255,255,.45); }
+.me-encontra-cal > span, .me-encontra-cal button { aspect-ratio: 1; border-radius: 12px; }
+.me-encontra-cal button { display: grid; place-items: center; font-size: 14px; font-weight: 600; color: rgba(255,255,255,.3); transition: transform .14s ease, background-color .2s ease; }
+.me-encontra-cal button.fue { color: #fff; font-weight: 850; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz) 40%, transparent); }
+.me-encontra-cal button.fue:not(:disabled):active { transform: scale(.9); }
+.me-encontra-cal button.errado { color: rgba(255,255,255,.45); background: rgba(255,255,255,.04); box-shadow: none; text-decoration: line-through; animation: jgError .35s ease both; }
+.me-encontra-cal button.es { color: #12151c; background: var(--luz); box-shadow: 0 0 24px color-mix(in oklab, var(--luz) 60%, transparent); animation: jgPremio .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes jgError { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+/* Elegí tu estilo (el año): tres cartas boca abajo */
+.jg-tres { position: relative; display: grid; justify-items: center; gap: 14px; width: 100%; }
+.jg-tres-cartas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 340px; }
+.jg-tres-carta { position: relative; aspect-ratio: 3 / 4.2; perspective: 700px; border-radius: 16px; animation: spSube .5s cubic-bezier(.23, 1, .32, 1) both; }
+.jg-tres-carta:nth-child(2) { animation-delay: .1s; } .jg-tres-carta:nth-child(3) { animation-delay: .2s; }
+.jg-tres-carta .cara { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; padding: 8px; border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .6s cubic-bezier(.3, 1.3, .5, 1); }
+.jg-tres-carta .dorso { color: color-mix(in oklab, var(--luz) 70%, white); background: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px), radial-gradient(circle at 50% 35%, color-mix(in oklab, var(--luz) 30%, #1b1b24), #101016); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz) 45%, transparent); }
+.jg-tres-carta .dorso svg { width: 34%; }
+.jg-tres-carta .frente { color: #fff; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); transform: rotateY(180deg); text-align: center; }
+.jg-tres-carta .frente small { font-size: 12px; font-weight: 800; line-height: 1.15; }
+.jg-tres-carta.tuya .frente { color: #0d0d10; background: radial-gradient(circle at 35% 30%, #fff, var(--luz) 60%, var(--luz2)); box-shadow: 0 0 34px color-mix(in oklab, var(--luz) 45%, transparent); }
+.jg-tres-carta.vuelta .dorso { transform: rotateY(-180deg); }
+.jg-tres-carta.vuelta .frente { transform: rotateY(0); }
+.jg-tres-carta:not(:disabled):active { transform: scale(.96); }
+.jg-tres-carta:disabled:not(.vuelta) { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { .jg-tres-carta .cara, .me-encontra-cal button { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
 /* Vos contra tus amigos: la carrera del mes y el podio del año (04/12). */
 .me-amigos { --b: #0b0a12; --luz: #c9b8ff; background: radial-gradient(90% 55% at 0% 100%, #2a2052, #0b0a12 75%); }
 .me-segmento { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); }
@@ -3722,7 +3751,7 @@ button.chip-reloj { cursor: pointer; }
 /* ===== TU AÑO: el Wrapped ===== */
 .ya { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; color: #fff; background: #09090d; padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(16px, env(safe-area-inset-left, 0px)); }
 .ya-luces { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.ya-luces i { position: absolute; border-radius: 50%; filter: blur(46px); opacity: .55; animation: yaEntra 1.2s cubic-bezier(.23, 1, .32, 1) both, yaFlota 12s ease-in-out infinite alternate; }
+.ya-luces i { position: absolute; border-radius: 50%; opacity: .55; will-change: transform; animation: yaEntra 1.2s cubic-bezier(.23, 1, .32, 1) both, yaFlota 9s ease-in-out 2 alternate; }
 .ya-luces .a { width: 85vmax; height: 55vmax; left: -30vmax; top: -24vmax; background: radial-gradient(closest-side, var(--luz), transparent); }
 .ya-luces .b { width: 70vmax; height: 50vmax; right: -30vmax; bottom: -22vmax; background: radial-gradient(closest-side, var(--luz2), transparent); animation-delay: 0s, -6s; }
 .ya-luces .c { width: 40vmax; height: 40vmax; left: 30%; top: 40%; background: radial-gradient(closest-side, color-mix(in oklab, var(--luz) 60%, var(--luz2)), transparent); opacity: .22; animation-delay: 0s, -3s; }
@@ -3733,7 +3762,7 @@ button.chip-reloj { cursor: pointer; }
 @keyframes yaAnillo { from { opacity: 0; transform: translateY(10px); } to { opacity: .55; transform: none; } }
 .ya-barras { position: relative; z-index: 3; display: flex; gap: 4px; padding-top: 10px; }
 .ya-barras span { flex: 1; height: 3px; border-radius: 999px; background: rgba(255,255,255,.25); overflow: hidden; }
-.ya-barras span::after { content: ""; display: block; height: 100%; width: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
+.ya-barras span::after { content: ""; display: block; height: 100%; width: 100%; background: #fff; transform: scaleX(0); transform-origin: left; will-change: transform; }
 .ya-barras span.llena::after { transform: scaleX(1); }
 .ya-barras span.corre::after { animation: yaBarra 6.8s linear forwards; }
 .ya-barras span.corre.pausa::after { animation-play-state: paused; }
@@ -3774,21 +3803,29 @@ button.chip-reloj { cursor: pointer; }
 .ya-anios button { min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 750; color: rgba(255,255,255,.8); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3); transition: transform .14s ease, background-color .2s ease; }
 .ya-anios button.on { background: var(--luz); color: #0d0d10; box-shadow: none; }
 .ya-historia .sp-pildora { margin: 6px auto 0; }
-.ya-tarjeta { position: relative; overflow: hidden; display: grid; gap: 16px; width: 100%; padding: 22px 20px; border-radius: 28px; text-align: left; background: #111116; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 30px 60px rgba(0,0,0,.5); animation: yaTarjeta .9s cubic-bezier(.2, 1.3, .4, 1) .15s both; }
-@keyframes yaTarjeta { from { opacity: 0; transform: translateY(40px) rotate(-3deg) scale(.95); } }
-.ya-tarjeta > :not(.ya-luces) { position: relative; z-index: 1; }
-.ya-tarjeta .ya-luces i { opacity: .45; }
-.ya-tarjeta-marca { margin: 0; font-size: 14px; font-weight: 800; color: color-mix(in oklab, var(--luz) 55%, white); }
-.ya-tarjeta-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.ya-tarjeta-cols small, .ya-tarjeta-numeros small { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.6); }
-.ya-tarjeta-cols ol { margin: 6px 0 0; padding-left: 1.3em; display: grid; gap: 4px; font-size: 14px; line-height: 1.2; font-weight: 700; list-style: decimal; }
+/* LA TARJETA FINAL DE TU AÑO (04/12, arreglada: "está medio bugueada"):
+   el giro va en su propia capa (antes la animación de entrada se quedaba con
+   el transform y la tarjeta no se inclinaba), el brillo gira con ella y
+   tocarla ya no te lleva a la historia anterior. */
+.ya-tarjeta-lugar { position: relative; width: 100%; max-width: 360px; perspective: 900px; touch-action: none; }
+.ya-tarjeta-giro { position: relative; border-radius: 28px; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .3s cubic-bezier(.23, 1, .32, 1); }
+.ya-tarjeta { position: relative; overflow: hidden; display: grid; gap: 14px; padding: 20px 20px 18px; border-radius: 28px; text-align: left; background: radial-gradient(90% 60% at 0% 0%, color-mix(in oklab, var(--luz) 32%, transparent), transparent 70%), radial-gradient(80% 60% at 100% 100%, color-mix(in oklab, var(--luz2) 40%, transparent), transparent 70%), #111116; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 30px 60px rgba(0,0,0,.5); animation: yaTarjeta .9s cubic-bezier(.2, 1.3, .4, 1) .15s both; }
+.ya-tarjeta-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ya-tarjeta-marca { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: color-mix(in oklab, var(--luz) 55%, white); }
+.ya-tarjeta-marca svg { width: 13px; }
+.ya-tarjeta-cab b { font-size: 34px; line-height: .9; font-weight: 900; color: var(--luz); }
+.ya-tarjeta-nombre { margin: -6px 0 0; font-size: 26px; line-height: 1; font-weight: 900; font-stretch: 70%; color: #fff; }
+.ya-tarjeta-cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.12); }
+.ya-tarjeta-cols small { font-size: 12px; font-weight: 750; color: rgba(255,255,255,.6); }
+.ya-tarjeta-cols ol { margin: 6px 0 0; padding-left: 1.25em; display: grid; gap: 5px; font-size: 14px; line-height: 1.2; font-weight: 700; list-style: decimal; }
 .ya-tarjeta-cols li::marker { color: color-mix(in oklab, var(--luz) 60%, white); font-weight: 800; }
-.ya-tarjeta .ya-luces svg { display: none; }
-.ya-tarjeta-cols li { overflow-wrap: anywhere; }
-.ya-tarjeta-numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.14); }
+.ya-tarjeta-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.12); }
 .ya-tarjeta-numeros span { display: grid; gap: 2px; min-width: 0; }
-.ya-tarjeta-numeros b { font-size: 34px; line-height: .95; font-weight: 900; color: var(--luz); overflow-wrap: anywhere; }
-.ya-tarjeta-numeros b:not(.num-display) { font-size: 20px; line-height: 1.1; }
+.ya-tarjeta-numeros b { font-size: 34px; line-height: .9; font-weight: 900; color: var(--luz); }
+.ya-tarjeta-numeros small { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.65); }
+.ya-tarjeta-estilo { margin: 0; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 800; color: #0d0d10; background: color-mix(in oklab, var(--luz) 85%, white); }
+.ya-tarjeta-holo { position: absolute; inset: 0; border-radius: 28px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at var(--gx, 30%) var(--gy, 20%), rgba(255,255,255,.22), transparent 45%), linear-gradient(115deg, transparent 30%, rgba(255,120,200,.12) 42%, rgba(120,220,255,.14) 50%, rgba(255,230,140,.14) 58%, transparent 70%); background-size: 100% 100%, 220% 100%; animation: yaHolo 4s ease-in-out 2; }
+@keyframes yaTarjeta { from { opacity: 0; transform: translateY(40px) rotate(-3deg) scale(.95); } }
 .ya .marcas-tiza { color: #ecebe4; }
 /* TU AÑO, ÉPICO (04/12): romper la tapa, la cuenta regresiva, la tarjeta
    que brilla, más luz y entradas más fuertes. */
@@ -3796,10 +3833,10 @@ button.chip-reloj { cursor: pointer; }
 .ya-historia { animation: yaHistoriaEpica .7s cubic-bezier(.2, 1, .3, 1) both; }
 @keyframes yaHistoriaEpica { from { opacity: 0; transform: scale(.9); filter: blur(10px); } }
 .ya-romper { position: relative; display: grid; justify-items: center; gap: 18px; width: 100%; }
-.ya-vidrio { position: relative; width: min(62vw, 240px); aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 6px; border-radius: 50%; color: #fff; background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 35%, #1d1d28), #0d0d13 70%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--luz) 55%, transparent), 0 0 70px color-mix(in oklab, var(--luz) 35%, transparent), inset 0 -20px 40px rgba(0,0,0,.4); animation: yaVidrioLate 1.8s ease-in-out infinite; }
+.ya-vidrio { will-change: transform; position: relative; width: min(62vw, 240px); aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 6px; border-radius: 50%; color: #fff; background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 35%, #1d1d28), #0d0d13 70%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--luz) 55%, transparent), 0 0 70px color-mix(in oklab, var(--luz) 35%, transparent), inset 0 -20px 40px rgba(0,0,0,.4); animation: yaVidrioLate 1.8s ease-in-out infinite; }
 .ya-vidrio.golpe-1, .ya-vidrio.golpe-2 { animation: yaGolpe .38s cubic-bezier(.36, .07, .19, .97) both, yaVidrioLate 1.8s ease-in-out .4s infinite; }
 .ya-vidrio svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ya-vidrio .aro { fill: none; stroke: color-mix(in oklab, var(--luz) 70%, white); stroke-width: 1.2; stroke-dasharray: 4 6; animation: yaAroGira 12s linear infinite; transform-origin: 100px 100px; }
+.ya-vidrio .aro { fill: none; stroke: color-mix(in oklab, var(--luz) 70%, white); stroke-width: 1.2; stroke-dasharray: 4 6; }
 .ya-vidrio .grieta { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--luz)); stroke-dasharray: 260; stroke-dashoffset: 260; animation: yaGrieta .35s ease-out forwards; }
 .ya-vidrio b { position: relative; font-size: 96px; line-height: .8; font-weight: 900; color: color-mix(in oklab, var(--luz) 70%, white); }
 .ya-vidrio small { position: relative; font-size: 15px; font-weight: 800; color: rgba(255,255,255,.85); }
@@ -3822,9 +3859,6 @@ button.chip-reloj { cursor: pointer; }
 .ya-top li.aparece .ya-tapa { position: relative; }
 @keyframes yaAparece { from { opacity: 0; transform: translateX(-24px) scale(.94); filter: blur(6px); } }
 /* La tarjeta final que brilla */
-.ya-tarjeta-lugar { position: relative; width: 100%; perspective: 900px; }
-.ya-tarjeta-lugar .ya-tarjeta { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.23, 1, .32, 1); }
-.ya-tarjeta-holo { position: absolute; inset: 0; border-radius: 28px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at var(--gx, 30%) var(--gy, 20%), rgba(255,255,255,.28), transparent 45%), linear-gradient(115deg, transparent 30%, rgba(255,120,200,.14) 42%, rgba(120,220,255,.16) 50%, rgba(255,230,140,.16) 58%, transparent 70%); background-size: 100% 100%, 220% 100%; animation: yaHolo 4s ease-in-out infinite; }
 @keyframes yaHolo { 0%, 100% { background-position: 0 0, 100% 0; } 50% { background-position: 0 0, 0 0; } }
 @media (prefers-reduced-motion: reduce) {
   .ya-vidrio, .ya-vidrio .aro, .ya-vidrio .grieta, .ya-anio-sale .ya-anio, .ya-top li.aparece, .ya-tarjeta-holo, .ya-historia { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
@@ -3888,7 +3922,9 @@ button.chip-reloj { cursor: pointer; }
 .avatar-profe.pensando .ap-pesa { animation: apBalanceo 1.8s ease-in-out infinite; }
 @keyframes apBalanceo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 .avatar-profe .ap-ojos { fill: #1d2024; }
-.avatar-profe .ap-ojos ellipse { transform-box: fill-box; transform-origin: center; animation: apParpadeo 5.2s infinite; }
+.avatar-profe .ap-ojos ellipse { transform-box: fill-box; transform-origin: center; }
+.avatar-profe .ap-ojos ellipse { transition: transform .07s ease; }
+.avatar-profe.cierra .ap-ojos ellipse { transform: scaleY(.12); }
 .avatar-profe .ap-boca { fill: none; stroke: #1d2024; stroke-width: 1.7; stroke-linecap: round; }
 @keyframes apParpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.12); } }
 .avatar-profe.pensando .ap-ojos { animation: apMira 1.6s ease-in-out infinite; }
@@ -8131,7 +8167,7 @@ label.ajuste-rotulo { display: block; }
 .rack-kb-hilo { stroke: #a3a8b0; stroke-width: 1; }
 .rack-kb-carton { fill: #d6c9a8; stroke: rgba(0,0,0,.25); stroke-width: .6; }
 .rack-kb-ojal { fill: #3a342b; }
-.rack-kb-etiqueta { animation: etiquetaHamaca 3.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -0.45s); }
+.rack-kb-etiqueta { animation: etiquetaHamaca 3.4s ease-in-out 2; animation-delay: calc(var(--i, 0) * .3s); }
 .rack-kb-que { font: 800 11px 'Mona Sans Variable', system-ui, sans-serif; font-stretch: 82%; fill: #2b2620; }
 .rack-kb-dia { font: 800 12px 'Mona Sans Variable', system-ui, sans-serif; }
 .rack-kb-banda { fill: none; stroke: color-mix(in oklab, #c25a5c 75%, #2a2b2e); stroke-width: 4; stroke-linecap: round; }
@@ -14971,12 +15007,16 @@ function TarjetaQueBrilla({ children }) {
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    el.style.setProperty("--rx", `${(0.5 - y) * 14}deg`); el.style.setProperty("--ry", `${(x - 0.5) * 16}deg`);
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    el.style.setProperty("--rx", `${(0.5 - y) * 12}deg`); el.style.setProperty("--ry", `${(x - 0.5) * 14}deg`);
     el.style.setProperty("--gx", `${x * 100}%`); el.style.setProperty("--gy", `${y * 100}%`);
   };
   const soltar = () => { const el = ref.current; if (!el) return; ["--rx", "--ry", "--gx", "--gy"].forEach((v) => el.style.removeProperty(v)); };
-  return <div ref={ref} className="ya-tarjeta-lugar" onPointerMove={mover} onPointerLeave={soltar} onPointerUp={soltar}>{children}<span className="ya-tarjeta-holo" aria-hidden="true" /></div>;
+  return (
+    <div className="ya-tarjeta-lugar" data-sin-navegar onPointerMove={mover} onPointerLeave={soltar} onPointerUp={soltar} onPointerCancel={soltar}>
+      <div ref={ref} className="ya-tarjeta-giro">{children}<span className="ya-tarjeta-holo" aria-hidden="true" /></div>
+    </div>
+  );
 }
 const ICONO_ESTILO = { imparable: Flame, reloj: Clock, fiel: Target, explorador: Layers, temporadas: Calendar, constante: Activity };
 function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
@@ -15034,7 +15074,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   if (!data || typeof document === "undefined") return null;
   const p = pantallas[i];
   const tocar = (e) => {
-    if (e.target.closest("button")) return;
+    if (e.target.closest("button, input, canvas, a, [data-sin-navegar]")) return;
     const r = e.currentTarget.getBoundingClientRect();
     if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
     else if (!ultima && !quieta) setI((n) => n + 1);
@@ -15086,13 +15126,13 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
             {elefantes >= 1 ? <><IlusElefantes n={Math.min(12, Math.round(elefantes))} /><p className="ya-nota">Como {numeroAR(Math.round(elefantes))} {Math.round(elefantes) === 1 ? "elefante" : "elefantes"}</p></> : <p className="ya-nota">Como {numeroAR(Math.max(1, Math.round(toneladas / 1.5)))} autos</p>}
           </>)}
           {p.k === "estilo" && (<>
-            <p className="sp-frase">{resueltas.has("estilo") ? "Tu estilo" : "¿Qué clase de atleta fuiste?"}</p>
-            <DarVuelta dorso="Tocá para ver" frente={<IconoEstilo size={58} strokeWidth={1.6} />} onListo={() => resolver("estilo")} />
-            {resueltas.has("estilo") && <><p className="ya-grande ya-aparece">{estilo.nombre}</p><p className="sp-sub">{estilo.texto}</p></>}
+            <p className="sp-frase">{resueltas.has("estilo") ? "Tu estilo" : "¿Qué clase de atleta fuiste? Elegí una carta"}</p>
+            {!resueltas.has("estilo") && <ElegiTuEstilo estilo={estilo} onListo={() => resolver("estilo")} />}
+            {resueltas.has("estilo") && <><span className="ya-sello" aria-hidden="true"><IconoEstilo size={54} strokeWidth={1.6} /></span><p className="ya-grande ya-aparece">{estilo.nombre}</p><p className="sp-sub">{estilo.texto}</p></>}
           </>)}
           {p.k === "mes" && !resueltas.has("mes") && (<>
             <p className="sp-frase">¿Cuál fue tu mes más fuerte?</p>
-            <RuletaMeses meses={Array.from({ length: 12 }, (_, m) => (data.meses || []).find((x) => x.mes === m) || { mes: m, dias: 0 })} ganador={mesTop.mes} onListo={() => resolver("mes")} />
+            <RuletaFrenar meses={Array.from({ length: 12 }, (_, m) => (data.meses || []).find((x) => x.mes === m) || { mes: m, dias: 0 })} ganador={mesTop.mes} onListo={() => resolver("mes")} />
           </>)}
           {p.k === "mes" && resueltas.has("mes") && (<>
             <p className="sp-frase">Tu mes más fuerte</p>
@@ -15132,20 +15172,23 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
           })()}
           {p.k === "final" && (
             <TarjetaQueBrilla>
-            <div className="ya-tarjeta">
-              <LucesAnio luz={p.luz} luz2={p.luz2} />
-              <p className="ya-tarjeta-marca">Modus Fit · {anio}</p>
-              <div className="ya-tarjeta-cols">
-                <div><small>Tus ejercicios</small><ol>{top5.slice(0, 5).map((e) => <li key={e.nombre}>{e.nombre}</li>)}</ol></div>
-                <div><small>Tus meses</small><ol>{[...(data.meses || [])].sort((a, b) => b.dias - a.dias).slice(0, 3).filter((m) => m.dias).map((m) => <li key={m.mes}>{nombreMes(m.mes)}</li>)}</ol></div>
+              <div className="ya-tarjeta">
+                <div className="ya-tarjeta-cab">
+                  <span className="ya-tarjeta-marca"><MarcaPesa />Modus Fit</span>
+                  <b className="num-display">{anio}</b>
+                </div>
+                {nombre && <p className="ya-tarjeta-nombre">{nombre}</p>}
+                <div className="ya-tarjeta-cols">
+                  <div><small>Tus ejercicios</small><ol>{top5.slice(0, 3).map((e) => <li key={e.nombre}>{e.nombre}</li>)}</ol></div>
+                  <div><small>Tus meses</small><ol>{[...(data.meses || [])].sort((a, b) => b.dias - a.dias).filter((m) => m.dias).slice(0, 3).map((m) => <li key={m.mes}>{nombreMes(m.mes)}</li>)}</ol></div>
+                </div>
+                <div className="ya-tarjeta-numeros">
+                  <span><b className="num-display">{data.dias}</b><small>días</small></span>
+                  <span><b className="num-display">{numeroAR(Math.round(toneladas))}</b><small>toneladas</small></span>
+                  <span><b className="num-display">{numeroAR(data.records || 0)}</b><small>récords</small></span>
+                </div>
+                {estilo && <p className="ya-tarjeta-estilo"><IconoEstilo size={16} aria-hidden="true" />{estilo.nombre}</p>}
               </div>
-              <div className="ya-tarjeta-numeros">
-                <span><small>Días</small><b className="num-display">{data.dias}</b></span>
-                <span><small>Toneladas</small><b className="num-display">{numeroAR(Math.round(toneladas))}</b></span>
-                <span><small>Récords</small><b className="num-display">{numeroAR(data.records || 0)}</b></span>
-                {estilo && <span><small>Estilo</small><b>{estilo.nombre}</b></span>}
-              </div>
-            </div>
             </TarjetaQueBrilla>
           )}
         </div>
@@ -16377,29 +16420,102 @@ function AdivinaDeslizando({ real, max, unidad, pregunta, onListo }) {
   );
 }
 
-// LA RULETA DE LOS MESES (el año): girás y cae en tu mes más fuerte.
-function RuletaMeses({ meses = [], ganador, onListo }) {
-  const [giro, setGiro] = useState(null);
-  const n = 12, paso = 360 / n;
-  const girar = () => {
-    if (giro != null) return;
-    haptic([0, 12, 40, 12, 40, 12]);
-    const vueltas = 5 * 360;
-    setGiro(vueltas + (360 - ganador * paso));
-    setTimeout(() => { haptic([0, 40, 60, 40]); onListo?.(); }, 3400);
+// ENCONTRÁ TU DÍA MÁS PESADO (el mes, 04/12, pedido: "juegos más divertidos o
+// con más complejidad"): el mes en casilleros, sólo los días que fuiste se
+// tocan; tenés tres intentos y cada error te dice si fue antes o después y
+// cuánto levantaste ese día.
+function EncontraElDia({ prefijo, dias = [], pesado, unit, onListo }) {
+  const [anio, mes] = String(prefijo).split("-").map(Number);
+  const vacios = (new Date(anio, mes - 1, 1).getDay() + 6) % 7;
+  const total = new Date(anio, mes, 0).getDate();
+  const porFecha = Object.fromEntries(dias.map((d) => [d.date, d]));
+  const [intentos, setIntentos] = useState([]);
+  const [fin, setFin] = useState(null); // "acierto" | "perdio"
+  const quedan = 3 - intentos.length;
+  const tocar = (f) => {
+    if (fin || intentos.includes(f)) return;
+    const nuevos = [...intentos, f];
+    setIntentos(nuevos);
+    if (f === pesado.date) { setFin("acierto"); haptic([0, 30, 40, 80]); setTimeout(() => onListo?.(true), 1400); }
+    else if (nuevos.length >= 3) { setFin("perdio"); haptic(30); setTimeout(() => onListo?.(false), 1800); }
+    else haptic(14);
+  };
+  const ultimo = intentos[intentos.length - 1];
+  const pista = !fin && ultimo && ultimo !== pesado.date
+    ? `${volumenEnTexto(porFecha[ultimo]?.volumen || 0, unit)} ${weightLabel(unit)} ese día. ${ultimo < pesado.date ? "Fue más adelante" : "Fue antes"}.`
+    : null;
+  return (
+    <div className="me-encontra">
+      <p className="me-frase">{fin === "acierto" ? "Lo encontraste" : fin === "perdio" ? "Era éste" : "¿Cuál fue tu día más pesado?"}</p>
+      <p className="me-encontra-estado" aria-live="polite">{fin ? "" : pista || `Tenés ${quedan} ${quedan === 1 ? "intento" : "intentos"}`}</p>
+      <div className="me-encontra-cal" role="grid" aria-label="Elegí un día">
+        {LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}
+        {Array.from({ length: vacios }, (_, i) => <span key={`v${i}`} />)}
+        {Array.from({ length: total }, (_, i) => {
+          const f = `${prefijo}-${String(i + 1).padStart(2, "0")}`;
+          const fue = !!porFecha[f];
+          const probado = intentos.includes(f);
+          const es = f === pesado.date && (fin || probado);
+          return <button key={f} type="button" disabled={!fue || !!fin || probado} onClick={() => tocar(f)} aria-label={fue ? `${i + 1}` : `${i + 1}: no fuiste`}
+            className={`${fue ? "fue" : ""} ${probado && !es ? "errado" : ""} ${es ? "es" : ""} ${probado && fue && !es ? (f < pesado.date ? "antes" : "despues") : ""}`}>{i + 1}</button>;
+        })}
+      </div>
+      {fin && <Estallido n={fin === "acierto" ? 18 : 8} color={fin === "acierto" ? "#f1d58e" : "rgba(255,255,255,.6)"} />}
+    </div>
+  );
+}
+// LA RULETA QUE FRENÁS VOS (el año): gira sola y, cuando tocás Frenar, va
+// aflojando hasta caer en tu mes más fuerte.
+function RuletaFrenar({ meses = [], ganador, onListo }) {
+  const rueda = useRef(null);
+  const angulo = useRef(0);
+  const raf = useRef(0);
+  const [frenando, setFrenando] = useState(false);
+  const paso = 360 / 12;
+  useEffect(() => {
+    let ant = null;
+    const girar = (t) => {
+      if (ant != null) angulo.current = (angulo.current + (t - ant) * 0.42) % 3600;
+      ant = t;
+      if (rueda.current) rueda.current.style.transform = `rotate(${angulo.current}deg)`;
+      raf.current = requestAnimationFrame(girar);
+    };
+    raf.current = requestAnimationFrame(girar);
+    return () => cancelAnimationFrame(raf.current);
+  }, []);
+  const frenar = () => {
+    if (frenando) return;
+    setFrenando(true);
+    haptic([0, 12, 30, 12]);
+    cancelAnimationFrame(raf.current);
+    const desde = angulo.current;
+    const objetivo = (360 - ganador * paso) % 360;
+    let hasta = desde + 540;
+    hasta += ((objetivo - (hasta % 360)) + 360) % 360;
+    const dura = 2600, t0 = performance.now();
+    let tic = desde;
+    const paso1 = (t) => {
+      const k = Math.min(1, (t - t0) / dura);
+      const a = desde + (hasta - desde) * (1 - (1 - k) ** 3);
+      if (a - tic >= paso) { tic = a; haptic(4); }
+      if (rueda.current) rueda.current.style.transform = `rotate(${a}deg)`;
+      if (k < 1) raf.current = requestAnimationFrame(paso1);
+      else { haptic([0, 40, 60, 40]); setTimeout(() => onListo?.(), 500); }
+    };
+    raf.current = requestAnimationFrame(paso1);
   };
   const max = Math.max(1, ...meses.map((m) => m.dias || 0));
   return (
     <div className="jg-ruleta-escena">
       <div className="jg-ruleta-flecha" aria-hidden="true" />
-      <div className={`jg-ruleta ${giro != null ? "gira" : ""}`} style={{ transform: `rotate(${giro || 0}deg)` }} aria-hidden="true">
+      <div ref={rueda} className="jg-ruleta" aria-hidden="true">
         <svg viewBox="-110 -110 220 220">
-          {Array.from({ length: n }, (_, k) => {
+          {Array.from({ length: 12 }, (_, k) => {
             const a0 = ((k * paso - 90 - paso / 2) * Math.PI) / 180, a1 = (((k + 1) * paso - 90 - paso / 2) * Math.PI) / 180;
             const d = meses[k]?.dias || 0;
             return (
               <g key={k}>
-                <path d={`M0 0 L${100 * Math.cos(a0)} ${100 * Math.sin(a0)} A100 100 0 0 1 ${100 * Math.cos(a1)} ${100 * Math.sin(a1)} Z`} className={k === ganador ? "gajo top" : k % 2 ? "gajo" : "gajo par"} style={{ "--f": d / max }} />
+                <path d={`M0 0 L${100 * Math.cos(a0)} ${100 * Math.sin(a0)} A100 100 0 0 1 ${100 * Math.cos(a1)} ${100 * Math.sin(a1)} Z`} className={k % 2 ? "gajo" : "gajo par"} style={{ "--f": d / max }} />
                 <text x="0" y="-78" transform={`rotate(${k * paso})`} textAnchor="middle">{NOMBRES_MES[k].slice(0, 3)}</text>
                 <text x="0" y="-56" transform={`rotate(${k * paso})`} textAnchor="middle" className="dias">{d || ""}</text>
               </g>
@@ -16408,20 +16524,43 @@ function RuletaMeses({ meses = [], ganador, onListo }) {
           <circle r="22" className="eje" />
         </svg>
       </div>
-      {giro == null && <button className="sp-pildora jg-ruleta-boton" onClick={girar}>Girar</button>}
+      {!frenando && <button className="sp-pildora jg-ruleta-boton" onClick={frenar}>Frenar</button>}
     </div>
   );
 }
-
-// DAR VUELTA (el año): el sello de tu estilo, boca abajo hasta que lo tocás.
-function DarVuelta({ frente, dorso, onListo }) {
-  const [vuelta, setVuelta] = useState(false);
+// ELEGÍ TU ESTILO (el año): tres cartas boca abajo, una es la tuya.
+const ESTILOS_NOMBRE = { imparable: "Imparable", reloj: "Reloj suizo", fiel: "Fiel a tu rutina", explorador: "Explorador", temporadas: "Por temporadas", constante: "Constante" };
+function ElegiTuEstilo({ estilo, onListo }) {
+  const cartas = useMemo(() => {
+    const otros = Object.keys(ESTILOS_NOMBRE).filter((k) => k !== estilo.k);
+    const h = [...estilo.k].reduce((t, c) => t + c.charCodeAt(0), 0);
+    const r = [otros[h % otros.length], otros[(h + 2) % otros.length]];
+    r.splice(h % 3, 0, estilo.k);
+    return r;
+  }, [estilo.k]);
+  const [elegida, setElegida] = useState(null);
+  const elegir = (k) => {
+    if (elegida) return;
+    setElegida(k);
+    haptic(k === estilo.k ? [0, 30, 40, 60] : 20);
+    setTimeout(() => onListo?.(k === estilo.k), 1500);
+  };
   return (
-    <button type="button" className={`jg-vuelta ${vuelta ? "vuelta" : ""}`} aria-pressed={vuelta} aria-label={vuelta ? "Tu estilo" : "Dar vuelta"} onClick={() => { if (vuelta) return; setVuelta(true); haptic([0, 20, 30, 40]); setTimeout(() => onListo?.(), 700); }}>
-      <span className="jg-vuelta-cara dorso">{dorso}</span>
-      <span className="jg-vuelta-cara frente">{frente}</span>
-      {vuelta && <Estallido />}
-    </button>
+    <div className="jg-tres">
+      <div className="jg-tres-cartas">
+        {cartas.map((k) => {
+          const Icono = ICONO_ESTILO[k] || Activity;
+          const vuelta = elegida && (k === elegida || k === estilo.k);
+          return (
+            <button key={k} type="button" disabled={!!elegida} onClick={() => elegir(k)} aria-label={vuelta ? ESTILOS_NOMBRE[k] : "Carta boca abajo"} className={`jg-tres-carta ${vuelta ? "vuelta" : ""} ${k === estilo.k ? "tuya" : ""}`}>
+              <span className="cara dorso" aria-hidden="true"><MarcaPesa /></span>
+              <span className="cara frente"><Icono size={28} strokeWidth={1.8} /><small>{ESTILOS_NOMBRE[k]}</small></span>
+            </button>
+          );
+        })}
+      </div>
+      {elegida && <p className="sp-veredicto">{elegida === estilo.k ? "Te conocés" : "Era la otra"}</p>}
+    </div>
   );
 }
 
@@ -16639,6 +16778,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const [elegido, setElegido] = useState(data.mejorDia?.date || (data.diasDetalle || [])[0]?.date || null);
   const [abierto, setAbierto] = useState(null);
   const [raspado, setRaspado] = useState(false);
+  const [diaHallado, setDiaHallado] = useState(null);
   const gente = useAmigosDelPeriodo(data.prefijo, { dias: data.dias, volumen: data.volumen });
   if (typeof document === "undefined") return null;
   const ant = data.anterior || null;
@@ -16726,7 +16866,10 @@ function ResumenMes({ data, onClose, enCurso = false }) {
 
         {pesado && (
           <Franja clase="me-pesado" semilla={9} etiqueta="Tu día más pesado">
-            <p className="me-frase">Tu día más pesado</p>
+            {diaHallado == null && (data.diasDetalle || []).length >= 3 ? (
+              <EncontraElDia prefijo={data.prefijo} dias={data.diasDetalle || []} pesado={pesado} unit={unit} onListo={(ok) => setDiaHallado(ok)} />
+            ) : (<>
+            <p className="me-frase">{diaHallado === true ? "Lo encontraste: tu día más pesado" : "Tu día más pesado"}</p>
             <div className="me-entrada">
               <div className="me-entrada-cuerpo">
                 <p className="me-entrada-cab"><span>Modus Fit</span><span>Pase del día</span></p>
@@ -16746,6 +16889,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
               </div>
             </div>
             <p className="me-sub">El {Math.round(((pesado.volumen || 0) / Math.max(1, data.volumen)) * 100)}&nbsp;% del mes, en un día.</p>
+            </>)}
           </Franja>
         )}
 
@@ -33632,8 +33776,20 @@ function EncuestaRutina({ valor, onEnviar }) {
 // en el recorrido guiado.
 const NOMBRE_IA = "Kettle";
 function AvatarProfe({ tam = 24, pensando = false, saluda = false, asiente = false, className = "" }) {
+  // Parpadea cada unos segundos con un temporizador (04/12, rendimiento:
+  // como animación infinita redibujaba el SVG en cada cuadro). Sólo los que
+  // se miran: la pizarra, el recorrido, el ? y el que piensa.
+  const vivo = pensando || tam >= 30 || /en-pizarra/.test(className);
+  const [cierra, setCierra] = useState(false);
+  useEffect(() => {
+    if (!vivo) return undefined;
+    let t1 = 0, t2 = 0;
+    const ciclo = () => { t1 = setTimeout(() => { setCierra(true); t2 = setTimeout(() => { setCierra(false); ciclo(); }, 150); }, 3500 + Math.random() * 3000); };
+    ciclo();
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [vivo]);
   return (
-    <span className={`avatar-profe ${pensando ? "pensando" : ""} ${saluda ? "saluda" : ""} ${asiente ? "asiente" : ""} ${className}`} style={{ "--tam": `${tam}px` }} aria-hidden="true">
+    <span className={`avatar-profe ${pensando ? "pensando" : ""} ${saluda ? "saluda" : ""} ${asiente ? "asiente" : ""} ${cierra ? "cierra" : ""} ${className}`} style={{ "--tam": `${tam}px` }} aria-hidden="true">
       <svg viewBox="0 0 32 32">
         <g className="ap-pesa">
           <path d="M10.6 12.4 V9 Q10.6 3.6 16 3.6 Q21.4 3.6 21.4 9 V12.4" className="ap-manija" />
@@ -38253,6 +38409,8 @@ export default function App() {
   const sesionesParaTuAnio = profile?.trainingSessions;
   useEffect(() => {
     if (!activeProfile || !Array.isArray(sesionesParaTuAnio)) return undefined;
+    // Un robot de pruebas no lo ve salir solo (lo abre con el evento de desarrollo).
+    if (typeof navigator !== "undefined" && navigator.webdriver) return undefined;
     const hoy = new Date(), hoyStr = todayStr();
     const anio = hoyStr >= fechaDelAnio(hoy.getFullYear()) ? hoy.getFullYear() : hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : null;
     if (!anio) return undefined;
