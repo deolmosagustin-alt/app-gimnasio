@@ -27,7 +27,10 @@ const ARCHIVOS = self.__ARCHIVOS__ || [];
 const VERSION = self.__VERSION__ || "dev";
 const CACHE_PAGINAS = "modusfit-paginas";
 const CACHE_ARCHIVOS = `modusfit-archivos-${VERSION}`;
-const ESPERA_RED_MS = 5000;
+// 1,5 s (10/12; antes 5): con poca señal, la espera era pantalla negra al
+// abrir la app. Pasado ese tiempo abre la última página guardada y la nueva
+// queda para la próxima vez.
+const ESPERA_RED_MS = 1500;
 
 // Un caché que tiró un error interno no sirve más: se borra entero, así la
 // próxima vez se arma de cero en vez de fallar siempre igual.
