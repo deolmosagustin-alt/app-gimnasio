@@ -4,20 +4,47 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.webkit.WebView;
+import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
     // Un toque en un widget que abre la app para hacer algo (ModusWidget.intento).
     static final String ACCION_WIDGET = "com.agustin.fitness.WIDGET";
 
+    // EL ARRANQUE SIN PANTALLA NEGRA (10/12, pedido: "que no haya una pantalla
+    // en negro fea; la pantalla de carga, una transición y recién ahí la
+    // app"): el splash de Android (la mancuerna) se queda hasta que el
+    // WebView muestra la página, que arranca con la misma mancuerna en el
+    // mismo lugar (#arranque en index.html) y la saca con una transición
+    // cuando la app está dibujada. Antes el splash se iba enseguida y,
+    // mientras bajaba la página, se veía la ventana vacía. Tope: 8 s.
+    private volatile boolean paginaVisible = false;
+    private long inicioArranque = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        inicioArranque = SystemClock.uptimeMillis();
+        SplashScreen splash = SplashScreen.installSplashScreen(this);
+        splash.setKeepOnScreenCondition(() -> !paginaVisible && SystemClock.uptimeMillis() - inicioArranque < 8000);
         registerPlugin(RestTimerPlugin.class);
         registerPlugin(TodayWidgetPlugin.class);
         super.onCreate(savedInstanceState);
+
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageCommitVisible(WebView view, String url) { paginaVisible = true; }
+
+            @Override
+            public void onPageLoaded(WebView view) { paginaVisible = true; }
+
+            @Override
+            public void onReceivedError(WebView view) { paginaVisible = true; }
+        });
 
         WebView webView = getBridge().getWebView();
         // Fondo oscuro desde el primer frame — elimina el flash blanco
