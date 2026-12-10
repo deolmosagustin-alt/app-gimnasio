@@ -1,3 +1,7 @@
+/* Una capa antes que la base de Tailwind (10/12): la base esconde todo lo que
+   lleva [hidden] con !important, y en las capas el !important de la primera
+   gana. Ver "LAS PESTAÑAS GUARDADAS" en ANIMATION_CSS. */
+@layer pestanas;
 @import "tailwindcss";
 /* Tailwind lee todo el repo buscando clases, y las skills de diseño traen
    documentación llena de ejemplos (max-w-[1400px], z-[9999]...). Sin esto,

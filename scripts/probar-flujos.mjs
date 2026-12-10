@@ -200,8 +200,9 @@ try {
       const barra = document.querySelector("[data-recorrido='escribir']")?.getBoundingClientRect();
       return !!res && !!barra && res.top > 0 && res.top < barra.top;
     }));
-    const notas = page.locator(".pizarra-ia .ia-tarjeta.postit");
-    ok("las notas de la pizarra se pueden tocar en la charla", (await notas.count()) === 4 && (await notas.first().isEnabled()));
+    // Desde el 04/12, con la charla empezada la pizarra resume de qué hablan
+    // ("Estamos viendo" y el tema) en vez de las notas.
+    ok("la pizarra resume la charla", (await page.locator(".pizarra-ia .pizarra-resumen-tema").count()) === 1);
     const chicos = await page.evaluate(() => [...document.querySelectorAll(".burbuja-accion")].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 24 || r.height < 24; }).length);
     ok("copiar, regenerar y reportar miden al menos 24 px", chicos === 0, `${chicos} más chicos`);
     console.log(`    ${await captura(page, "chat-charla")}`);

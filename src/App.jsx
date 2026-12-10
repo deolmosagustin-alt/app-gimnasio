@@ -2860,6 +2860,15 @@ const ANIMATION_CSS = letraEscalable(`
 /* El contenido de cada pestaña guardada, con el mismo aire entre bloques
    que ponía main (space-y-4) cuando los bloques eran sus hijos directos. */
 .pestana-guardada > * + * { margin-top: 1rem; }
+/* LAS PESTAÑAS GUARDADAS (10/12, "que no se trabe"): la que no se ve ya no
+   sale del dibujo (display: none) sino que se guarda tal cual está
+   (content-visibility: hidden), sin alto ni márgenes. Al volver, el
+   navegador no la arma de nuevo y las animaciones de entrada (los discos,
+   las tarjetas, el sello) no se repiten: eran la mitad del corte al volver a
+   Rutina. */
+@layer pestanas {
+  .pestana-guardada[hidden] { display: block !important; content-visibility: hidden !important; height: 0 !important; margin: 0 !important; overflow: hidden !important; }
+}
 /* Los bloques de una pestaña que quedan fuera de la pantalla no se calculan
    hasta que te acercás (content-visibility): al cambiar de pestaña el
    navegador recalculaba el estilo de la pestaña entera, también lo de abajo
@@ -14589,12 +14598,7 @@ function MedallaMes({ prefijo = null, numero = 0, chica = false }) {
 // fila; "Ver el año entero" cuelga los doce, sólo si en los seis de antes hay
 // alguna medalla (antes eran siempre dos filas, casi todas de ganchos vacíos).
 function VitrinaMedallas({ logs, trainingSessions }) {
-  const [abierto, setAbierto] = useState(null);
-  const [resumenEntero, setResumenEntero] = useState(false);
   const [elAnio, setElAnio] = useState(false);
-  const [verTuAnio, setVerTuAnio] = useState(false);
-  const hoyVitrina = new Date();
-  const anioWrapped = todayStr() >= fechaDelAnio(hoyVitrina.getFullYear()) ? hoyVitrina.getFullYear() : hoyVitrina.getMonth() === 0 ? hoyVitrina.getFullYear() - 1 : null;
   const meses = useMemo(() => {
     const idx = buildSessionsIndex(logs || {}, trainingSessions || []);
     const hoy = new Date();
@@ -14604,7 +14608,6 @@ function VitrinaMedallas({ logs, trainingSessions }) {
       return { prefijo, mes: d.getMonth(), anio: d.getFullYear(), dias: idx.filter((s) => s.date.startsWith(prefijo)).length, enCurso: k === 11 };
     });
   }, [logs, trainingSessions]);
-  const datosAbierto = useMemo(() => (abierto ? computePrefixRecap(logs || {}, trainingSessions || [], abierto) : null), [abierto, logs, trainingSessions]);
   // LA MEDALLA QUE SE CUELGA (A12): la del último mes cerrado cae colgada
   // de su cinta y se balancea, una sola vez por medalla.
   const [colgando] = useState(() => {
@@ -14628,12 +14631,12 @@ function VitrinaMedallas({ logs, trainingSessions }) {
       </div>
       <div className="vitrina-estante">
         {colgados.map((x) => (!x.enCurso && x.dias > 0 ? (
-          <button key={x.prefijo} onClick={() => { setResumenEntero(false); setAbierto(x.prefijo); }} className={`vitrina-lugar con-medalla ${colgando === x.prefijo ? "se-cuelga" : ""}`}>
+          <div key={x.prefijo} className={`vitrina-lugar con-medalla ${colgando === x.prefijo ? "se-cuelga" : ""}`}>
             <span className="vitrina-clavo" aria-hidden="true" />
             <span aria-hidden="true" className="contents"><MedallaMes chica numero={x.dias} /></span>
-            <span className="sr-only">{capitalizar(NOMBRES_MES[x.mes])} de {x.anio}: {x.dias} {x.dias === 1 ? "día" : "días"}. Ver el resumen.</span>
+            <span className="sr-only">{capitalizar(NOMBRES_MES[x.mes])} de {x.anio}: {x.dias} {x.dias === 1 ? "día" : "días"}.</span>
             <span className="vitrina-mes" aria-hidden="true">{MESES_CORTOS[x.mes]}</span>
-          </button>
+          </div>
         ) : (
           // La de este mes, una medalla en construcción: el aro se llena con
           // los días que vas (12 al mes llenan el aro; 03/11).
@@ -14644,17 +14647,11 @@ function VitrinaMedallas({ logs, trainingSessions }) {
           </div>
         )))}
       </div>
-      {anioWrapped && (
-        <button onClick={() => setVerTuAnio(true)} className="boton-pildora w-full mt-3 tu-anio-abrir"><Sparkles size={16} /> Tu {anioWrapped} en el gimnasio</button>
-      )}
-      {verTuAnio && <TuAnio anio={anioWrapped} logs={logs} trainingSessions={trainingSessions} onClose={() => setVerTuAnio(false)} />}
       {hayAntes && (
         <button onClick={() => setElAnio((v) => !v)} className="enlace-suave vitrina-mas" aria-expanded={elAnio}>
           {elAnio ? "Ver los últimos seis meses" : "Ver el año entero"}
         </button>
       )}
-      {datosAbierto && !resumenEntero && <HistoriasDelMes data={datosAbierto} prefijo={abierto} onClose={() => setAbierto(null)} onResumen={() => setResumenEntero(true)} />}
-      {datosAbierto && resumenEntero && <WeeklyRecapModal data={datosAbierto} periodo="mes" etiqueta={etiquetaPeriodo(abierto)} onClose={() => { setAbierto(null); setResumenEntero(false); }} />}
     </section>
   );
 }
@@ -14726,27 +14723,6 @@ function IlusPilaDiscos({ n = 6 }) {
   );
 }
 
-// Un elefante de perfil, para la cuenta de las toneladas.
-function Elefante() {
-  return (
-    <svg viewBox="0 0 48 34" className="elefante" aria-hidden="true">
-      <path fill="currentColor" d="M8 12c0-6 6-10 14-10h8c8 0 13 5 13 12v4c0 2-1 3-2 3v9h-6v-6h-5v6h-6v-6h-5v6H8v-8c-1 0-2-1-2-3z" />
-      <path fill="currentColor" d="M41 10c4 1 6 5 5 10-.5 3-1 7 1 9-3 0-5-2-5-5v-6z" />
-      <path fill="var(--disco-hueco)" opacity=".35" d="M30 7c4 0 7 3 7 7s-2 6-5 6-4-3-4-6 0-7 2-7z" />
-      <circle cx="39" cy="11" r="1.3" fill="var(--disco-hueco)" />
-      <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M8 13c-3 1-5 4-5 7" />
-    </svg>
-  );
-}
-function IlusElefantes({ n = 1 }) {
-  const ver = Math.max(1, Math.min(6, n));
-  return (
-    <div className="ilus-elefantes" aria-hidden="true">
-      {Array.from({ length: ver }, (_, k) => <span key={k} style={{ animationDelay: `${900 + k * 90}ms` }}><Elefante /></span>)}
-      {n > ver && <b className="num-display">+{numeroAR(n - ver)}</b>}
-    </div>
-  );
-}
 
 // El reloj de pared: tu horario sombreado y las agujas que dan vueltas
 // hasta quedar en el medio de ese horario.
@@ -14867,46 +14843,6 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
   );
 }
 
-// TU AÑO EN EL GIMNASIO (26/11, pedido: "que el anual se parezca más al
-// Wrapped de Spotify pero adaptado; que sea muy loco porque es sólo una vez
-// al año, cuando termina el año, en la misma fecha que Spotify"). Historias a
-// pantalla completa, cada una de un color fuerte y con los números enormes:
-// el año, los días y las horas, las toneladas (en elefantes), tu hora de
-// entrenar, tu mes más fuerte, tu ejercicio, lo que más subiste, tus récords
-// y la tarjeta final. Sale sola una vez, desde la fecha de Spotify (ver
-// fechaDelAnio), y desde la vitrina de Perfil hasta fin de año.
-// Tonos profundos, como los widgets (02/12, pedido: "que siga siendo elegante,
-// que no sature"): antes eran los colores plenos del Wrapped.
-// TU AÑO, AL ESTILO DEL WRAPPED 2026 (03/12): fondo casi negro con anillos de
-// luz de un color por historia (antes, un color pleno por historia).
-// TU ESTILO (el "Sound Status" del Wrapped 2026): uno de seis, por cómo
-// entrenaste el año.
-function estiloDelAnio({ data, hora, racha }) {
-  const dias = data?.dias || 0;
-  const top = data?.topEjercicios?.[0];
-  const distintos = data?.ejerciciosDistintos || 0;
-  const meses = (data?.meses || []).filter((m) => m.dias > 0);
-  const maxMes = Math.max(0, ...meses.map((m) => m.dias));
-  if (racha >= 12) return { k: "imparable", nombre: "Imparable", texto: `${racha} semanas seguidas sin aflojar.` };
-  if (hora && hora.pct >= 60) return { k: "reloj", nombre: "Reloj suizo", texto: `El ${hora.pct} % de tus sesiones, a la misma hora.` };
-  if (top && dias >= 8 && top.dias / dias >= 0.55 && distintos <= 28) return { k: "fiel", nombre: "Fiel a tu rutina", texto: `Volviste a ${top.nombre} ${top.dias} veces. Lo que funciona no se toca.` };
-  if (distintos >= 35) return { k: "explorador", nombre: "Explorador", texto: `Probaste ${distintos} ejercicios distintos.` };
-  if (meses.length && meses.length <= 8 && maxMes >= 10) return { k: "temporadas", nombre: "Por temporadas", texto: "Meses a fondo y meses de pausa." };
-  return { k: "constante", nombre: "Constante", texto: `${numeroAR(Math.max(1, dias / 52), 1)} veces por semana, en promedio.` };
-}
-function horaDeEntrenar(sesiones) {
-  const horas = (sesiones || []).map((x) => (x?.startedAt ? new Date(x.startedAt).getHours() : null)).filter((h) => h != null);
-  if (horas.length < 3) return null;
-  const tramos = [
-    { nombre: "Madrugador", texto: "antes de las 9", de: 0, a: 9 },
-    { nombre: "De la mañana", texto: "entre las 9 y las 13", de: 9, a: 13 },
-    { nombre: "De la siesta", texto: "entre las 13 y las 18", de: 13, a: 18 },
-    { nombre: "Después del trabajo", texto: "entre las 18 y las 21", de: 18, a: 21 },
-    { nombre: "Nocturno", texto: "después de las 21", de: 21, a: 24 },
-  ].map((t) => ({ ...t, n: horas.filter((h) => h >= t.de && h < t.a).length }));
-  const top = tramos.reduce((m, t) => (t.n > m.n ? t : m), tramos[0]);
-  return { ...top, pct: Math.round((top.n / horas.length) * 100) };
-}
 function rachaDeSemanasDelAnio(sesiones, anio) {
   const semanas = new Set((sesiones || []).filter((x) => String(x?.date || "").startsWith(String(anio))).map((x) => localDateStr(lunesDe(new Date(`${x.date}T12:00:00`)))));
   let mejor = 0, actual = 0;
@@ -14917,182 +14853,53 @@ function rachaDeSemanasDelAnio(sesiones, anio) {
   }
   return mejor;
 }
-// ===================== TU AÑO: EL WRAPPED =====================
-// Historias a pantalla completa con barritas arriba. Cada historia tiene su
-// luz (dos colores que se mueven despacio detrás, como el Wrapped 2026) y entra
-// escalonada: la frase, el número enorme, el dibujo. Tocás a la derecha y
-// sigue, a la izquierda y vuelve; mantener apretado pausa.
-function LucesAnio({ luz, luz2 }) {
-  return (
-    <div className="ya-luces" aria-hidden="true" style={{ "--luz": luz, "--luz2": luz2 }}>
-      <i className="a" /><i className="b" /><i className="c" />
-      <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice">{Array.from({ length: 7 }, (_, k) => <ellipse key={k} cx="100" cy="210" rx={40 + k * 22} ry={26 + k * 16} style={{ "--k": k }} />)}</svg>
-    </div>
-  );
-}
-// El año en un calendario chico: una columna por semana y un puntito por día,
-// más fuerte cuanto más levantaste.
-function AnioEnPuntos({ anio, dias = [] }) {
-  const vol = Object.fromEntries((dias || []).map((d) => [d.date, d.volumen || 1]));
-  const max = Math.max(1, ...Object.values(vol));
-  const ini = new Date(anio, 0, 1);
-  const off = (ini.getDay() + 6) % 7;
-  const total = new Date(anio, 11, 31).getDate() === 31 ? (anio % 4 === 0 ? 366 : 365) : 365;
-  const celdas = Array.from({ length: total }, (_, i) => { const d = new Date(anio, 0, 1 + i); const f = localDateStr(d); return { i: i + off, v: vol[f] ? 0.35 + 0.65 * (vol[f] / max) : 0 }; });
-  return (
-    <svg className="ya-puntos" viewBox={`0 0 ${54 * 6} ${7 * 6}`} aria-hidden="true">
-      {celdas.map((c) => <rect key={c.i} x={Math.floor(c.i / 7) * 6} y={(c.i % 7) * 6} width="4.4" height="4.4" rx="1.2" className={c.v ? "si" : ""} style={c.v ? { opacity: c.v, animationDelay: `${300 + Math.floor(c.i / 7) * 18}ms` } : undefined} />)}
-    </svg>
-  );
-}
 // ROMPER LA TAPA (Tu año): tres toques y el año sale con un estallido. Cada
 // toque raja un poco más el vidrio.
-const GRIETAS = ["M100 100 L62 40 L54 18 M100 100 L150 52 L172 44", "M100 100 L40 120 L14 116 M100 100 L128 160 L134 186 M62 40 L40 52", "M100 100 L168 128 L190 140 M100 100 L84 170 L70 190 M150 52 L146 24 M40 120 L30 150"];
-function RomperTapa({ anio, nombre, onListo }) {
-  const [golpes, setGolpes] = useState(0);
-  const roto = golpes >= 3;
-  const golpear = () => {
-    if (roto) return;
-    const g = golpes + 1;
-    setGolpes(g);
-    haptic(g >= 3 ? [0, 40, 30, 80] : 18);
-    if (g >= 3) setTimeout(() => onListo?.(), 900);
-  };
-  return (
-    <div className={`ya-romper ${roto ? "roto" : ""}`}>
-      <p className="sp-frase">{nombre ? `${nombre}, llegó tu año` : "Llegó tu año"}</p>
-      {!roto ? (
-        <button type="button" key={golpes} className={`ya-vidrio golpe-${golpes}`} onClick={golpear} aria-label={`Tocá para romper (${3 - golpes} ${3 - golpes === 1 ? "toque" : "toques"})`}>
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <circle cx="100" cy="100" r="92" className="aro" />
-            {GRIETAS.slice(0, golpes).map((d, k) => <path key={k} d={d} className="grieta" />)}
-          </svg>
-          <b className="num-display" aria-hidden="true">?</b>
-          <small>{golpes === 0 ? "Tocá para romper" : golpes === 1 ? "Otra vez" : "Una más"}</small>
-        </button>
-      ) : (
-        <div className="ya-anio-sale">
-          <Estallido n={22} radio={200} color="var(--luz)" />
-          <p className="ya-anio num-display">{anio}</p>
-          <p className="sp-sub">en el gimnasio</p>
-        </div>
-      )}
-      {!roto && <span className="ya-golpes" aria-hidden="true">{[0, 1, 2].map((k) => <i key={k} className={k < golpes ? "on" : ""} />)}</span>}
-    </div>
-  );
-}
-// LA CUENTA REGRESIVA (Tu año): tus cinco ejercicios, del quinto al primero,
-// uno por toque; el primero sale con estallido.
-function CuentaRegresiva({ items, render, onListo }) {
-  const [vistos, setVistos] = useState(0);
-  const n = items.length;
-  const listo = vistos >= n;
-  const ver = () => {
-    if (listo) return;
-    const v = vistos + 1;
-    setVistos(v);
-    haptic(v >= n ? [0, 40, 40, 80] : 12);
-    if (v >= n) setTimeout(() => onListo?.(), 700);
-  };
-  return (
-    <div className="ya-cuenta">
-      <ol className="ya-top">
-        {items.map((e, k) => {
-          const visible = k >= n - vistos;
-          return visible ? render(e, k) : <li key={k} className={`oculto ${k === 0 ? "uno" : ""}`}><b className="num-display">{k + 1}</b><span className="ya-tapa vacia" aria-hidden="true">?</span><span className="ya-top-txt"><strong>···</strong></span></li>;
-        })}
-      </ol>
-      {!listo && <button className="sp-pildora" onClick={ver}>{vistos === n - 1 ? "Ver tu número 1" : `Ver el número ${n - vistos}`}</button>}
-    </div>
-  );
-}
-// LA TARJETA FINAL (Tu año): se inclina con el dedo y el brillo la sigue.
-function TarjetaQueBrilla({ children }) {
-  const ref = useRef(null);
-  const mover = (e) => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    el.style.setProperty("--rx", `${(0.5 - y) * 12}deg`); el.style.setProperty("--ry", `${(x - 0.5) * 14}deg`);
-    el.style.setProperty("--gx", `${x * 100}%`); el.style.setProperty("--gy", `${y * 100}%`);
-  };
-  const soltar = () => { const el = ref.current; if (!el) return; ["--rx", "--ry", "--gx", "--gy"].forEach((v) => el.style.removeProperty(v)); };
-  return (
-    <div className="ya-tarjeta-lugar" data-sin-navegar onPointerMove={mover} onPointerLeave={soltar} onPointerUp={soltar} onPointerCancel={soltar}>
-      <div ref={ref} className="ya-tarjeta-giro">{children}<span className="ya-tarjeta-holo" aria-hidden="true" /></div>
-    </div>
-  );
-}
-const ICONO_ESTILO = { imparable: Flame, reloj: Clock, fiel: Target, explorador: Layers, temporadas: Calendar, constante: Activity };
+// TU AÑO, LA VERSIÓN SIMPLE (10/12, pedido: "la app se tiene que sentir
+// fluida; el anual, pero de manera más simple"): siete historias quietas, sin
+// juegos, sin luces que se mueven de fondo y sin pedir los datos de tus
+// amigos. Sale una sola vez, cuando le toca (ver App).
 function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const data = useMemo(() => computePrefixRecap(logs || {}, trainingSessions || [], String(anio)), [anio, logs, trainingSessions]);
-  const sesionesDelAnio = useMemo(() => (trainingSessions || []).filter((x) => String(x?.date || "").startsWith(String(anio))), [trainingSessions, anio]);
-  const hora = useMemo(() => horaDeEntrenar(sesionesDelAnio), [sesionesDelAnio]);
   const racha = useMemo(() => rachaDeSemanasDelAnio(trainingSessions, anio), [trainingSessions, anio]);
-  const anteriores = useMemo(() => {
-    const anios = [...new Set((trainingSessions || []).map((x) => Number(String(x?.date || "").slice(0, 4))).filter((a) => a && a < anio))].sort().slice(-3);
-    return anios.map((a) => { const d = computePrefixRecap(logs || {}, trainingSessions || [], String(a)); return d ? { anio: a, dias: d.dias, toneladas: Math.round((d.volumen || 0) / 1000), estrella: d.estrella?.nombre || null } : null; }).filter(Boolean);
-  }, [logs, trainingSessions, anio]);
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
-  const [adivino, setAdivino] = useState(null);
-  const [anioViejo, setAnioViejo] = useState(null);
-  // Las historias con juego no avanzan solas hasta que lo resolvés.
-  const [resueltas, setResueltas] = useState(() => new Set());
-  const gente = useAmigosDelPeriodo(String(anio), { dias: data?.dias, volumen: data?.volumen });
-  const resolver = (k) => setResueltas((r) => new Set(r).add(k));
-  const estilo = data ? estiloDelAnio({ data, hora, racha }) : null;
-  const primera = useMemo(() => {
-    if (!data?.primerDia) return null;
-    const x = sesionesDelAnio.find((y) => y.date === data.primerDia);
-    const ej = (data.diasDetalle || []).find((d) => d.date === data.primerDia);
-    return { fecha: data.primerDia, hora: x?.startedAt ? new Date(x.startedAt) : null, etiqueta: ej?.etiqueta || "", ejercicio: ej?.ejercicios?.[0] || null, color: ej?.color || null };
-  }, [data, sesionesDelAnio]);
   const top5 = (data?.topEjercicios || []).slice(0, 5);
   const mesTop = data?.meses ? data.meses.reduce((m, x) => (x.dias > m.dias ? x : m), data.meses[0]) : null;
   const toneladas = (data?.volumen || 0) / 1000;
   const elefantes = toneladas / 6;
-  const PARES = [["#c9b8ff", "#6f5cff"], ["#8fe0cf", "#2f8f7d"], ["#f3a99b", "#c2453a"], ["#f1d58e", "#c08a1e"], ["#a9c8ff", "#3e63d6"], ["#f3a9c8", "#b9437a"], ["#c6e58f", "#5f8f2a"], ["#8fd3e0", "#2b7f91"], ["#f5c48f", "#c26a1f"]];
+  const PARES = [["#c9b8ff", "#6f5cff"], ["#8fe0cf", "#2f8f7d"], ["#f3a99b", "#c2453a"], ["#f1d58e", "#c08a1e"], ["#a9c8ff", "#3e63d6"], ["#f3a9c8", "#b9437a"], ["#c6e58f", "#5f8f2a"]];
   const pantallas = data ? [
-    { k: "tapa", juego: true },
-    ...(primera ? [{ k: "primera" }] : []),
-    ...(typeof data.diasAnterior === "number" && data.diasAnterior > 0 ? [{ k: "adivina", quieta: true }] : []),
+    { k: "tapa" },
     { k: "dias" },
-    { k: "kilos", juego: true },
-    ...(estilo ? [{ k: "estilo", juego: true }] : []),
-    ...(mesTop?.dias ? [{ k: "mes", juego: true }] : []),
-    ...(top5.length >= 3 ? [{ k: "top", juego: true }] : []),
-    ...(gente ? [{ k: "amigos", juego: true }] : []),
+    { k: "kilos" },
+    ...(mesTop?.dias ? [{ k: "mes" }] : []),
+    ...(top5.length >= 3 ? [{ k: "top" }] : []),
     ...(racha >= 2 ? [{ k: "racha" }] : []),
-    ...(anteriores.length ? [{ k: "tiempo", quieta: true }] : []),
     { k: "final" },
   ].map((p, n) => ({ ...p, luz: PARES[n % PARES.length][0], luz2: PARES[n % PARES.length][1] })) : [];
   const ultima = i === pantallas.length - 1;
-  const quieta = !!pantallas[i]?.quieta || (!!pantallas[i]?.juego && !resueltas.has(pantallas[i]?.k));
   useEffect(() => {
-    if (pausa || ultima || !pantallas.length || quieta) return undefined;
+    if (pausa || ultima || !pantallas.length) return undefined;
     const t = setTimeout(() => setI((n) => Math.min(n + 1, pantallas.length - 1)), 6800);
     return () => clearTimeout(t);
-  }, [i, pausa, ultima, quieta, pantallas.length]);
+  }, [i, pausa, ultima, pantallas.length]);
   if (!data || typeof document === "undefined") return null;
   const p = pantallas[i];
   const tocar = (e) => {
-    if (e.target.closest("button, input, canvas, a, [data-sin-navegar]")) return;
+    if (e.target.closest("button, a")) return;
     const r = e.currentTarget.getBoundingClientRect();
     if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
-    else if (!ultima && !quieta) setI((n) => n + 1);
+    else if (!ultima) setI((n) => n + 1);
   };
   const nombreMes = (m) => capitalizar(NOMBRES_MES[m]);
-  const IconoEstilo = estilo ? ICONO_ESTILO[estilo.k] || Activity : Activity;
   const kgDe = (e) => (e?.mejor?.kg ? `${e.mejor.reps} × ${conComa(Math.round(kgToDisplay(e.mejor.kg, unit) * 10) / 10)}` : null);
   return createPortal(
-    <div className="ya" role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": p.luz, "--luz2": p.luz2 }}>
-      <LucesAnio key={`l-${p.k}`} luz={p.luz} luz2={p.luz2} />
+    <div className="ya ya-simple" role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": p.luz, "--luz2": p.luz2 }}>
       <div className="ya-barras" aria-hidden="true">
-        {pantallas.map((x, k) => <span key={x.k} className={k < i ? "llena" : k === i ? (x.quieta ? "llena" : pausa ? "corre pausa" : "corre") : ""} />)}
+        {pantallas.map((x, k) => <span key={x.k} className={k < i ? "llena" : k === i ? (pausa ? "corre pausa" : "corre") : ""} />)}
       </div>
       <div className="sp-arriba ya-arriba">
         <span className="sp-chip">Tu {anio}</span>
@@ -15100,117 +14907,73 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
       </div>
       <div className="ya-escena" onClick={tocar} onPointerDown={(e) => { if (!e.target.closest("button")) setPausa(true); }} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
         <div key={p.k} className={`ya-historia de-${p.k}`} aria-live="polite">
-          {p.k === "tapa" && <RomperTapa anio={anio} nombre={nombre} onListo={() => resolver("tapa")} />}
-          {p.k === "primera" && (<>
-            <p className="sp-frase">Todo empezó un</p>
-            <p className="ya-grande">{capitalizar(new Date(`${primera.fecha}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long" }))} {Number(primera.fecha.slice(8, 10))} de {NOMBRES_MES[Number(primera.fecha.slice(5, 7)) - 1]}</p>
-            <div className="ya-entrada" style={{ "--c": primera.color || "var(--luz2)" }}>
-              {primera.hora && <span className="num-display">{String(primera.hora.getHours()).padStart(2, "0")}:{String(primera.hora.getMinutes()).padStart(2, "0")}</span>}
-              <b>{primera.etiqueta || "Primer entrenamiento"}</b>
-              {primera.ejercicio && <small>Arrancaste con {primera.ejercicio}</small>}
-            </div>
+          {p.k === "tapa" && (<>
+            <p className="sp-frase">{nombre ? `${nombre}, este fue` : "Este fue"}</p>
+            <p className="ya-anio num-display">{anio}</p>
+            <p className="sp-sub">tu año en el gimnasio</p>
           </>)}
-          {p.k === "adivina" && (
-            <Adivina ceja={`En ${anio - 1} fuiste`} antes={data.diasAnterior} sufijo="días" pregunta={`¿Y en ${anio}?`}
-              opciones={[{ k: "mas", t: "Más" }, { k: "igual", t: "Igual" }, { k: "menos", t: "Menos" }]}
-              correcta={data.dias === data.diasAnterior ? "igual" : data.dias > data.diasAnterior ? "mas" : "menos"}
-              onListo={(a) => { setAdivino(a); setI((n) => n + 1); }} />
-          )}
           {p.k === "dias" && (<>
-            <p className="sp-frase">{adivino === true ? "Bien visto. Fuiste" : "Fuiste"}</p>
-            <p className="sp-enorme num-display"><ContadorAnio valor={data.dias} /></p>
+            <p className="sp-frase">Fuiste</p>
+            <p className="sp-enorme num-display">{numeroAR(data.dias)}</p>
             <p className="sp-sub">{data.dias === 1 ? "día" : "días"} al gimnasio{data.minutos ? `, ${numeroAR(Math.round(data.minutos / 60))} horas` : ""}</p>
-            <AnioEnPuntos anio={anio} dias={data.diasVolumen} />
           </>)}
-          {p.k === "kilos" && !resueltas.has("kilos") && (
-            <AdivinaDeslizando real={toneladas} max={Math.max(10, Math.ceil((toneladas * 2.2) / 10) * 10)} unidad="t" pregunta={`¿Cuántas toneladas levantaste en ${anio}?`} onListo={() => resolver("kilos")} />
-          )}
-          {p.k === "kilos" && resueltas.has("kilos") && (<>
+          {p.k === "kilos" && (<>
             <p className="sp-frase">Levantaste</p>
-            <p className="sp-enorme num-display"><ContadorAnio valor={Math.round(toneladas)} /></p>
+            <p className="sp-enorme num-display">{numeroAR(Math.round(toneladas))}</p>
             <p className="sp-sub">toneladas</p>
-            {elefantes >= 1 ? <><IlusElefantes n={Math.min(12, Math.round(elefantes))} /><p className="ya-nota">Como {numeroAR(Math.round(elefantes))} {Math.round(elefantes) === 1 ? "elefante" : "elefantes"}</p></> : <p className="ya-nota">Como {numeroAR(Math.max(1, Math.round(toneladas / 1.5)))} autos</p>}
+            {elefantes >= 1 && <p className="ya-nota">Como {numeroAR(Math.round(elefantes))} {Math.round(elefantes) === 1 ? "elefante" : "elefantes"}</p>}
           </>)}
-          {p.k === "estilo" && (<>
-            <p className="sp-frase">{resueltas.has("estilo") ? "Tu estilo" : "¿Qué clase de atleta fuiste? Elegí una carta"}</p>
-            {!resueltas.has("estilo") && <ElegiTuEstilo estilo={estilo} onListo={() => resolver("estilo")} />}
-            {resueltas.has("estilo") && <><span className="ya-sello" aria-hidden="true"><IconoEstilo size={54} strokeWidth={1.6} /></span><p className="ya-grande ya-aparece">{estilo.nombre}</p><p className="sp-sub">{estilo.texto}</p></>}
-          </>)}
-          {p.k === "mes" && !resueltas.has("mes") && (<>
-            <p className="sp-frase">¿Cuál fue tu mes más fuerte?</p>
-            <RuletaFrenar meses={Array.from({ length: 12 }, (_, m) => (data.meses || []).find((x) => x.mes === m) || { mes: m, dias: 0 })} ganador={mesTop.mes} onListo={() => resolver("mes")} />
-          </>)}
-          {p.k === "mes" && resueltas.has("mes") && (<>
+          {p.k === "mes" && (<>
             <p className="sp-frase">Tu mes más fuerte</p>
-            <div className="ya-medalla"><Estallido n={18} radio={170} color="var(--luz)" /><MedallaMes prefijo={mesTop.prefijo} numero={mesTop.dias} /></div>
+            <div className="ya-medalla"><MedallaMes prefijo={mesTop.prefijo} numero={mesTop.dias} /></div>
             <p className="ya-grande">{nombreMes(mesTop.mes)}</p>
             <p className="sp-sub">{mesTop.dias} días</p>
           </>)}
           {p.k === "top" && (<>
             <p className="sp-frase">Tus ejercicios del año</p>
-            <CuentaRegresiva items={top5} onListo={() => resolver("top")} render={(e, k) => (
-              <li key={e.nombre} className={`aparece ${k === 0 ? "uno" : ""}`}>
-                <b className="num-display">{k + 1}</b>
-                <span className="ya-tapa" style={{ "--h": (k * 47 + 200) % 360 }} aria-hidden="true">{e.nombre.slice(0, 1)}{k === 0 && <Estallido n={14} radio={110} />}</span>
-                <span className="ya-top-txt"><strong>{e.nombre}</strong><small>{e.dias} días{kgDe(e) ? ` · ${kgDe(e)}` : ""}</small></span>
-              </li>
-            )} />
+            <ol className="ya-top">
+              {top5.map((e, k) => (
+                <li key={e.nombre} className={k === 0 ? "uno" : ""}>
+                  <b className="num-display">{k + 1}</b>
+                  <span className="ya-tapa" aria-hidden="true">{e.nombre.slice(0, 1)}</span>
+                  <span className="ya-top-txt"><strong>{e.nombre}</strong><small>{e.dias} días{kgDe(e) ? ` · ${kgDe(e)}` : ""}</small></span>
+                </li>
+              ))}
+            </ol>
           </>)}
-          {p.k === "amigos" && gente && <PodioAmigos gente={gente} onListo={() => resolver("amigos")} />}
           {p.k === "racha" && (<>
             <p className="sp-frase">Tu mejor racha</p>
-            <p className="sp-enorme num-display"><ContadorAnio valor={racha} /></p>
+            <p className="sp-enorme num-display">{racha}</p>
             <p className="sp-sub">semanas seguidas</p>
             <MarcasTiza dias={Math.min(25, racha)} max={25} alto={26} />
           </>)}
-          {p.k === "tiempo" && (() => {
-            const lista = [...anteriores, { anio, dias: data.dias, toneladas: Math.round(toneladas), estrella: data.estrella?.nombre || null }];
-            const v = lista.find((x) => x.anio === (anioViejo ?? lista[0].anio)) || lista[0];
-            return (<>
-              <p className="sp-frase">Tus años</p>
-              <p key={v.anio} className="ya-anio chico num-display">{v.anio}</p>
-              <p key={`t${v.anio}`} className="sp-sub">{v.dias} días · {numeroAR(v.toneladas)} t{v.estrella ? ` · ${v.estrella}` : ""}</p>
-              <div className="ya-anios" role="tablist" aria-label="Elegí un año">
-                {lista.map((x) => <button key={x.anio} role="tab" aria-selected={x.anio === v.anio} className={x.anio === v.anio ? "on" : ""} onClick={() => { haptic(8); setAnioViejo(x.anio); }}>{x.anio}</button>)}
-              </div>
-              <button className="sp-pildora" onClick={() => setI((k) => k + 1)}>Seguir</button>
-            </>);
-          })()}
           {p.k === "final" && (
-            <TarjetaQueBrilla>
-              <div className="ya-tarjeta">
-                <div className="ya-tarjeta-cab">
-                  <span className="ya-tarjeta-marca"><MarcaPesa />Modus Fit</span>
-                  <b className="num-display">{anio}</b>
-                </div>
-                {nombre && <p className="ya-tarjeta-nombre">{nombre}</p>}
-                <div className="ya-tarjeta-cols">
-                  <div><small>Tus ejercicios</small><ol>{top5.slice(0, 3).map((e) => <li key={e.nombre}>{e.nombre}</li>)}</ol></div>
-                  <div><small>Tus meses</small><ol>{[...(data.meses || [])].sort((a, b) => b.dias - a.dias).filter((m) => m.dias).slice(0, 3).map((m) => <li key={m.mes}>{nombreMes(m.mes)}</li>)}</ol></div>
-                </div>
-                <div className="ya-tarjeta-numeros">
-                  <span><b className="num-display">{data.dias}</b><small>días</small></span>
-                  <span><b className="num-display">{numeroAR(Math.round(toneladas))}</b><small>toneladas</small></span>
-                  <span><b className="num-display">{numeroAR(data.records || 0)}</b><small>récords</small></span>
-                </div>
-                {estilo && <p className="ya-tarjeta-estilo"><IconoEstilo size={16} aria-hidden="true" />{estilo.nombre}</p>}
+            <div className="ya-tarjeta">
+              <div className="ya-tarjeta-cab">
+                <span className="ya-tarjeta-marca"><MarcaPesa />Modus Fit</span>
+                <b className="num-display">{anio}</b>
               </div>
-            </TarjetaQueBrilla>
+              {nombre && <p className="ya-tarjeta-nombre">{nombre}</p>}
+              <div className="ya-tarjeta-cols">
+                <div><small>Tus ejercicios</small><ol>{top5.slice(0, 3).map((e) => <li key={e.nombre}>{e.nombre}</li>)}</ol></div>
+                <div><small>Tus meses</small><ol>{[...(data.meses || [])].sort((a, b) => b.dias - a.dias).filter((m) => m.dias).slice(0, 3).map((m) => <li key={m.mes}>{nombreMes(m.mes)}</li>)}</ol></div>
+              </div>
+              <div className="ya-tarjeta-numeros">
+                <span><b className="num-display">{data.dias}</b><small>días</small></span>
+                <span><b className="num-display">{numeroAR(Math.round(toneladas))}</b><small>toneladas</small></span>
+                <span><b className="num-display">{numeroAR(data.records || 0)}</b><small>récords</small></span>
+              </div>
+            </div>
           )}
         </div>
       </div>
       <div className="sp-abajo ya-abajo">
         {ultima ? <button onClick={onClose} className="sp-pildora">Vamos por {anio + 1}</button>
-          : !quieta ? <button onClick={() => setI((n) => n + 1)} className="sp-siguiente" aria-label="Siguiente"><ChevronRight size={20} /></button> : <span className="sp-hueco" />}
+          : <button onClick={() => setI((n) => n + 1)} className="sp-siguiente" aria-label="Siguiente"><ChevronRight size={20} /></button>}
       </div>
     </div>,
     document.body
   );
-}
-function ContadorAnio({ valor }) {
-  const [v, setV] = useState(0);
-  useEffect(() => { const t = setTimeout(() => setV(valor), 250); return () => clearTimeout(t); }, [valor]);
-  return <NumberFlow value={v} locales="es-AR" />;
 }
 
 // Resumen semanal: aparece al finalizar una sesión que cae en domingo (o el
@@ -15690,28 +15453,6 @@ const palabraDeLaNota = (n) => (n == null ? "Sin nota todavía" : n >= 9.5 ? "Un
 // su formato: la semana es un sobre con tu carta (se pasa de a pantallas), el
 // mes se baja por franjas en diagonal y el año son historias con barritas.
 
-// ADIVINÁ (Tu año): el número de antes, tres opciones y el veredicto.
-function Adivina({ ceja, antes, sufijo = "", pregunta, opciones, correcta, onListo }) {
-  const [elegida, setElegida] = useState(null);
-  const acerto = elegida != null && elegida === correcta;
-  useEffect(() => {
-    if (elegida == null) return undefined;
-    haptic(acerto ? [0, 20, 40, 20] : 18);
-    const t = setTimeout(() => onListo(acerto), 1200);
-    return () => clearTimeout(t);
-  }, [elegida, acerto, onListo]);
-  if (elegida != null) return <p className="sp-veredicto" aria-live="polite">{acerto ? "Bien visto" : "No del todo"}</p>;
-  return (
-    <div className="sp-adivina">
-      <p className="sp-frase">{ceja}</p>
-      <p className="sp-enorme num-display">{antes}{sufijo && <small>{sufijo}</small>}</p>
-      <p className="sp-sub">{pregunta}</p>
-      <div className="sp-opciones" role="group" aria-label={pregunta}>
-        {opciones.map((o, k) => <button key={o.k} style={{ "--d": `${500 + k * 80}ms` }} onClick={() => setElegida(o.k)}>{o.t}</button>)}
-      </div>
-    </div>
-  );
-}
 
 // ===================== LA SEMANA: EL SOBRE Y TU CARTA =====================
 // (04/12, segunda vuelta; pedido: "pulí la carta y el paquete, que sea
@@ -16403,28 +16144,6 @@ function Raspadita({ children, texto = "Raspá acá", onListo, className = "" })
   );
 }
 
-// ADIVINÁ DESLIZANDO (el año): ponés tu apuesta con la barra y después ves
-// el número de verdad al lado de la tuya.
-function AdivinaDeslizando({ real, max, unidad, pregunta, onListo }) {
-  const [v, setV] = useState(Math.round(max / 2));
-  const [listo, setListo] = useState(false);
-  const dif = Math.round(v - real);
-  const cerca = Math.abs(dif) <= Math.max(2, real * 0.1);
-  return (
-    <div className="jg-desliza">
-      <p className="sp-frase">{pregunta}</p>
-      <p className="sp-enorme num-display jg-desliza-numero">{listo ? <ContadorAnio valor={Math.round(real)} /> : v}<small>{unidad}</small></p>
-      <div className="jg-desliza-pista" style={{ "--tu": v / max, "--real": Math.min(1, real / max) }}>
-        <input type="range" min="0" max={max} step="1" value={v} disabled={listo} aria-label={pregunta} onChange={(e) => { setV(Number(e.target.value)); haptic(3); }} />
-        {listo && <><span className="jg-marca tu" aria-hidden="true"><small>Vos</small></span><span className="jg-marca real" aria-hidden="true"><small>Real</small></span></>}
-      </div>
-      {!listo
-        ? <button className="sp-pildora" onClick={() => { setListo(true); haptic(cerca ? [0, 30, 40, 30] : 14); setTimeout(() => onListo?.(cerca), 2400); }}>Esa es mi apuesta</button>
-        : <p className="sp-veredicto" aria-live="polite">{cerca ? "Le pegaste" : dif < 0 ? `Levantaste ${numeroAR(-dif)} ${unidad} más de lo que creías` : `Te pasaste por ${numeroAR(dif)} ${unidad}`}</p>}
-      {listo && cerca && <Estallido />}
-    </div>
-  );
-}
 
 // ENCONTRÁ TU DÍA MÁS PESADO (el mes, 04/12, pedido: "juegos más divertidos o
 // con más complejidad"): el mes en casilleros, sólo los días que fuiste se
@@ -16470,105 +16189,7 @@ function EncontraElDia({ prefijo, dias = [], pesado, unit, onListo }) {
     </div>
   );
 }
-// LA RULETA QUE FRENÁS VOS (el año): gira sola y, cuando tocás Frenar, va
-// aflojando hasta caer en tu mes más fuerte.
-function RuletaFrenar({ meses = [], ganador, onListo }) {
-  const rueda = useRef(null);
-  const angulo = useRef(0);
-  const raf = useRef(0);
-  const [frenando, setFrenando] = useState(false);
-  const paso = 360 / 12;
-  useEffect(() => {
-    let ant = null;
-    const girar = (t) => {
-      if (ant != null) angulo.current = (angulo.current + (t - ant) * 0.42) % 3600;
-      ant = t;
-      if (rueda.current) rueda.current.style.transform = `rotate(${angulo.current}deg)`;
-      raf.current = requestAnimationFrame(girar);
-    };
-    raf.current = requestAnimationFrame(girar);
-    return () => cancelAnimationFrame(raf.current);
-  }, []);
-  const frenar = () => {
-    if (frenando) return;
-    setFrenando(true);
-    haptic([0, 12, 30, 12]);
-    cancelAnimationFrame(raf.current);
-    const desde = angulo.current;
-    const objetivo = (360 - ganador * paso) % 360;
-    let hasta = desde + 540;
-    hasta += ((objetivo - (hasta % 360)) + 360) % 360;
-    const dura = 2600, t0 = performance.now();
-    let tic = desde;
-    const paso1 = (t) => {
-      const k = Math.min(1, (t - t0) / dura);
-      const a = desde + (hasta - desde) * (1 - (1 - k) ** 3);
-      if (a - tic >= paso) { tic = a; haptic(4); }
-      if (rueda.current) rueda.current.style.transform = `rotate(${a}deg)`;
-      if (k < 1) raf.current = requestAnimationFrame(paso1);
-      else { haptic([0, 40, 60, 40]); setTimeout(() => onListo?.(), 500); }
-    };
-    raf.current = requestAnimationFrame(paso1);
-  };
-  const max = Math.max(1, ...meses.map((m) => m.dias || 0));
-  return (
-    <div className="jg-ruleta-escena">
-      <div className="jg-ruleta-flecha" aria-hidden="true" />
-      <div ref={rueda} className="jg-ruleta" aria-hidden="true">
-        <svg viewBox="-110 -110 220 220">
-          {Array.from({ length: 12 }, (_, k) => {
-            const a0 = ((k * paso - 90 - paso / 2) * Math.PI) / 180, a1 = (((k + 1) * paso - 90 - paso / 2) * Math.PI) / 180;
-            const d = meses[k]?.dias || 0;
-            return (
-              <g key={k}>
-                <path d={`M0 0 L${100 * Math.cos(a0)} ${100 * Math.sin(a0)} A100 100 0 0 1 ${100 * Math.cos(a1)} ${100 * Math.sin(a1)} Z`} className={k % 2 ? "gajo" : "gajo par"} style={{ "--f": d / max }} />
-                <text x="0" y="-78" transform={`rotate(${k * paso})`} textAnchor="middle">{NOMBRES_MES[k].slice(0, 3)}</text>
-                <text x="0" y="-56" transform={`rotate(${k * paso})`} textAnchor="middle" className="dias">{d || ""}</text>
-              </g>
-            );
-          })}
-          <circle r="22" className="eje" />
-        </svg>
-      </div>
-      {!frenando && <button className="sp-pildora jg-ruleta-boton" onClick={frenar}>Frenar</button>}
-    </div>
-  );
-}
 // ELEGÍ TU ESTILO (el año): tres cartas boca abajo, una es la tuya.
-const ESTILOS_NOMBRE = { imparable: "Imparable", reloj: "Reloj suizo", fiel: "Fiel a tu rutina", explorador: "Explorador", temporadas: "Por temporadas", constante: "Constante" };
-function ElegiTuEstilo({ estilo, onListo }) {
-  const cartas = useMemo(() => {
-    const otros = Object.keys(ESTILOS_NOMBRE).filter((k) => k !== estilo.k);
-    const h = [...estilo.k].reduce((t, c) => t + c.charCodeAt(0), 0);
-    const r = [otros[h % otros.length], otros[(h + 2) % otros.length]];
-    r.splice(h % 3, 0, estilo.k);
-    return r;
-  }, [estilo.k]);
-  const [elegida, setElegida] = useState(null);
-  const elegir = (k) => {
-    if (elegida) return;
-    setElegida(k);
-    haptic(k === estilo.k ? [0, 30, 40, 60] : 20);
-    setTimeout(() => onListo?.(k === estilo.k), 1500);
-  };
-  return (
-    <div className="jg-tres">
-      <div className="jg-tres-cartas">
-        {cartas.map((k) => {
-          const Icono = ICONO_ESTILO[k] || Activity;
-          const vuelta = elegida && (k === elegida || k === estilo.k);
-          return (
-            <button key={k} type="button" disabled={!!elegida} onClick={() => elegir(k)} aria-label={vuelta ? ESTILOS_NOMBRE[k] : "Carta boca abajo"} className={`jg-tres-carta ${vuelta ? "vuelta" : ""} ${k === estilo.k ? "tuya" : ""}`}>
-              <span className="cara dorso" aria-hidden="true"><MarcaPesa /></span>
-              <span className="cara frente"><Icono size={28} strokeWidth={1.8} /><small>{ESTILOS_NOMBRE[k]}</small></span>
-            </button>
-          );
-        })}
-      </div>
-      {elegida && <p className="sp-veredicto">{elegida === estilo.k ? "Te conocés" : "Era la otra"}</p>}
-    </div>
-  );
-}
 
 // VOS CONTRA TUS AMIGOS (04/12, pedido: "incluir la comparación con tus
 // amigos"): los días y los kilos de cada amigo en el período (el mes o el
@@ -16638,45 +16259,6 @@ function CarreraAmigos({ gente, unit }) {
       ))}
     </ol>
   </>);
-}
-// TU AÑO: el podio de tus amigos. Primero adivinás en qué puesto quedaste;
-// después suben los cajones de salto y cada uno se para en el suyo.
-function PodioAmigos({ gente, onListo }) {
-  const orden = [...gente].sort((a, b) => b.dias - a.dias || (a.yo ? -1 : 1));
-  const puesto = orden.findIndex((x) => x.yo) + 1;
-  const [apuesta, setApuesta] = useState(null);
-  const opciones = [1, 2, 3, Math.min(orden.length, 4)].filter((v, k, a) => v <= orden.length && a.indexOf(v) === k);
-  if (apuesta == null) {
-    return (
-      <div className="ya-podio-adivina">
-        <p className="sp-frase">Tu año contra tus amigos</p>
-        <p className="ya-grande">¿En qué puesto quedaste?</p>
-        <p className="sp-sub">Por días entrenados, entre {orden.length}</p>
-        <div className="sp-opciones">{opciones.map((v, k) => <button key={v} style={{ "--d": `${400 + k * 80}ms` }} onClick={() => { setApuesta(v); haptic(v === puesto ? [0, 30, 40, 30] : 18); setTimeout(() => onListo?.(), 1600); }}>{v === 4 && orden.length > 4 ? "4.º o más" : `${v}.º`}</button>)}</div>
-      </div>
-    );
-  }
-  const tres = [orden[1], orden[0], orden[2]].filter(Boolean);
-  const alturas = { 0: 150, 1: 110, 2: 80 };
-  return (
-    <div className="ya-podio">
-      <p className="sp-frase">{apuesta === puesto || (apuesta === 4 && puesto >= 4) ? "Bien visto" : "No del todo"}</p>
-      <p className="ya-grande">{puesto === 1 ? "Primero entre tus amigos" : `Quedaste ${puesto}.º`}</p>
-      <div className="ya-podio-cajones">
-        {tres.map((x) => {
-          const k = orden.indexOf(x);
-          return (
-            <div key={x.uid} className={`ya-podio-lugar ${x.yo ? "yo" : ""}`} style={{ "--alto": `${alturas[k]}px`, "--d": `${k === 0 ? 900 : k === 1 ? 500 : 200}ms` }}>
-              <span className="ya-podio-nombre">{x.nombre}<small>{x.dias} días</small></span>
-              <span className="ya-podio-cajon"><b className="num-display">{k + 1}</b></span>
-              {k === 0 && <Estallido n={16} radio={140} color="var(--luz)" />}
-            </div>
-          );
-        })}
-      </div>
-      {puesto > 3 && <p className="sp-sub">Vos: {puesto}.º con {orden[puesto - 1].dias} días</p>}
-    </div>
-  );
 }
 
 // LAS TONELADAS DEL MES, PARA LEVANTARLAS (04/12, pedido: "levantaste 31 autos
@@ -22201,13 +21783,6 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selectedDate, setSelectedDate] = useState(null);
-  const [verResumenMes, setVerResumenMes] = useState(false);
-  // Resumen del mes que muestra el calendario ahora mismo (no el de hoy):
-  // el boton de abajo abre exactamente lo que estas mirando.
-  const resumenDelMes = useMemo(
-    () => computePrefixRecap(logs, trainingSessions, `${cursor.y}-${String(cursor.m + 1).padStart(2, "0")}`),
-    [logs, trainingSessions, cursor],
-  );
   const weeks = useMemo(() => getMonthMatrix(cursor.y, cursor.m), [cursor]);
   const selectedSession = selectedDate ? sessionByDate[selectedDate] : null;
   const handleDeleteDay = (date) => { onDeleteDay?.(date); if (selectedDate === date) setSelectedDate(null); };
@@ -22299,25 +21874,8 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
               })}
             </div>
           </div>
-          {verResumenMes && (
-            <WeeklyRecapModal
-              data={resumenDelMes}
-              periodo="mes"
-              etiqueta={`${MONTH_LABELS[cursor.m].toLowerCase()} de ${cursor.y}`}
-              enCurso={cursor.y === now.getFullYear() && cursor.m === now.getMonth()}
-              onClose={() => setVerResumenMes(false)}
-            />
-          )}
-          {/* Resumen del mes que estás mirando en el calendario, no del mes
-          actual: si retrocedés a agosto, el botón te muestra agosto. Es
-          el mismo resumen que aparece solo al cerrar el mes, pero acá lo
-          podés abrir cuando quieras. No se muestra si ese mes no tiene
-          nada registrado, para no abrir una ventana vacía. */}
-          {resumenDelMes && (
-        <button onClick={() => setVerResumenMes(true)} className="boton-tonal w-full mt-1">
-          <BarChart3 size={15} /> Ver el resumen de {MONTH_LABELS[cursor.m].toLowerCase()}
-        </button>
-          )}
+          {/* Los resúmenes salen una sola vez, cuando les toca (10/12): ya
+          no se vuelven a abrir desde el calendario. */}
         </div>
       ) : (
         <div key="list" className="tab-fade-in">
@@ -37041,7 +36599,8 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
 function buscarVisible(sel) {
   if (typeof document === "undefined") return null;
-  for (const el of document.querySelectorAll(sel)) if (el.getClientRects().length) return el;
+  // checkVisibility también deja afuera lo de una pestaña guardada (content-visibility: hidden).
+  for (const el of document.querySelectorAll(sel)) if (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length) return el;
   return null;
 }
 // CAMBIAR DE PESTAÑA CON UNA TRANSICIÓN DE VISTA (03/11, la propuesta 08 del
@@ -39388,7 +38947,13 @@ export default function App() {
     // No hace falta limpiarlo: recapMostradoRef ya garantiza que se programe
     // una sola vez, y App no se desmonta.
     setTimeout(() => {
-      if (data) setPeriodRecap({ periodo: pendiente.periodo, etiqueta: etiquetaPeriodo(pendiente.prefijo), data });
+      // Tu año sale una sola vez (10/12): si ya salió en diciembre, en enero no.
+      let yaVisto = false;
+      if (pendiente.periodo === "anio") {
+        const clave = `modusfit_tu_anio_${Number(pendiente.prefijo)}_${activeProfile}`;
+        try { yaVisto = !!localStorage.getItem(clave); localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ }
+      }
+      if (data && !yaVisto) setPeriodRecap({ periodo: pendiente.periodo, etiqueta: etiquetaPeriodo(pendiente.prefijo), data });
       handleUpdateProfile({ [pendiente.clave]: pendiente.valor });
     }, 0);
     // Depende de `profile` entero, no sólo de los dos marcadores: el efecto
@@ -39530,8 +39095,11 @@ export default function App() {
   const checkWeeklyRecap = (updatedTrainingSessions) => {
     const st = getProfileSettings(profile);
     if (!st.weeklyRecapEnabled || todayWeekdayKey() !== "sun") return;
+    // Una sola vez por semana (10/12): finalizar otra sesión el domingo no lo repite.
+    const claveSemana = `modusfit_resumen_semana_${todayStr()}_${activeProfile}`;
+    try { if (localStorage.getItem(claveSemana)) return; } catch { /* sin almacenamiento */ }
     const recap = computeWeekRecap(logs, updatedTrainingSessions, diasPlaneados(profile));
-    if (recap) setWeeklyRecap(recap);
+    if (recap) { setWeeklyRecap(recap); try { localStorage.setItem(claveSemana, "1"); } catch { /* sin almacenamiento */ } }
     if (Capacitor.isNativePlatform()) LocalNotifications.cancel({ notifications: [{ id: 9300 }] }).catch(() => {});
   };
   const handleEndSession = () => {
