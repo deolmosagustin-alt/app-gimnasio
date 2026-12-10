@@ -8,6 +8,9 @@ import './fuente.css'
 import './index.css'
 import App from './App.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
+// Va afuera del ErrorBoundary: si la app se rompe al arrancar, la pantalla
+// de carga se va igual y se ve el aviso del error.
+import AvisoDeListo from './AvisoDeListo.jsx'
 
 // Errores que NO pasan por React (una promesa que nadie atrapó, un handler
 // asíncrono que explota): no rompen la pantalla, pero desaparecían sin
@@ -69,6 +72,7 @@ const arrancar = () => createRoot(document.getElementById('root')).render(
     <ErrorBoundary>
       <App />
     </ErrorBoundary>
+    <AvisoDeListo />
   </StrictMode>,
 )
 
