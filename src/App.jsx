@@ -4853,7 +4853,11 @@ input, textarea, [contenteditable="true"] {
   /* El único color propio: el de los récords, dorado viejo y en poco lugar. */
   --record: #e2c47f;
   --bar-bg: rgba(11,11,13,0.8);
-  --tabbar-bg: rgba(24,24,27,0.95);
+  /* Sólidas (10/12): eran rgba al 0,95 con desenfoque de fondo, que el
+     teléfono recalcula en cada cuadro en que algo se mueve detrás (al
+     scrollear o cambiar de pestaña). Al 95 % el desenfoque casi no se veía:
+     éste es el mismo color ya mezclado con el fondo. */
+  --tabbar-bg: rgb(23,23,26);
   --tabbar-h: 64px;
   /* Alto del dock de abajo (descanso en curso + sesión). Lo escribe el
      propio dock al cambiar de tamaño, y lo leen el aire de abajo de la
@@ -4896,7 +4900,7 @@ input, textarea, [contenteditable="true"] {
   --sombra-placa: 0 1px 2px rgba(0,0,0,0.06);
   --record: #93701f;
   --bar-bg: rgba(239,239,237,0.84);
-  --tabbar-bg: rgba(255,255,255,0.94);
+  --tabbar-bg: rgb(254,254,254);
   --disco-fantasma: rgba(0,0,0,0.12);
 }
 
@@ -5044,7 +5048,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   bottom: calc(var(--tabbar-aire) + env(safe-area-inset-bottom, 0px));
   border-radius: 999px; padding: 0 4px;
   background: var(--tabbar-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
   box-shadow: inset 0 1px 0 var(--brillo), inset 0 0 0 1px var(--hairline), 0 22px 44px -18px rgba(0,0,0,0.9);
 }
 .light-mode .barra-pestanas { box-shadow: inset 0 0 0 1px var(--hairline), 0 18px 36px -20px rgba(0,0,0,0.3); }
@@ -5085,17 +5088,16 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 
 /* ── DOCK DE ABAJO (descanso en curso + sesión) ────────────────────────── */
 :root {
-  --dock-bg: rgba(24,24,27,0.95);
+  --dock-bg: rgb(23,23,26);
   --dock-sombra: inset 0 1px 0 var(--brillo), 0 22px 44px -18px rgba(0,0,0,0.9);
 }
 .light-mode {
-  --dock-bg: rgba(255,255,255,0.95);
+  --dock-bg: rgb(254,254,254);
   --dock-sombra: 0 18px 36px -20px rgba(0,0,0,0.3);
 }
 .dock-tarjeta {
   position: relative; overflow: hidden;
   background: var(--dock-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
   border: 1px solid var(--hairline);
   border-radius: 26px;
   box-shadow: var(--dock-sombra);
@@ -6730,7 +6732,7 @@ label.ajuste-rotulo { display: block; }
 .armado-barra-pila { max-width: 36rem; margin: 0 auto; display: grid; gap: 8px; pointer-events: auto; }
 .armado-barra-placa {
   display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px;
-  background: var(--dock-bg); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+  background: var(--dock-bg);
   box-shadow: var(--dock-sombra), inset 0 0 0 1px var(--hairline);
 }
 .armado-barra-placa .boton-pildora { min-height: 48px; }
@@ -6742,7 +6744,7 @@ label.ajuste-rotulo { display: block; }
 .armado-aviso {
   display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 6px 6px 16px; border-radius: 20px;
   font-size: 0.8125rem; font-weight: 600; line-height: 1.3; color: var(--text-strong);
-  background: var(--dock-bg); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+  background: var(--dock-bg);
   box-shadow: var(--dock-sombra), inset 0 0 0 1px var(--hairline);
   animation: sessionBarIn .3s var(--resorte) backwards;
 }
@@ -7403,7 +7405,7 @@ label.ajuste-rotulo { display: block; }
 .aviso-arriba-placa {
   pointer-events: auto; width: 100%; max-width: 32rem; display: flex; align-items: flex-start; gap: 10px;
   padding: 10px 8px 10px 14px; border-radius: 22px;
-  background: var(--dock-bg); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+  background: var(--dock-bg);
   box-shadow: var(--dock-sombra), inset 0 0 0 1px var(--hairline);
   animation: avisoBaja .4s var(--resorte) backwards;
 }
