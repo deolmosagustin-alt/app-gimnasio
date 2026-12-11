@@ -2701,8 +2701,6 @@ const ANIMATION_CSS = letraEscalable(`
 
 /* Hueco que deja la barra de navegación bajo el input del chat: en móvil
    la nav va abajo (4rem), en escritorio va al costado (0). */
-:root { --chat-nav-gap: 4rem; }
-@media (min-width: 1024px) { :root { --chat-nav-gap: 0rem; } }
 
 /* ── ANIMACIONES DE FEEDBACK ──────────────────────────────────────────────
    Todas cortas (≤600ms) y con propósito: comunican un cambio de estado, no
@@ -2873,7 +2871,12 @@ const ANIMATION_CSS = letraEscalable(`
   /* Con opacity, que no se hereda: visibility o pointer-events cambiarían el
      estilo de todo lo de adentro al terminar y la primera visita pagaría
      ese recálculo entero. */
-  .pestana-guardada.precalentando { height: 0 !important; margin: 0 !important; overflow: hidden !important; opacity: 0 !important; }
+  /* Arriba de todo, del alto de la pantalla y detrás de la que se ve (11/12):
+     con alto 0 los bloques quedaban fuera de la pantalla y el navegador no
+     los calculaba (content-visibility: auto), así que armarla antes no
+     servía para casi nada. Así se calcula justo lo que vas a ver primero. */
+  .pestana-guardada.precalentando { position: absolute !important; inset: 0 0 auto 0 !important; height: 100dvh !important; margin: 0 !important; overflow: hidden !important; opacity: 0 !important; z-index: -1 !important; }
+  .pestana-guardada.precalentando > * { content-visibility: visible !important; }
   /* Ojo: nada de reglas con descendientes que dependan de [hidden] o de
      .precalentando (".pestana-guardada[hidden] *"): mostrar la pestaña
      obligaría a recalcular el estilo de todo lo de adentro, que es justo lo
@@ -4278,8 +4281,14 @@ button.chip-reloj { cursor: pointer; }
    sobre <html>. Antes era un número fijo según hubiera sesión o no; ahora
    suma el alto real del dock (descanso en curso + sesión), que el dock
    escribe en --dock-alto. */
-:root { --chat-nav-gap: calc(var(--tabbar-h, 64px) + var(--tabbar-aire, 10px) + 4px + var(--dock-alto, 0px)); }
-@media (min-width: 1024px) { :root { --chat-nav-gap: var(--dock-alto, 0px); } }
+/* El alto del dock (11/12) ya no se escribe en <html>: cambiaba al iniciar la
+   sesión, al arrancar o terminar un descanso, y cada vez obligaba a
+   recalcular el estilo de toda la página (0,3 s con el procesador 4 veces
+   más lento). Es una variable que no se hereda y el dock la escribe sólo en
+   lo que la usa (data-dock-alto: main, la barra del chat, la de guardar). */
+@property --dock-alto { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.chat-barra-fija { --chat-nav-gap: calc(var(--tabbar-h, 64px) + var(--tabbar-aire, 10px) + 4px + var(--dock-alto, 0px)); }
+@media (min-width: 1024px) { .chat-barra-fija { --chat-nav-gap: var(--dock-alto, 0px); } }
 @keyframes sessionBarIn {
   from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -4903,6 +4912,30 @@ input, textarea, [contenteditable="true"] {
   --tabbar-bg: rgb(254,254,254);
   --disco-fantasma: rgba(0,0,0,0.12);
 }
+/* EL ACENTO DE CADA PESTAÑA, EN SU CONTENEDOR (11/12, "la primera vez que
+   entro a cada pestaña se traba"): el acento y lo elegido salen de --tono, y
+   declarados sólo en :root se calculaban con el tono de <html>. Cambiar ese
+   tono al pasar de pestaña obligaba a recalcular el estilo de todas las
+   piezas de la página, también las de las pestañas guardadas (0,4 s con el
+   procesador 4 veces más lento, y otra vez al mostrar cada una). Cada
+   pestaña ya lleva su --tono (PestanaGuardada); con esto lo de adentro no
+   depende del de <html>. Lo de afuera de las pestañas (la barra de abajo, la
+   de arriba, el dock, las ventanas) lleva el tono en su propio contenedor
+   (data-tono-afuera) y la luz del fondo en --tono-pagina: <html> ya no
+   cambia de tono (ver ponerTono). */
+.pestana-guardada[data-pestana], [data-tono-afuera] {
+  --accent: var(--tono);
+  --accent-ink: color-mix(in oklab, var(--tono) 58%, white);
+  --accent-soft: color-mix(in oklab, var(--tono) 16%, transparent);
+  --accion-fondo: color-mix(in oklab, var(--tono) 72%, white);
+  --accion-tinta: color-mix(in oklab, var(--tono) 18%, #07080a);
+}
+.light-mode .pestana-guardada[data-pestana], .light-mode [data-tono-afuera] {
+  --accent-ink: color-mix(in oklab, var(--tono) 62%, black);
+  --accent-soft: color-mix(in oklab, var(--tono) 13%, transparent);
+  --accion-fondo: var(--tono);
+  --accion-tinta: color-mix(in oklab, var(--tono) 18%, #07080a);
+}
 
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: "tnum" 0; }
 /* Mona Sans tiene dos juegos de números: los proporcionales (los lindos) y
@@ -4982,14 +5015,17 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
    "isolation: isolate" en el contenedor. Eso encierra a TODA la app en su
    propia capa, barra de abajo y dock incluidos, y lo que se dibuja afuera
    (la barra del chat, que va en un portal sobre <body>) les queda encima. */
+/* La luz de arriba lleva el tono de lo que mirás en una variable propia que
+   no se hereda (11/12): cambiarla no obliga a recalcular lo de adentro. */
+@property --tono-pagina { syntax: "<color>"; inherits: false; initial-value: #14B8A6; }
 .app-fondo {
   background-color: var(--app-bg);
-  background-image: radial-gradient(120% 62% at 50% -12%, color-mix(in oklab, var(--tono) 15%, transparent), transparent 72%);
+  background-image: radial-gradient(120% 62% at 50% -12%, color-mix(in oklab, var(--tono-pagina) 15%, transparent), transparent 72%);
   background-repeat: no-repeat;
   background-size: 100% 560px;
 }
 .light-mode.app-fondo {
-  background-image: radial-gradient(120% 62% at 50% -12%, color-mix(in oklab, var(--tono) 11%, transparent), transparent 72%);
+  background-image: radial-gradient(120% 62% at 50% -12%, color-mix(in oklab, var(--tono-pagina) 11%, transparent), transparent 72%);
 }
 
 /* ── BARRA DE ARRIBA ─────────────────────────────────────────────────────
@@ -9961,7 +9997,7 @@ function PRBurst({ anchorRef, trigger }) {
         <span key={p.id} className="absolute rounded-sm pr-confetti" style={{ left: origin.x, top: origin.y, width: 5, height: 9, backgroundColor: p.color, "--tx": `${p.x}px`, "--ty": `${p.y}px`, "--rot": `${p.rot}deg`, animationDelay: `${p.delay}s` }} />
       ))}
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -10054,7 +10090,7 @@ function CampanaRecord({ campana }) {
         {MAGNESIO.map((m, i) => <i key={i} style={{ "--a": `${m.a}deg`, "--d": `${m.d}px`, "--t": `${m.t}px`, animationDelay: `${m.r}ms` }} />)}
       </span>
     </div>,
-    document.body,
+    capaDeVentanas(),
   );
 }
 // La campana chica, con el trazo de los íconos: la del ticket, la del
@@ -10357,7 +10393,7 @@ function ShareLinkModal({ title, shareTitle, shareText, shareTarget, onClose }) 
         />
       )}
     </>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -11392,7 +11428,7 @@ function ProfileQrModal({ profileName, username, accent = "#A855F7", onClose }) 
         />
       )}
     </>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -11446,7 +11482,7 @@ function ProfileShareModal({ profileName, username, myTopRank, onClose }) {
         <ProfileQrModal profileName={profileName} username={username} accent={accent} onClose={() => setShowQr(false)} />
       )}
     </>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -11710,7 +11746,7 @@ function ShareImageModal({ title, subtitle, fileNamePrefix, shareTitle, shareTex
         <p className="relative text-[11px] text-slate-600 mt-3 text-center">Para tu historia de Instagram: compartila directo, o descargala y subila desde la app.</p>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -13652,7 +13688,7 @@ function RelojDescansoGrande({ timerId, onClose }) {
         )}
       </div>
     </div>,
-    document.body,
+    capaDeVentanas(),
   );
 }
 
@@ -14852,7 +14888,7 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
         </div>
       )}
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -14985,7 +15021,7 @@ function TuAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
           : <button onClick={() => setI((n) => n + 1)} className="sp-siguiente" aria-label="Siguiente"><ChevronRight size={20} /></button>}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -15152,7 +15188,7 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
         </div>
       )}
     </div>,
-    document.body,
+    capaDeVentanas(),
   );
 }
 // El aviso de que la prueba termina: dos días antes, a las 10 (la skill de
@@ -16033,7 +16069,7 @@ function ResumenSemana({ data, onClose, enCurso = false }) {
           : actual !== "sobre" && listoSalida ? <button onClick={seguir} className="sp-siguiente" aria-label="Siguiente"><ChevronRight size={20} /></button> : <span className="sp-hueco" />}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 const volumenEnTexto = (kg, unit) => { const v = Math.round(kgToDisplay(kg || 0, unit)); return v >= 10000 ? `${numeroAR(v / 1000, 1)} mil` : numeroAR(v, 0); };
@@ -16549,7 +16585,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
       </div>
       {historias && <HistoriasDelMes data={data} prefijo={data.prefijo} onClose={() => setHistorias(false)} onResumen={() => setHistorias(false)} />}
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -17288,7 +17324,7 @@ function RankUpModal({ from, to, muscleName, onClose }) {
         </div>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -19840,7 +19876,7 @@ function ResumenDeCicloModal({ numero, logs, cycleStart, settings, nombres = {},
         </div>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -20589,7 +20625,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
         )}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -21577,7 +21613,7 @@ function CuadernoDelDia({ sesiones, fecha, onFecha, onClose, onVerTicket = null,
         ))}
       </div>
     </div>,
-    document.body,
+    capaDeVentanas(),
   );
 }
 
@@ -21910,7 +21946,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
           rpeDisplayMode={rpeDisplayMode}
         />
       )}
-      {ticket && typeof document !== "undefined" && createPortal(<SessionSummaryModal resumen={ticket} onClose={() => setTicket(null)} />, document.body)}
+      {ticket && typeof document !== "undefined" && createPortal(<SessionSummaryModal resumen={ticket} onClose={() => setTicket(null)} />, capaDeVentanas())}
     </div>
   );
 }
@@ -22264,7 +22300,7 @@ function MarcaSemanaModal({ marcas = {}, lunesInicial, onGuardar, onClose }) {
         </div>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -23732,7 +23768,7 @@ function MyBodyModal({ profile, onClose }) {
         />
       )}
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -23789,7 +23825,7 @@ function RankExplainModal({ profile, myTopRank, onClose }) {
         )}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -24624,7 +24660,7 @@ function ExercisePickerModal({ groups, selId, onSelect, onClose }) {
         </div>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -27209,7 +27245,7 @@ function ScanQrCamera({ onResult, onClose, onFoto = null }) {
         )}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -27269,7 +27305,7 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
         </div>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -27574,7 +27610,7 @@ function SendTemplateModal({ template, studentsAccepted, basics, myUid, onClose,
         )}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -27998,7 +28034,7 @@ function MuscleBattleDetailModal({ groupKey, label, myLogs, theirLogs, theirName
         )}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 
@@ -34527,8 +34563,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           document.body, queda totalmente afuera de esa animación, así que
           desde el primer frame está exactamente donde tiene que estar. */}
       {typeof document !== "undefined" && pestanaActiva && createPortal(
-        <div className={`fixed bottom-0 left-0 right-0 z-10 pt-8 px-4 lg:pl-56 pointer-events-none ${settings.theme === "light" ? "light-mode" : ""}`}
+        <div className={`chat-barra-fija fixed bottom-0 left-0 right-0 z-10 pt-8 px-4 lg:pl-56 pointer-events-none ${settings.theme === "light" ? "light-mode" : ""}`} data-dock-alto=""
              style={{
+               "--dock-alto": DOCK_ALTO,
                // El degradado llega HASTA ABAJO DEL TODO (bottom-0) y el hueco
                // de la barra de navegación se cubre con padding sólido. Antes
                // arrancaba en bottom-16 y quedaba una franja transparente entre
@@ -34606,7 +34643,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
             <p className="text-[11px] text-slate-600 text-center mt-1.5">Puede equivocarse. No reemplaza a un profesional de la salud.</p>
           </div>
         </div>,
-        document.body
+        capaDeVentanas()
       )}
       {showSidebar && (
         <AIConversationSidebar
@@ -35010,7 +35047,7 @@ function ImportRoutineModal({ onImport, onEditar = null, onClose, inicial = null
         {contenido}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 
   if (currentFlag) {
@@ -35468,7 +35505,7 @@ function RoutineBuilder({ initialRoutine, onCancel, onSave, dumbbellDouble = nul
 
       {/* Guardar, siempre a mano: una barra fija arriba de la de pestañas,
           con el aviso de deshacer o el error encima. */}
-      <div className="armado-barra">
+      <div className="armado-barra" data-dock-alto="" style={{ "--dock-alto": DOCK_ALTO }}>
         <div className="armado-barra-pila">
           {deshacer && !confirmDiscard && (
             <div className="armado-aviso" role="status">
@@ -36616,14 +36653,22 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // su disposición calculada, y recién ahí se guarda. Así la primera visita
   // no tiene que calcular nada (10/12, "la primera vez que paso a Progreso
   // se traba un segundo").
-  const [calentando, setCalentando] = useState(!activa);
+  // En dos tiempos (11/12): primero se crea oculta, sin calcular nada (la
+  // tarea de React), y en el siguiente rato libre se calcula lo que se ve
+  // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
+  // procesador 4 veces más lento; así son dos más cortas.
+  const [etapa, setEtapa] = useState(activa ? 2 : 0);
   useEffect(() => {
-    if (!calentando) return undefined;
+    if (etapa === 2) return undefined;
+    if (etapa === 0) {
+      const ocio = window.requestIdleCallback ? window.requestIdleCallback(() => setEtapa(1), { timeout: 2000 }) : window.setTimeout(() => setEtapa(1), 200);
+      return () => (window.cancelIdleCallback ? window.cancelIdleCallback(ocio) : window.clearTimeout(ocio));
+    }
     // Unos cuadros de margen: el navegador tiene que dibujarla una vez.
-    const t = setTimeout(() => setCalentando(false), 250);
+    const t = setTimeout(() => setEtapa(2), 250);
     return () => clearTimeout(t);
-  }, [calentando]);
-  const precalentando = !activa && calentando;
+  }, [etapa]);
+  const precalentando = !activa && etapa === 1;
   return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
@@ -36848,20 +36893,27 @@ function useTecladoAbierto() {
   }, []);
 }
 
+// El alto del dock, en lo que lo usa (ver @property --dock-alto). Lo que se
+// dibuja después lo lee de DOCK_ALTO.
+let DOCK_ALTO = "0px";
+function ponerAltoDelDock(valor) {
+  if (DOCK_ALTO === valor) return;
+  DOCK_ALTO = valor;
+  document.querySelectorAll("[data-dock-alto]").forEach((x) => x.style.setProperty("--dock-alto", valor));
+}
 function DockInferior({ children }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof document === "undefined") return;
-    const raiz = document.documentElement;
     const medir = () => {
       const alto = el.firstElementChild?.getBoundingClientRect().height || 0;
-      raiz.style.setProperty("--dock-alto", alto > 0 ? `${Math.round(alto + 8)}px` : "0px");
+      ponerAltoDelDock(alto > 0 ? `${Math.round(alto + 8)}px` : "0px");
     };
     medir();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
     if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
-    return () => { ro?.disconnect(); raiz.style.setProperty("--dock-alto", "0px"); };
+    return () => { ro?.disconnect(); ponerAltoDelDock("0px"); };
   }, []);
   return (
     <div ref={ref} className="session-bar-dock px-3 pointer-events-none">
@@ -37090,14 +37142,34 @@ const TONO_DE_PESTANA = { progreso: "#3B82F6", rutinas: "#3B82F6", social: SOCIA
 // El último tono de Rutina (el del día que mirás), para volver a ponerlo al
 // volver a la pestaña: guardada, no se vuelve a armar (PestanaGuardada).
 let TONO_RUTINA = null;
+// LA CAPA DE LAS VENTANAS (11/12): las ventanas que salen por un portal van
+// acá y no directo a <body>, que ya no lleva el tono (ver ponerTono). Esta
+// capa sí: así una ventana abierta desde Social sigue en violeta.
+function capaDeVentanas() {
+  let capa = document.getElementById("capa-ventanas");
+  if (!capa) {
+    capa = document.createElement("div");
+    capa.id = "capa-ventanas";
+    capa.setAttribute("data-tono-afuera", "");
+    capa.style.setProperty("--tono", TONO_ACTUAL);
+    document.body.appendChild(capa);
+  }
+  return capa;
+}
+// El tono que se ve ahora (lo lee lo de afuera de las pestañas al dibujarse).
+let TONO_ACTUAL = TONO_MARCA;
 function ponerTono(color) {
   if (typeof document === "undefined") return;
-  const raiz = document.documentElement;
   const valor = color || TONO_MARCA;
-  // Cambiar una variable en <html> obliga a recalcular el estilo de toda la
-  // página (unos 270 ms en un celular de gama media): sólo si cambia.
-  if (raiz.style.getPropertyValue("--tono") === valor) return;
-  raiz.style.setProperty("--tono", valor);
+  // Ya no se escribe en <html> (11/12): cambiar una variable ahí obligaba a
+  // recalcular el estilo de todas las piezas de la página, también las de las
+  // pestañas guardadas (0,4 s con el procesador 4 veces más lento, y otra vez
+  // al mostrar cada una: era el corte de la primera visita). Cada pestaña
+  // lleva el suyo (PestanaGuardada); acá van sólo lo de afuera y la luz.
+  if (TONO_ACTUAL === valor) return;
+  TONO_ACTUAL = valor;
+  document.querySelectorAll("[data-tono-afuera]").forEach((el) => el.style.setProperty("--tono", valor));
+  document.querySelectorAll(".app-fondo").forEach((el) => el.style.setProperty("--tono-pagina", valor));
 }
 // Cada pestaña lleva su propio tono en su contenedor (10/12): así, al cambiar
 // el de <html>, la pestaña guardada no hereda el cambio y no hay que
@@ -37237,7 +37309,7 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
         {onGuia && <button onClick={onGuia} className="enlace-suave recorrido-bienvenida-guia"><BookOpen size={15} /> Ver la guía completa</button>}
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
@@ -37381,7 +37453,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
         </div>
       </div>
     </div>,
-    document.body
+    capaDeVentanas()
   );
 }
 // La primera vez en cada pestaña, mientras recién empezás, el recorrido
@@ -37722,7 +37794,7 @@ function CabeceraApp({ tab, children }) {
     return () => { window.removeEventListener("scroll", onScroll); if (raf) cancelAnimationFrame(raf); };
   }, [tab]);
   const compacta = barraCompacta || !TAB_INTRO[tab];
-  return <header className="app-bar" data-compacta={compacta ? "true" : "false"}>{children(compacta)}</header>;
+  return <header className="app-bar" data-compacta={compacta ? "true" : "false"} data-tono-afuera="" style={{ "--tono": TONO_ACTUAL }}>{children(compacta)}</header>;
 }
 
 export default function App() {
@@ -38033,17 +38105,21 @@ export default function App() {
   useEffect(() => {
     if (!hayPerfilParaPestanas || typeof window === "undefined") return undefined;
     try { if (navigator.webdriver && localStorage.getItem("modusfit_precalentar") !== "1") return undefined; } catch { return undefined; }
-    // Sólo Progreso: es la que más JavaScript gasta al armarse (el muñeco, las
-    // gráficas). Medido el 10/12 con el procesador 4 veces más lento: su
-    // primera visita bajó de 1,3 s a 0,7 s; en Social y Rutinas, que gastan
-    // casi todo en estilos, armarlas antes no ayudaba y empeoraba un poco.
-    const orden = ["progreso"];
+    // Todas menos Perfil (11/12). El 10/12 era sólo Progreso: la pestaña
+    // oculta se armaba con alto 0, el navegador salteaba casi todo (ver
+    // .precalentando) y en Social y Rutinas no ayudaba. Medido el 11/12 con
+    // el procesador 4 veces más lento, la tarea más larga de la primera
+    // visita: Social de 0,52 a 0,1 s, Rutinas de 0,39 a 0,19 y Kettle de
+    // 0,23 a 0,11.
+    const orden = ["progreso", "social", "rutinas", "entrenador_ia"];
     let vivo = true, espera = 0, ocio = 0;
     const ocioso = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 2500 }) : window.setTimeout(fn, 200));
     const cancelarOcio = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
     const siguiente = (k) => {
       if (!vivo || k >= orden.length) return;
       espera = window.setTimeout(() => {
+        // Nunca mientras se va la pantalla de carga: le trababa la salida.
+        if (document.getElementById("arranque")) { siguiente(k); return; }
         ocio = ocioso(() => {
           if (!vivo) return;
           startTransition(() => setVisitadas((v) => (v.has(orden[k]) ? v : new Set(v).add(orden[k]))));
@@ -39327,7 +39403,7 @@ export default function App() {
     <WeightUnitCtx.Provider value={activeWeightUnit}>
     <LazyMotion features={cargarAnimaciones} strict>
     <MotionConfig reducedMotion="user">
-    <div className={`app-fondo min-h-screen bg-[#0c0d10] text-white font-sans lg:flex ${themeClass}`} style={{ "--small-text-scale": smallTextScale }}>
+    <div className={`app-fondo min-h-screen bg-[#0c0d10] text-white font-sans lg:flex ${themeClass}`} style={{ "--small-text-scale": smallTextScale, "--tono-pagina": TONO_ACTUAL }}>
       {/* Escudo fijo de la status bar — cubre la zona de batería/hora sin
           importar cuánto hayas scrolleado. El color es siempre #0c0d10. */}
       <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: "env(safe-area-inset-top, 0px)", backgroundColor: "var(--app-bg)", zIndex: 9999 }} />
@@ -39337,6 +39413,9 @@ export default function App() {
           los colores ya vienen calibrados para no gritar, y ese velo era una
           capa más que el celular tenía que recomponer en cada scroll. */}
       <StyleInjector />
+      {/* Lo de afuera de las pestañas lleva el tono en su contenedor (ver
+          ponerTono): display: contents, no cambia el armado. */}
+      <div className="contents" data-tono-afuera="" style={{ "--tono": TONO_ACTUAL }}>
       <InstalarEnIosBanner />
       <AvisoAlarmasExactas enSesion={!!profile?.activeSession} />
       {profile?.googleUid && <AvisoSesionPerdida googleUid={profile.googleUid} profile={profile} nombre={activeProfile} cycleStart={cycleStart} onUpdateProfile={handleUpdateProfile} />}
@@ -39344,6 +39423,7 @@ export default function App() {
 
       {importRoutineError && <ImportRoutineErrorBanner onClose={() => setImportRoutineError(false)} />}
       <SideNav tab={tab} setTab={irAPestana} profileName={activeProfile} />
+      </div>
       <div className="flex-1 min-w-0" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <CabeceraApp tab={tab}>{(barraCompacta) => (<>
           <div className="max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
@@ -39367,8 +39447,8 @@ export default function App() {
         {/* El aire de abajo sigue al dock real (descanso en curso + sesión),
             que escribe su alto en --dock-alto: ya no hace falta adivinarlo
             según haya o no sesión. */}
-        <main className={`max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 pt-1 lg:pt-4 space-y-4 ${haySesionActiva && getProfileSettings(profile).modoGimnasio ? "modo-gimnasio" : ""}`} style={{ paddingBottom: "calc(7rem + var(--dock-alto, 0px) + env(safe-area-inset-bottom, 0px))" }}>
-          <div>
+        <main className={`max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 pt-1 lg:pt-4 space-y-4 ${haySesionActiva && getProfileSettings(profile).modoGimnasio ? "modo-gimnasio" : ""}`} data-dock-alto="" style={{ "--dock-alto": DOCK_ALTO, paddingBottom: "calc(7rem + var(--dock-alto, 0px) + env(safe-area-inset-bottom, 0px))" }}>
+          <div className="relative">
             <div key={tab} className={tabSlideClass}>
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
             <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession} activo={!!recorrido || !!bienvenidaRecorrido} onEmpezar={setBienvenidaRecorrido} />
@@ -39391,6 +39471,7 @@ export default function App() {
           </div>
         </main>
       </div>
+      <div className="contents" data-tono-afuera="" style={{ "--tono": TONO_ACTUAL }}>
       <BottomBar tab={tabDeLaBarra} setTab={irAPestana} />
       {/* Siempre montado: es el único que garantiza que un descanso avise
           aunque la tarjeta dueña del cronómetro esté cerrada. */}
@@ -39481,6 +39562,7 @@ export default function App() {
           onClose={() => { setShowCycleShareImage(false); setCycleCompleteNotice(null); }}
         />
       )}
+      </div>
     </div>
     </MotionConfig>
     </LazyMotion>

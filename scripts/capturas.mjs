@@ -58,7 +58,7 @@ const SALIDA = join(RAIZ, ".taste-skill", "capturas", carpeta);
 // Las pestañas de la barra de abajo (NAV_TABS en src/App.jsx). Perfil no está
 // en la barra: en el celular se entra por el avatar del header, y en
 // escritorio por el nombre en la barra lateral.
-const PESTANAS = ["Rutina", "Progreso", "Social", "Rutinas", "Chatbot"];
+const PESTANAS = ["Rutina", "Progreso", "Social", "Rutinas", "Kettle"];
 const NOMBRE_PERFIL = "Diseño";
 
 const VISTAS = [

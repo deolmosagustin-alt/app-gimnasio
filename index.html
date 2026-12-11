@@ -54,8 +54,8 @@
          una a la otra no se nota. Está acá y no en React para verse antes de
          que baje el JavaScript; la saca main.jsx cuando la primera pantalla
          ya está dibujada (ver quitarArranque). */
-      #arranque { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #0a0a0f; transition: opacity .34s cubic-bezier(.23, 1, .32, 1); }
-      #arranque .icono { position: relative; width: 160px; height: 160px; border-radius: 50%; overflow: hidden; transition: transform .42s cubic-bezier(.23, 1, .32, 1); }
+      #arranque { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #0a0a0f; transition: opacity .34s cubic-bezier(.23, 1, .32, 1); will-change: opacity; }
+      #arranque .icono { position: relative; width: 160px; height: 160px; border-radius: 50%; overflow: hidden; transition: transform .42s cubic-bezier(.23, 1, .32, 1); will-change: transform; }
       #arranque img { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; max-width: none; transform: translate(-50%, -50%); display: block; }
       #arranque.sale { opacity: 0; pointer-events: none; }
       #arranque.sale .icono { transform: scale(1.12); }
