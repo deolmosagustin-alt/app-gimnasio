@@ -497,8 +497,12 @@ async function fetchProfileFromCloud(uid) {
     const docSnap = await getDoc(doc(db, "users", uid));
     return docSnap.exists() ? docSnap.data() : null;
   } catch (err) {
+    // 18/12 (análisis de calidad, 2.1): antes devolvía null ante CUALQUIER
+    // error, igual que "no hay documento", y quien llamaba subía un perfil
+    // vacío encima del historial de la nube. Ahora null es sólo "no existe";
+    // un error se lanza y el inicio de sesión se corta sin subir nada.
     console.error("Error al leer el perfil desde la nube:", err);
-    return null;
+    const e = new Error("NUBE_ILEGIBLE"); e.causa = err; throw e;
   }
 }
 
@@ -11698,7 +11702,7 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
       onLogin(finalName, updated);
     } catch (error) {
       console.error("Error al iniciar sesión con Google:", error);
-      setRegError("Error al conectar con Google. Intentá de nuevo.");
+      setRegError(error?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "Error al conectar con Google. Intentá de nuevo.");
     } finally {
       setGoogleLoading(false);
     }
@@ -26062,7 +26066,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
       await syncProfileToCloud(uid, { ...updatedFields, name: profileName });
     } catch (err) {
       console.error("Error al vincular con Google:", err);
-      setGoogleLinkError("No se pudo vincular con Google. Intentá de nuevo.");
+      setGoogleLinkError(err?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "No se pudo vincular con Google. Intentá de nuevo.");
     }
   };
 
