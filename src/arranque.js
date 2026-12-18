@@ -39,6 +39,9 @@ export function quitarArranque() {
 if (typeof window !== "undefined") {
   window.__quitarArranque = quitarArranque;
   setTimeout(quitarArranque, 6000);
+  // Lo que espera al arranque no depende de que el navegador dibuje (con la
+  // pantalla apagada no hay cuadros): a los 6,6 s corre igual.
+  setTimeout(terminarArranque, 6600);
 }
 export function avisarListo() {
   const letra = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();

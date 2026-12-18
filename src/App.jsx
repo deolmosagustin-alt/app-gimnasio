@@ -20935,7 +20935,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
           key acá remontaba TODAS las tarjetas y se perdía su estado local
           (si estaba abierta, la nota a medio escribir, el calentamiento
           desplegado). Así se anima igual pero sin destruir nada. */}
-      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={listaArmada ? undefined : { minHeight: day.exercises.length * 78 }}>
+      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={listaArmada || (typeof window !== "undefined" && window.innerWidth >= 1024) ? undefined : { minHeight: day.exercises.length * 78 }}>
         {(listaArmada || !!activeSession || !!goToDaySignal?.id) && (() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
@@ -37011,8 +37011,11 @@ function PrimeraVezRecorrido({ tab, nuevo, activo, onEmpezar }) {
       }
       if (intentos < 30) t = setTimeout(probar, 1000);
     };
-    t = setTimeout(probar, 1200);
-    return () => clearTimeout(t);
+    // Recién cuando se fue la pantalla de carga (18/12): antes la lista de
+    // ejercicios de Rutina se armaba en el primer dibujo; ahora llega
+    // después, y el recorrido contaría sus pasos sin la tarjeta del ejercicio.
+    const soltar = despuesDelArranque(() => { t = setTimeout(probar, 1200); });
+    return () => { soltar(); clearTimeout(t); };
   }, [tab, nuevo, activo, onEmpezar]);
   return null;
 }
@@ -38355,9 +38358,16 @@ export default function App() {
   // de App apenas se dibujaba Rutina y la volvía a dibujar entera (~1 s con
   // el procesador 4 veces más lento), aunque no hubiera ninguna foto.
   const fotosHacenFalta = tab === "progreso" || visitadas.has("progreso");
+  const perfilDeLasFotos = useRef(activeProfile);
   useEffect(() => {
     let alive = true;
     if (!activeProfile) { setProgressPhotos((p) => (p.length ? [] : p)); return; }
+    // Otro perfil: fuera las fotos del anterior mientras se leen las suyas.
+    if (perfilDeLasFotos.current !== activeProfile) {
+      perfilDeLasFotos.current = activeProfile;
+      setProgressPhotos((p) => (p.length ? [] : p));
+      setPhotosLoading(true);
+    }
     if (!fotosHacenFalta) return;
     idbGet(`photos_${activeProfile}`).then((stored) => {
       if (!alive) return; // el perfil ya cambió: esta lectura quedó vieja, no pisar el perfil actual
