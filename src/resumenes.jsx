@@ -985,8 +985,8 @@ const CSS_SEMANA = letraEscalable(`
 .sf-totales > div { display: grid; align-content: start; gap: 2px; padding: 10px 8px; }
 .sf-totales > div + div { border-left: 1px dashed rgba(80,68,50,.35); }
 .sf-totales dt { font-size: 12px; font-weight: 700; color: #6f6553; }
-.sf-totales dd { margin: 0; white-space: nowrap; font-size: clamp(19px, 6.2vw, 26px); line-height: 1.05; font-weight: 800; font-stretch: 80%; }
-.sf-totales dd small { font-size: 13px; font-weight: 700; font-stretch: 100%; color: #6f6553; }
+.sf-totales dd { margin: 0; white-space: nowrap; font-size: clamp(19px, 5.8vw, 24px); line-height: 1.05; font-weight: 800; font-stretch: 80%; }
+.sf-totales dd small { font-size: 12px; font-weight: 700; font-stretch: 100%; color: #6f6553; }
 .sf-totales dd.sf-cambio { white-space: normal; font-size: 11px; line-height: 1.25; font-weight: 650; font-stretch: 100%; color: #7d735f; }
 .sf-totales dd.sf-cambio.sube { color: #2f7a4b; }
 .sf-rotulo { margin: 0 0 4px; font-size: 12px; font-weight: 750; color: #6f6553; }
