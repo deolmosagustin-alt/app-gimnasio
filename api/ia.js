@@ -72,6 +72,17 @@ function largoDeTexto(body) {
 // arrancar por ese y no pagar reintentos en cada llamada.
 let preferredModel = null;
 
+// MODELOS EN PAUSA (18/12/2026, medido: con Flash sin cupo o colgado, la
+// primera palabra de Kettle tardaba de 13 a 25 s). Cada mensaje volvía a
+// probar Flash primero y lo esperaba hasta 12 s antes de pasar a Flash-Lite.
+// Ahora, si un modelo dijo "sin cupo" (429) o no mandó nada a tiempo, queda en
+// pausa unos minutos y la cadena arranca por el siguiente; pasada la pausa se
+// lo vuelve a probar (así, cuando Google renueva el cupo, se vuelve a Flash).
+const enPausa = new Map(); // modelo → hasta cuándo (ms)
+const PAUSA_SIN_CUPO_MS = 10 * 60 * 1000;
+const PAUSA_COLGADO_MS = 3 * 60 * 1000;
+const pausado = (m) => (enPausa.get(m) || 0) > Date.now();
+
 // Lista de modelos vigentes, descubierta en vivo contra la API de Google
 // (no hardcodeada) — cacheada en memoria mientras el lambda esté caliente
 // para no pagar esta consulta extra en cada mensaje del chat.
@@ -324,6 +335,9 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
   if (preferredModel) chain.push(preferredModel);
   if (!chain.includes(PRIMARY_MODEL)) chain.push(PRIMARY_MODEL);
   if (!chain.includes(LITE_MODEL)) chain.push(LITE_MODEL);
+  // Los que están en pausa van al final (no se sacan: si todos lo están, se
+  // prueban igual en orden).
+  chain.sort((a, b) => Number(pausado(a)) - Number(pausado(b)));
   let discoveryTried = false;
   const deadline = Date.now() + TOTAL_TIME_BUDGET_MS;
 
@@ -385,7 +399,10 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     const gemma = esGemma(model);
     const sinPensar = !modelosQueNoAceptanElCampo.has(model);
     const cuerpo = (gemma ? paraGemma : (b) => b)(sinPensar ? bodySinPensar : bodyBase);
-    const ttfb = Math.min(gemma ? 20000 : sinPensar ? 12000 : 40000, remaining);
+    // Con otro modelo detrás, 8 s sin la primera letra ya es un cuelgue: con el
+    // pedido de Kettle (unos 20 KB) un Flash sano la manda en 1 a 3 s.
+    const hayOtro = i < chain.length - 1;
+    const ttfb = Math.min(gemma ? 20000 : sinPensar ? (hayOtro ? 8000 : 12000) : 40000, remaining);
     let res = null;
     // EL TEXTO EN VIVO (03/12): lo que llega se le pasa al teléfono a medida
     // que se escribe. Si este modelo se cae a mitad, se avisa para borrar lo
@@ -396,6 +413,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
       res = await callModelStreaming(model, cuerpo, apiKey, { ttfbMs: ttfb, totalMs: remaining, alTexto: pasar });
     } catch (netErr) {
       lastStatus = 0; lastDetail = String(netErr?.message || netErr);
+      if (netErr?.sinRespuesta) enPausa.set(model, Date.now() + PAUSA_COLGADO_MS);
       console.error(`[ia] ${model}: ${netErr?.sinRespuesta ? `no mandó nada en ${Math.round(ttfb / 1000)}s (colgado)` : "fallo de red/timeout"} →`, lastDetail);
     }
     if (mando && !res?.ok && alReiniciar) alReiniciar();
@@ -409,6 +427,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
       // dure la sequía — un viaje de ida y vuelta de milisegundos que
       // encima no consume cuota, porque es justamente el rechazo de cuota.
       if (model !== LITE_MODEL && !gemma) preferredModel = model;
+      enPausa.delete(model);
       return { ...res.data, modelo: model };
     }
     // 400 con el campo de razonamiento puesto: este modelo no lo conoce. Se
@@ -422,7 +441,8 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     let stopEntirely = false;
     if (res) {
       lastStatus = res.status;
-      if (lastStatus === 429) sawQuotaExhausted = true;
+      if (lastStatus === 429) { sawQuotaExhausted = true; enPausa.set(model, Date.now() + PAUSA_SIN_CUPO_MS); }
+      if (lastStatus === 503) enPausa.set(model, Date.now() + PAUSA_COLGADO_MS);
       lastDetail = res.detail || "";
       console.error(`[ia] ${model} devolvió ${lastStatus}:`, lastDetail.slice(0, 300));
       // 404 = el alias ya no existe · 429 = cuota agotada de ESE modelo ·

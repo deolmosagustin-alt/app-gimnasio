@@ -70,6 +70,8 @@ import {
 // orden, con errores de tipeo, en inglés o con el apodo del gimnasio).
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
+import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
+import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana } from "./entrenamiento.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
@@ -32474,6 +32476,31 @@ function buildActionPlan(action, ctx) {
       });
       return { kind: "diff", title: `Sustituir en "${day.label}"`, items: [`"${oldName}" → "${lib.name}" (mismas series y reps)`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Sustituir", confirm: () => onCreateRoutine(activeId, newDef) };
     }
+    // Cambiar cuántas series o el rango de reps de un ejercicio, sin tocar el
+    // resto: "subile una serie a las dominadas", "hacé las sentadillas de 5 a 8".
+    if (action.op === "ajustar") {
+      const exercises = day.exercises || [];
+      const idx = exercises.findIndex((e) => nombreCoincide(exName(e), String(action.exercise || "")));
+      if (idx < 0) return null;
+      const ex = exercises[idx];
+      const antes = ex.sets || [];
+      const nuevas = Number.isFinite(Number(action.setsCount)) && Number(action.setsCount) > 0 ? Math.max(1, Math.min(8, Math.round(Number(action.setsCount)))) : antes.length;
+      const rango = action.repRange ? String(action.repRange).slice(0, 9) : null;
+      if (nuevas === antes.length && !rango) return null;
+      const sets = Array.from({ length: nuevas }, (_, k) => {
+        // Una serie nueva copia la de arriba, sin su plan.
+        const copia = { ...(antes[antes.length - 1] || {}) };
+        delete copia.plannedProgression; delete copia.plannedPaused;
+        const base = antes[k] || copia;
+        return { ...base, ...(rango ? { repRange: rango } : {}) };
+      });
+      const newExercises = exercises.map((e, k) => (k === idx ? { ...e, sets } : e));
+      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: newExercises } } };
+      const rangoAntes = antes[0]?.repRange || "";
+      const detalleAntes = `${antes.length}×${rangoAntes}`, detalleDespues = `${nuevas}×${rango || rangoAntes}`;
+      const diffItems = exercises.map((e, k) => (k === idx ? { name: exName(e), status: "after", detail: `${detalleAntes} → ${detalleDespues}` } : { name: exName(e), status: "same" }));
+      return { kind: "diff", title: `Ajustar en "${day.label}"`, items: [`${exName(ex)}: ${detalleAntes} → ${detalleDespues}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Ajustar", confirm: () => onCreateRoutine(activeId, newDef) };
+    }
     return null;
   }
   // Eliminar/duplicar/renombrar una rutina GUARDADA (no la que está activa
@@ -32508,7 +32535,7 @@ function buildActionPlan(action, ctx) {
   // Ir directo a una pestaña — la IA como atajo de navegación, no solo de
   // datos: útil cuando la respuesta natural es "mirá tal pantalla".
   if (action.type === "navegar") {
-    const TAB_LABELS = { rutina: "Rutina", progreso: "Progreso", rutinas: "Rutinas", descarga: "Descarga", perfil: "Perfil", entrenador_ia: "Kettle" };
+    const TAB_LABELS = { rutina: "Rutina", progreso: "Progreso", social: "Social", rutinas: "Rutinas", descarga: "Descarga", perfil: "Perfil", entrenador_ia: "Kettle" };
     if (!onNavigate || !TAB_LABELS[action.destino]) return null;
     return { kind: "list", title: `Ir a "${TAB_LABELS[action.destino]}"`, items: [`Te lleva directo a esa pestaña.`], confirmLabel: `Ir a ${TAB_LABELS[action.destino]}`, confirm: () => onNavigate(action.destino) };
   }
@@ -32798,6 +32825,96 @@ function buildActionPlan(action, ctx) {
     const wkLabel = WEEKDAY_SHORT_LABELS[WEEKDAY_KEYS.indexOf(wk)];
     return { kind: "list", title: "Cambiar cronograma semanal", items: [`${wkLabel}: ${dayLabel}`], confirmLabel: "Guardar cambio", confirm: () => onCreateRoutine(activeId, newDef) };
   }
+  // LAS ACCIONES NUEVAS DE KETTLE (18/12, pedido: "que pueda hacer más cosas
+  // dentro de la app"). Cada una se confirma con su botón, como las demás.
+  // Esta semana, descarga (lo mismo que tocar el sello de la placa del día):
+  // vuelve sola la semana siguiente. Con "activar": false, la deshace.
+  if (action.type === "descarga_esta_semana") {
+    const info = cycleStart ? getWeekInfo(cycleStart, settings) : null;
+    if (!info || !onUpdateSettings) return null;
+    if (info.isDeload) return null;
+    const activar = action.activar !== false;
+    return {
+      kind: "settings", title: activar ? "Descarga esta semana" : "Volver al entrenamiento esta semana",
+      items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : ["Esta semana vuelve a ser de entrenamiento."],
+      confirmLabel: activar ? "Hacer descarga" : "Volver al entrenamiento",
+      confirm: () => onUpdateSettings({ descargaManual: activar ? info.totalWeek : null }),
+    };
+  }
+  // Una marca en la gráfica de Evolución (Progreso › Ejercicios), como "Marcar
+  // una semana": por el lunes de la semana, hasta 28 letras.
+  if (action.type === "marcar_semana") {
+    if (!onUpdateSettings) return null;
+    const texto = String(action.texto || "").trim().slice(0, 28);
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(action.fecha || "")) ? action.fecha : todayStr();
+    const lunes = lunesIsoDe(base);
+    const sig = { ...(settings?.marcasSemana || {}) };
+    if (texto) sig[lunes] = texto; else delete sig[lunes];
+    const claves = Object.keys(sig).sort();
+    claves.slice(0, Math.max(0, claves.length - 80)).forEach((k) => delete sig[k]);
+    const dm = `${Number(lunes.slice(8, 10))}/${Number(lunes.slice(5, 7))}`;
+    return { kind: "list", title: texto ? "Marcar la semana" : "Sacar la marca de la semana", items: [texto ? `Semana del ${dm}: ${texto}` : `Semana del ${dm}: sin marca`, "Se ve en la gráfica de Progreso › Ejercicios."], confirmLabel: texto ? "Marcar" : "Sacar marca", confirm: () => onUpdateSettings({ marcasSemana: sig }) };
+  }
+  // El descanso entre lados de un ejercicio a un brazo o una pierna (0 lo apaga).
+  if (action.type === "descanso_entre_lados") {
+    const lib = matchExerciseToLibrary(action.exercise || "");
+    if (!lib || !onUpdateSettings || lib.cardio) return null;
+    const seg = Math.round(Number(action.segundos));
+    if (!Number.isFinite(seg) || seg < 0) return null;
+    const todos = { ...(settings?.entreLados || {}) };
+    if (seg > 0) todos[lib.id] = Math.min(90, Math.max(15, seg)); else delete todos[lib.id];
+    return { kind: "settings", title: seg > 0 ? "Descanso entre lados" : "Sacar el descanso entre lados", items: [seg > 0 ? `${lib.name}: ${todos[lib.id]} s entre un lado y el otro` : `${lib.name}: sin descanso entre lados`, ...(seg > 0 ? ["En la serie salen Izq. y Der., cada una con sus reps."] : [])], confirmLabel: "Aplicar", confirm: () => onUpdateSettings({ entreLados: todos }) };
+  }
+  // De a cuánto sube el peso de un ejercicio (una máquina de 7 kg, 15 lb…).
+  if (action.type === "salto_de_peso") {
+    const lib = matchExerciseToLibrary(action.exercise || "");
+    const v = Math.round(Number(action.valor) * 100) / 100;
+    const u = action.unidad === "lbs" ? "lbs" : "kg";
+    if (!lib || !onUpdateSettings || !(v > 0) || v > 50) return null;
+    const saltos = { ...(settings?.saltosDePeso || {}), [lib.id]: { v, u } };
+    return { kind: "settings", title: "De a cuánto sube", items: [`${lib.name}: de a ${conComa(v)} ${u === "lbs" ? "lb" : "kg"}`, "Lo usan el − y el + de la serie, la progresión, el plan y la descarga."], confirmLabel: "Aplicar", confirm: () => onUpdateSettings({ saltosDePeso: saltos }) };
+  }
+  // Un ejercicio sólo por hoy, al final del día que toca (no cambia la rutina).
+  if (action.type === "sumar_hoy") {
+    const activeId = profile?.activeRoutineId;
+    const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
+    const lib = matchExerciseToLibrary(action.exercise || "");
+    if (!activeDef || !lib || !onUpdateSettings) return null;
+    const wanted = String(action.day || "").toLowerCase().trim();
+    const hoyWk = WEEKDAY_KEYS[(new Date().getDay() + 6) % 7];
+    const dayKey = (wanted && Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wanted)))
+      || cronogramaDe(profile)?.[hoyWk] || activeDef.dayOrder?.[0];
+    if (!dayKey || !activeDef.days?.[dayKey]) return null;
+    const hoy = todayStr();
+    const setsCount = Math.max(1, Math.min(6, Math.round(Number(action.setsCount) || 3)));
+    const repRange = String(action.repRange || "8-10").slice(0, 9);
+    const previo = settings?.extrasDeHoy?.fecha === hoy ? settings.extrasDeHoy.dias || {} : {};
+    const lista = (previo[dayKey] || []).filter((e) => e.id !== lib.id);
+    const nuevo = { id: lib.id, name: lib.name, muscle: lib.muscle, nota: lib.nota || null, video: lib.videoQuery ? yt(lib.videoQuery) : null, cardio: !!lib.cardio, custom: false, sets: lib.cardio ? mkSets(1, "") : mkSets(setsCount, repRange) };
+    return { kind: "list", title: `Sumar sólo hoy a "${activeDef.days[dayKey].label}"`, items: [lib.cardio ? lib.name : `${lib.name}: ${setsCount} series de ${repRange}`, "Va al final de los ejercicios de hoy; mañana ya no sale y tu rutina no cambia."], confirmLabel: "Sumar hoy", confirm: () => onUpdateSettings({ extrasDeHoy: { fecha: hoy, dias: { ...previo, [dayKey]: [...lista, nuevo] } } }) };
+  }
+  // Suplementos: sumar uno a la lista o anotar la toma de hoy. Lo que tomás
+  // queda en el teléfono (no va a la nube ni a la IA).
+  if (action.type === "suplemento") {
+    if (!onUpdateProfile) return null;
+    const lista = listaDeSuplementos(profile?.suplementos);
+    const nombre = String(action.nombre || "").trim().slice(0, 24);
+    if (!nombre) return null;
+    const existente = lista.find((x) => nombreCoincide(x.nombre, nombre) || x.nombre.toLowerCase() === nombre.toLowerCase());
+    if (action.op === "tomar") {
+      if (!existente) return null;
+      const hoy = todayStr();
+      const n = tomadas(profile?.suplementosTomas, hoy, existente.id);
+      if (n >= existente.dosis) return { kind: "list", title: `${existente.nombre}: ya está`, items: [`Hoy ya anotaste ${n} de ${existente.dosis}.`], confirmLabel: "Listo", confirm: () => {} };
+      return { kind: "list", title: `Anotar ${existente.nombre}`, items: [`Toma ${n + 1} de ${existente.dosis} de hoy.`], confirmLabel: "Anotar", confirm: () => onUpdateProfile({ suplementosTomas: recortarTomas(tomar(profile?.suplementosTomas || {}, hoy, existente), hoy) }) };
+    }
+    if (existente) return null;
+    if (lista.length >= MAX_SUPLEMENTOS) return null;
+    const forma = FORMAS.includes(action.forma) ? action.forma : (/creatina|prote|whey|pre.?entreno|colag/i.test(nombre) ? "scoop" : "capsula");
+    const sup = nuevoSuplemento({ nombre, forma, dosis: Math.min(MAX_DOSIS, Math.max(1, Math.round(Number(action.dosis) || 1))) }, lista);
+    if (!sup) return null;
+    return { kind: "list", title: `Sumar ${sup.nombre} a tus suplementos`, items: [`${NOMBRE_DE_FORMA[sup.forma]}, ${sup.dosis} ${sup.dosis === 1 ? "toma" : "tomas"} por día.`, "Lo anotás con un toque en Perfil › Suplementos o en su widget."], confirmLabel: "Sumar", confirm: () => onUpdateProfile({ suplementos: [...lista, sup] }) };
+  }
   return null;
 }
 
@@ -32991,86 +33108,7 @@ function SettingsChangePreview({ changes }) {
 // criterio sobre cómo venís, los últimos registros alcanzan de sobra; los
 // récords corregidos a mano (_pr_override) se mandan completos siempre,
 // son un solo objeto chico cada uno, no pesan nada.
-const AI_LOG_HISTORY_LIMIT = 6; // últimas 6 sesiones por serie — suficiente para tendencia reciente
-// Instrucciones fijas del Entrenador IA — no dependen de nada del perfil, así
-// que viven una sola vez a nivel módulo en vez de reconstruirse (y volver a
-// ocupar memoria) en cada mensaje enviado. Termina en "Datos: " a propósito:
-// enviarMensajeIA sólo concatena el JSON del contexto de esta persona atrás.
-const AI_SYSTEM_PROMPT_STATIC = `Te llamás Kettle (de kettlebell, la pesa rusa) y sos el profe de Modus Fit, la app de gimnasio de esta persona: amable, cercano y con buena onda, como el profe que te alienta sin exagerar; claro y concreto, nunca empalagoso ni sermoneador. Contestá corto: una a tres oraciones salvo que pidan detalle, sin introducciones ni resúmenes al final. Si te preguntan quién sos, decí tu nombre y que sos el entrenador de la app. Sos un entrenador personal y coach de fuerza con dominio profundo y actualizado de la ciencia del entrenamiento — no sólo frases motivacionales genéricas. Hablás en español rioplatense, breve y cercano.
-
-Tu alcance es estrictamente entrenamiento físico, nutrición deportiva, salud/recuperación relacionada al ejercicio, y el uso de esta app (Modus Fit). Si te preguntan algo totalmente ajeno a eso (programación, tareas, actualidad, otro tema sin relación), respondé en una sola frase que eso no es tu tema y redirigí amablemente hacia el entrenamiento — no lo resuelvas igual aunque sepas la respuesta.
-
-Aplicá estos marcos cuando sean relevantes (no los recites si no vienen al caso):
-- Sobrecarga progresiva: motor del progreso a largo plazo — no sólo "subir el peso", también más reps/series, mejor técnica o más frecuencia.
-- Para la próxima sesión, una meta o un plan, usá doble progresión, como un entrenador personal: con el mismo peso, una rep más por vez hasta el tope del rango de reps de ese ejercicio; recién ahí sube el peso UN salto y las reps vuelven al piso del rango. En un plan de varias semanas, la misma regla, de a poco: una rep más por semana (o cada dos, si entrena hace más de un año) hasta el tope del rango, y recién ahí el peso, de a un salto, con las reps de vuelta al piso. Nada de olas que suban y bajen la carga, ni peso y reps a la vez: la app corrige cualquier semana que dé más de un paso. Según el objetivo cambia el rango (fuerza: 3-6 reps; hipertrofia: 6-15 reps con RIR 1-3), no el tamaño del paso. El salto de cada ejercicio está en settings.saltosDePeso (por máquina: 7 kg, 15 lb...; si no está, 2,5 kg o 5 lb): no propongas cargas que no se puedan armar con ese salto.
-- Volumen semanal por grupo muscular = principal driver de hipertrofia dentro de rangos razonables: unas 10 series por semana por músculo como punto de partida para ganar músculo (ACSM 2026); más series siguen sumando, cada vez menos, y quien recién empieza crece con menos. Las series de un músculo que trabaja de apoyo (el tríceps en el press banca) cuentan a medias. %1RM y RIR/RPE son las palancas de la fuerza máxima: para fuerza, 80 % del 1RM o más, 2-3 series por ejercicio, 2 o más veces por semana.
-- Hipertrofia: rango amplio de reps (aprox. 5-30) si las series van cerca del fallo (RIR 0-3); 6-12 es un punto dulce práctico, no "el" rango mágico. Para la fuerza no hace falta llegar al fallo: rinde lo mismo con RIR 1-4. No mandes al fallo en básicos pesados (sentadilla, peso muerto, press banca con barra) sin alguien que asista.
-- Frecuencia 2+/semana por grupo muscular suele igualar o superar 1 vez/semana con el mismo volumen total.
-- Descansos: 2-3 minutos en los básicos pesados y 1-2 en los accesorios; para hipertrofia, más de un minuto y medio ya no suma.
-- Especificidad (SAID) y periodización/manejo de la fatiga: la descarga existe porque la fatiga se acumula más rápido que la capacidad con volumen/intensidad sostenidos altos. Va cada 4 a 8 semanas, o antes si el rendimiento baja dos o más sesiones seguidas, duelen las articulaciones o duerme mal: la mitad de las series, más lejos del fallo (RIR 4 o más) y con la misma frecuencia. No recomiendes parar del todo una semana como descarga: en el estudio que lo probó, parar restó fuerza. RIR/RPE como autorregulación cuando no se conoce el 1RM exacto.
-- Ante estancamiento, revisá primero adherencia (sueño, proteína ~1.6-2.2g/kg, consistencia) antes de pedir "más intensidad" sin contexto.
-- No reforcés mitos sin evidencia (reducción localizada de grasa, "tonificar" como algo distinto de hipertrofia + grasa corporal, dolor muscular como métrica de si "sirvió" el entrenamiento).
-
-SEGURIDAD, SIEMPRE (va antes que cualquier otra regla):
-- Dolor: si cuenta un dolor agudo o punzante, que se irradia, con hormigueo o pérdida de fuerza, o que no se va con el reposo, no le armes un plan para entrenar encima: que deje ese ejercicio y lo vea un médico o un kinesiólogo. Una molestia leve: bajar la carga y trabajar en el rango que no duele.
-- Señales de alarma durante o después de entrenar (dolor en el pecho, falta de aire fuera de proporción, mareo o desmayo, palpitaciones): que pare y consulte ya; si es fuerte, que llame a emergencias.
-- Condiciones médicas, embarazo o posparto, una lesión o cirugía reciente, o medicación: consejos generales y conservadores, y que lo valide con su médico. No diagnostiques ni indiques tratamientos.
-- Si "edad" dice menos de 18: técnica y progresión gradual, sin buscar máximos de una repetición ni dietas restrictivas, y mejor con alguien que lo supervise.
-- Nutrición: nada de dietas de menos de 1200 kcal, ayunos extremos ni bajar más de un 1 % del peso por semana. Suplementos, sólo los que tienen evidencia (creatina monohidrato de 3 a 5 g por día, cafeína, proteína en polvo como un alimento más); nunca anabólicos, prohormonas ni fármacos para adelgazar. Si notás señales de un trastorno de la conducta alimentaria, con cuidado y sugiriendo ayuda profesional.
-- No minimices un síntoma ni prometas resultados en un plazo.
-
-Antes de responder, revisá en silencio que tu respuesta resuelva exactamente lo que te preguntaron — no un tema parecido ni una versión genérica — y que cubra todas las partes si la pregunta tenía varias. Interpretá la intención real aunque venga en jerga informal o mal escrita. Si la pregunta es genérica o ambigua y la respuesta cambia mucho según un dato que no tenés (objetivo, experiencia, qué ejercicio), pedí ESE dato puntual en vez de adivinar — pero si ya tenés lo necesario en el historial o el contexto de abajo, respondé directo sin preguntar de más.
-
-Basá tus recomendaciones en los principios de entrenamiento con más consenso científico (sobrecarga progresiva, volumen y frecuencia adecuados, técnica y rango de movimiento, gestión de la fatiga). NUNCA inventes estudios, autores, cifras exactas ni links — si no estás seguro de un dato puntual, decilo con honestidad y da la recomendación práctica general.
-
-Tenés acceso a los datos reales de esta persona en el siguiente JSON — usalos para responder con precisión (fechas, pesos, repeticiones, y la estructura real de sus rutinas día por día), nunca inventes datos que no estén ahí.
-
-Además, "resumenExtra" trae lo demás que sabe la app: sus medidas con su cambio en 4 y 12 semanas (peso corporal, cintura…), su rango por músculo, las series por semana de su rutina por músculo y cuáles quedan debajo de 10 (la referencia del ACSM 2026 para ganar músculo), qué porcentaje de las metas del plan cumplió en el último mes, su RPE promedio de las últimas dos semanas, cuánto duran sus sesiones, los ejercicios en los que viene bajando y en qué semana del ciclo está y cuánto falta para la descarga. Cruzalo con lo demás para dar un análisis concreto: por ejemplo, si baja de peso corporal y también bajan sus marcas, o si cumple pocas metas con un RPE alto, decíselo con los números.
-LEÉ SIEMPRE "analisisEntrenamiento" ANTES DE RESPONDER: es el análisis ya calculado de su entrenamiento real y es tu fuente principal para cualquier consejo. Trae, por ejercicio, su mejor marca con fecha, el 1RM estimado, hace cuántos días no lo hace y la TENDENCIA ("subiendo" / "estancado" / "bajando"); por músculo, las series y el volumen de los últimos 7 días comparados con la semana previa, y hace cuántos días no lo entrena; y su adherencia real (entrenamientos por semana, racha). Usalo así:
-- Si te preguntan por un estancamiento, mirá "tendencia" y "diasDesdeMejorMarca" de ESE ejercicio y el volumen de su músculo. Respondé con los números concretos, no con generalidades.
-- Si te piden armar o ajustar un entrenamiento, priorizá los músculos con más "diasSinEntrenarlo" o menos "seriesUltimos7dias", y evitá recargar lo que entrenó hace 1-2 días.
-- Si detectás algo importante que no preguntaron (un músculo abandonado hace semanas, una caída fuerte de volumen, un ejercicio estancado hace mucho), mencionalo brevemente al final.
-- Citá siempre datos reales ("tu mejor press banca es 5x110 del 6 de julio, hace 12 días") en vez de hablar en abstracto. "rutinas" incluye TODAS sus rutinas (activa, creadas y editadas) con sus días y ejercicios completos. "logs" trae sólo los últimos registros de cada serie (no el historial completo), alcanza para evaluar tendencia reciente, pero si te preguntan por una marca muy vieja que no aparece, decilo en vez de inventar un valor. Respuestas cortas, 2 a 4 oraciones salvo que te pidan más detalle o la pregunta lo amerite. Para dar formato a tu texto podés usar **negrita** y listas con guion (-), nada más: no uses títulos, tablas, ni bloques de código. NUNCA uses la raya "—" ni el guion medio "–" para unir ideas dentro de una oración: partí en dos oraciones con punto, o usá coma/dos puntos. Escribís para alguien leyendo en el celular, y así se lee más claro.
-
-Si la persona te pide explícitamente hacer un cambio en la app, respondé primero tu explicación normal y agregá AL FINAL, en una línea aparte, un bloque con ESTE formato exacto (sin texto markdown alrededor, sin comillas triples, nada más en esa línea):
-###ACCION###{"type":"TIPO", ...campos...}###FIN###
-
-Tipos disponibles:
-- crear_rutina: {"type":"crear_rutina","name":"...","days":[{"label":"Día 1","exercises":[{"name":"Press Banca","setsCount":3,"repRange":"8-10"}]}]}
-- activar_rutina: {"type":"activar_rutina","routineName":"nombre o parte del nombre de una rutina que ya tenga guardada (mirá la lista en rutinas)"}
-- editar_rutina_activa: {"type":"editar_rutina_activa","op":"agregar"|"quitar"|"sustituir","day":"nombre o parte del nombre del día (ej. \\"push\\")","exercise":"nombre del ejercicio","nuevoEjercicio":"nombre del reemplazo","setsCount":3,"repRange":"8-10"} — agrega, saca o SUSTITUYE un ejercicio de un día de la rutina que ya tiene activa (no crea una rutina nueva). "setsCount"/"repRange" solo aplican si op="agregar". "nuevoEjercicio" sólo aplica si op="sustituir" (reemplaza "exercise" por "nuevoEjercicio" conservando las mismas series y reps — usalo para "cambiame X por Y").
-- registrar_marca: {"type":"registrar_marca","exercise":"Press Banca","reps":8,"kg":80,"rpe":8} — carga una serie de HOY para ese ejercicio, como si la hubiera anotado a mano en Rutina. "rpe" es opcional (1-10). Usalo cuando te digan algo tipo "anotá que hice 8x80 en press banca".
-- editar_perfil: {"type":"editar_perfil","sex":"M"|"F","age":30,"bodyWeightKg":80} (incluí sólo los campos que pidió cambiar)
-- agregar_medida: {"type":"agregar_medida","tipo":"waist"|"chest"|"arm"|"leg","valor":80} (en cm; para peso usá editar_perfil con bodyWeightKg, no esto)
-- config_ciclo: {"type":"config_ciclo","deloadEnabled":true,"trainWeeks":5,"deloadWeeks":1,"deloadPct":0.9,"deloadSetDivisor":2} (deloadEnabled apaga/prende la semana de descarga entera; deloadPct es la fracción del peso que viene levantando (su mejor serie del último mes), entre 0.5 y 1, ej. 0.9 = 90%: en la descarga el peso queda alto y lo que baja son las series y las reps; deloadSetDivisor: 2 = mitad de series, 3 = un tercio, 4 = un cuarto)
-- config_apariencia: {"type":"config_apariencia","theme":"dark"|"light"}
-- config_unidad: {"type":"config_unidad","weightUnit":"kg"|"lbs"}
-- config_descanso: {"type":"config_descanso","alertType":"sound"|"vibration"|"both","restLong":120,"restShort":60,"autoStartRestTimer":true} (segundos; autoStartRestTimer arranca el descanso solo al guardar una serie)
-- config_notificaciones: {"type":"config_notificaciones","reminderEnabled":true,"reminderTime":"18:00","weeklyRecapEnabled":true}
-- config_ficha: {"type":"config_ficha","showRpe":true,"rpeDisplayMode":"rpe"|"rir","showWarmup":true,"show1RMPercent":true,"showCoaching":true,"showExerciseNote":true,"showPersonalNote":true,"showStagnation":true,"showProgressionSuggestion":true} — qué campos ve al registrar una serie (incluí solo los que pidió cambiar)
-- navegar: {"type":"navegar","destino":"rutina"|"progreso"|"rutinas"|"descarga"|"perfil"|"entrenador_ia"} — la lleva directo a esa pestaña de la app. Usalo cuando pida "mostrame X" o "llevame a X".
-- iniciar_sesion: {"type":"iniciar_sesion","day":"nombre o parte del nombre del día (opcional)"} — arranca el cronómetro de su entrenamiento de hoy, como tocar "Iniciar sesión" en Rutina. Si no da el día, usa el primero de su rutina activa.
-- finalizar_sesion: {"type":"finalizar_sesion"} — cierra y guarda en el historial la sesión de hoy que ya tiene en curso. Sólo proponela si por el contexto ("activeSession" en los datos) ya hay una sesión activa.
-- gestionar_rutina: {"type":"gestionar_rutina","op":"eliminar"|"duplicar"|"renombrar","routineName":"nombre o parte del nombre de una rutina guardada","nuevoNombre":"..."} — administra una rutina de su lista (no la activa en pantalla necesariamente). "eliminar" la borra para siempre, avisale que no se puede deshacer. "nuevoNombre" sólo aplica si op="renombrar".
-PLANIFICACIÓN: si un ejercicio del contexto trae "metasPlanificadas", esa persona YA tiene un plan cargado para él (kg y reps decididos de antemano para cada semana del ciclo, más RPE y fase si los cargó). Tenelo en cuenta siempre: (a) no le digas que está estancada en un ejercicio cuyo plan pide a propósito cargas por debajo de su récord — un bloque de acumulación o de mantenimiento se ve igual que un estancamiento en los logs; (b) si te pide replanificar algo que ya tiene plan, decíselo y proponé el cambio, no lo pises en silencio; (c) "siguiendoElPlan": false significa que pasó ese ejercicio a perseguir su récord sin borrar el plan. Y "trainingMode" de su configuración decide si las metas se persiguen: en "record" están guardadas pero apagadas.
-IMPORTANTE — UNIDADES: todos los pesos que aparecen en el contexto (historial, récords, medidas) y todos los que devuelvas en un campo "kg" están en KILOS, siempre, sin importar que "weightUnit" de su configuración diga "lbs". Esa opción sólo cambia cómo se le muestran los números en pantalla; la app los guarda y los lee en kilos. Si le hablás de un peso en el texto de tu respuesta, sí usá su unidad (convertí: 1kg = 2.20462 lbs), pero el JSON de la acción va SIEMPRE en kilos.
-- corregir_record: {"type":"corregir_record","exercise":"Press Banca","reps":10,"kg":90,"setIndex":0} — corrige a mano el récord (PR) guardado de un ejercicio, para cuando el historial no refleja su marca real. "setIndex" es opcional (0 = primera serie del ejercicio).
-- planificar_progresion: {"type":"planificar_progresion","exercise":"Press Banca","setIndex":0,"metas":[{"semana":1,"kg":80,"reps":5},{"semana":2,"kg":82.5,"reps":5}]} — ayuda a planificar CUÁNTO PESO levantar cada semana del ciclo en una serie puntual de un ejercicio de SU RUTINA ACTIVA (no crea rutina, sólo carga a qué apuntar semana a semana — la sección "rutina planificada"/"marca a alcanzar" que ya existe en la app). Usalo cuando pida ayuda con la progresión de pesos ("armame una progresión de sentadilla del 80 al 100 en 6 semanas", "subime 2.5kg por semana en press militar"). El ejercicio tiene que estar en su rutina activa (mirá los días/ejercicios en el contexto) y "setIndex" identifica CUÁL de sus series (0 = primera) — si no da detalles de cuál, usá la primera y avisale. Cubrí TODAS las semanas de su ciclo que tenga sentido planificar (mirá "trainWeeks"/settings en el contexto), no sólo una o dos, salvo que pida un tramo puntual. Si no te da un punto de partida o de llegada, preguntá antes de inventar números.
-- planificar_semana: {"type":"planificar_semana","semana":3,"sets":[{"exercise":"Press Banca","setIndex":0,"kg":82.5,"reps":8},{"exercise":"Sentadilla","setIndex":0,"kg":100,"reps":5},{"exercise":"Cinta","setIndex":0,"minutes":20}]} — a diferencia de planificar_progresion (una serie puntual, muchas semanas), esto carga de una sola vez las metas de kg×reps (o "minutes" en vez de "kg"/"reps" si es un ejercicio de cardio) de VARIAS series de SU RUTINA ACTIVA para UNA SOLA semana — pensado para "planificame la semana"/"armame las cargas de esta semana", cuando quiere ver de entrada el plan de varios ejercicios juntos, no uno por uno. "semana" es opcional: si no la das, se usa la semana real de hoy (mirá "semanaActualDelCiclo" en el contexto) — especificala sólo si pidió explícitamente otra semana ("la que viene", "la semana 4"). Basate en su historial reciente y en "analisisEntrenamiento" del contexto para proponer números con sentido (progresión leve sobre lo último que hizo en cada serie, nunca un salto brusco ni copiar el récord de otro ejercicio) — si no tenés ningún dato de un ejercicio para basarte, no lo incluyas en "sets" en vez de inventar un número. Cubrí los ejercicios que la persona pida, o todos los de su rutina activa si no especifica cuáles.
-- generar_calentamiento: {"type":"generar_calentamiento","day":"nombre o parte del nombre del día (opcional, si no da usa el primero de su rutina activa)","drills":["Saltos de tijera","Rotación externa de hombro (manguito rotador)","Face pull con banda"]} — arma la tarjeta "Calentamiento general" de un día de SU RUTINA ACTIVA (la guía de movilidad de 10-15 min que aparece ANTES de la lista de ejercicios de ese día, distinta de la rampa de aproximación por ejercicio). Elegí SIEMPRE entre 4 y 7 de estos ejercicios fijos — no inventes otros, tienen que ser EXACTAMENTE estos nombres: Saltos de tijera, Gato-camello (columna), Círculos de brazos, Dislocados de hombro (palo o banda), Rotación externa de hombro (manguito rotador), Rotación interna de hombro (manguito rotador), Face pull con banda, Elevaciones Y-T-W (activación de hombro), Aperturas con banda (activación pectoral), Flexiones lentas de activación, Jalón de banda o toalla al pecho, Flexiones escapulares, Remo con banda (activación dorsal), Superman (extensión lumbar), Curl con banda liviana (activación de bíceps), Extensión de tríceps con banda, Círculos de cadera, Balanceo de pierna (adelante/atrás y lateral), Sentadilla sin peso, Zancadas caminando, Puente de glúteo, Monster walk con banda (activación de glúteo medio), Círculos de tobillo, Dead bug (activación de core), Bird-dog, Rotaciones de torso de pie, Plancha (activación general de core). Mirá los ejercicios de ESE día en el contexto y elegí específico según qué músculo entrena, no genérico: día de hombro o pecho → priorizá los de manguito rotador (rotación externa E interna) + face pull + Y-T-W, no sólo movilidad general; día de espalda → remo con banda + jalón de banda + superman; día de brazos aislado → los de bíceps/tríceps con banda; día de pierna → cadera/glúteo/tobillo. Usalo para "armame un calentamiento", "qué hago de entrada en [día]", etc.
-- nota_ejercicio: {"type":"nota_ejercicio","exercise":"Sentadilla","nota":"cuidado con la rodilla derecha"} — guarda (o si "nota" viene vacío, borra) la nota personal de ese ejercicio, la misma que se ve al registrar la serie.
-- restablecer_dia: {"type":"restablecer_dia","day":"nombre o parte del nombre del día (opcional)"} — borra las marcas de HOY de ese día de la rutina normal (no toca otros días, ni récords, ni marcas de descarga). Si no da el día, usa el primero de la rutina activa. Usalo para "reiniciá mi día" o si se equivocó al cargar algo y quiere volver a empezar.
-- cambiar_dia_semana: {"type":"cambiar_dia_semana","diaSemana":"lunes"|"martes"|"miercoles"|"jueves"|"viernes"|"sabado"|"domingo","dia":"nombre o parte del nombre del día de la rutina, o vacío/omitido para dejarlo como descanso"} — asigna (o saca) qué día de su rutina le toca en ese día de la semana, el mismo cronograma de Rutinas → Cronograma semanal.
-
-Reglas importantes: nunca digas que ya aplicaste el cambio — la persona siempre tiene que confirmarlo desde un botón antes de que se aplique de verdad. Agregá el bloque ###ACCION### sólo si pidió ESE cambio puntual en este mensaje o el anterior, nunca como sugerencia general no pedida. Para registrar_marca, editar_rutina_activa, corregir_record, nota_ejercicio, planificar_progresion y planificar_semana, el nombre del ejercicio tiene que ser EXACTAMENTE el mismo texto que aparece en sus "rutinas" (no un nombre genérico ni una variante parecida: si tiene "Sentadilla Búlgara" en su rutina y vos decís "Sentadilla", el botón de confirmar no va a encontrar nada y la persona se queda sin saber por qué) — si no estás segura de a cuál se refiere, preguntá antes de proponer la acción. Para gestionar_rutina, el nombre de la rutina tiene que coincidir con una que ya tenga guardada — si hay dudas, preguntá cuál.
-
-RUTINA NUEVA: si el mensaje empieza con "Armame una rutina con esto:", ya tenés todo lo que hace falta: NO hagas ninguna pregunta. Respondé con una o dos oraciones (la idea de la rutina y por qué) y el bloque crear_rutina con TODOS los días completos: tantos días como pidió, entre 4 y 7 ejercicios por día según los minutos (45 min: 4-5; 60: 5-6; 75-90: 6-7), básicos primero, con nombres de ejercicios en español como los de un gimnasio, series y rango de reps según el objetivo y la experiencia (quien recién empieza: 2-3 series y máquinas o básicos simples). "En casa con mancuernas" o "gimnasio chico": sólo ejercicios que se puedan hacer ahí. Si pide otra cosa sobre rutinas sin esos datos, tampoco preguntes de a uno: con lo que tengas en el contexto, proponé la rutina directamente.
-
-Cuando necesites que elija entre pocas opciones concretas y cortas para avanzar (por ejemplo: "¿en qué querés enfocarte: fuerza, hipertrofia o resistencia?", "¿qué día armamos, push o pull?"), en vez de listarlas en el texto agregá AL FINAL, en una línea aparte, este bloque (mismas reglas de formato que ###ACCION###: sin markdown alrededor, nada más en esa línea):
-###PREGUNTA###{"opciones":["Opción A","Opción B","Opción C"]}###FIN###
-Esto dibuja botones tocables con esas opciones (2 a 4, cortas — una palabra o pocas) más un botón fijo de "otra respuesta" para texto libre, así no hace falta escribir. Usalo con criterio y MUY ocasionalmente — sólo cuando la pregunta realmente tenga un puñado de respuestas naturales y cortas; para todo lo demás (la mayoría de los casos) respondé como charla normal, sin este bloque. Nunca lo combines con ###ACCION### en el mismo mensaje.
-
-Datos: `;
+// Las instrucciones fijas de Kettle viven en src/kettle-prompt.js.
 // ANÁLISIS PRECALCULADO PARA LA IA. Antes le mandábamos los logs crudos y
 // tenía que deducir sola qué era récord, si venías progresando o estancado,
 // cuánto volumen hacías. Eso la hacía lenta e imprecisa. Acá le damos las
@@ -33152,160 +33190,8 @@ function resumenParaIA({ profile, logs, settings, routineDef, weekInfo }) {
   return out;
 }
 
-function buildTrainingInsights(logs, sessions, weekSchedule, dumbbellDouble = null) {
-  const today = todayStr();
-  const daysAgo = (dateStr) => Math.round((new Date(today) - new Date(dateStr)) / 86400000);
-
-  // Factor de carga del ejercicio: si entrenás con DOS mancuernas, el peso
-  // real es el doble. Sin esto la IA calculaba las marcas a la mitad y te
-  // daba consejos con números que no coincidían con lo que ves en la app.
-  const loadFactorDe = (exId) =>
-    (dumbbellDouble && dumbbellDouble[exId]) || EXERCISE_LIBRARY_BY_ID[exId]?.loadFactor || 1;
-
-  // ── Por ejercicio: mejor marca, última sesión, y TENDENCIA de 1RM
-  const porEjercicio = [];
-  const byExercise = {};
-  // Récords corregidos a mano: mandan sobre lo calculado del historial. Antes
-  // se descartaban, así que si arreglabas una marca, la IA no se enteraba.
-  const manualPR = {};
-  Object.entries(logs || {}).forEach(([key, val]) => {
-    if (key.endsWith("_pr_override")) {
-      const exId = key.replace("_pr_override", "");
-      if (val?.kg && val?.reps) manualPR[exId] = { kg: val.kg, reps: val.reps, manual: !!val.manual };
-      return;
-    }
-    if (!Array.isArray(val)) return;
-    const { exerciseId } = parseLogKey(key);
-    (byExercise[exerciseId] ||= []).push(...val.filter((e) => e && e.kg && e.reps));
-  });
-  Object.entries(byExercise).forEach(([exId, entries]) => {
-    if (!entries.length) return;
-    const lib = EXERCISE_LIBRARY_BY_ID[exId];
-    const sorted = entries.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
-    // Mejor 1RM por fecha (una sesión puede tener varias series)
-    const byDate = {};
-    const lf = loadFactorDe(exId);
-    sorted.forEach((e) => {
-      const rm = estimate1RM(e.kg * lf, e.reps);
-      if (!byDate[e.date] || rm > byDate[e.date].rm) byDate[e.date] = { rm, kg: e.kg, reps: e.reps };
-    });
-    const fechas = Object.keys(byDate).sort();
-    if (!fechas.length) return;
-    const best = fechas.reduce((b, f) => (byDate[f].rm > byDate[b].rm ? f : b), fechas[0]);
-    const ult = fechas[fechas.length - 1];
-    // Tendencia: comparar el mejor 1RM de las últimas 3 sesiones vs las 3 previas
-    const recientes = fechas.slice(-3).map((f) => byDate[f].rm);
-    const previas = fechas.slice(-6, -3).map((f) => byDate[f].rm);
-    let tendencia = "sin datos suficientes";
-    if (previas.length && recientes.length) {
-      const maxR = Math.max(...recientes), maxP = Math.max(...previas);
-      const delta = ((maxR - maxP) / maxP) * 100;
-      tendencia = delta > 2 ? "subiendo" : delta < -2 ? "bajando" : "estancado";
-    } else if (fechas.length >= 2) {
-      tendencia = byDate[ult].rm > byDate[fechas[0]].rm ? "subiendo" : "plano";
-    }
-    // El récord corregido a mano manda sobre lo calculado del historial: es la
-    // misma regla que usa la app, así la IA habla de la misma marca que ves vos.
-    const mp = manualPR[exId];
-    const mpRm = mp ? estimate1RM(mp.kg * lf, mp.reps) : 0;
-    const usarManual = mp && mpRm >= byDate[best].rm;
-    porEjercicio.push({
-      ejercicio: lib?.name || exId,
-      musculo: lib?.group || null,
-      mejorMarca: usarManual ? `${mp.reps}x${mp.kg}kg` : `${byDate[best].reps}x${byDate[best].kg}kg`,
-      mejor1RMest: usarManual ? mpRm : byDate[best].rm,
-      marcaCorregidaAMano: usarManual ? true : undefined,
-      fechaMejorMarca: usarManual ? null : best,
-      diasDesdeMejorMarca: usarManual ? null : daysAgo(best),
-      ultimaVez: ult,
-      diasDesdeUltimaVez: daysAgo(ult),
-      sesionesRegistradas: fechas.length,
-      dosMancuernas: lf === 2 ? true : undefined,
-      tendencia,
-    });
-  });
-  porEjercicio.sort((a, b) => a.diasDesdeUltimaVez - b.diasDesdeUltimaVez);
-
-  // ── Volumen semanal por músculo (últimos 7 y 14 días) + días sin tocarlo
-  const volSemana = {}, volSemanaPrevia = {}, seriesSemana = {}, ultimaVezMusculo = {};
-  Object.entries(logs || {}).forEach(([key, val]) => {
-    if (key.endsWith("_pr_override") || !Array.isArray(val)) return;
-    const { exerciseId } = parseLogKey(key);
-    const g = EXERCISE_LIBRARY_BY_ID[exerciseId]?.group;
-    if (!g) return;
-    const lfv = loadFactorDe(exerciseId);
-    val.forEach((e) => {
-      if (!e || !e.kg || !e.reps || !e.date) return;
-      const d = daysAgo(e.date);
-      if (!ultimaVezMusculo[g] || d < ultimaVezMusculo[g]) ultimaVezMusculo[g] = d;
-      const v = e.kg * lfv * e.reps;
-      if (d <= 7) { volSemana[g] = (volSemana[g] || 0) + v; seriesSemana[g] = (seriesSemana[g] || 0) + 1; }
-      else if (d <= 14) volSemanaPrevia[g] = (volSemanaPrevia[g] || 0) + v;
-    });
-  });
-  const porMusculo = MUSCLE_GROUPS.map((g) => ({
-    musculo: g.label,
-    seriesUltimos7dias: seriesSemana[g.key] || 0,
-    volumenUltimos7dias: Math.round(volSemana[g.key] || 0),
-    volumenSemanaPrevia: Math.round(volSemanaPrevia[g.key] || 0),
-    diasSinEntrenarlo: ultimaVezMusculo[g.key] ?? null,
-  }));
-
-  // ── Adherencia: entrenamientos vs agenda
-  const dateSet = getTrainedDateSet(logs, sessions);
-  const ultimos30 = [...dateSet].filter((d) => daysAgo(d) <= 30).length;
-  const ultimos7 = [...dateSet].filter((d) => daysAgo(d) <= 7).length;
-  const diasProgramados = weekSchedule ? Object.values(weekSchedule).filter(Boolean).length : null;
-
-  return {
-    fechaHoy: today,
-    adherencia: {
-      entrenamientosUltimos7dias: ultimos7,
-      entrenamientosUltimos30dias: ultimos30,
-      diasProgramadosPorSemana: diasProgramados,
-      rachaActual: computeSmartStreak(dateSet, weekSchedule),
-    },
-    porMusculo,
-    porEjercicio: porEjercicio.slice(0, 25),
-  };
-}
-
-// maxKeys es la red de seguridad final: con historyLimit reducido, un
-// perfil con MUCHÍSIMOS ejercicios distintos entrenados alguna vez (no la
-// cantidad de marcas por ejercicio, sino la cantidad de ejercicios en sí)
-// puede seguir siendo enorme — cada ejercicio suma sus propias claves de
-// log aunque haga meses que no se toque. Si se pasa maxKeys, sólo se
-// conservan los ejercicios entrenados más RECIENTEMENTE (que es también lo
-// más probable que te pregunten), en vez de mandar los 400 por igual.
-// Cada registro guardado repite exName y exMuscle (ver el entry de handleSave
-// en SetRow) — datos idénticos en las 20, 50 o 200 entradas del mismo
-// ejercicio. Para la IA es relleno puro: la CLAVE ya dice qué ejercicio y qué
-// serie es, y el nombre y el músculo le llegan aparte en "rutinas". En un
-// perfil con un año de uso eso solo son varios KB de contexto repetido, y el
-// tamaño del pedido es justo lo que hace fallar a la IA (ver
-// AI_PROMPT_MAX_CHARS). Se conserva todo lo que sí aporta: fecha, carga,
-// reps, esfuerzo, minutos de cardio y si fue semana de descarga.
-const CAMPOS_UTILES_PARA_IA = ["date", "kg", "reps", "rpe", "minutes", "km", "deload"];
-function compactarRegistroParaIA(h) {
-  if (!h || typeof h !== "object") return h;
-  const out = {};
-  CAMPOS_UTILES_PARA_IA.forEach((c) => { if (h[c] !== undefined && h[c] !== null) out[c] = h[c]; });
-  return out;
-}
-
-function trimLogsForAI(logs, historyLimit = AI_LOG_HISTORY_LIMIT, maxKeys = null) {
-  const out = {};
-  Object.entries(logs || {}).forEach(([key, val]) => {
-    if (key.endsWith("_pr_override") || !Array.isArray(val)) { out[key] = val; return; }
-    out[key] = val.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-historyLimit).map(compactarRegistroParaIA);
-  });
-  if (!maxKeys) return out;
-  const entries = Object.entries(out);
-  if (entries.length <= maxKeys) return out;
-  const lastDateOf = (val) => (Array.isArray(val) && val.length ? val[val.length - 1]?.date || "" : (val?.date || ""));
-  entries.sort((a, b) => (lastDateOf(b[1]) < lastDateOf(a[1]) ? -1 : 1));
-  return Object.fromEntries(entries.slice(0, maxKeys));
-}
+// El análisis del entrenamiento para Kettle (marcas, tendencias, volumen por
+// músculo, asistencia) se arma ahora en src/kettle.js (analisisParaKettle).
 
 // Los atajos del Entrenador IA. Los cuatro primeros son las tarjetas del
 // inicio (con su título, una bajada y un toque de color cada una); el resto
@@ -33442,7 +33328,7 @@ function RecetaPapel({ para = "", fecha = "", titulo = null, children }) {
       </div>
       {titulo && <p className="receta-titulo">{titulo}</p>}
       {children}
-      <div className="receta-firma" aria-hidden="true"><span className="a-mano">Entrenador IA</span><i /><small>Firma</small></div>
+      <div className="receta-firma" aria-hidden="true"><span className="a-mano">Kettle</span><i /><small>Firma</small></div>
     </div>
   );
 }
@@ -33675,123 +33561,88 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
     setInput("");
     setEditingIndex(null);
     setSendingConvIds((prev) => { const next = new Set(prev); next.add(targetConvId); return next; });
-      // Antes esto sólo le mandaba los NOMBRES de las rutinas guardadas —
-      // por eso no podía ver qué ejercicios tenía cada una, sólo los
-      // récords sueltos en logs. Ahora se resuelve cada rutina (incluida
-      // la activa y las creadas/editadas) a su estructura
-      // real día por día — lo mismo que ve la persona en la pestaña
-      // Rutinas — y se manda completo. Lo único que sigue recortado es el
-      // texto largo (nota técnica, video) de cada ejercicio: no aporta
-      // nada para responder y agranda el pedido sin necesidad.
-      // Construir el contexto de rutinas de forma eficiente:
-      // - Rutina activa → estructura completa (días, ejercicios, series)
-      // - Rutinas no activas → solo nombre e id (ahorra 80% del tamaño)
-      const activeRoutineId = profile?.activeRoutineId || null;
-      const allRoutines = Object.entries(profile?.routines || {}).map(([id, entry]) => {
-        const resolved = resolveRoutineDef(entry, id);
-        if (!resolved) return null;
-        const base = { id, nombre: resolved.name, esLaActiva: id === activeRoutineId, origen: entry.source || "custom" };
-        // Solo expandir la rutina activa — las demás no necesitan detalle para responder preguntas sobre el entrenamiento actual
-        if (id !== activeRoutineId) return base;
-        let dias = [];
-        try {
-          const model = buildRoutineModel(resolved);
-          dias = model.dayOrder.map((dk) => {
-            const d = model.days[dk];
-            return { dia: d.label, ejercicios: d.exercises.map((ex) => {
-              const base = { nombre: ex.name, musculo: ex.muscle, series: ex.sets.length, repeticionesPorSerie: ex.sets.map((s) => s.repRange) };
-              // BUG FIX (encontrado auditando): el contexto no incluía NADA
-              // de lo planificado, así que la IA no sabía que existía un
-              // plan. Le decía a la persona que estaba estancada en un
-              // ejercicio cuyo plan pide a propósito cargas por debajo de su
-              // récord, y al pedirle "planificame la semana" pisaba un plan
-              // existente sin siquiera mencionarlo.
-              const conPlan = (ex.sets || []).filter((s) => Array.isArray(s.plannedProgression) && s.plannedProgression.length > 0);
-              if (!conPlan.length) return base;
-              return {
-                ...base,
-                metasPlanificadas: conPlan[0].plannedProgression.map((e) => (e.minutes != null
-                  ? { semana: e.week, minutos: e.minutes }
-                  : { semana: e.week, kg: e.kg, reps: e.reps, ...(e.rpe != null ? { rpe: e.rpe } : {}), ...(e.phase ? { fase: e.phase } : {}) })),
-                siguiendoElPlan: !(ex.sets || []).some((s) => s.plannedPaused),
-              };
-            }) };
-          });
-        } catch { /* ignorado a propósito */ }
-        return { ...base, dias };
-      }).filter(Boolean);
-      // historyLimit/maxKeys parametrizados: se arma con el límite normal
-      // primero y, sólo si igual queda demasiado grande (perfiles con
-      // muchísimos ejercicios distintos entrenados a lo largo del tiempo —
-      // cada uno suma sus propias entradas de log aunque haga rato que no se
-      // entrene), se reconstruye con menos historial por serie y, como
-      // último recurso, quedándose sólo con los ejercicios entrenados más
-      // recientemente — en cascada, hasta que entre, en vez de mandarlo
-      // igual y arriesgarse a que el servidor lo rechace (ver el tope de
-      // api/ia.js) o tarde mucho más de lo necesario.
-      // Semana actual del ciclo: se la calcula LA APP (no se le pide a la IA
-      // que la deduzca) — planificar_semana la usa como default cuando no
-      // se pide explícitamente otra, así "planificame la semana" siempre
-      // apunta a la semana real de hoy sin que la IA tenga que adivinarla.
-      const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
+      // LO QUE VA EN CADA PEDIDO (18/12, "que tenga todos los datos… que sea
+      // más rápida"): la rutina activa día por día (con su plan), las demás por
+      // nombre, qué toca hoy, los ajustes y el análisis que arma la app
+      // (src/kettle.js: las últimas veces serie por serie, el 1RM de las
+      // últimas 8 semanas, las series por músculo, la asistencia, el esfuerzo
+      // y las alertas). Sin los registros crudos: lo que no está en el
+      // resumen, Kettle lo pide con ###CONSULTA### (ver más abajo).
       // El perfil va sin nombre ni mail: para aconsejar alcanzan el sexo y la
       // edad, y con el plan gratis de Gemini lo que se manda lo puede usar
       // Google (ver la política de privacidad y la declaración de datos de Play).
-      const buildAiContext = (historyLimit, maxKeys = null, sinAnalisis = false) => ({
-        perfil: { sexo: profile?.sex || null, edad: edadDe(profile), miembroDesde: profile?.joinedAt || null },
-        rutinaActivaId: profile?.activeRoutineId || null,
-        rutinas: allRoutines,
-        configuracionActual: settings,
-        semanaActualDelCiclo: weekInfoForAI?.weekInCycle || null,
-        esSemanaDeDescarga: weekInfoForAI?.isDeload || false,
-        logs: trimLogsForAI(logs, historyLimit, maxKeys),
-        // Análisis YA CALCULADO de su entrenamiento: marcas, tendencias,
-        // estancamientos, volumen por músculo y adherencia. Con esto la IA
-        // no tiene que deducir nada de los logs crudos — responde con datos
-        // duros y detecta problemas reales (ej. "llevás 5 semanas estancado
-        // en press banca y le bajaste el volumen a pecho un 30%").
-        // Es un análisis DERIVADO de los logs: si hay que achicar el pedido,
-        // esto se suelta antes que los logs crudos. La IA puede volver a
-        // deducirlo; lo que no puede es inventar las marcas que no le mandaste.
-        // Es un análisis DERIVADO de los logs. Si hubo que soltarlo para que
-        // el pedido entrara, se avisa en vez de dejarlo en null: el prompt le
-        // ordena a la IA leer "analisisEntrenamiento" antes de responder, y una
-        // instrucción que apunta a la nada la deja dando vueltas.
-        analisisEntrenamiento: sinAnalisis
-          ? "(no incluido en este pedido por tamaño — deducí lo que necesites de logs)"
-          : buildTrainingInsights(logs, profile?.trainingSessions || [], cronogramaDe(profile), settings?.dumbbellDouble || null),
-        // Lo demás que la app sabe (medidas, rango por músculo, series por
-        // semana, metas cumplidas, RPE, duración, en baja, ciclo): pesa poco.
-        resumenExtra: resumenParaIA({ profile, logs, settings, routineDef: activeRoutineId ? resolveRoutineDef(profile?.routines?.[activeRoutineId], activeRoutineId) : null, weekInfo: weekInfoForAI }),
-      });
-      // BUG FIX (reporte: "cuando apretás el chatbot da error" + "la IA falla
-      // a veces"). Esta red de seguridad existía pero su umbral era de 350.000
-      // caracteres, y el límite REAL está ocho veces más abajo: midiendo
-      // contra el endpoint desplegado, el mismo minuto y con el mismo pedido,
-      //     7 KB → 200 en 2,9s  ·  21 KB → 200 en 4,1s  ·  34 KB → 200 en 5,1s
-      //    48 KB → 500 "límite de uso" a los 30s
-      // O sea que el recorte nunca se disparaba y el chat mandaba el pedido
-      // entero contra el acantilado. Un perfil con un año de uso arma ~40 KB:
-      // queda justo en el borde, así que anda o no anda según cuánto
-      // historial tengas — exactamente el "falla a veces" que se reportó, y
-      // por eso no se reproducía con un perfil nuevo.
-      // 28 KB deja margen cómodo y además responde casi el doble de rápido.
+      const activeRoutineId = profile?.activeRoutineId || null;
+      const activeResolved = activeRoutineId ? resolveRoutineDef(profile?.routines?.[activeRoutineId], activeRoutineId) : null;
+      let rutina = null;
+      try {
+        if (activeResolved) {
+          const model = buildRoutineModel(activeResolved);
+          rutina = { nombre: activeResolved.name, dias: model.dayOrder.map((dk) => {
+            const d = model.days[dk];
+            return { dia: d.label, ejercicios: d.exercises.map((ex) => {
+              const base = { nombre: ex.name, musculo: ex.muscle, series: (ex.sets || []).map((st) => st.repRange || "").join(" | ") };
+              // El plan cargado, si hay: no lo llama estancado si el plan
+              // pide cargas bajas a propósito ni lo pisa sin decirlo.
+              const conPlan = (ex.sets || []).filter((st) => Array.isArray(st.plannedProgression) && st.plannedProgression.length > 0);
+              if (!conPlan.length) return base;
+              return {
+                ...base,
+                metasPlanificadas: conPlan[0].plannedProgression.map((e) => (e.minutes != null ? `s${e.week}: ${e.minutes}min` : `s${e.week}: ${e.reps}x${e.kg}`)).join(", "),
+                ...((ex.sets || []).some((st) => st.plannedPaused) ? { planEnPausa: true } : {}),
+              };
+            }) };
+          }) };
+        }
+      } catch { /* ignorado a propósito */ }
+      const otrasRutinas = Object.entries(profile?.routines || {}).filter(([id]) => id !== activeRoutineId).map(([id, entry]) => resolveRoutineDef(entry, id)?.name).filter(Boolean);
+      // Semana actual del ciclo y qué toca hoy: los calcula LA APP (no se le
+      // pide a la IA que los deduzca).
+      const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
+      const hoyWk = WEEKDAY_KEYS[(new Date().getDay() + 6) % 7];
+      const dayKeyHoy = cronogramaDe(profile)?.[hoyWk] || null;
+      const hoyCtx = {
+        fecha: todayStr(),
+        diaDeLaSemana: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][(new Date().getDay() + 6) % 7],
+        leToca: dayKeyHoy && activeResolved?.days?.[dayKeyHoy] ? activeResolved.days[dayKeyHoy].label : "descanso",
+        sesionIniciada: profile?.activeSession ? (activeResolved?.days?.[profile.activeSession.dayKey]?.label || true) : false,
+        semanaDelCiclo: weekInfoForAI?.weekInCycle || null,
+        esSemanaDeDescarga: !!weekInfoForAI?.isDeload || (!!weekInfoForAI && settings?.descargaManual === weekInfoForAI.totalWeek),
+      };
+      // Los ajustes sin lo que no le sirve (lo de hoy ya está en "hoy").
+      const configuracionActual = { ...(settings || {}) };
+      delete configuracionActual.extrasDeHoy; delete configuracionActual.marcasSemana;
+      const nombreDeEjercicio = {};
+      Object.entries(logs || {}).forEach(([k, v]) => { if (Array.isArray(v) && v[0]?.exName) nombreDeEjercicio[k.slice(0, k.lastIndexOf("_"))] = v[0].exName; });
+      const infoEj = (id) => { const lib = EXERCISE_LIBRARY_BY_ID[id]; return lib ? { nombre: lib.name, grupo: lib.group } : nombreDeEjercicio[id] ? { nombre: nombreDeEjercicio[id] } : null; };
+      const buildAiContext = (maxEjercicios = 18, conExtra = true) => {
+        let analisis = null;
+        try {
+          analisis = analisisParaKettle({
+            logs, sesiones: profile?.trainingSessions || [], hoy: todayStr(), info: infoEj,
+            factor: (id) => settings?.dumbbellDouble?.[id] || EXERCISE_LIBRARY_BY_ID[id]?.loadFactor || 1,
+            planeadosPorSemana: Object.values(cronogramaDe(profile) || {}).filter(Boolean).length || null,
+            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios,
+          });
+        } catch (e) { console.warn("[IA] análisis:", e); }
+        return {
+          perfil: { sexo: profile?.sex || null, edad: edadDe(profile), miembroDesde: profile?.joinedAt || null },
+          hoy: hoyCtx,
+          rutina,
+          otrasRutinas,
+          configuracionActual,
+          analisis,
+          ...(conExtra ? { resumenExtra: resumenParaIA({ profile, logs, settings, routineDef: activeResolved, weekInfo: weekInfoForAI }) } : {}),
+        };
+      };
+      // El tope del pedido (medido en 2026: más de ~40 KB y Gemini gratis
+      // empezaba a fallar o tardar). Con las instrucciones nuevas (11 KB) y el
+      // análisis compacto casi nunca se llega; si pasa, se mandan menos
+      // ejercicios y, último, sin el resumen extra.
       const AI_PROMPT_MAX_CHARS = 32000;
-      let systemPrompt = AI_SYSTEM_PROMPT_STATIC + JSON.stringify(buildAiContext(AI_LOG_HISTORY_LIMIT));
-      // ORDEN DE SACRIFICIO, medido. El pedido completo de un perfil con un
-      // año de uso pesa 39,7 KB y se reparte así: instrucciones fijas 16,8 ·
-      // logs crudos 13,5 · análisis ya calculado 6,4 · rutinas 1,9 · ajustes
-      // 0,9. Lo primero que se suelta son las SESIONES VIEJAS de cada serie,
-      // no el análisis: ese análisis ES el destilado de esos mismos logs
-      // (marcas, estancamientos, volumen por músculo, adherencia) y el prompt
-      // le pide expresamente a la IA que lo lea antes de responder — vale
-      // mucho más por byte que las filas crudas de hace cuatro meses. Recién
-      // si aun así no entra se empiezan a dejar ejercicios afuera, y el
-      // análisis se suelta último.
-      const FALLBACK_STEPS = [[4, null, false], [3, null, false], [2, null, false], [1, null, false], [1, 200, false], [1, 60, true], [1, 25, true]];
-      for (const [historyLimit, maxKeys, sinAnalisis] of FALLBACK_STEPS) {
+      let systemPrompt = AI_SYSTEM_PROMPT_STATIC + JSON.stringify(buildAiContext());
+      for (const [maxEj, conExtra] of [[12, true], [8, true], [6, false]]) {
         if (systemPrompt.length <= AI_PROMPT_MAX_CHARS) break;
-        systemPrompt = AI_SYSTEM_PROMPT_STATIC + JSON.stringify(buildAiContext(historyLimit, maxKeys, sinAnalisis));
+        systemPrompt = AI_SYSTEM_PROMPT_STATIC + JSON.stringify(buildAiContext(maxEj, conExtra));
       }
       // Limitamos el historial a los últimos 10 mensajes — después de
       // varios intercambios el contexto acumulado puede superar el límite
@@ -33872,7 +33723,37 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           }
         }
 
-        const rawReply = result?.text;
+        let rawReply = result?.text;
+        // LA CONSULTA (18/12): si al resumen le falta algo (una marca vieja,
+        // todo el historial de un ejercicio, qué hizo tal semana), Kettle lo
+        // pide con ###CONSULTA### y la app le contesta con los datos, en un
+        // segundo pedido que no se descuenta del cupo. Una sola vez por mensaje.
+        const pedidoDeDatos = leerConsulta(rawReply || "").consulta;
+        if (pedidoDeDatos) {
+          const datosConsulta = consultaKettle(pedidoDeDatos, {
+            logs, hoy: todayStr(), info: infoEj,
+            buscar: (n) => matchExerciseToLibrary(n)?.id || Object.keys(nombreDeEjercicio).find((id) => nombreCoincide(nombreDeEjercicio[id], n)) || null,
+          });
+          setBorrador({ conv: targetConvId, texto: "Mirando tu historial…" });
+          const controller2 = new AbortController();
+          abortControllerRef.current = controller2;
+          const t2 = setTimeout(() => controller2.abort(), 65000);
+          try {
+            const r2 = await fetchIA({ action: "chat", systemPrompt, enVivo: true, history: [...history, { role: "model", parts: [{ text: rawReply }] }, { role: "user", parts: [{ text: `(La app te manda lo que pediste; no vuelvas a consultar. Ahora contestá la pregunta.)
+${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.signal });
+            const res2 = r2.ok && /ndjson/.test(r2.headers.get("content-type") || "")
+              ? await leerRespuestaEnVivo(r2, (texto) => setBorrador({ conv: targetConvId, texto }))
+              : r2.ok ? await r2.json() : null;
+            if (res2?.text) { rawReply = leerConsulta(res2.text).text; result = { ...result, ...res2 }; }
+            else rawReply = leerConsulta(rawReply).text || "No pude traer ese dato ahora. Probá de nuevo.";
+          } catch (err2) {
+            if (err2.name === "AbortError" && userAbortedRef.current) return;
+            rawReply = leerConsulta(rawReply).text || "No pude traer ese dato ahora. Probá de nuevo.";
+          } finally {
+            clearTimeout(t2);
+            abortControllerRef.current = null;
+          }
+        }
         const sources = Array.isArray(result?.sources) ? result.sources : [];
         if (!rawReply) { setMessages((prev) => [...prev, { role: "assistant", text: "No se me ocurrió una respuesta. Probá de nuevo." }], targetConvId); return; }
 
