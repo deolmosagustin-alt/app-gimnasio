@@ -2745,7 +2745,6 @@ const ANIMATION_CSS = letraEscalable(`
    teléfonos de gama media). El origen a la izquierda hace que crezca desde
    ahí, igual que antes. */
 @keyframes barFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.bar-fill { transform-origin: left center; animation: barFill 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
 /* Pulso lento e invitante (botón de iniciar sesión) */
 @keyframes invitePulse { 0% { opacity: .9; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(1.04, 1.3); } }
@@ -2827,7 +2826,6 @@ const ANIMATION_CSS = letraEscalable(`
 /* ── OTROS ── */
 /* Las tarjetas se "despiertan" al iniciar la sesión */
 @keyframes wakeUp { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.02); } }
-.wake-up { animation: wakeUp 0.45s cubic-bezier(0.34, 1.3, 0.64, 1) backwards; }
 
 /* Días del calendario que se marcan en cascada */
 @keyframes dayMark { 0% { transform: scale(0); opacity: 0; } 65% { transform: scale(1.25); } 100% { transform: scale(1); opacity: 1; } }
@@ -3030,7 +3028,6 @@ const ANIMATION_CSS = letraEscalable(`
 .ilus-cajon-caja { position: relative; width: 100%; border-radius: 12px 12px 4px 4px; background: #f6f4ec; box-shadow: inset 0 -10px 0 rgba(0,0,0,.08), inset 0 0 0 2px rgba(0,0,0,.06); }
 .ilus-cajon.p1 .ilus-cajon-caja { height: 150px; }
 .ilus-cajon.p2 .ilus-cajon-caja { height: 108px; }
-.ilus-cajon.p3 .ilus-cajon-caja { height: 74px; }
 .ilus-cajon-agarre { position: absolute; left: 30%; right: 30%; top: 14px; height: 10px; border-radius: 6px; background: rgba(0,0,0,.22); }
 .ilus-cajon-plaqueta { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); min-width: 38px; padding: 2px 8px; border-radius: 8px; text-align: center; font-size: 24px; font-weight: 900; color: #f6f4ec; background: var(--fondo-anio); }
 .ilus-cajon.p1 .ilus-cajon-plaqueta { font-size: 34px; }
@@ -3054,7 +3051,6 @@ const ANIMATION_CSS = letraEscalable(`
 .tu-anio-sello { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 999px; border: 3px solid currentColor; font-size: 24px; font-weight: 900; color: var(--fondo-anio); transform: rotate(14deg); opacity: .85; animation: selloEstampa .5s cubic-bezier(.3, 1.6, .5, 1) 1s both; }
 .tu-anio-sello::before { content: ""; position: absolute; inset: 5px; border-radius: 999px; border: 1.5px dashed currentColor; }
 @keyframes selloEstampa { from { opacity: 0; transform: rotate(14deg) scale(2.4); } }
-.codigo-barras { width: 100%; height: 34px; color: #121316; margin-top: 4px; }
 .tu-anio-tarjeta { padding-bottom: 18px; }
 
 /* Las barras de los músculos del mes. */
@@ -3647,20 +3643,6 @@ button.chip-reloj { cursor: pointer; }
 .me-encontra-cal button.es { color: #12151c; background: var(--luz); box-shadow: 0 0 24px color-mix(in oklab, var(--luz) 60%, transparent); animation: jgPremio .7s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes jgError { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
 /* Elegí tu estilo (el año): tres cartas boca abajo */
-.jg-tres { position: relative; display: grid; justify-items: center; gap: 14px; width: 100%; }
-.jg-tres-cartas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 340px; }
-.jg-tres-carta { position: relative; aspect-ratio: 3 / 4.2; perspective: 700px; border-radius: 16px; animation: spSube .5s cubic-bezier(.23, 1, .32, 1) both; }
-.jg-tres-carta:nth-child(2) { animation-delay: .1s; } .jg-tres-carta:nth-child(3) { animation-delay: .2s; }
-.jg-tres-carta .cara { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; padding: 8px; border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .6s cubic-bezier(.3, 1.3, .5, 1); }
-.jg-tres-carta .dorso { color: color-mix(in oklab, var(--luz) 70%, white); background: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px), radial-gradient(circle at 50% 35%, color-mix(in oklab, var(--luz) 30%, #1b1b24), #101016); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz) 45%, transparent); }
-.jg-tres-carta .dorso svg { width: 34%; }
-.jg-tres-carta .frente { color: #fff; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); transform: rotateY(180deg); text-align: center; }
-.jg-tres-carta .frente small { font-size: 12px; font-weight: 800; line-height: 1.15; }
-.jg-tres-carta.tuya .frente { color: #0d0d10; background: radial-gradient(circle at 35% 30%, #fff, var(--luz) 60%, var(--luz2)); box-shadow: 0 0 34px color-mix(in oklab, var(--luz) 45%, transparent); }
-.jg-tres-carta.vuelta .dorso { transform: rotateY(-180deg); }
-.jg-tres-carta.vuelta .frente { transform: rotateY(0); }
-.jg-tres-carta:not(:disabled):active { transform: scale(.96); }
-.jg-tres-carta:disabled:not(.vuelta) { opacity: .45; }
 @media (prefers-reduced-motion: reduce) { .jg-tres-carta .cara, .me-encontra-cal button { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
 /* Vos contra tus amigos: la carrera del mes y el podio del año (04/12). */
@@ -3679,18 +3661,7 @@ button.chip-reloj { cursor: pointer; }
 .me-carrera li.yo { color: #fff; }
 .me-carrera li.yo .me-carrera-puesto, .me-carrera li.yo b { color: var(--luz); }
 .me-carrera li.yo .me-carrera-pista i { background: var(--luz); box-shadow: 0 0 14px color-mix(in oklab, var(--luz) 60%, transparent); }
-.ya-podio-adivina { display: grid; justify-items: center; gap: 12px; width: 100%; }
-.ya-podio { position: relative; display: grid; justify-items: center; gap: 16px; width: 100%; }
-.ya-podio-cajones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 8px; width: 100%; max-width: 340px; height: 260px; }
-.ya-podio-lugar { position: relative; display: grid; justify-items: center; align-content: end; gap: 8px; height: 100%; }
-.ya-podio-nombre { display: grid; justify-items: center; gap: 2px; font-size: 15px; font-weight: 800; color: #fff; text-align: center; animation: spSube .5s ease calc(var(--d) + .5s) both; }
-.ya-podio-nombre small { font-size: 12px; font-weight: 650; color: rgba(255,255,255,.6); }
-.ya-podio-cajon { width: 100%; height: var(--alto); display: grid; place-items: start center; padding-top: 10px; border-radius: 12px 12px 4px 4px; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transform-origin: bottom; animation: yaCajon .8s cubic-bezier(.2, 1.3, .4, 1) var(--d) both; }
-.ya-podio-cajon b { font-size: 34px; font-weight: 900; color: rgba(255,255,255,.75); }
 @keyframes yaCajon { from { transform: scaleY(0); } }
-.ya-podio-lugar.yo .ya-podio-cajon { background: linear-gradient(180deg, var(--luz), color-mix(in oklab, var(--luz2) 70%, #101016)); box-shadow: 0 0 40px color-mix(in oklab, var(--luz) 45%, transparent); }
-.ya-podio-lugar.yo .ya-podio-cajon b { color: #0d0d10; }
-.ya-podio-lugar.yo .ya-podio-nombre { color: var(--luz); }
 @media (prefers-reduced-motion: reduce) { .me-carrera-pista i, .ya-podio-cajon, .ya-podio-nombre { animation-duration: .01ms !important; animation-delay: 0ms !important; } }
 /* ===== LOS JUEGOS DE LOS RESÚMENES (04/12) ===== */
 .jg-estallido { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 5; }
@@ -3706,40 +3677,8 @@ button.chip-reloj { cursor: pointer; }
 .jg-raspa.listo .jg-raspa-premio { animation: jgPremio .7s cubic-bezier(.2, 1.4, .4, 1) both; }
 @keyframes jgPremio { 0% { transform: scale(.96); } 50% { transform: scale(1.04); } 100% { transform: none; } }
 /* Adiviná deslizando */
-.jg-desliza { position: relative; display: grid; justify-items: center; gap: 14px; width: 100%; }
-.jg-desliza .sp-veredicto { font-size: 22px; line-height: 1.2; max-width: 22ch; text-wrap: balance; }
-.jg-desliza-numero { font-size: clamp(5.5rem, 30vw, 8rem) !important; }
-.jg-desliza-pista { position: relative; width: 100%; max-width: 320px; padding: 22px 0 26px; }
-.jg-desliza-pista input { width: 100%; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
-.jg-desliza-pista input::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--luz) calc(var(--tu) * 100%), rgba(255,255,255,.14) 0); }
-.jg-desliza-pista input::-moz-range-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, var(--luz) calc(var(--tu) * 100%), rgba(255,255,255,.14) 0); }
-.jg-desliza-pista input::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -12px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 6px color-mix(in oklab, var(--luz) 40%, transparent), 0 6px 14px rgba(0,0,0,.4); }
-.jg-desliza-pista input::-moz-range-thumb { width: 34px; height: 34px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 0 0 6px color-mix(in oklab, var(--luz) 40%, transparent); }
-.jg-marca { position: absolute; top: 50%; width: 3px; height: 34px; translate: -50% -50%; border-radius: 3px; animation: spSube .5s ease both; }
-.jg-marca small { position: absolute; left: 50%; top: -22px; translate: -50% 0; font-size: 11px; font-weight: 800; white-space: nowrap; }
-.jg-marca.tu { left: calc(var(--tu) * 100%); background: rgba(255,255,255,.8); }
-.jg-marca.real { left: calc(var(--real) * 100%); background: #fff; box-shadow: 0 0 14px var(--luz); animation-delay: .6s; }
-.jg-marca.real small { top: auto; bottom: -22px; color: var(--luz); }
 /* La ruleta de los meses */
-.jg-ruleta-escena { position: relative; display: grid; justify-items: center; gap: 18px; width: 100%; }
-.jg-ruleta { width: min(78vw, 300px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 6px rgba(255,255,255,.1), 0 0 60px color-mix(in oklab, var(--luz) 30%, transparent); }
-.jg-ruleta.gira { transition: transform 3.3s cubic-bezier(.12, .6, .08, 1); }
-.jg-ruleta svg { width: 100%; height: 100%; display: block; }
-.jg-ruleta .gajo { fill: color-mix(in oklab, var(--luz2) calc(20% + var(--f) * 50%), #0d0d12); stroke: rgba(255,255,255,.14); stroke-width: .6; }
-.jg-ruleta .gajo.par { fill: color-mix(in oklab, var(--luz2) calc(12% + var(--f) * 50%), #0d0d12); }
-.jg-ruleta .gajo.top { fill: color-mix(in oklab, var(--luz) 85%, white); }
-.jg-ruleta text { font-size: 10px; font-weight: 800; fill: rgba(255,255,255,.9); }
-.jg-ruleta text.dias { font-size: 9px; font-weight: 700; fill: rgba(255,255,255,.6); }
-.jg-ruleta .eje { fill: #f4f3ef; }
-.jg-ruleta-flecha { position: absolute; z-index: 2; top: -8px; left: 50%; width: 0; height: 0; translate: -50% 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 24px solid #fff; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
-.jg-ruleta-boton { margin: 0 auto !important; }
 /* Dar vuelta */
-.jg-vuelta { position: relative; width: 150px; height: 150px; perspective: 800px; border-radius: 999px; }
-.jg-vuelta-cara { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 999px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .7s cubic-bezier(.3, 1.4, .5, 1); }
-.jg-vuelta-cara.dorso { font-size: 15px; font-weight: 800; color: #fff; background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.08) 0 10deg, rgba(255,255,255,.02) 10deg 20deg), radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 40%, #1b1b24), #101016); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--luz) 60%, transparent), 0 0 40px color-mix(in oklab, var(--luz) 30%, transparent); animation: jgLatir 1.6s ease-in-out infinite; }
-.jg-vuelta-cara.frente { color: #0d0d10; background: radial-gradient(circle at 35% 30%, #fff, var(--luz) 55%, var(--luz2)); box-shadow: 0 0 0 10px rgba(255,255,255,.08), 0 0 60px color-mix(in oklab, var(--luz) 55%, transparent); transform: rotateY(180deg); }
-.jg-vuelta.vuelta .dorso { transform: rotateY(-180deg); animation: none; }
-.jg-vuelta.vuelta .frente { transform: rotateY(0); }
 @keyframes jgLatir { 0%, 100% { scale: 1; } 50% { scale: 1.05; } }
 /* El mes: levantar los autos */
 .me-ton .me-contenido { min-height: 70svh; align-content: center; }
@@ -3776,13 +3715,6 @@ button.chip-reloj { cursor: pointer; }
 
 /* ===== TU AÑO: el Wrapped ===== */
 .ya { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; color: #fff; background: #09090d; padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 8px) max(16px, env(safe-area-inset-left, 0px)); }
-.ya-luces { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.ya-luces i { position: absolute; border-radius: 50%; opacity: .55; will-change: transform; animation: yaEntra 1.2s cubic-bezier(.23, 1, .32, 1) both, yaFlota 9s ease-in-out 2 alternate; }
-.ya-luces .a { width: 85vmax; height: 55vmax; left: -30vmax; top: -24vmax; background: radial-gradient(closest-side, var(--luz), transparent); }
-.ya-luces .b { width: 70vmax; height: 50vmax; right: -30vmax; bottom: -22vmax; background: radial-gradient(closest-side, var(--luz2), transparent); animation-delay: 0s, -6s; }
-.ya-luces .c { width: 40vmax; height: 40vmax; left: 30%; top: 40%; background: radial-gradient(closest-side, color-mix(in oklab, var(--luz) 60%, var(--luz2)), transparent); opacity: .22; animation-delay: 0s, -3s; }
-.ya-luces svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 55%; }
-.ya-luces ellipse { fill: none; stroke: color-mix(in oklab, var(--luz) 50%, transparent); stroke-width: .6; opacity: 0; animation: yaAnillo 1.2s cubic-bezier(.23, 1, .32, 1) calc(var(--k) * 80ms) forwards; }
 @keyframes yaEntra { from { opacity: 0; transform: scale(.85); } }
 @keyframes yaFlota { from { transform: translate(0, 0) scale(1); } to { transform: translate(4vmax, 3vmax) scale(1.08); } }
 @keyframes yaAnillo { from { opacity: 0; transform: translateY(10px); } to { opacity: .55; transform: none; } }
@@ -3801,15 +3733,7 @@ button.chip-reloj { cursor: pointer; }
 .ya-anio.chico { font-size: clamp(5.5rem, 30vw, 8rem); }
 .ya-grande { margin: 0; font-size: clamp(2.6rem, 12vw, 3.6rem); line-height: .95; font-weight: 900; font-stretch: 68%; letter-spacing: -0.02em; color: #fff; text-wrap: balance; animation: spGolpe .8s cubic-bezier(.2, 1.4, .4, 1) .25s both; }
 .ya-nota { margin: 0; font-size: 15px; font-weight: 650; color: rgba(255,255,255,.75); animation: spSube .5s ease .9s both; }
-.ya-entrada { display: grid; gap: 4px; justify-items: start; min-width: 230px; padding: 16px 20px; border-radius: 20px; background: #f6f4ec; color: #16171c; text-align: left; transform: rotate(-2deg); box-shadow: inset 6px 0 0 color-mix(in oklab, var(--c) 78%, #8a8c92), 0 22px 44px rgba(0,0,0,.4); animation: meTalon .9s cubic-bezier(.2, 1.3, .4, 1) .5s both; }
-.ya-entrada span { font-size: 44px; line-height: .9; font-weight: 900; font-stretch: 70%; }
-.ya-entrada b { font-size: 16px; }
-.ya-entrada small { font-size: 13px; color: #5d6068; }
-.ya-puntos { width: 100%; max-width: 360px; height: auto; margin-top: 8px; animation: spSube .5s ease .7s both; }
-.ya-puntos rect { fill: rgba(255,255,255,.1); }
-.ya-puntos rect.si { fill: var(--luz); animation: yaPunto .4s ease both; }
 @keyframes yaPunto { from { opacity: 0 !important; transform: scale(0.4); transform-box: fill-box; transform-origin: center; } }
-.ya-sello { width: 128px; height: 128px; border-radius: 999px; display: grid; place-items: center; color: #0d0d10; background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 40%, white), var(--luz) 60%, var(--luz2)); box-shadow: 0 0 0 10px color-mix(in oklab, var(--luz) 18%, transparent), 0 0 70px color-mix(in oklab, var(--luz) 45%, transparent); animation: yaSello 1.1s cubic-bezier(.2, 1.5, .4, 1) .25s both; }
 @keyframes yaSello { 0% { opacity: 0; transform: scale(.5) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.06) rotate(4deg); } 100% { transform: none; } }
 .ya-medalla { animation: meCuelga 1.6s cubic-bezier(.3, 1.4, .5, 1) .2s both; transform-origin: 50% 0; }
 .ya-top { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; width: 100%; text-align: left; }
@@ -3825,16 +3749,11 @@ button.chip-reloj { cursor: pointer; }
 .ya-top li.uno { grid-template-columns: 26px 76px minmax(0, 1fr); margin-bottom: 6px; }
 .ya-top li.uno .ya-tapa { width: 76px; height: 76px; font-size: 38px; border-radius: 14px; }
 .ya-top li.uno strong { font-size: 22px; white-space: normal; line-height: 1.05; }
-.ya-anios { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-.ya-anios button { min-height: 44px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 750; color: rgba(255,255,255,.8); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3); transition: transform .14s ease, background-color .2s ease; }
-.ya-anios button.on { background: var(--luz); color: #0d0d10; box-shadow: none; }
 .ya-historia .sp-pildora { margin: 6px auto 0; }
 /* LA TARJETA FINAL DE TU AÑO (04/12, arreglada: "está medio bugueada"):
    el giro va en su propia capa (antes la animación de entrada se quedaba con
    el transform y la tarjeta no se inclinaba), el brillo gira con ella y
    tocarla ya no te lleva a la historia anterior. */
-.ya-tarjeta-lugar { position: relative; width: 100%; max-width: 360px; perspective: 900px; touch-action: none; }
-.ya-tarjeta-giro { position: relative; border-radius: 28px; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .3s cubic-bezier(.23, 1, .32, 1); }
 .ya-tarjeta { position: relative; overflow: hidden; display: grid; gap: 14px; padding: 20px 20px 18px; border-radius: 28px; text-align: left; background: radial-gradient(90% 60% at 0% 0%, color-mix(in oklab, var(--luz) 32%, transparent), transparent 70%), radial-gradient(80% 60% at 100% 100%, color-mix(in oklab, var(--luz2) 40%, transparent), transparent 70%), #111116; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 30px 60px rgba(0,0,0,.5); animation: yaTarjeta .9s cubic-bezier(.2, 1.3, .4, 1) .15s both; }
 .ya-tarjeta-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .ya-tarjeta-marca { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: color-mix(in oklab, var(--luz) 55%, white); }
@@ -3849,36 +3768,18 @@ button.chip-reloj { cursor: pointer; }
 .ya-tarjeta-numeros span { display: grid; gap: 2px; min-width: 0; }
 .ya-tarjeta-numeros b { font-size: 34px; line-height: .9; font-weight: 900; color: var(--luz); }
 .ya-tarjeta-numeros small { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.65); }
-.ya-tarjeta-estilo { margin: 0; justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 800; color: #0d0d10; background: color-mix(in oklab, var(--luz) 85%, white); }
-.ya-tarjeta-holo { position: absolute; inset: 0; border-radius: 28px; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(circle at var(--gx, 30%) var(--gy, 20%), rgba(255,255,255,.22), transparent 45%), linear-gradient(115deg, transparent 30%, rgba(255,120,200,.12) 42%, rgba(120,220,255,.14) 50%, rgba(255,230,140,.14) 58%, transparent 70%); background-size: 100% 100%, 220% 100%; animation: yaHolo 4s ease-in-out 2; }
 @keyframes yaTarjeta { from { opacity: 0; transform: translateY(40px) rotate(-3deg) scale(.95); } }
 .ya .marcas-tiza { color: #ecebe4; }
 /* TU AÑO, ÉPICO (04/12): romper la tapa, la cuenta regresiva, la tarjeta
    que brilla, más luz y entradas más fuertes. */
-.ya-luces i { opacity: .72; }
 .ya-historia { animation: yaHistoriaEpica .7s cubic-bezier(.2, 1, .3, 1) both; }
 @keyframes yaHistoriaEpica { from { opacity: 0; transform: scale(.9); filter: blur(10px); } }
-.ya-romper { position: relative; display: grid; justify-items: center; gap: 18px; width: 100%; }
-.ya-vidrio { will-change: transform; position: relative; width: min(62vw, 240px); aspect-ratio: 1; display: grid; place-items: center; align-content: center; gap: 6px; border-radius: 50%; color: #fff; background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--luz) 35%, #1d1d28), #0d0d13 70%); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--luz) 55%, transparent), 0 0 70px color-mix(in oklab, var(--luz) 35%, transparent), inset 0 -20px 40px rgba(0,0,0,.4); animation: yaVidrioLate 1.8s ease-in-out infinite; }
-.ya-vidrio.golpe-1, .ya-vidrio.golpe-2 { animation: yaGolpe .38s cubic-bezier(.36, .07, .19, .97) both, yaVidrioLate 1.8s ease-in-out .4s infinite; }
-.ya-vidrio svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ya-vidrio .aro { fill: none; stroke: color-mix(in oklab, var(--luz) 70%, white); stroke-width: 1.2; stroke-dasharray: 4 6; }
-.ya-vidrio .grieta { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--luz)); stroke-dasharray: 260; stroke-dashoffset: 260; animation: yaGrieta .35s ease-out forwards; }
-.ya-vidrio b { position: relative; font-size: 96px; line-height: .8; font-weight: 900; color: color-mix(in oklab, var(--luz) 70%, white); }
-.ya-vidrio small { position: relative; font-size: 15px; font-weight: 800; color: rgba(255,255,255,.85); }
 @keyframes yaVidrioLate { 0%, 100% { scale: 1; } 50% { scale: 1.035; } }
 @keyframes yaGolpe { 10%, 90% { transform: translateX(-2px) rotate(-1deg); } 30%, 70% { transform: translateX(6px) rotate(2deg) scale(.97); } 50% { transform: translateX(-6px) rotate(-2deg); } }
 @keyframes yaAroGira { to { transform: rotate(360deg); } }
 @keyframes yaGrieta { to { stroke-dashoffset: 0; } }
-.ya-golpes { display: flex; gap: 8px; }
-.ya-golpes i { width: 10px; height: 10px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); transition: background-color .2s ease; }
-.ya-golpes i.on { background: var(--luz); box-shadow: 0 0 10px var(--luz); }
-.ya-anio-sale { position: relative; display: grid; justify-items: center; gap: 10px; }
-.ya-anio-sale .ya-anio { animation: yaAnioSale .9s cubic-bezier(.2, 1.4, .35, 1) both; }
 @keyframes yaAnioSale { 0% { opacity: 0; transform: scale(2.2); filter: blur(14px); } 60% { opacity: 1; filter: blur(0); } 100% { transform: none; } }
-.ya-aparece { animation: spGolpe .7s cubic-bezier(.2, 1.4, .4, 1) both; }
 /* La cuenta regresiva */
-.ya-cuenta { display: grid; justify-items: center; gap: 16px; width: 100%; }
 .ya-top li.oculto { opacity: .35; }
 .ya-tapa.vacia { color: rgba(255,255,255,.6) !important; background: rgba(255,255,255,.08) !important; }
 .ya-top li.aparece { animation: yaAparece .6s cubic-bezier(.2, 1.3, .4, 1) both; }
@@ -3972,66 +3873,8 @@ button.chip-reloj { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .avatar-profe .ap-ojos ellipse, .avatar-profe.pensando .ap-ojos, .avatar-profe.pensando .ap-pesa, .cursor-ia { animation: none; } }
 /* LOS RESÚMENES CON SU PROPIO TEMA (01/12). Grafito, un acento suave. */
 .resumen-total { --acento: var(--tono); width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 18px; padding: 22px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
-.rt-ceja { font-size: 13px; font-weight: 650; color: var(--text-muted); }
-.rt-rotulo { font-size: 13px; font-weight: 700; color: var(--text-muted); }
-.rt-bloque { display: grid; gap: 10px; }
-.rt-chip { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-muted); background: var(--surface-2); }
-.rt-chip.sube { color: color-mix(in oklab, #4fc27e 80%, var(--text-strong)); }
-.rt-totales { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); }
-.rt-totales span { display: grid; justify-items: center; gap: 1px; padding: 12px 4px; }
-.rt-totales span + span { border-left: 1px solid var(--hairline); }
-.rt-totales b { font-size: 1.35rem; line-height: 1; font-weight: 850; font-stretch: 75%; color: var(--text-strong); }
-.rt-totales small { font-size: 11px; color: var(--text-muted); }
 
 /* La semana: el boletín. */
-.boletin { background: radial-gradient(120% 50% at 50% 0%, color-mix(in oklab, var(--acento) 12%, var(--surface-1)), var(--surface-1) 60%); }
-.boletin-cabeza { display: grid; gap: 12px; }
-.boletin-nota { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
-.aro-nota { position: relative; width: 128px; height: 128px; }
-.aro-nota svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
-.aro-nota-fondo { fill: none; stroke: var(--surface-3); stroke-width: 8; }
-.aro-nota-lleno { fill: none; stroke: var(--acento); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset 1.3s cubic-bezier(.3, .9, .3, 1); }
-.aro-nota-marca { stroke: var(--hairline-fuerte); stroke-width: 1; }
-.aro-nota-centro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
-.aro-nota-centro b { font-size: 2.6rem; line-height: .95; font-weight: 850; font-stretch: 72%; color: var(--text-strong); }
-.aro-nota-centro small { font-size: 11px; color: var(--text-muted); }
-.boletin-nota-texto { display: grid; gap: 6px; min-width: 0; }
-.boletin-nota-texto h2 { font-size: clamp(1.9rem, 9vw, 2.3rem); line-height: .95; font-weight: 900; font-stretch: 70%; letter-spacing: -0.02em; color: var(--text-strong); }
-.boletin-palabra { font-size: 15px; font-weight: 700; color: var(--acento); }
-.boletin-notas { display: grid; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); overflow: hidden; }
-.boletin-fila { display: grid; padding: 0 14px; animation: fadeSlideIn .45s ease-out both; animation-delay: var(--d); }
-.boletin-fila + .boletin-fila { border-top: 1px solid var(--hairline); }
-.boletin-fila-boton { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: center; gap: 10px; min-height: 56px; padding: 10px 0 6px; text-align: left; }
-.boletin-fila-texto { display: grid; gap: 2px; min-width: 0; }
-.boletin-fila-texto b { font-size: 15px; font-weight: 750; color: var(--text-strong); }
-.boletin-fila-texto small { font-size: 12px; color: var(--text-muted); }
-.boletin-fila-nota { font-size: 1.7rem; line-height: 1; font-weight: 850; font-stretch: 72%; color: var(--text-strong); }
-.boletin-flecha { color: var(--text-faint); transition: transform var(--dur-chico) var(--sale, ease); }
-.boletin-fila.abierta .boletin-flecha { transform: rotate(180deg); }
-.boletin-barra { display: block; height: 4px; margin-bottom: 12px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-.boletin-barra i { display: block; height: 100%; border-radius: 2px; background: var(--acento); transform-origin: left; transition: transform 1s cubic-bezier(.3, .9, .3, 1); }
-.boletin-fila.baja .boletin-barra i { background: color-mix(in oklab, #e0a43a 80%, var(--text-strong)); }
-.boletin-detalle { display: grid; gap: 10px; padding-bottom: 14px; }
-.boletin-detalle > p { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
-.boletin-ejercicios { display: grid; gap: 6px; padding: 0; list-style: none; }
-.boletin-ejercicios li { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; align-items: center; gap: 8px; font-size: 13px; color: var(--text-strong); }
-.boletin-ejercicios li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.boletin-ejercicios li i { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--acento) calc(var(--f) * 100%), var(--surface-3) 0); }
-.boletin-ejercicios li b { font-size: 12px; font-weight: 700; color: var(--text-muted); text-align: right; }
-.boletin-historia { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: 4px; height: 70px; }
-.boletin-historia span { display: grid; justify-items: center; align-content: end; gap: 3px; height: 100%; }
-.boletin-historia i { width: 100%; height: calc(3px + var(--f) * 46px); border-radius: 3px; background: var(--hairline-fuerte); }
-.boletin-historia .actual i { background: var(--acento); }
-.boletin-historia small { font-size: 11px; color: var(--text-faint); }
-.boletin-tip { display: grid; gap: 4px; padding: 14px; border-radius: 18px; background: color-mix(in oklab, #e0a43a 10%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, #e0a43a 30%, transparent); animation: fadeSlideIn .45s ease-out both; animation-delay: var(--d); }
-.boletin-tip .rt-rotulo { color: color-mix(in oklab, #e0a43a 80%, var(--text-strong)); }
-.boletin-tip p:last-child { font-size: 14px; line-height: 1.45; color: var(--text-strong); }
-.boletin-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 6px; height: 104px; }
-.boletin-dias span { display: grid; justify-items: center; align-content: end; gap: 4px; height: 100%; }
-.boletin-dias i { width: 100%; height: 8px; border-radius: 8px; background: var(--surface-3); }
-.boletin-dias .fue i { height: calc(14px + var(--f) * 58px); background: color-mix(in oklab, var(--dia) 60%, #8a8c92); transform-origin: bottom; animation: lomoSubeSuave .55s cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: var(--d); }
-.boletin-dias b { font-size: 14px; font-weight: 800; color: var(--text-strong); }
-.boletin-dias small { font-size: 11px; font-weight: 700; color: var(--text-muted); }
 @keyframes lomoSubeSuave { from { transform: scaleY(0); } }
 
 /* El mes: el mapa interactivo. */
@@ -4095,7 +3938,6 @@ button.chip-reloj { cursor: pointer; }
 .mapa-botones { display: grid; gap: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .boletin-fila, .boletin-tip, .boletin-dias .fue i, .mapa-cabeza h2, .mapa-medalla, .mapa-dia.fue, .mapa-comparar i { animation: none; }
-  .aro-nota-lleno, .boletin-barra i { transition: none; }
 }
 /* Los dos puntajes de la semana (PuntajesSemana). */
 .puntajes-semana { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; }
@@ -4195,7 +4037,6 @@ button.chip-reloj { cursor: pointer; }
   60%  { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
   100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
-.rest-done-flash { animation: restDoneFlash 0.9s ease-out; }
 
 /* Overlay de inicio de sesión: se va solo a los 1.4s */
 @keyframes sessionStartFade { 0% { opacity: 0; } 12% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
@@ -4305,7 +4146,6 @@ button.chip-reloj { cursor: pointer; }
   12%  { opacity: 1; }
   100% { transform: translateY(320px) rotate(320deg); opacity: 0; }
 }
-.confetti-piece { position: absolute; top: -10px; border-radius: 2px; animation-name: confettiFall; animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1); animation-fill-mode: both; }
 
 /* La rutina activa "respira": un halo lentísimo que marca cuál es la tuya
    sin gritar. 4 segundos por ciclo — se percibe pero no distrae. */
@@ -4313,7 +4153,6 @@ button.chip-reloj { cursor: pointer; }
   0%, 100% { box-shadow: 0 0 0 0 var(--breathe-color, rgba(168,85,247,0.3)), 0 10px 30px -12px rgba(0,0,0,0.5); }
   50%      { box-shadow: 0 0 0 6px rgba(168,85,247,0), 0 10px 30px -12px rgba(0,0,0,0.5); }
 }
-.breathe { animation: breathe 4s ease-in-out infinite; }
 
 /* Respeta a quien pidió menos movimiento en su sistema */
 @media (prefers-reduced-motion: reduce) {
@@ -4328,7 +4167,6 @@ button.chip-reloj { cursor: pointer; }
   .cell-pop, .sparkle-spin, .session-chip-ping, .session-bar-in,
   .tick-beat, .rest-done-flash { animation: none !important; }
   .descanso-barra > div, .app-bar-titulo { transition: none !important; }
-  .confetti-piece { display: none !important; }
   /* El fade del overlay se mantiene: es lo que lo hace desaparecer solo */
   .theme-fade, .theme-fade * { transition: none !important; }
 }
@@ -4400,7 +4238,6 @@ button.chip-reloj { cursor: pointer; }
    desde el centro hacia afuera, no desde el borde de la pantalla. Las dos
    barras salen del mismo punto, que es lo que hace legible quién gana
    terreno. */
-.grow-bar-r { transform-origin: right center; animation: growBar 0.7s cubic-bezier(.2,.8,.3,1); }
 /* Cuenta regresiva: un latido POR SEGUNDO en los últimos 10. El pulso
    continuo de antes se veía "urgente" pero no marcaba el paso del tiempo;
    éste se reinicia con cada segundo que baja (ver el key del número en
@@ -4562,10 +4399,6 @@ input, textarea, [contenteditable="true"] {
 .light-mode .bg-black\\/80 { background-color: rgba(20,24,29,0.48) !important; }
 .light-mode .bg-black\\/85 { background-color: rgba(20,24,29,0.52) !important; }
 .light-mode .bg-rose-950\\/30 { background-color: rgba(254,226,226,0.85) !important; }
-.light-mode .border-white\\/5 { border-color: rgba(20,24,29,0.05) !important; }
-.light-mode .border-white\\/10 { border-color: rgba(20,24,29,0.08) !important; }
-.light-mode .border-white\\/\\[0\\.05\\],
-.light-mode .border-white\\/\\[0\\.07\\] { border-color: rgba(20,24,29,0.06) !important; }
 
 /* Texto — jerarquía invertida: lo que en oscuro era "casi blanco" pasa a
    "gris casi negro" (#14181d), y lo que era apenas visible pasa a un gris
@@ -6158,9 +5991,6 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .light-mode .guia-visor em { background: var(--c); }
 .guia-dial { width: 132px; height: 132px; pointer-events: none; }
 .guia-dial .descanso-tiempo { color: var(--text-strong); }
-.guia-rangos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; width: 100%; max-width: 300px; }
-.guia-rangos span { display: grid; justify-items: center; gap: 4px; }
-.guia-rangos small { font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .guia-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .guia-acciones > span { display: grid; justify-items: center; gap: 8px; padding: 14px 6px; border-radius: 18px; font-size: 13px; font-weight: 650; color: var(--text-strong); background: var(--surface-1); box-shadow: var(--placa-canto); }
 .guia-acciones em { font-style: normal; }
@@ -6207,31 +6037,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 /* El carnet de socio. */
 .carnet { position: relative; overflow: hidden; border-radius: 28px; padding: 16px 16px 14px; background: var(--surface-1); box-shadow: var(--placa-canto), var(--sombra-placa); }
 .light-mode .carnet { background: var(--surface-1); }
-.carnet-arriba { display: flex; align-items: center; gap: 14px; }
-.carnet-avatar {
-  width: 62px; height: 62px; flex: none; overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 800; font-size: 1.55rem; font-stretch: 82%;
-  color: color-mix(in oklab, var(--c, var(--tono)) 18%, #07080a);
-  background: color-mix(in oklab, var(--c, var(--tono)) 72%, white);
-  -webkit-mask: var(--forma-galleta) center / contain no-repeat; mask: var(--forma-galleta) center / contain no-repeat;
-}
-.carnet-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.carnet-nombre { font-weight: 750; font-size: 1.2rem; line-height: 1.15; color: var(--text-strong); overflow-wrap: anywhere; }
-.carnet-linea { margin-top: 3px; font-size: 0.8125rem; font-weight: 500; color: var(--text-muted); }
-.carnet-medalla { flex: none; display: flex; align-items: center; justify-content: center; }
 /* El troquel: la línea de perforado de un ticket, de punta a punta. */
-.carnet-troquel {
-  height: 6px; margin: 14px -16px 12px;
-  background: radial-gradient(circle, var(--hairline-fuerte) 1.6px, transparent 2.2px) repeat-x 4px 0 / 10px 6px;
-}
-.carnet-abajo { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-.carnet-dato { display: grid; gap: 7px; }
-.carnet-rotulo { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
-.carnet-racha { display: flex; align-items: center; gap: 7px; min-height: 18px; }
-.carnet-racha b { font-size: 1.45rem; line-height: 1; font-weight: 760; color: var(--text-strong); }
-.carnet-racha small { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
-.carnet-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .carnet .atleta-accion { margin-top: 12px; }
 
 /* Una pasada de fibrón del color del día. */
@@ -6292,13 +6098,6 @@ button.carrera-carril:active { background: var(--velo); }
 .selector-ejercicio-dia { display: block; font-size: 12px; font-weight: 650; color: var(--text-strong); }
 .light-mode .selector-ejercicio-dia { color: var(--text-strong); }
 .selector-ejercicio-nombre { display: block; font-size: 1rem; font-weight: 700; line-height: 1.2; color: var(--text-strong); text-wrap: balance; }
-.records-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.records-rotulo { font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); }
-.records-valor { display: flex; align-items: baseline; gap: 4px; margin-top: 2px; font-size: 2.5rem; line-height: 1; font-weight: 760; color: var(--text-strong); }
-.records-valor i { font-style: normal; font-size: 1.15rem; color: var(--text-faint); }
-.records-valor small { font-size: 0.9375rem; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
-.records-sub { margin-top: 5px; font-size: 0.8125rem; color: var(--text-muted); }
-.records-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .records-pie { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; line-height: 1.4; color: var(--text-muted); }
 .records-pie.alerta { color: var(--record); }
 .records-pie.fuego { color: var(--text-strong); }
@@ -6820,7 +6619,6 @@ label.ajuste-rotulo { display: block; }
 .eleccion-sub { display: grid; gap: 6px; padding: 0 10px 10px; }
 .eleccion-fila.sub { min-height: 62px; border-radius: 18px; background: var(--surface-2); }
 /* Primeros pasos: un renglón por paso; lo hecho, con la galleta llena. */
-.a-entrenar-disco { width: 96px; height: 96px; --galleta-fondo: color-mix(in oklab, var(--tono) 72%, white); color: color-mix(in oklab, var(--tono) 18%, #07080a); }
 .a-entrenar-texto { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; color: #f1f1ee; }
 .primeros-paso { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin-top: 6px; padding: 8px 10px; border-radius: 16px; text-align: left; background: var(--surface-2); }
 .primeros-paso.hecho { background: transparent; }
@@ -7090,20 +6888,7 @@ label.ajuste-rotulo { display: block; }
 .volver { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px 0 6px; margin-left: -6px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--text-muted); transition: background-color .2s ease; }
 .volver:active { background: var(--velo); }
 .atleta { display: flex; align-items: center; gap: 16px; }
-.atleta-avatar {
-  flex: none; width: 76px; height: 76px; overflow: hidden; border-radius: 999px; display: grid; place-items: center;
-  font-size: 1.9rem; font-weight: 750; color: var(--text-strong); background: var(--surface-3);
-  box-shadow: 0 0 0 3px var(--app-bg), 0 0 0 6px color-mix(in oklab, var(--rango) 76%, white);
-}
-.light-mode .atleta-avatar { box-shadow: 0 0 0 3px var(--app-bg), 0 0 0 6px var(--rango); }
-.atleta-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.atleta-nombre { font-size: 1.6rem; font-weight: 800; font-stretch: 88%; line-height: 1.05; letter-spacing: -0.02em; color: var(--text-strong); text-wrap: balance; overflow-wrap: anywhere; }
-.atleta-usuario { margin-top: 3px; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }
-.atleta-rango { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; font-weight: 700; }
-.atleta-nota { margin-top: -6px; font-size: 13px; color: var(--text-faint); }
-.atleta-desde { margin-top: 5px; font-size: 13px; color: var(--text-faint); }
 /* La cara lleva una luz del color de su rango debajo, como un objeto iluminado. */
-.atleta-avatar { filter: drop-shadow(0 14px 22px color-mix(in oklab, var(--rango) 38%, transparent)); }
 .ultima-sesion { display: grid; gap: 10px; }
 .ultima-carga { display: flex; align-items: center; gap: 12px; }
 .ultima-carga .barra-cargada { flex: 1; min-width: 0; }
@@ -7366,8 +7151,6 @@ label.ajuste-rotulo { display: block; }
 .plan-objetivo.fila[aria-checked="true"] em { color: color-mix(in oklab, var(--tono) 72%, white); }
 .light-mode .plan-objetivo.fila[aria-checked="true"] em { color: color-mix(in oklab, var(--tono) 72%, black); }
 .plan-objetivos.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.plan-ia-resumen { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; text-align: left; font-size: 0.8125rem; line-height: 1.35; color: var(--text-muted); }
-.plan-ia-resumen-accion { flex: none; font-weight: 650; color: var(--text-strong); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--hairline-fuerte); }
 .plan-ia-ejercicios { display: grid; gap: 6px; }
 .plan-tilde { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 18px; text-align: left; background: var(--surface-2); transition: opacity .2s ease; }
 .plan-ia-ejercicios .plan-tilde:not(.on) { opacity: .6; }
@@ -7389,7 +7172,6 @@ label.ajuste-rotulo { display: block; }
 .light-mode .chip-plan.sigue { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black); }
 .chip-plan.pausado { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-fuerte); }
 .plan-en-tarjeta { display: grid; gap: 6px; margin-bottom: 12px; padding: 10px 12px 8px; border-radius: 18px; background: var(--surface-2); }
-.plan-en-tarjeta-titulo { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 650; color: var(--text-muted); }
 .plan-mini.chico { height: 72px; }
 /* Con las reps arriba de los kilos (la propuesta de la IA). */
 .plan-mini-valor.doble { height: 28px; }
@@ -7504,7 +7286,6 @@ label.ajuste-rotulo { display: block; }
 .balanza-leyenda i.cinta-hoy { width: 3px; background: var(--text-strong); border-radius: 2px; }
 .medida-recorrido { position: relative; --medida-linea: color-mix(in oklab, var(--c, var(--tono)) 76%, white); }
 .light-mode .medida-recorrido { --medida-linea: var(--text-strong); }
-.grafica-globo.en-linea { position: static; transform: none; min-width: 0; }
 .perforada-fila.sin-total { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .hueco-dia.comparable { outline: 2px solid rgba(251,113,133,0.7); outline-offset: 2px; animation: hueco-latido 1.6s ease-in-out infinite; }
 @keyframes hueco-latido { 50% { opacity: .55; } }
@@ -7938,21 +7719,7 @@ label.ajuste-rotulo { display: block; }
     linear-gradient(170deg, #45484e, #393c41 55%, #34373c);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
 .plataforma .dia-chip { position: relative; z-index: 1; color: #eef0f2; background: rgba(13,14,16,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-.plataforma-plaqueta { position: relative; z-index: 1; display: inline-grid; max-width: calc(100% - 52px); margin-top: 2px; padding: 10px 18px 10px; border-radius: 6px;
-  background: linear-gradient(#bfc2c8, #9c9fa5); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.18), 0 8px 14px -8px rgba(0,0,0,.85); }
-.plataforma-plaqueta::before, .plataforma-plaqueta::after { content: ""; position: absolute; top: 7px; width: 7px; height: 7px; border-radius: 999px; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.6), transparent 45%), #6b6e75; }
-.plataforma-plaqueta::before { left: 6px; }
-.plataforma-plaqueta::after { right: 6px; }
-.plataforma-plaqueta .dia-titulo { margin: 0; color: #1d1f24; text-shadow: 0 1px 0 rgba(255,255,255,.4); }
-.plataforma-plaqueta .dia-bajada { margin-top: 4px; color: #3b3f47; }
-.plataforma-llave { position: relative; z-index: 1; margin-top: 12px; background: rgba(13,14,16,.6) !important; }
-.plataforma-rack { position: relative; margin-top: 16px; padding-bottom: 18px; }
-.plataforma-rack > * { position: relative; z-index: 1; }
 /* Los parantes del rack, justo adentro de los collarines, y los ganchos. */
-.plataforma-rack::before, .plataforma-rack::after { content: ""; position: absolute; z-index: 0; top: -14px; bottom: 0; width: 12px; border-radius: 2px 2px 0 0;
-  background: radial-gradient(circle, rgba(0,0,0,.6) 0 1.8px, transparent 2.4px) 50% 6px / 12px 14px repeat-y, linear-gradient(90deg, #2c2e33, #55585e 45%, #63666c 58%, #2f3136); }
-.plataforma-rack::before { left: 31%; }
-.plataforma-rack::after { right: 31%; }
 .plataforma > .piso-goma { margin: 0 -20px; min-height: 30px; }
 .plataforma-pie { padding-top: 10px; }
 .dia-seccion.en-descarga .plataforma .dia-chip { color: #eef0f2; }
@@ -7962,8 +7729,6 @@ label.ajuste-rotulo { display: block; }
     repeating-linear-gradient(90deg, rgba(0,0,0,.02) 0 2px, transparent 2px 5px),
     linear-gradient(170deg, #dfe1e5, #d3d6db 55%, #cdd0d5); }
 .light-mode .plataforma .dia-chip { color: #1d2433; background: rgba(255,255,255,.6); }
-.light-mode .plataforma-rack::before, .light-mode .plataforma-rack::after { background: radial-gradient(circle, rgba(40,42,48,.55) 0 1.8px, transparent 2.4px) 50% 6px / 12px 14px repeat-y, linear-gradient(90deg, #8f9298, #b9bcc2 45%, #c9ccd1 58%, #94979d); }
-.light-mode .plataforma-llave { background: rgba(255,255,255,.65) !important; }
 
 
 /* ── VISTA PREVIA 7 (03/11): cada pestaña con su pared y su piso ── */
@@ -7996,83 +7761,24 @@ label.ajuste-rotulo { display: block; }
     linear-gradient(180deg, #d7dee4, #ccd4db 70%, #c4ccd3); }
 .rutina-activa.es-rack .rutina-activa-linea { color: rgba(238,242,246,.75); }
 .light-mode .rutina-activa.es-rack .rutina-activa-linea { color: rgba(24,32,42,.7); }
-.cemento { position: relative; margin: 0 -26px; min-height: 34px; overflow: hidden; box-shadow: 0 -1px 0 rgba(0,0,0,.45); }
-.cemento-dibujo { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cemento-base { fill: #5d5f63; }
-.cemento-mancha { fill: #000; }
-.cemento-junta { stroke: #2a2b2e; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.cemento-luz { fill: transparent; }
-.cemento::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.05) 45%, rgba(255,255,255,.05)); }
-.light-mode .cemento-base { fill: #a9aaa8; }
-.light-mode .cemento-junta { stroke: #7f807e; }
-.light-mode .cemento::after { background: linear-gradient(rgba(0,0,0,.18), transparent 45%, rgba(255,255,255,.15)); }
 .rutina-activa.es-rack > .piso-goma { display: none; }
 
 
 /* ── VISTA PREVIA 8 (03/11) ── */
 /* A: la barra con aire ("está muy achicharrada"): la plaqueta más chica y la
    barra más grande, con más lugar arriba y abajo. */
-.plataforma.variante-a .plataforma-plaqueta { padding: 8px 16px 8px; }
-.plataforma.variante-a .plataforma-plaqueta .dia-titulo { font-size: min(2.9rem, calc(100cqi / var(--largo, 6) * 1.5), calc(100cqi / var(--total, 6) * 2.2)); }
-.plataforma.variante-a .plataforma-plaqueta .dia-bajada { font-size: .8125rem; }
-.plataforma.variante-a .plataforma-rack { margin-top: 30px; padding-bottom: 26px; }
-.plataforma.variante-a .plataforma-rack::before, .plataforma.variante-a .plataforma-rack::after { top: -26px; left: 29%; }
-.plataforma.variante-a .plataforma-rack::after { left: auto; right: 29%; }
 /* B: el día pintado con esténcil en la pared de bloques y la barra apoyada en
    la tarima, con los discos en el piso (sin rack). */
-.plataforma.variante-b .plataforma-plaqueta { display: block; max-width: none; margin-top: 6px; padding: 0; background: none; box-shadow: none; }
-.plataforma.variante-b .plataforma-plaqueta::before, .plataforma.variante-b .plataforma-plaqueta::after { display: none; }
-.plataforma.variante-b .plataforma-plaqueta .dia-titulo { margin-right: 46px; color: rgba(238,236,228,.86); text-shadow: none; letter-spacing: .02em;
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 11px, transparent 11px 13px), radial-gradient(circle at 30% 40%, #000 60%, rgba(0,0,0,.75)); mask: repeating-linear-gradient(90deg, #000 0 11px, rgba(0,0,0,.55) 11px 13px); }
-.plataforma.variante-b .plataforma-plaqueta .dia-bajada { color: rgba(238,236,228,.7); }
-.light-mode .plataforma.variante-b .plataforma-plaqueta .dia-titulo { color: rgba(40,42,48,.82); }
-.light-mode .plataforma.variante-b .plataforma-plaqueta .dia-bajada { color: rgba(40,42,48,.65); }
-.plataforma.variante-b .plataforma-rack { margin-top: 26px; margin-bottom: -10px; padding-bottom: 0; z-index: 2; }
-.plataforma.variante-b .plataforma-rack::before, .plataforma.variante-b .plataforma-rack::after { display: none; }
 /* Rutinas B: las pesas en el piso frente al espejo. */
-.rutina-activa.frente-espejo .espejo-pesas { display: grid; gap: 14px; }
-.espejo-vinilo { justify-self: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 800; font-stretch: 78%; letter-spacing: .08em; color: rgba(245,247,250,.88); text-shadow: 0 0 1px rgba(255,255,255,.4); }
-.light-mode .espejo-vinilo { color: rgba(30,38,48,.8); }
-.espejo-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 0 0 -6px; padding: 0; list-style: none; }
-.espejo-fila > li { display: flex; min-width: 0; }
-.espejo-lugar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.espejo-lugar.con-pesa { --d: color-mix(in oklab, var(--dia) 62%, #8a8c92); }
-.light-mode .espejo-lugar.con-pesa { --d: color-mix(in oklab, var(--dia) 72%, #a7a9ae); }
-.espejo-pesa { position: relative; display: block; width: 100%; max-width: 44px; padding-top: 10px; }
-.espejo-pesa > .pesa-rusa { position: relative; z-index: 1; width: 100%; height: auto; display: block; }
 /* El reflejo, atrás y un poco más chico, como en el espejo de la pared. */
-.espejo-reflejo { position: absolute; left: 8%; right: 8%; top: 0; opacity: .32; filter: saturate(.7) blur(.3px); }
-.espejo-reflejo .pesa-rusa { width: 100%; height: auto; display: block; }
-.espejo-lugar.hoy .espejo-pesa > .pesa-rusa { transform: translateY(-8px); }
-.espejo-cinta { position: relative; z-index: 1; display: grid; justify-items: center; min-width: 0; width: 100%; padding: 3px 2px 4px; border-radius: 1px; background: linear-gradient(#e7dfc6, #d9cfb2); box-shadow: 0 1px 2px rgba(0,0,0,.35); rotate: -1.5deg; }
-.espejo-lugar:nth-child(even) .espejo-cinta, li:nth-child(even) .espejo-cinta { rotate: 1.2deg; }
-.espejo-cinta b { font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 15px; font-weight: 700; line-height: 1; color: #2b2a26; }
-.espejo-cinta i { font-style: normal; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; font-size: max(11px, 9.5px); font-weight: 800; line-height: 1.2; color: color-mix(in oklab, var(--dia) 60%, #2b2a26); }
-.espejo-lugar:not(.con-pesa) .espejo-cinta { opacity: .55; }
-.espejo-lugar.hoy .espejo-cinta b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .rutina-activa.frente-espejo::before, .rutina-activa.frente-espejo::after { display: none; }
 .rutina-activa.frente-espejo { padding-left: 16px; padding-right: 16px; }
 .rutina-activa.frente-espejo .rack-pesas-travesano { display: none; }
-.rutina-activa.frente-espejo > .cemento { display: none; }
 /* El piso de cemento empieza donde se apoyan las pesas: las cintas van pegadas ahí. */
-.espejo-fila { position: relative; padding-bottom: 12px; margin-bottom: 0; }
-.espejo-fila::before { content: ""; position: absolute; z-index: 0; left: -16px; right: -16px; top: 50px; bottom: -4px; pointer-events: none;
-  background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.05) 35%, rgba(255,255,255,.04)), repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 1px), rgba(0,0,0,.4) calc(33.3% - 1px) 33.3%), #55575b;
-  box-shadow: 0 -1px 0 rgba(0,0,0,.5); }
-.light-mode .espejo-fila::before { background: linear-gradient(rgba(0,0,0,.14), transparent 35%, rgba(255,255,255,.2)), repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 1px), rgba(0,0,0,.14) calc(33.3% - 1px) 33.3%), #adaeac; }
-.espejo-fila > li { position: relative; z-index: 1; }
 
 
 /* ── VISTA PREVIA 9 (03/11) ── */
 /* Rutina: la tarima de peso muerto, con el foco de luz desde arriba. */
-.plataforma.escena-tarima { padding: 22px 20px 0; background:
-    radial-gradient(ellipse 60% 70% at 50% -10%, rgba(255,244,222,.14), transparent 70%),
-    linear-gradient(#202125, #18191c) !important; }
-.light-mode .plataforma.escena-tarima { background: radial-gradient(ellipse 60% 70% at 50% -10%, rgba(255,250,240,.9), transparent 70%), linear-gradient(#d9dadd, #cfd0d4) !important; }
-.escena-musculos { position: relative; z-index: 1; margin-top: 2px; font-size: .875rem; color: rgba(238,240,244,.7); }
-.light-mode .escena-musculos { color: rgba(29,36,51,.7); }
-.plataforma.escena-tarima .plataforma-llave { margin-top: 10px; }
-.escena-tarima-piso { position: relative; margin: 10px -20px 0; height: clamp(170px, 50cqi, 230px); }
 .tarima-quemada { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tq-goma { fill: #26272b; }
 .tq-madera { fill: #a07d53; }
@@ -8080,7 +7786,6 @@ label.ajuste-rotulo { display: block; }
 .tq-canto-fondo { stroke: #0d0e10; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .tq-quemado { font-family: 'Mona Sans Variable', 'Mona Sans', system-ui, sans-serif; font-weight: 850; font-stretch: 78%; letter-spacing: .04em; fill: #3a2210; opacity: .88; }
 .tq-quemado-halo { font-family: 'Mona Sans Variable', 'Mona Sans', system-ui, sans-serif; font-weight: 850; font-stretch: 78%; letter-spacing: .04em; fill: none; stroke: #6b4320; stroke-width: 4; opacity: .2; }
-.escena-tarima-piso::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 30%, rgba(0,0,0,.08) 60%, rgba(0,0,0,.35)); }
 .escena-barra { position: absolute; z-index: 2; left: 4%; right: 4%; bottom: 2%; margin: 0; }
 .escena-barra .barra-cargada { filter: drop-shadow(0 10px 6px rgba(0,0,0,.55)); }
 .light-mode .tq-goma { fill: #3a3c41; }
@@ -8090,14 +7795,7 @@ label.ajuste-rotulo { display: block; }
 .rutina-activa.rack-nuevo { background: linear-gradient(#23252a, #1d1f23) !important; padding-left: 16px; padding-right: 16px; }
 .light-mode .rutina-activa.rack-nuevo { background: linear-gradient(#e3e5e9, #d7d9de) !important; }
 .rutina-activa.rack-nuevo::before, .rutina-activa.rack-nuevo::after { display: none; }
-.rack-dos-pisos { position: relative; display: grid; gap: 10px; padding: 0 16px 20px; }
 /* El marco: dos caños ovalados negros que bajan hasta el piso, con regatón. */
-.rack-dos-pisos::before, .rack-dos-pisos::after { content: ""; position: absolute; top: 14px; bottom: -30px; width: 10px; border-radius: 5px 5px 2px 2px; z-index: 0;
-  background: linear-gradient(90deg, #141517, #3b3d42 40%, #4a4d52 55%, #18191b); box-shadow: 0 5px 0 -1px #0b0b0c; }
-.rack-dos-pisos::before { left: 2px; }
-.rack-dos-pisos::after { right: 2px; }
-.rack-dos-pisos > * { position: relative; z-index: 1; }
-.rack-dos-pisos-arriba { display: grid; place-items: center; height: 14px; margin: 8px 0 8px; border-radius: 4px; background: linear-gradient(#3b3d42, #1c1d20); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
 .bandeja { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0 6px; list-style: none; position: relative; }
 /* La bandeja inclinada: el forro de goma que se ve por la inclinación y el labio de chapa adelante. */
 .bandeja::before { content: ""; position: absolute; z-index: 0; left: -10px; right: -10px; bottom: 0; height: 42px; border-radius: 4px;
@@ -8106,17 +7804,7 @@ label.ajuste-rotulo { display: block; }
 .bandeja > li { position: relative; z-index: 1; display: flex; min-width: 0; }
 .bandeja .estante-lugar { padding-top: 10px; gap: 4px; }
 .bandeja .estante-lugar .pesa-rusa { max-width: 42px; margin-bottom: -8px; position: relative; z-index: 1; }
-.bandeja-rotulo { position: relative; z-index: 1; display: grid; justify-items: center; min-height: 30px; padding-top: 4px; }
-.bandeja-rotulo b { font-size: 12px; font-weight: 800; color: #eef0f2; line-height: 1.1; }
-.bandeja-rotulo i { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1.1; color: color-mix(in oklab, var(--dia, #a3a8b0) 70%, white); }
-.bandeja-rotulo i.vacio { color: rgba(238,240,242,.4); font-weight: 600; }
-.estante-lugar.hoy .bandeja-rotulo b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 .light-mode .bandeja::before { background: linear-gradient(#2a2b2f 0 9px, #7d8086 9px 11px, #b9bcc2 11px, #a3a6ac); }
-.light-mode .bandeja-rotulo b { color: #1d1f24; }
-.light-mode .bandeja-rotulo i { color: color-mix(in oklab, var(--dia, #5d5e64) 65%, black); }
-.light-mode .bandeja-rotulo i.vacio { color: rgba(29,31,36,.45); }
-.light-mode .rack-dos-pisos::before, .light-mode .rack-dos-pisos::after { background: linear-gradient(90deg, #26272a, #4c4f54 40%, #5c5f64 55%, #2a2b2e); }
-.rutina-activa.rack-nuevo > .cemento { margin: 0 -16px; }
 
 
 /* ── VISTA PREVIA 10 (03/11) ── */
@@ -8132,8 +7820,6 @@ label.ajuste-rotulo { display: block; }
 .dia-hero.escena-completa .escena-barra { position: relative; left: auto; right: auto; bottom: auto; margin: 92px -6px 0; }
 .dia-hero.escena-completa .plataforma-pie { margin-top: 2px; }
 .dia-hero.escena-completa .dia-barra-texto, .dia-hero.escena-completa .dia-barra-texto b, .dia-hero.escena-completa .dia-descarga-regla { color: #eef0f2; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
-.dia-hero.escena-completa .escena-musculos { color: rgba(238,240,244,.72); }
-.light-mode .dia-hero.escena-completa .escena-musculos { color: rgba(29,36,51,.72); }
 .dia-hero.escena-completa .dia-chip { background: rgba(13,14,16,.55); color: #eef0f2; }
 .light-mode .dia-hero.escena-completa .dia-chip { background: rgba(255,255,255,.7); color: #1d2433; }
 /* Rutinas: el rack dibujado entero, contra la pared de cemento liso. */
@@ -8175,7 +7861,6 @@ label.ajuste-rotulo { display: block; }
 .rack-kb-chapa { fill: #a9acb2; stroke: #6f7279; stroke-width: 1; }
 .rack-kb-tornillo { fill: #5d6066; }
 .rack-kb-nombre { font: 800 13px 'Mona Sans Variable', system-ui, sans-serif; font-stretch: 80%; letter-spacing: .05em; fill: #1d1f24; }
-.rutina-activa.rack-nuevo .rack-dos-pisos { display: none; }
 
 
 /* ── VISTA PREVIA 11 (03/11) ── */
@@ -8223,8 +7908,6 @@ label.ajuste-rotulo { display: block; }
 .light-mode .rutina-activa.rack-nuevo { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 0 0 6px rgba(255,255,255,.4), inset 0 0 0 7px rgba(0,0,0,.06), 0 12px 30px -18px rgba(0,0,0,.35) !important; }
 .pared-cinta { display: inline-block; padding: 2px 12px 3px; font-size: 19px; font-weight: 700; color: #23232a; background: linear-gradient(#e9e2cc, #dcd3b8); box-shadow: 0 2px 3px rgba(0,0,0,.4); rotate: -3deg;
   clip-path: polygon(0 4%, 6% 0, 14% 5%, 24% 0, 34% 4%, 46% 0, 58% 5%, 70% 0, 82% 4%, 92% 0, 100% 5%, 100% 95%, 93% 100%, 84% 96%, 72% 100%, 60% 95%, 48% 100%, 36% 96%, 24% 100%, 12% 95%, 0 100%); }
-.rack-kb-magnesio ellipse { fill: rgba(255,255,255,.2); }
-.light-mode .rack-kb-magnesio ellipse { fill: rgba(255,255,255,.75); }
 .rack-kb-hilo { stroke: #a3a8b0; stroke-width: 1; }
 .rack-kb-carton { fill: #d6c9a8; stroke: rgba(0,0,0,.25); stroke-width: .6; }
 .rack-kb-ojal { fill: #3a342b; }
@@ -8284,10 +7967,6 @@ label.ajuste-rotulo { display: block; }
     linear-gradient(170deg, #dfe1e5, #d9dbe0 60%, #d2d5da);
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 0 0 6px rgba(255,255,255,.35), 0 12px 30px -18px rgba(0,0,0,.35); }
 .collarin-suelto { position: absolute; z-index: 2; right: 5%; bottom: 2px; width: 13%; max-width: 58px; height: auto; rotate: -8deg; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
-.collarin-suelto-aro { fill: #9a9da3; stroke: #5f6268; stroke-width: 1; }
-.collarin-suelto-hueco { fill: #141517; }
-.collarin-suelto-mango { fill: none; stroke: #b9bcc2; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.collarin-suelto-puno { fill: color-mix(in oklab, var(--c, #14B8A6) 60%, #3a3c41); }
 
 
 /* ── VISTA PREVIA 14 (04/11): la escena en su placa y objetos bien dibujados ── */
@@ -8312,8 +7991,6 @@ label.ajuste-rotulo { display: block; }
 .dia-hero.barra-protagonista .plataforma-pie { margin-top: 16px; padding: 0 6px; }
 .dia-hero.barra-protagonista .boton-pildora { margin-top: 12px; }
 .collarin-suelto { position: absolute; z-index: 3; left: 6%; right: auto; bottom: 8px; width: 17%; max-width: 78px; height: auto; rotate: -6deg; filter: none; }
-.collarin-resorte ellipse { fill: none; stroke: #8b8e94; stroke-width: 2.4; }
-.collarin-resorte-luz path { fill: none; stroke: #d3d6db; stroke-width: 1.1; stroke-linecap: round; }
 .collarin-mango { fill: none; stroke: #b4b7bd; stroke-width: 3; stroke-linecap: round; }
 .collarin-puno { fill: color-mix(in oklab, var(--c, #14B8A6) 58%, #3a3c41); stroke: rgba(0,0,0,.35); stroke-width: .8; }
 .shaker { position: absolute; z-index: 3; right: 7%; bottom: 10px; width: 8.5%; max-width: 36px; height: auto; }
@@ -8324,14 +8001,6 @@ label.ajuste-rotulo { display: block; }
 .shaker-tapa { fill: #26282c; stroke: #0c0d0e; stroke-width: .8; }
 .shaker-rosca { stroke: #45484d; stroke-width: 1; }
 .shaker-pico { fill: color-mix(in oklab, var(--c, #14B8A6) 58%, #3a3c41); }
-.rack-kb-toalla .toalla-arriba { fill: #6f8296; }
-.rack-kb-toalla .toalla-cara { fill: #7d90a4; }
-.rack-kb-toalla .toalla-raya { stroke: #e8ecef; stroke-width: 2.2; opacity: .85; }
-.rack-kb-toalla .toalla-raya.fina { stroke-width: 1; opacity: .6; }
-.rack-kb-toalla .toalla-pliegue { stroke: rgba(0,0,0,.35); stroke-width: 1.4; }
-.rack-kb-toalla .toalla-flecos { stroke: #7d90a4; stroke-width: 1.2; stroke-linecap: round; }
-.light-mode .rack-kb-toalla .toalla-arriba { fill: #8ea1b4; }
-.light-mode .rack-kb-toalla .toalla-cara { fill: #9cafc2; }
 
 
 /* ── VISTA PREVIA 15 (04/11): collarín, piso, cinturón y soga, investigados ── */
@@ -8351,8 +8020,6 @@ label.ajuste-rotulo { display: block; }
 .cp-costura { stroke: #d9b88c; stroke-width: .7; stroke-dasharray: 1.8 1.5; opacity: .75; }
 .cp-canto { stroke: rgba(0,0,0,.5); stroke-width: .8; }
 .cp-hebilla { stroke: #4d5056; stroke-width: .8; }
-.cp-hebilla-hueco { fill: #5c3a24; stroke: rgba(0,0,0,.45); stroke-width: .8; }
-.cp-hebilla-pua { stroke: #d6d8dc; stroke-width: 1.4; stroke-linecap: round; }
 .cp-pliegue { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 1; }
 .soga-cuerda { fill: none; stroke: #3a2a1d; stroke-width: 2.2; stroke-linecap: round; }
 .soga-mango { fill: #a5774a; stroke: #6b4a2b; stroke-width: .7; }
@@ -8666,8 +8333,6 @@ label.ajuste-rotulo { display: block; }
 /* Tengo un código (Perfil). */
 .codigo-regalo { display: grid; gap: 8px; }
 .codigo-regalo.abierto { padding: 4px 4px 12px; }
-.codigo-regalo-fila { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px; border-radius: 18px; color: var(--text-faint); }
-.codigo-regalo:not(.abierto) .codigo-regalo-fila { background: var(--surface-1); box-shadow: var(--placa-canto); }
 .codigo-regalo-cuerpo { display: grid; gap: 6px; padding: 0 10px; }
 .codigo-regalo-campo { letter-spacing: .06em; font-weight: 650; }
 .codigo-regalo-campo::placeholder { color: var(--text-faint); font-weight: 500; opacity: .7; }
@@ -8824,7 +8489,6 @@ label.ajuste-rotulo { display: block; }
 .costumbre-dia small { font-size: 12px; font-weight: 650; color: var(--text-faint); }
 /* El año: el anuario. */
 .resumen-periodo.de-anio { padding-top: 14px; }
-.anuario-numero { margin: 0 0 -14px; font-size: 92px; line-height: .86; font-weight: 850; letter-spacing: -0.04em; color: transparent; -webkit-text-stroke: 1.5px color-mix(in oklab, var(--record) 70%, var(--text-faint)); background: linear-gradient(180deg, color-mix(in oklab, var(--record) 34%, transparent), transparent 92%); -webkit-background-clip: text; background-clip: text; font-size: calc(92px * 1); }
 .anuario-medallas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 6px; padding: 12px 8px 8px; border-radius: 18px; background: var(--panel-sunken, var(--surface-2)); box-shadow: inset 0 1px 0 rgba(0,0,0,.25); }
 .anuario-medalla { display: grid; justify-items: center; gap: 2px; }
 .anuario-medalla .medalla { width: 100%; max-width: 40px; }
@@ -8886,16 +8550,12 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 /* ── LA LISTA DE EJERCICIOS (13/11): a la derecha, qué cargar; las rayitas de
    las series un poco más grandes y la flecha más callada. El ejercicio
    completo se apaga entero, no sólo el nombre. */
-.ejercicio-carga { display: inline-flex; align-items: baseline; gap: 2px; font-size: 17px; font-weight: 700; line-height: 1; color: var(--text-muted); white-space: nowrap; }
-.ejercicio-carga small { font-size: 11px; font-weight: 600; color: var(--text-faint); }
-.ejercicio.completo .ejercicio-carga { color: var(--text-faint); }
 .ejercicio-flecha { color: var(--text-faint); opacity: .7; }
 /* A la derecha: el peso arriba de las rayitas y la flecha al costado. En un
    teléfono muy angosto el peso se esconde, para no partir el nombre. */
 .ejercicio-derecha { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: end; column-gap: 10px; row-gap: 5px; }
 .ejercicio-derecha .ejercicio-flecha { grid-column: 2; grid-row: 1 / span 2; }
 .ejercicio-derecha .ejercicio-carga, .ejercicio-derecha .series-discos { grid-column: 1; } .ejercicio-derecha .chip-plan { grid-column: 1; height: 22px; width: 22px; background: transparent; } .ejercicio-derecha .chip-plan.sigue { color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); } .light-mode .ejercicio-derecha .chip-plan.sigue { color: color-mix(in oklab, var(--c, var(--tono)) 70%, black); } .ejercicio-sub:empty { display: none; }
-@media (max-width: 359px) { .ejercicio-carga { display: none; } }
 .series-discos { gap: 3px; }
 .series-discos i { width: 5px; height: 16px; border-radius: 2.5px; }
 .ejercicio.completo:not(.abierto) .ejercicio-musculo { color: var(--text-faint); }
@@ -9070,12 +8730,6 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 .rango-ayuda { text-align: center; font-size: 12px; color: var(--text-faint); }
 
 /* ══ EVOLUCIÓN, con menos texto (15/11): el récord en un renglón con sus datos. */
-.records-renglon { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--hairline); }
-.records-renglon .records-valor { font-size: 2.1rem; }
-.records-datos { display: flex; gap: 18px; margin: 0; text-align: right; }
-.records-datos dt { font-size: 12px; font-weight: 600; color: var(--text-faint); }
-.records-datos dd { margin: 2px 0 0; font-size: 1.3rem; line-height: 1.05; font-weight: 750; color: var(--text-strong); }
-.records-datos dd small { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
 .evo-ritmo b { font-weight: 700; }
 
 /* ══ MEDIDAS, pulida (15/11): la lectura y su recorrido en un panel hundido. */
@@ -9206,22 +8860,9 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 }
 
 /* LA BARRA AL RACK */
-.rack-velo { animation: molineteVelo 2.1s ease-in-out both; }
 .rack { display: block; width: 280px; height: 190px; overflow: visible; }
-.rack-piso { stroke: rgba(255,255,255,.16); stroke-width: 2; stroke-linecap: round; }
-.rack-parante { fill: #3a3c42; stroke: rgba(255,255,255,.1); }
-.rack-agujero { fill: #17181b; }
-.rack-gancho { fill: none; stroke: #8d9097; stroke-width: 4; stroke-linejoin: round; }
-.rack-acero { fill: #c9cbcf; }
-.rack-disco { stroke: rgba(0,0,0,.3); stroke-width: 1; }
-.rack-collarin { fill: color-mix(in oklab, var(--dia) 72%, white); }
-.rack-barra { animation: rackBarra 1.25s cubic-bezier(.3,.7,.4,1) both; animation-delay: .15s; }
 @keyframes rackBarra { 0% { transform: translateY(58px); } 55% { transform: translateY(-16px); } 78% { transform: translateY(2px); } 88% { transform: translateY(-2px); } 100% { transform: none; } }
-.rack-texto { margin-top: 18px; font-size: 30px; font-weight: 800; font-stretch: 80%; color: #fff; animation: molineteTextoRack .5s var(--sale, ease-out) both; animation-delay: 1s; }
-.rack-bajada { margin-top: 2px; font-size: 15px; color: rgba(255,255,255,.7); animation: molineteTextoRack .5s var(--sale, ease-out) both; animation-delay: 1.12s; }
 @keyframes molineteTextoRack { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rack-barra, .rack-texto, .rack-bajada { animation: none; } }
-
 /* EL MOLINETE */
 .molinete-velo { animation: molineteVelo 1.9s ease-in-out both; }
 @keyframes molineteVelo { 0% { opacity: 0; } 8% { opacity: 1; } 84% { opacity: 1; } 100% { opacity: 0; } }
@@ -9369,7 +9010,6 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 .historia-numero.chico { font-size: 3.2rem; line-height: 1; }
 .historia-numero small { font-size: .35em; font-weight: 650; letter-spacing: 0; color: rgba(243,243,239,.7); }
 .historia-texto { font-size: 18px; line-height: 1.4; color: rgba(243,243,239,.86); max-width: 32ch; text-wrap: pretty; }
-.historia-tiza { margin-top: 18px; color: #ecebe4; }
 .historia-campana { width: 84px; margin: 4px 0; }
 .historia-medalla { display: flex; justify-content: center; margin: 8px 0; transform: scale(1.4); transform-origin: center top; height: 160px; }
 .historias-pie { padding-top: 12px; }
@@ -9557,8 +9197,6 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 .calco:nth-child(3) { transform: rotate(-1deg); }
 .calco-rango { background: #18191c; }
 .light-mode .calco-rango { background: #f4f3ee; }
-.calco-record { color: #3a2f0c; background: #eadfc2; }
-.calco-record svg { color: #94721a; }
 .calco-papel { color: #3a3b40; background: #ecebe5; border-radius: 4px; }
 .casillero-manija { position: absolute; right: 14px; top: 50%; width: 10px; height: 64px; transform: translateY(-50%); border-radius: 6px; background: #9ca0a7; box-shadow: inset -2px 0 0 rgba(0,0,0,.25), 0 2px 4px rgba(0,0,0,.4); }
 
@@ -9635,19 +9273,12 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 .casillero-chico .casillero-inicial { font-size: 28px; }
 .casillero-chico .casillero-datos { display: grid; justify-items: start; gap: 8px; }
 .casillero-chico .casillero-nombre { display: block; font-size: 1.15rem; }
-.casillero-abrir { display: block; font-size: 13px; line-height: 1.3; color: var(--text-muted); text-wrap: pretty; }
-.casillero-abrir svg { display: inline-block; margin-left: 2px; vertical-align: -3px; color: var(--text-faint); }
 /* Las calcomanías van abajo de la manija: pueden usar ese costado. */
 .casillero-chico .casillero-calcos { margin-top: 12px; margin-right: -30px; }
 button.calco { font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; transition: scale .2s ease; }
 button.calco:active { scale: .95; }
 /* La racha, en una calcomanía de pizarra: los palitos de tiza, en el tono si
    está viva. Es pizarra también en el modo claro. */
-.calco-tiza { gap: 7px; color: #ecebe4; background: #262a29; border-radius: 6px; }
-.calco-tiza b { font-size: 15px; line-height: 1; font-weight: 750; }
-.calco-tiza .marcas, .light-mode .calco-tiza .marcas { color: #ecebe4; }
-.calco-tiza .marcas.viva, .light-mode .calco-tiza .marcas.viva { color: color-mix(in oklab, var(--tono) 46%, #f4f3ee); }
-.calco-tiza .marcas.vacia i { background: rgba(236,235,228,.35); }
 
 /* TU CICLO (Perfil): los discos, desde cuándo y el cambio de fecha. */
 .ciclo-inicio { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
@@ -9927,7 +9558,6 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 @media (prefers-reduced-motion: reduce) {
   .recorrido-kettle-viaje, .recorrido-kettle-sombra, .recorrido-kettle, .recorrido-kettle .avatar-profe, .recorrido-bienvenida-icono, .recorrido-bienvenida-icono .avatar-profe, .pizarra-resumen-tema, .pizarra-resumen-puntos li { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
-.pizarra-ia-bajada { max-width: 34ch; margin-top: 4px; font-size: 14px; line-height: 1.45; color: var(--tiza-suave); }
 .pizarra-ia .ia-tarjetas { margin-top: 12px; gap: 10px; }
 .ia-tarjeta.postit { --tinta-postit: #2b2a24; min-height: 98px; padding: 12px 12px 10px; border-radius: 2px 2px 16px 2px; color: var(--tinta-postit); background: var(--postit, #ebe4bc); box-shadow: 0 9px 14px -9px rgba(0,0,0,.75), inset 0 -12px 16px -14px rgba(0,0,0,.25); rotate: -1.6deg; }
 .ia-tarjeta.postit:nth-child(2) { rotate: 1.3deg; }
@@ -9944,7 +9574,6 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
    vez del día; la bajada y las notas llegan después. */
 .pizarra-ia.escribe .pizarra-ia-saludo { animation: tizaEscribe .6s steps(14, end) .15s both; }
 .pizarra-ia.escribe .pizarra-ia-pregunta { animation: tizaEscribe .9s steps(22, end) .7s both; }
-.pizarra-ia.escribe .pizarra-ia-bajada { animation: tizaAparece .4s var(--sale) 1.55s both; }
 @keyframes tizaEscribe { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
 @keyframes tizaAparece { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pizarra-ia.escribe * { animation: none !important; } }
@@ -38743,7 +38372,11 @@ export default function App() {
     try {
       const dataUrl = await resizeImageFile(file);
       const photo = { id: builderUid("photo"), date: todayStr(), dataUrl };
-      const next = [photo, ...progressPhotos];
+      // Si las fotos guardadas todavía no se leyeron (se leen recién con
+      // Progreso), se leen ahora: armar la lista desde el estado vacío
+      // pisaría las anteriores.
+      const guardadas = photosLoading ? ((await idbGet(`photos_${activeProfile}`)) || progressPhotos) : progressPhotos;
+      const next = [photo, ...guardadas.filter((p) => p.id !== photo.id)];
       setProgressPhotos(next);
       await idbPut(`photos_${activeProfile}`, next);
     } catch (err) {
