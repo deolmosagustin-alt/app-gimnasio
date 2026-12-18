@@ -36791,9 +36791,13 @@ function DockInferior({ children }) {
       const alto = el.firstElementChild?.getBoundingClientRect().height || 0;
       ponerAltoDelDock(alto > 0 ? `${Math.round(alto + 8)}px` : "0px");
     };
-    medir();
+    // Sin medir de entrada (18/12): medir en el efecto obligaba a calcular la
+    // disposición de toda la página en medio del primer dibujo (681 ms al
+    // abrir, con el procesador 4 veces más lento). El ResizeObserver avisa
+    // solo la primera vez, ya con la disposición hecha y antes de pintar.
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
     if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
+    else requestAnimationFrame(medir);
     return () => { ro?.disconnect(); ponerAltoDelDock("0px"); };
   }, []);
   return (
@@ -37063,8 +37067,14 @@ function ponerTonoDeRutina(color) {
 }
 // En Rutina la bajada es la fecha: entrenando, "qué día es hoy" sirve más
 // que una frase que ya leíste cien veces.
+// Armada a mano (18/12): toLocaleDateString con opciones arma un formateador de
+// fechas, y el primero de la app carga los datos del idioma (252 ms al abrir,
+// con el procesador 4 veces más lento). Da lo mismo: "Jueves, 22 de octubre".
+const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 function fechaDeHoyLarga() {
-  const t = new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const d = new Date();
+  const t = `${DIAS_LARGOS[d.getDay()]}, ${d.getDate()} de ${MESES_LARGOS[d.getMonth()]}`;
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 function TituloPestana({ tab, descansa = false, descarga = false }) {

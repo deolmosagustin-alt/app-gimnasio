@@ -192,7 +192,12 @@ const BASICOS = new Set([
 // Lo que se busca de cada ejercicio, preparado una sola vez: las palabras del
 // nombre y las del músculo (el del ejercicio, su grupo y su región).
 const ETIQUETA_GRUPO = Object.fromEntries(MUSCLE_GROUPS.map((g) => [g.key, g.label]));
-const INDICE = EXERCISE_LIBRARY.map((e) => {
+// Se arma la primera vez que se busca (18/12): armarlo al cargar la app
+// costaba 270 ms al abrir (con el procesador 4 veces más lento) aunque nadie
+// buscara nada.
+let INDICE_LISTO = null;
+const indice = () => (INDICE_LISTO ||= armarIndice());
+const armarIndice = () => EXERCISE_LIBRARY.map((e) => {
   const region = REGION_DE_GRUPO[e.group];
   return {
     e,
@@ -211,7 +216,7 @@ export function buscarEjercicios(texto, limite = 40) {
   if (!palabras.length) return { resultados: [], parecidos: [], palabras };
   const unido = palabras.join(" ");
   const puntuados = [];
-  for (const item of INDICE) {
+  for (const item of indice()) {
     let puntos = 0, acertadas = 0, enNombre = 0;
     for (const q of palabras) {
       const n = parecido(q, item.palabras);
@@ -248,7 +253,7 @@ export function mejorEjercicio(texto) {
   if (!palabras.length) return null;
   let mejor = null, mejoresPuntos = 0;
   const unido = palabras.join(" ");
-  for (const item of INDICE) {
+  for (const item of indice()) {
     let puntos = 0, enNombre = 0, faltan = 0;
     for (const q of palabras) {
       const n = parecido(q, item.palabras);
