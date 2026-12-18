@@ -38,7 +38,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 // no está instalado el build falla con un error claro. Instalarlo primero:
 //   npm install @capacitor/local-notifications && npx cap sync android
 import { LocalNotifications } from "@capacitor/local-notifications";
-import { doc, setDoc, getDoc, deleteDoc, addDoc, collection, serverTimestamp, enableIndexedDbPersistence, increment } from "firebase/firestore";
+import { doc, setDoc, getDoc, getDocFromServer, deleteDoc, addDoc, collection, serverTimestamp, enableIndexedDbPersistence, increment } from "firebase/firestore";
 import Model from "react-body-highlighter";
 import { auth, googleProvider, db } from "./firebase";
 import {
@@ -73,6 +73,7 @@ import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REG
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
+import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana } from "./entrenamiento.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
@@ -494,7 +495,9 @@ async function fetchProfileFromCloud(uid) {
       });
       setTimeout(() => { unsub(); resolve(); }, 8000);
     });
-    const docSnap = await getDoc(doc(db, "users", uid));
+    // Del servidor: sin señal, getDoc devolvería la copia guardada (vieja o
+    // vacía en un teléfono nuevo) y se uniría con eso.
+    const docSnap = await getDocFromServer(doc(db, "users", uid));
     return docSnap.exists() ? docSnap.data() : null;
   } catch (err) {
     // 18/12 (análisis de calidad, 2.1): antes devolvía null ante CUALQUIER
@@ -531,29 +534,29 @@ function tamanoEnNube(cuerpo) { return new Blob([cuerpo]).size; }
 // salían todas juntas al volver. Ahora, mientras una está en camino, las
 // siguientes se juntan en una sola, con lo último.
 const SUBIENDO = new Map(); // uid → { siguiente: perfil | null }
-// AL ABRIR, ANTES DE LA PRIMERA SUBIDA (13/11): la subida es un setDoc del
-// perfil del teléfono, que pisa la nube entera. Si en la nube hay una sesión
-// del mismo día y la misma fecha pero más larga que la del teléfono (una
-// sesión de prueba de un minuto le había ganado a la de la mañana, de 44), se
-// queda la más larga, acá y en el teléfono. Sólo REEMPLAZA sesiones que ya
-// están en los dos lados: no agrega ni revive nada que hayas borrado.
+// AL ABRIR, ANTES DE LA PRIMERA SUBIDA (13/11; 18/12, análisis 2.2): la
+// subida es un setDoc del perfil del teléfono, que pisa la nube entera. La
+// primera de cada apertura lee antes la nube DEL SERVIDOR (no la copia que
+// Firestore guarda sin señal) y sube el perfil unido con ella
+// (unirAntesDeSubir, en nube.js): el historial de los dos lados y, si otro
+// dispositivo subió después que este teléfono, sus ajustes y rutinas. Lo
+// unido también queda en el teléfono. Si no se puede leer la nube, no se sube:
+// antes subía igual y, con otro dispositivo, se perdían sus series.
 const REVISADO_AL_ABRIR = new Set();
-let alCorregirSesiones = null;
-function registrarCorreccionDeSesiones(fn) { alCorregirSesiones = fn; }
-function sesionesMasLargas(local = [], nube = []) {
-  if (!Array.isArray(local) || !Array.isArray(nube)) return null;
-  const firma = (x) => `${x.date}|${x.dayKey ?? x.day ?? ""}`;
-  const dura = (x) => (x?.startedAt && x?.endedAt ? Math.max(0, new Date(x.endedAt) - new Date(x.startedAt)) : 0);
-  let cambio = false;
-  const out = local.map((x) => {
-    if (local.filter((y) => firma(y) === firma(x)).length !== 1) return x;
-    const mejor = nube.filter((y) => y && firma(y) === firma(x) && y.startedAt !== x.startedAt).sort((a, b) => dura(b) - dura(a))[0];
-    if (mejor && dura(mejor) > dura(x)) { cambio = true; return mejor; }
-    return x;
-  });
-  return cambio ? out : null;
-}
+let alUnirConNube = null;
+function registrarUnionConNube(fn) { alUnirConNube = fn; }
+// El _syncedAt de la última subida de este teléfono, por cuenta.
+const claveSubido = (uid) => `modusfit_subido_${uid}`;
+function leerSubido(uid) { try { return localStorage.getItem(claveSubido(uid)); } catch { return null; } }
+function anotarSubido(uid, iso) { try { localStorage.setItem(claveSubido(uid), iso); } catch { /* ignorado a propósito */ } }
+// Lo que no va a la nube ni se compara (lo agrega quien llama).
+const SOLO_PARA_SUBIR = ["name", "cycleStart"];
+// Cuentas que se están borrando (2.4): ninguna subida pendiente (el debounce
+// de 4 s o la que espera en SUBIENDO) puede volver a crear users/{uid} ni el
+// espejo público después del borrado.
+const BORRADOS = new Set();
 async function syncProfileToCloud(uid, profile, requireAuth = false) {
+  if (BORRADOS.has(uid)) return;
   const enCurso = SUBIENDO.get(uid);
   if (enCurso && !requireAuth) { enCurso.siguiente = profile; return; }
   const propia = { siguiente: null };
@@ -578,13 +581,26 @@ async function subirPerfil(uid, profile, requireAuth) {
       if (requireAuth) throw new Error("NO_AUTH");
       return; // sync automático: fallar silenciosamente, reintentar después
     }
-    if (!ULTIMA_SUBIDA.has(uid) && !REVISADO_AL_ABRIR.has(uid)) {
+    if (!REVISADO_AL_ABRIR.has(uid)) {
+      let snap;
+      try { snap = await getDocFromServer(doc(db, "users", uid)); }
+      catch (e) {
+        console.warn("[sync] sin leer la nube no se sube:", e?.message || e);
+        if (requireAuth) throw e;
+        return; // el próximo cambio lo vuelve a intentar
+      }
       REVISADO_AL_ABRIR.add(uid);
-      try {
-        const snap = await getDoc(doc(db, "users", uid));
-        const corregidas = snap.exists() ? sesionesMasLargas(profile.trainingSessions, snap.data().trainingSessions) : null;
-        if (corregidas) { profile = { ...profile, trainingSessions: corregidas }; alCorregirSesiones?.(uid, corregidas); }
-      } catch (e) { console.warn("[sync] no se pudo comparar con la nube al abrir:", e?.message || e); }
+      if (snap.exists()) {
+        const unido = unirAntesDeSubir(profile, snap.data(), leerSubido(uid), cleanObsoleteOverrides);
+        if (JSON.stringify(profileToCloud(unido)) !== JSON.stringify(profileToCloud(profile))) {
+          const paraElTelefono = { ...unido };
+          SOLO_PARA_SUBIR.forEach((k) => delete paraElTelefono[k]);
+          const antes = { ...profile };
+          SOLO_PARA_SUBIR.forEach((k) => delete antes[k]);
+          alUnirConNube?.(uid, paraElTelefono, antes);
+        }
+        profile = { ...unido, ...Object.fromEntries(SOLO_PARA_SUBIR.filter((k) => k in profile).map((k) => [k, profile[k]])) };
+      }
     }
     const data = profileToCloud(profile);
     const cuerpo = JSON.stringify(data);
@@ -592,6 +608,7 @@ async function subirPerfil(uid, profile, requireAuth) {
     // asistencia de tus amigos), que no va en el perfil de la nube: aunque el
     // perfil no haya cambiado, el espejo se revisa (escribe sólo si cambió).
     const espejo = () => syncPublicProfile(uid, profile, resolveRoutineDef(profile.routines?.[profile.activeRoutineId], profile.activeRoutineId), computeTopRank(profile));
+    if (BORRADOS.has(uid)) return;
     if (!requireAuth && ULTIMA_SUBIDA.get(uid) === cuerpo) { await espejo(); return; }
     const bytes = tamanoEnNube(cuerpo);
     avisoNubeLlena = bytes > LIMITE_DOC_NUBE * 0.85 ? { bytes, lleno: bytes >= LIMITE_DOC_NUBE } : null;
@@ -610,8 +627,14 @@ async function subirPerfil(uid, profile, requireAuth) {
     // con undefined, así que un bug nuevo en cualquier parte del código no
     // puede volver a romper la sincronización.
     const limpio = { ...JSON.parse(cuerpo), _syncedAt: new Date().toISOString() };
+    if (BORRADOS.has(uid)) return;
+    // La marca va ANTES: sin señal, el setDoc queda en la cola de Firestore y
+    // sale al volver la red; si la marca se anotara después, al reabrir la
+    // nube parecería de otro dispositivo y pisaría lo cambiado acá.
+    anotarSubido(uid, limpio._syncedAt);
     await setDoc(doc(db, "users", uid), limpio);
     ULTIMA_SUBIDA.set(uid, cuerpo);
+    if (BORRADOS.has(uid)) return;
     // Espejo "público" para lo social — no-op adentro de syncPublicProfile
     // si el perfil nunca eligió un @handle (la enorme mayoría). Nunca debe
     // tirar abajo el sync principal si falla, por eso va después del
@@ -628,62 +651,6 @@ async function subirPerfil(uid, profile, requireAuth) {
   }
 }
 
-// Merge inteligente al entrar desde un dispositivo nuevo: toma lo más
-// reciente entre el local y el de la nube, campo por campo, usando
-// _syncedAt como criterio. Si alguno de los dos no tiene _syncedAt
-// (perfil viejo, antes de esta implementación), gana el de la nube —
-// porque el local ya fue descargado en algún momento y la nube tiene
-// lo más actualizado.
-// Une los logs de dos perfiles clave por clave y entrada por entrada.
-// Cada entrada se identifica por fecha (+kg+reps para desempatar) — así
-// entrenamientos hechos offline en un dispositivo no se pierden cuando
-// otro dispositivo ya subió los suyos a la nube.
-function mergeLogs(a = {}, b = {}) {
-  const out = { ...a };
-  Object.entries(b).forEach(([key, val]) => {
-    if (key.endsWith("_pr_override")) {
-      // Overrides: gana el de mayor 1RM estimado
-      const prev = out[key];
-      if (!prev || !prev.kg) { out[key] = val; return; }
-      const prevRM = (prev.kg || 0) * (1 + (prev.reps || 0) / 30);
-      const newRM = (val?.kg || 0) * (1 + (val?.reps || 0) / 30);
-      if (newRM > prevRM) out[key] = val;
-      return;
-    }
-    if (!Array.isArray(val)) { if (out[key] === undefined) out[key] = val; return; }
-    const prev = Array.isArray(out[key]) ? out[key] : [];
-    const seen = new Set(prev.map((e) => `${e.date}|${e.kg ?? ""}|${e.reps ?? ""}|${e.minutes ?? ""}`));
-    const mergedArr = [...prev];
-    val.forEach((e) => {
-      const sig = `${e.date}|${e.kg ?? ""}|${e.reps ?? ""}|${e.minutes ?? ""}`;
-      if (!seen.has(sig)) { seen.add(sig); mergedArr.push(e); }
-    });
-    mergedArr.sort((x, y) => (x.date < y.date ? -1 : 1));
-    out[key] = mergedArr;
-  });
-  return out;
-}
-
-// Une las sesiones de entrenamiento por fecha+día sin duplicados. Si la
-// misma sesión (fecha y día) está en los dos lados con horas distintas, queda
-// la más larga (13/11: una sesión de prueba de un minuto, hecha a la tarde,
-// le ganaba a la de la mañana de 44 minutos sólo por estar en el teléfono, y
-// al subir pisaba la de la nube).
-function mergeSessions(a = [], b = []) {
-  const firma = (x) => `${x.date}|${x.dayKey ?? x.day ?? ""}`;
-  const dura = (x) => (x?.startedAt && x?.endedAt ? Math.max(0, new Date(x.endedAt) - new Date(x.startedAt)) : 0);
-  const out = [...a];
-  b.forEach((x) => {
-    const iguales = out.map((y, i) => (firma(y) === firma(x) ? i : -1)).filter((i) => i >= 0);
-    if (!iguales.length) { out.push(x); return; }
-    if (iguales.some((i) => out[i].startedAt === x.startedAt)) return;
-    const masCorta = iguales.reduce((m, i) => (dura(out[i]) < dura(out[m]) ? i : m), iguales[0]);
-    if (dura(x) > dura(out[masCorta])) out[masCorta] = x;
-  });
-  out.sort((x, y) => (x.date < y.date ? -1 : 1));
-  return out;
-}
-
 function uniqueProfileName(base, profiles) {
   if (!profiles[base]) return base;
   let i = 2;
@@ -691,35 +658,7 @@ function uniqueProfileName(base, profiles) {
   return `${base} (${i})`;
 }
 
-function mergeProfiles(local, cloud) {
-  if (!cloud) return local;
-  if (!local) return cloud;
-  const localTime = local._syncedAt ? new Date(local._syncedAt).getTime() : 0;
-  const cloudTime = cloud._syncedAt ? new Date(cloud._syncedAt).getTime() : Infinity;
-  // Base: el perfil más reciente (settings, rutinas, config).
-  // Historial: SIEMPRE la unión de ambos — entrenamientos hechos offline
-  // en cualquier dispositivo nunca se pierden.
-  const base = cloudTime >= localTime ? cloud : local;
-  // Tras unir los logs, limpiamos los récords-override OBSOLETOS (los que el
-  // historial real ya alcanzó o superó). Esto es clave: aunque la nube
-  // traiga un override viejo que localmente ya habíamos borrado (dato
-  // fantasma tipo 8×95 cuando el historial ya tiene 9×95), acá muere en el
-  // mismo momento del merge — no puede volver a colarse a la app.
-  const { logs: mergedCleanLogs } = cleanObsoleteOverrides(mergeLogs(local.logs, cloud.logs));
-  // Lo que vive sólo en el teléfono (lo que la nube no guarda) se conserva:
-  // antes, con la nube más nueva, se perdía. Y de las marcas de "ya visto", la
-  // más adelantada de las dos.
-  const masAdelante = (a, b) => (a && b ? (a > b ? a : b) : a || b);
-  return {
-    ...local,
-    ...base,
-    lastSeenMonthRecap: masAdelante(local.lastSeenMonthRecap, cloud.lastSeenMonthRecap),
-    lastSeenYearRecap: masAdelante(local.lastSeenYearRecap, cloud.lastSeenYearRecap),
-    logs: mergedCleanLogs,
-    trainingSessions: mergeSessions(local.trainingSessions, cloud.trainingSessions),
-    measurements: { ...(cloudTime >= localTime ? local.measurements : cloud.measurements), ...(cloudTime >= localTime ? cloud.measurements : local.measurements) },
-  };
-}
+function mergeProfiles(local, cloud) { return unirPerfiles(local, cloud, cleanObsoleteOverrides); }
 
 // Convierte una definición de rutina (preset o creada por el usuario) en el
 // modelo "resuelto" que usa el resto de la app: cada ejercicio ya trae su
@@ -1270,11 +1209,31 @@ function loadProfiles() { return loadAndMigrateProfiles(); }
 // app se guarda lo que haya.
 const EMPTY_OBJ = Object.freeze({});
 let GUARDADO_PENDIENTE = null;
+// SIN ESPACIO (18/12, análisis 2.3): antes un localStorage lleno fallaba
+// callado y al abrir se cargaba la copia vieja. Ahora cada copia lleva su
+// hora (GUARDADO_EN acá, savedAt en IndexedDB), al abrir se usa la más nueva
+// (copiaMasNueva) y, si no entra, la app avisa (EVENTO_SIN_ESPACIO).
+const GUARDADO_EN_KEY = "modusfit_guardado_en";
+const EVENTO_SIN_ESPACIO = "modusfit-sin-espacio";
+let SIN_ESPACIO = false;
 function saveProfiles(p) {
   if (GUARDADO_PENDIENTE) { clearTimeout(GUARDADO_PENDIENTE.t); GUARDADO_PENDIENTE = null; }
-  try { localStorage.setItem(PROFILES_KEY, JSON.stringify(p)); } catch { /* ignorado a propósito */ }
-  idbPut("profiles", p);
+  const ahora = new Date().toISOString();
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(p));
+    localStorage.setItem(GUARDADO_EN_KEY, ahora);
+    SIN_ESPACIO = false;
+  } catch (e) {
+    console.warn("[guardado] localStorage no aceptó el perfil:", e?.name || e);
+    if (!SIN_ESPACIO) { SIN_ESPACIO = true; try { window.dispatchEvent(new Event(EVENTO_SIN_ESPACIO)); } catch { /* sin ventana */ } }
+  }
+  // Hasta comparar con el respaldo al abrir, no se lo pisa (ver RESPALDO_AL_ABRIR).
+  if (!REVISANDO_RESPALDO) idbPut("profiles", p, ahora).catch(() => {});
 }
+// Las dos copias se miran apenas carga el archivo, antes de cualquier
+// guardado: un guardado temprano ponía hora nueva a las dos y la copia vieja
+// le ganaba al respaldo.
+let REVISANDO_RESPALDO = typeof window !== "undefined";
 function saveProfilesPronto(p) {
   if (GUARDADO_PENDIENTE) clearTimeout(GUARDADO_PENDIENTE.t);
   GUARDADO_PENDIENTE = { p, t: setTimeout(() => { const x = GUARDADO_PENDIENTE; GUARDADO_PENDIENTE = null; if (x) saveProfiles(x.p); }, 700) };
@@ -1285,9 +1244,9 @@ if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") vaciar(); });
 }
 function loadActive() { try { return localStorage.getItem(ACTIVE_KEY) || null; } catch { return null; } }
-function saveActive(n) { try { n ? localStorage.setItem(ACTIVE_KEY, n) : localStorage.removeItem(ACTIVE_KEY); } catch { /* ignorado a propósito */ } idbPut("active", n); }
+function saveActive(n) { try { n ? localStorage.setItem(ACTIVE_KEY, n) : localStorage.removeItem(ACTIVE_KEY); } catch { /* ignorado a propósito */ } idbPut("active", n).catch(() => {}); }
 function loadCycleStart() { try { const raw = localStorage.getItem(CYCLE_START_KEY); return raw ? new Date(raw) : null; } catch { return null; } }
-function saveCycleStart(d) { try { localStorage.setItem(CYCLE_START_KEY, d.toISOString()); } catch { /* ignorado a propósito */ } idbPut("cycleStart", d.toISOString()); }
+function saveCycleStart(d) { try { localStorage.setItem(CYCLE_START_KEY, d.toISOString()); } catch { /* ignorado a propósito */ } idbPut("cycleStart", d.toISOString()).catch(() => {}); }
 
 /* ============================== STORAGE: IndexedDB backup ==============================
    localStorage tops out around 5MB y un "clear site data" la borra al instante.
@@ -1309,16 +1268,18 @@ function openIDB() {
   });
 }
 
-async function idbPut(key, value) {
+// Lanza su error (análisis 2.5): las fotos de progreso viven SÓLO acá, y
+// antes se veía la foto nueva aunque no se hubiera guardado. Los respaldos
+// (perfiles, activo, ciclo) lo atrapan con .catch.
+async function idbPut(key, value, savedAt = new Date().toISOString()) {
+  const db = await openIDB();
   try {
-    const db = await openIDB();
     await new Promise((res, rej) => {
       const tx = db.transaction(IDB_STORE, "readwrite");
-      tx.objectStore(IDB_STORE).put({ value, savedAt: new Date().toISOString() }, key);
-      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+      tx.objectStore(IDB_STORE).put({ value, savedAt }, key);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error("abort"));
     });
-    db.close();
-  } catch { /* best effort, ignore */ }
+  } finally { db.close(); }
 }
 
 async function idbDelete(key) {
@@ -1386,19 +1347,26 @@ async function idbGetAll() {
 // se espejan en IndexedDB como respaldo), las fotos viven DIRECTO en
 // IndexedDB — localStorage tiene un límite de unos 5MB en total, y unas
 // pocas fotos ya lo agotarían; IndexedDB no tiene ese problema.
+// null sólo si la clave no está; un error de lectura se lanza (análisis 2.5:
+// antes, con la lectura fallada, la foto nueva se guardaba encima de todas).
 async function idbGet(key) {
+  return (await idbGetConFecha(key))?.value ?? null;
+}
+async function idbGetConFecha(key) {
+  const db = await openIDB();
   try {
-    const db = await openIDB();
-    const result = await new Promise((res, rej) => {
+    return await new Promise((res, rej) => {
       const tx = db.transaction(IDB_STORE, "readonly");
       const r = tx.objectStore(IDB_STORE).get(key);
-      r.onsuccess = () => res(r.result ? r.result.value : null);
+      r.onsuccess = () => res(r.result || null);
       r.onerror = () => rej(r.error);
     });
-    db.close();
-    return result;
-  } catch { return null; }
+  } finally { db.close(); }
 }
+
+// Ver REVISANDO_RESPALDO: después de IDB_NAME, que openIDB necesita.
+const GUARDADO_EN_AL_ABRIR = (() => { try { return localStorage.getItem(GUARDADO_EN_KEY); } catch { return null; } })();
+const RESPALDO_AL_ABRIR = typeof window === "undefined" ? Promise.resolve(null) : idbGetConFecha("profiles").catch(() => null);
 
 // Used once on boot if localStorage looks empty — recupera el último snapshot bueno.
 async function tryRestoreFromIDB() {
@@ -11654,7 +11622,17 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
       // haya un perfil local con este uid, puede estar vacío (si fue creado
       // en una sesión anterior antes de que los datos llegaran a Firestore).
       const matchEntry = Object.entries(profiles).find(([, p]) => p.googleUid === uid);
-      const cloudProfile = await fetchProfileFromCloud(uid);
+      let cloudProfile;
+      try { cloudProfile = await fetchProfileFromCloud(uid); }
+      catch (e) {
+        // Con un perfil de esta cuenta en el teléfono se entra igual, sin
+        // subir: la primera subida vuelve a leer la nube y, si no puede, no
+        // sube. Sin perfil acá, no hay con qué entrar.
+        if (!matchEntry) throw e;
+        saveActive(matchEntry[0]);
+        onLogin(matchEntry[0], profiles);
+        return;
+      }
 
       if (matchEntry || cloudProfile) {
         // Sin coincidencia por uid (matchEntry), el nombre candidato viene
@@ -25925,7 +25903,15 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSectionSignal]);
-  const handleDeleteConfirm = (pin) => { if (profile.pin && pin !== profile.pin) { setDeleteError("PIN incorrecto."); setTimeout(() => setDeleteError(""), 1500); } else { onDelete(); } };
+  const [borrando, setBorrando] = useState(false); const [errorBorrar, setErrorBorrar] = useState("");
+  const borrar = async () => {
+    if (borrando) return;
+    setBorrando(true); setErrorBorrar("");
+    try { const error = await onDelete(); if (error) setErrorBorrar(error); }
+    catch { setErrorBorrar("No pudimos borrar el perfil. Probá de nuevo."); }
+    finally { setBorrando(false); }
+  };
+  const handleDeleteConfirm = (pin) => { if (profile.pin && pin !== profile.pin) { setDeleteError("PIN incorrecto."); setTimeout(() => setDeleteError(""), 1500); } else { borrar(); } };
   const initial = profileName.charAt(0).toUpperCase();
   const activeRoutineDef = resolveRoutineDef(profile?.routines?.[profile?.activeRoutineId], profile?.activeRoutineId);
   const savedRoutineCount = Object.keys(profile?.routines || {}).length;
@@ -26552,8 +26538,9 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         <div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-4 bounce-in">
           <div className="flex items-start gap-2.5 mb-4"><AlertTriangle size={16} className="text-rose-400 mt-0.5 shrink-0" /><p className="text-xs text-rose-400 font-semibold">{profile?.pin ? "Esto borra el perfil y todo el historial de forma permanente. Ingresá tu PIN para confirmar." : "Esto borra el perfil y todo el historial de forma permanente. No se puede deshacer."}</p></div>
           {profile?.pin ? <PinInput label="PIN para confirmar" onComplete={handleDeleteConfirm} error={deleteError} onCancel={() => setShowDeletePin(false)} /> : (
-            <div className="flex gap-2"><button onClick={() => setShowDeletePin(false)} className="flex-1 py-3 rounded-xl bg-slate-800 text-slate-400 text-sm font-semibold">Cancelar</button><button onClick={onDelete} className="flex-1 py-3 rounded-xl bg-rose-500 !text-white text-sm font-bold">Eliminar perfil</button></div>
+            <div className="flex gap-2"><button onClick={() => setShowDeletePin(false)} className="flex-1 py-3 rounded-xl bg-slate-800 text-slate-400 text-sm font-semibold">Cancelar</button><button onClick={borrar} disabled={borrando} className="flex-1 py-3 rounded-xl bg-rose-500 !text-white text-sm font-bold">{borrando ? "Borrando…" : "Eliminar perfil"}</button></div>
           )}
+          {errorBorrar && <p role="alert" className="text-xs text-rose-400 mt-3">{errorBorrar}</p>}
         </div>
       )}
       </div>
@@ -37481,7 +37468,7 @@ export default function App() {
       if (!cur) return prev;
       const convos = getAiConversations(cur);
       const fresh = { id: builderUid("aiconv"), title: "Nueva conversación", messages: [AI_CHAT_WELCOME], updatedAt: new Date().toISOString() };
-      const np = { ...prev, [activeProfile]: { ...withoutOldAiChatHistory(cur), aiConversations: [fresh, ...convos], activeAiConversationId: fresh.id } };
+      const np = { ...prev, [activeProfile]: { ...withoutOldAiChatHistory(cur), aiConversations: topeCharlas([fresh, ...convos], fresh.id), activeAiConversationId: fresh.id } };
       saveProfiles(np);
       return np;
     });
@@ -37610,11 +37597,42 @@ export default function App() {
 
   // Persiste, una sola vez al montar, la migración de perfiles viejos (los
   // que tenían `maxesSetupDays` y ahora necesitan `routines`/`activeRoutineId`).
-  useEffect(() => { saveProfiles(profiles); }, []);
+  // Antes de guardar, se mira si el respaldo de IndexedDB es más nuevo (2.3:
+  // con localStorage lleno, lo último quedaba sólo ahí y al abrir se cargaba
+  // la copia vieja; peor: este guardado pisaba el respaldo con la vieja). Si
+  // lo es, se usa, unido con lo que ya cargó la app.
+  useEffect(() => {
+    if (Object.keys(profiles).length === 0) return;
+    let vivo = true;
+    (async () => {
+      const respaldo = await RESPALDO_AL_ABRIR;
+      if (!vivo) return;
+      REVISANDO_RESPALDO = false;
+      const r = respaldo?.value;
+      if (r && Object.keys(r).length && copiaMasNueva(GUARDADO_EN_AL_ABRIR, respaldo.savedAt) === "idb") {
+        console.warn("[guardado] el respaldo de IndexedDB es más nuevo que localStorage: se usa ése");
+        setProfiles((prev) => {
+          const np = { ...prev };
+          Object.entries(r).forEach(([name, p]) => {
+            const nuevo = migrateProfile(p);
+            np[name] = prev[name] ? { ...nuevo, logs: mergeLogsApp(prev[name].logs, nuevo.logs), trainingSessions: mergeSessionsApp(nuevo.trainingSessions, prev[name].trainingSessions) } : nuevo;
+          });
+          saveProfiles(np);
+          return np;
+        });
+      } else {
+        // Con el estado de ahora, no con el del montaje: lo que cambió
+        // mientras se leía el respaldo no se pierde.
+        setProfiles((prev) => { saveProfiles(prev); return prev; });
+      }
+    })();
+    return () => { vivo = false; };
+  }, []);
 
   // One-time recovery: if localStorage looks empty, see if IndexedDB has a backup.
   useEffect(() => {
     if (Object.keys(profiles).length > 0) return;
+    REVISANDO_RESPALDO = false;
     (async () => {
       const restored = await tryRestoreFromIDB();
       if (restored?.profiles && Object.keys(restored.profiles).length) {
@@ -38379,6 +38397,10 @@ export default function App() {
         setProgressPhotos((p) => (stored?.length ? stored : p.length ? [] : p));
         setPhotosLoading(false);
       });
+    }).catch((e) => {
+      // Sin leerlas, photosLoading queda en true: sumar una foto vuelve a
+      // leerlas y, si siguen sin poder leerse, no guarda encima (2.5).
+      console.warn("[fotos] no se pudieron leer las fotos de progreso:", e?.message || e);
     });
     return () => { alive = false; };
   }, [activeProfile, fotosHacenFalta]);
@@ -38391,17 +38413,19 @@ export default function App() {
       // pisaría las anteriores.
       const guardadas = photosLoading ? ((await idbGet(`photos_${activeProfile}`)) || progressPhotos) : progressPhotos;
       const next = [photo, ...guardadas.filter((p) => p.id !== photo.id)];
-      setProgressPhotos(next);
       await idbPut(`photos_${activeProfile}`, next);
+      setProgressPhotos(next);
+      setPhotosLoading(false);
     } catch (err) {
       console.error("Error al guardar la foto de progreso:", err);
       throw err; // re-lanzamos para que la pantalla que llamó pueda avisarle al usuario
     }
   };
   const handleDeletePhoto = (id) => {
+    const antes = progressPhotos;
     const next = progressPhotos.filter((p) => p.id !== id);
     setProgressPhotos(next);
-    idbPut(`photos_${activeProfile}`, next);
+    idbPut(`photos_${activeProfile}`, next).catch((e) => { console.warn("[fotos] no se pudo borrar:", e?.message || e); setProgressPhotos(antes); });
   };
 
   const handleLogin = (name, updatedProfiles) => {
@@ -38423,37 +38447,46 @@ export default function App() {
     try { await signOut(auth); } catch (err) { console.error("Error al cerrar sesión de Google:", err); }
     handleLogout();
   };
-  const handleDelete = () => {
+  // ELIMINAR PERFIL (18/12, análisis 2.4): antes, sin la sesión de Firebase
+  // (pasa: AvisoSesionPerdida), el borrado de la nube salía con permiso
+  // denegado, se descartaba callado y el perfil local se borraba igual: la
+  // persona creía que había borrado su cuenta y sus datos seguían en la nube.
+  // Ahora: sin sesión, no borra nada y pide volver a entrar; con sesión, frena
+  // las subidas pendientes, espera el borrado y, si falla, no borra lo local y
+  // lo dice. Devuelve null si salió bien o el texto del error.
+  const handleDelete = async () => {
     const p = profiles[activeProfile];
-    // Limpieza best-effort de lo social (username/public/*/vínculos) — si
-    // falla (sin red, etc.) no bloquea el borrado del perfil local, que es
-    // lo más importante acá; en el peor caso queda basura huérfana en la
-    // nube, mismo criterio que ya acepta el resto de la app para esto.
     if (p?.googleUid) {
-      const phoneKey = p.phone ? normalizePhoneForMatching(p.phone) : null;
-      const limpiezaSocial = (phoneKey ? hashPhoneKey(phoneKey) : Promise.resolve(null))
-        .then((hash) => cleanupSocialData(p.googleUid, p.username || null, hash))
-        .catch(() => {});
-      // BUG FIX: acá solo se borraba lo "social" (username/públicos/
-      // vínculos) — el documento con el historial/rutinas completo
-      // (users/{uid}, el que sube syncProfileToCloud) nunca se tocaba, así
-      // que un perfil "borrado" resucitaba entero con todo su historial al
-      // volver a iniciar sesión con la misma cuenta de Google.
-      // Para Google Play, borrar el perfil borra la cuenta entera: los datos
-      // en la nube y, después (cuando terminó la limpieza, que necesita la
-      // sesión), la cuenta de Firebase. Si Firebase pide haber iniciado
-      // sesión hace poco, se cierra la sesión y queda el pedido por mail (la
-      // página /eliminar-cuenta.html lo explica).
       const uid = p.googleUid;
+      const u = await Promise.race([getCurrentUser(), new Promise((r) => setTimeout(() => r(null), 5000))]);
+      if (!u || u.uid !== uid) return "Para borrar tus datos de la nube, primero volvé a entrar con Google (el aviso de arriba) y probá de nuevo.";
+      BORRADOS.add(uid);
+      SUBIENDO.delete(uid);
       ULTIMA_SUBIDA.delete(uid);
-      Promise.all([limpiezaSocial, deleteDoc(doc(db, "users", uid)).catch(() => {})]).finally(() => {
-        const u = auth.currentUser;
-        if (u && u.uid === uid) {
-          deleteUser(u).catch(() => signOut(auth).catch(() => {})).finally(() => {
-            if (Capacitor.isNativePlatform()) FirebaseAuthentication.signOut().catch(() => {});
-          });
-        }
-      });
+      try {
+        // Sin señal, Firestore deja el borrado en cola y no contesta: a los
+        // 15 s se dice, y el borrado queda pendiente para cuando haya red.
+        await Promise.race([deleteDoc(doc(db, "users", uid)), new Promise((_, rej) => setTimeout(() => rej(new Error("tiempo")), 15000))]);
+      } catch (e) {
+        console.warn("[borrar] no se pudo borrar users/{uid}:", e?.message || e);
+        BORRADOS.delete(uid);
+        return e?.message === "tiempo" ? "Sin señal no se puede confirmar el borrado. Probá de nuevo con señal. Tu perfil sigue acá." : "No pudimos borrar tus datos de la nube. Probá con señal. Tu perfil sigue acá.";
+      }
+      const phoneKey = p.phone ? normalizePhoneForMatching(p.phone) : null;
+      try {
+        const hash = phoneKey ? await hashPhoneKey(phoneKey) : null;
+        await cleanupSocialData(uid, p.username || null, hash);
+      } catch (e) { console.warn("[borrar] la limpieza de Social quedó a medias:", e?.message || e); }
+      // Para Google Play, borrar el perfil borra la cuenta: después de la
+      // limpieza (que necesita la sesión), la cuenta de Firebase. Si Firebase
+      // pide haber entrado hace poco, se cierra la sesión y queda el pedido
+      // por mail (/eliminar-cuenta.html).
+      try { await deleteUser(u); } catch { await signOut(auth).catch(() => {}); }
+      if (Capacitor.isNativePlatform()) FirebaseAuthentication.signOut().catch(() => {});
+      try { localStorage.removeItem(claveSubido(uid)); } catch { /* ignorado a propósito */ }
+      // Las subidas pendientes (el debounce de 4 s) ya pasaron; si después
+      // entrás de nuevo con la misma cuenta, tiene que poder subir.
+      setTimeout(() => BORRADOS.delete(uid), 30000);
     }
     // BUG FIX: la foto de perfil y las fotos de progreso viven en IndexedDB
     // bajo una clave que es solo el NOMBRE del perfil — sin borrarlas acá,
@@ -38464,20 +38497,26 @@ export default function App() {
     idbDelete(`photos_${activeProfile}`).catch(() => {});
     setProfiles((prev) => { const np = { ...prev }; delete np[activeProfile]; saveProfiles(np); return np; });
     saveActive(null); setActiveProfile(null); setJustLoggedOut(true); setShowHelp(false); setHelpStartTab(null);
+    return null;
   };
-  // Lo que la primera subida corrigió contra la nube (ver sesionesMasLargas)
-  // también queda en el teléfono.
+  // Lo que la primera subida unió con la nube (ver unirAntesDeSubir) también
+  // queda en el teléfono: lo de afuera (las series de otro dispositivo) se
+  // suma sin pisar lo que cambiaste mientras tanto.
   useEffect(() => {
-    registrarCorreccionDeSesiones((uid, sesiones) => {
+    registrarUnionConNube((uid, unido, antes) => {
       setProfiles((prev) => {
         const nombre = Object.keys(prev).find((k) => prev[k]?.googleUid === uid);
         if (!nombre) return prev;
-        const np = { ...prev, [nombre]: { ...prev[nombre], trainingSessions: sesiones } };
+        const cur = prev[nombre];
+        // Sólo lo que cambió la nube y no tocaste mientras se leía; el
+        // historial, sumado.
+        const campos = CLOUD_PROFILE_FIELDS.filter((k) => !SOLO_PARA_SUBIR.includes(k));
+        const np = { ...prev, [nombre]: { ...cur, ...cambiosDeLaNube(antes, unido, cur, campos), logs: mergeLogsApp(cur.logs, unido.logs), trainingSessions: mergeSessionsApp(cur.trainingSessions, unido.trainingSessions) } };
         saveProfiles(np);
         return np;
       });
     });
-    return () => registrarCorreccionDeSesiones(null);
+    return () => registrarUnionConNube(null);
   }, []);
   const handleUpdateProfile = (updates) => {
     // Si el cambio toca el LARGO del ciclo (semanas de entrenamiento o de
@@ -38977,6 +39016,7 @@ export default function App() {
       <AvisoAlarmasExactas enSesion={!!profile?.activeSession} />
       {profile?.googleUid && <AvisoSesionPerdida googleUid={profile.googleUid} profile={profile} nombre={activeProfile} cycleStart={cycleStart} onUpdateProfile={handleUpdateProfile} />}
       {recoveredNotice && <RecoveredBanner onClose={() => setRecoveredNotice(false)} />}
+      <AvisoSinEspacio />
 
       {importRoutineError && <ImportRoutineErrorBanner onClose={() => setImportRoutineError(false)} />}
       <SideNav tab={tab} setTab={irAPestana} profileName={activeProfile} />
@@ -39306,6 +39346,18 @@ function AvisoSesionPerdida({ googleUid, profile, nombre, cycleStart, onUpdatePr
     <AvisoArriba tipo="error" icono={<AlertTriangle size={18} />} titulo="Se cerró tu sesión de Google" onCerrar={() => setCerrado(true)}
       texto={<>{texto} <button onClick={entrar} disabled={estado === "entrando"} className="aviso-arriba-accion">{estado === "entrando" ? "Entrando…" : "Volver a entrar"}</button></>} />
   );
+}
+
+// Sin lugar en el teléfono (2.3): lo avisa una vez por apertura.
+function AvisoSinEspacio() {
+  const [ver, setVer] = useState(SIN_ESPACIO);
+  useEffect(() => {
+    const on = () => setVer(true);
+    window.addEventListener(EVENTO_SIN_ESPACIO, on);
+    return () => window.removeEventListener(EVENTO_SIN_ESPACIO, on);
+  }, []);
+  if (!ver) return null;
+  return <AvisoArriba tipo="error" icono={<AlertTriangle size={18} />} titulo="El teléfono no tiene más lugar para tus datos" texto="Lo último quedó en el respaldo de la app. Borrá charlas viejas con Kettle o liberá espacio en el teléfono." onCerrar={() => setVer(false)} />;
 }
 
 function RecoveredBanner({ onClose }) {
