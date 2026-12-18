@@ -84,6 +84,8 @@ La métrica de valor está bien elegida: quien usa más la IA saca más de Premi
 
 ## Cuándo prenderlo: a las 1000 descargas
 
+> **Revisión del 18/12/2026** (`docs/monetizacion.md`, a decidir por el usuario): reemplazar las 1000 descargas por un criterio de uso (la app en producción, 6 semanas de medición con Firebase Analytics y 300 usuarios activos por semana, o antes si la IA gratis se agota seguido), medir antes de cobrar, dejar dos planes (sacar el semestral), mostrar anuncios sólo después de un período de captación (8 entrenamientos y 21 días) y nunca a los socios fundadores durante un año. Ahí están también los formatos, los topes, los eventos, Remote Config y lo que cambia en la declaración de datos.
+
 Decisión del 03/11/2026: el cobro y los anuncios se prenden **juntos, al llegar a las 1000 descargas**. Hasta ahí la app sigue toda gratis y sin anuncios, para ganar usuarios y reseñas.
 
 **Los anuncios** (AdMob, la cuenta ya está creada) todavía no están hechos. Cuando se hagan: banner o intersticial sólo fuera del entrenamiento (nunca con una sesión abierta ni en el descanso), y sólo si `mostrarAnuncios(esPremium)` de `src/suscripcion.js` da verdadero. Premium los saca: con `VITE_ANUNCIOS_ACTIVOS=1`, el paywall suma "Sin anuncios" y el producto de Play ya lo trae como cuarto beneficio. Sin anuncios en la app, el paywall no lo promete. Prender anuncios pide también: el SDK en un APK nuevo, el ID de publicidad (`AD_ID`) de vuelta en el manifiesto, "Contiene anuncios" en Play Console, la declaración de datos y la política.
@@ -102,7 +104,7 @@ Decisión del 03/11/2026: el cobro y los anuncios se prenden **juntos, al llegar
 4. En la política (`public/privacy-policy.html` y el modal de Perfil), sacar la frase del plan gratuito de Gemini y sumar el cobro y los anuncios; en la ficha, `VITE_COBRO_ACTIVO=1 node scripts/ficha-play/subir-ficha.mjs …`.
 5. Los pasos de "Para prenderlo", más abajo: el producto en Play y RevenueCat, el SDK en un APK nuevo y AdMob.
 
-**Qué medir antes**: con 1000 descargas, la retención a 30 días y cuántos usan la IA por día dicen si el cupo de 5 gratis está bien, y cuánto cuesta la IA por usuario. Hasta el 03/11/2026 no había medición de descargas en la app: se ven en Play Console (`npm run play -- estado` no las trae).
+**Qué medir antes**: con 1000 descargas, la retención a 30 días y cuántos usan la IA por día dicen si el cupo de 15 gratis está bien, y cuánto cuesta la IA por usuario. Hasta el 03/11/2026 no había medición de descargas en la app: se ven en Play Console (`npm run play -- estado` no las trae).
 
 ## Para prenderlo
 
@@ -116,7 +118,7 @@ Decisión del 03/11/2026: el cobro y los anuncios se prenden **juntos, al llegar
    - `npm i @revenuecat/purchases-capacitor` y `npx cap sync android`. Es nativo, así que va con una versión nueva en Play (subir `versionCode`).
    - En Vercel, `VITE_REVENUECAT_ANDROID` (la clave pública `goog_…`) y `VITE_COBRO_ACTIVO=1`.
    - Probar con cuentas de prueba de licencias (Play Console › Pruebas de licencias) en la prueba cerrada.
-4. **El servidor**: hoy el cupo de la IA se cuenta en el teléfono. Con el cobro prendido, `api/ia.js` tiene que validar el cupo por cuenta: 25 con Premium, 5 sin. Se puede hacer de dos formas:
+4. **El servidor**: hoy el cupo de la IA se cuenta en el teléfono. Con el cobro prendido, `api/ia.js` tiene que validar el cupo por cuenta: 40 con Premium, 15 sin (los de `src/suscripcion.js`; con Remote Config, `cupo_ia_premium` y `cupo_ia_gratis`). Se puede hacer de dos formas:
    - consultar a RevenueCat (`GET /v1/subscribers/{uid}` con la clave secreta, en una variable de Vercel);
    - recibir su webhook y guardar `premium` en `users/{uid}` (con una regla de Firestore que no deje escribirlo desde la app).
 5. **Gemini con facturación**: Premium promete 25 consultas por día, y el plan gratis de Gemini ya se agotaba el 02/11. Al activarla, `GEMINI_GRATIS = false` en `scripts/play-datos/declaracion.mjs` y en la política.
