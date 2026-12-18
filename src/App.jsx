@@ -4,6 +4,7 @@ import { createPortal, flushSync } from "react-dom";
 // acomodan deslizándose al guardar (Motion), en vez de saltar.
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
 import { LazyMotion, m, MotionConfig } from "motion/react";
+import { despuesDelArranque } from "./arranque.js";
 const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
   Play, Pause, RotateCcw, TrendingUp, TrendingDown, Dumbbell, History,
@@ -20730,7 +20731,18 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // entrenar normal), `descargaPrevia` (la mirás antes de tiempo, desde
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
+let LISTA_DE_EJERCICIOS_ARMADA = false;
 function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
+  // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
+  // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
+  // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
+  // primer dibujo demoraba la salida de la pantalla de carga; ahora se arma
+  // después, en una transición que no traba. Una sola vez por visita.
+  const [listaArmada, setListaArmada] = useState(LISTA_DE_EJERCICIOS_ARMADA);
+  useEffect(() => {
+    if (listaArmada) return;
+    return despuesDelArranque(() => startTransition(() => { LISTA_DE_EJERCICIOS_ARMADA = true; setListaArmada(true); }));
+  }, [listaArmada]);
   // Semana actual del ciclo — sólo hace falta el número (weekInCycle), para
   // que SetRow sepa si hay una meta cargada (modo "planned", ver
   // getPlannedTargetForWeek) para ESTA semana puntual.
@@ -21294,8 +21306,8 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
           key acá remontaba TODAS las tarjetas y se perdía su estado local
           (si estaba abierta, la nota a medio escribir, el calentamiento
           desplegado). Así se anima igual pero sin destruir nada. */}
-      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3">
-        {(() => {
+      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={listaArmada ? undefined : { minHeight: day.exercises.length * 78 }}>
+        {(listaArmada || !!activeSession || !!goToDaySignal?.id) && (() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
           const estaCompleto = (g) => g.every((ex) => ex.sets.every((_, i) => (logs[`${ex.id}_${i}`] || []).some((h) => h.date === today && !h.deload)));
@@ -38709,17 +38721,24 @@ export default function App() {
   // responda al instante sin esperar a IndexedDB.
   const [progressPhotos, setProgressPhotos] = useState([]);
   const [photosLoading, setPhotosLoading] = useState(true);
+  // Las fotos sólo se ven en Progreso › Medidas: se leen recién cuando
+  // Progreso se arma (18/12). Leerlas al abrir la app cambiaba dos estados
+  // de App apenas se dibujaba Rutina y la volvía a dibujar entera (~1 s con
+  // el procesador 4 veces más lento), aunque no hubiera ninguna foto.
+  const fotosHacenFalta = tab === "progreso" || visitadas.has("progreso");
   useEffect(() => {
     let alive = true;
-    if (!activeProfile) { setProgressPhotos([]); return; }
-    setPhotosLoading(true);
+    if (!activeProfile) { setProgressPhotos((p) => (p.length ? [] : p)); return; }
+    if (!fotosHacenFalta) return;
     idbGet(`photos_${activeProfile}`).then((stored) => {
       if (!alive) return; // el perfil ya cambió: esta lectura quedó vieja, no pisar el perfil actual
-      setProgressPhotos(stored || []);
-      setPhotosLoading(false);
+      startTransition(() => {
+        setProgressPhotos((p) => (stored?.length ? stored : p.length ? [] : p));
+        setPhotosLoading(false);
+      });
     });
     return () => { alive = false; };
-  }, [activeProfile]);
+  }, [activeProfile, fotosHacenFalta]);
   const handleAddPhoto = async (file) => {
     try {
       const dataUrl = await resizeImageFile(file);

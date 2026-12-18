@@ -25,8 +25,29 @@ function serviceWorker() {
   }
 }
 
+// La letra de la app se precarga desde el HTML (18/12): si no, el navegador
+// la descubre recién al dibujar Rutina, calcula la página con una letra de
+// reemplazo y la vuelve a calcular entera cuando llega la real (1,2 s de
+// disposición con el procesador 4 veces más lento). Con el aviso en el
+// <head>, llega mientras se baja y se lee el JavaScript.
+function precargarLetra() {
+  return {
+    name: 'modusfit-precargar-letra',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const letra = Object.keys(ctx.bundle || {}).find((n) => /mona-sans-latin-wdth-normal-.*\.woff2$/.test(n))
+        if (!letra) return html
+        return html.replace('</title>', `</title>
+    <link rel="preload" href="/${letra}" as="font" type="font/woff2" crossorigin>`)
+      },
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), serviceWorker(), precargarLetra()],
   build: {
     // Esto es lo que realmente silencia el error en Vercel
     chunkSizeWarningLimit: 2000,
