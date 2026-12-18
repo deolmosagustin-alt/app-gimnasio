@@ -890,6 +890,8 @@ function SemanaFichada({ data, onClose, enCurso = false }) {
   const u = weightLabel(unit);
   const { nombre } = useFotoDelPerfil();
   const [sellada, setSellada] = useState(false);
+  // La hoja va por un portal, afuera del contenedor que lleva el tema.
+  const [claro] = useState(() => typeof document !== "undefined" && !!document.querySelector("#root .light-mode"));
   useEffect(() => {
     const t = setTimeout(() => { setSellada(true); haptic([0, 35]); }, 900);
     return () => clearTimeout(t);
@@ -920,7 +922,7 @@ function SemanaFichada({ data, onClose, enCurso = false }) {
     ? `La que viene: ${planeados} ${planeados === 1 ? "día" : "días"}, como tu cronograma.`
     : planeados ? "Cumpliste tu cronograma. La que viene, lo mismo." : null;
   return createPortal(
-    <div className="sf-fondo modal-bg-in" onClick={onClose}>
+    <div className={`sf-fondo modal-bg-in ${claro ? "light-mode" : ""}`} onClick={onClose}>
       <div className="sf-hoja" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Cerrar" className="boton-redondo sf-cerrar"><X size={18} /></button>
         <article className="sf-tarjeta light-mode">
@@ -950,11 +952,13 @@ function SemanaFichada({ data, onClose, enCurso = false }) {
               </ul>
             </div>
           )}
-          <span className={`sf-sello ${sellada ? "puesto" : ""}`} aria-hidden={!sellada}>
-            {enCurso ? "Hasta hoy" : "Fichada"}<small>{`${domingo.getDate()}/${domingo.getMonth() + 1}/${String(domingo.getFullYear()).slice(2)}`}</small>
-          </span>
+          <footer className="sf-pie">
+            <p className="sf-sigue">{sigue || "Semana anotada."}</p>
+            <span className={`sf-sello ${sellada ? "puesto" : ""}`} aria-hidden={!sellada}>
+              {enCurso ? "Hasta hoy" : "Fichada"}<small>{`${domingo.getDate()}/${domingo.getMonth() + 1}/${String(domingo.getFullYear()).slice(2)}`}</small>
+            </span>
+          </footer>
         </article>
-        {sigue && <p className="sf-sigue">{sigue}</p>}
         <button onClick={onClose} className="boton-pildora w-full">Listo</button>
       </div>
     </div>,
@@ -981,20 +985,21 @@ const CSS_SEMANA = letraEscalable(`
 .sf-totales > div { display: grid; align-content: start; gap: 2px; padding: 10px 8px; }
 .sf-totales > div + div { border-left: 1px dashed rgba(80,68,50,.35); }
 .sf-totales dt { font-size: 12px; font-weight: 700; color: #6f6553; }
-.sf-totales dd { margin: 0; font-size: 26px; line-height: 1.05; font-weight: 800; font-stretch: 80%; }
+.sf-totales dd { margin: 0; white-space: nowrap; font-size: clamp(19px, 6.2vw, 26px); line-height: 1.05; font-weight: 800; font-stretch: 80%; }
 .sf-totales dd small { font-size: 13px; font-weight: 700; font-stretch: 100%; color: #6f6553; }
-.sf-totales dd.sf-cambio { font-size: 11px; line-height: 1.25; font-weight: 650; font-stretch: 100%; color: #7d735f; }
+.sf-totales dd.sf-cambio { white-space: normal; font-size: 11px; line-height: 1.25; font-weight: 650; font-stretch: 100%; color: #7d735f; }
 .sf-totales dd.sf-cambio.sube { color: #2f7a4b; }
 .sf-rotulo { margin: 0 0 4px; font-size: 12px; font-weight: 750; color: #6f6553; }
 .sf-records ul { margin: 0; padding: 0; list-style: none; display: grid; }
 .sf-records li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; font-weight: 650; border-bottom: 1px dotted rgba(80,68,50,.35); }
 .sf-records li:last-child { border-bottom: 0; }
 .sf-records li b { font-size: 15px; font-weight: 800; color: #8a5a00; white-space: nowrap; }
-.sf-sello { position: absolute; right: 12px; top: 54px; display: grid; justify-items: center; padding: 6px 12px 5px; border: 3px solid currentColor; border-radius: 8px; color: rgba(178, 38, 38, .82); font-size: 20px; font-weight: 850; letter-spacing: .04em; line-height: 1; rotate: -11deg; opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
+.sf-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }
+.sf-sello { flex: none; display: grid; justify-items: center; padding: 6px 12px 5px; border: 3px solid currentColor; border-radius: 8px; color: rgba(178, 38, 38, .82); font-size: 20px; font-weight: 850; letter-spacing: .04em; line-height: 1; rotate: -11deg; opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
 .sf-sello small { font-size: 11px; font-weight: 750; letter-spacing: .08em; margin-top: 2px; }
 .sf-sello.puesto { animation: sfSello .42s cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes sfSello { 0% { opacity: 0; transform: scale(1.9); } 55% { opacity: .95; transform: scale(.94); } 100% { opacity: .9; transform: scale(1); } }
-.sf-sigue { margin: 0; font-size: 14px; font-weight: 600; text-align: center; color: var(--text-muted); }
+.sf-sigue { margin: 0; font-size: 13px; font-weight: 650; line-height: 1.35; color: #6f6553; }
 .ya-notas { width: min(100%, 300px); margin: 6px auto 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .ya-notas li { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: rgba(255,255,255,.72); }
 .ya-notas b { font-weight: 750; color: #fff; }

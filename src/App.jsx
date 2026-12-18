@@ -15250,9 +15250,17 @@ function ResumenMes({ data, onClose, enCurso = false }) {
 
 // La semana fichada y Tu año viven en src/resumenes.jsx y cargan al abrirse.
 const ResumenAparte = React.lazy(() => import("./resumenes.jsx"));
+// Si el archivo no llega (sin señal, o una versión nueva publicada con la app
+// abierta), el resumen no sale y la app sigue: no sube al ErrorBoundary general.
+class ResumenSinRomper extends React.Component {
+  constructor(p) { super(p); this.state = { fallo: false }; }
+  static getDerivedStateFromError() { return { fallo: true }; }
+  componentDidCatch() { this.props.onClose?.(); }
+  render() { return this.state.fallo ? null : <React.Suspense fallback={null}>{this.props.children}</React.Suspense>; }
+}
 function WeeklyRecapModal(props) {
   if (props.periodo === "mes" && props.data?.prefijo) return <ResumenMes {...props} />;
-  if (!props.periodo || props.periodo === "semana") return <React.Suspense fallback={null}><ResumenAparte tipo="semana" {...props} /></React.Suspense>;
+  if (!props.periodo || props.periodo === "semana") return <ResumenSinRomper onClose={props.onClose}><ResumenAparte tipo="semana" {...props} /></ResumenSinRomper>;
   return <ResumenClasico {...props} />;
 }
 function ResumenClasico({ data, onClose, periodo = "semana", enCurso = false }) {
@@ -38158,9 +38166,9 @@ export default function App() {
       {paywall && <Paywall motivo={paywall.motivo} claro={themeClass === "light-mode"} onClose={() => setPaywall(null)} />}
       {weeklyRecap && !sessionSummary && <WeeklyRecapModal data={weeklyRecap} onClose={() => setWeeklyRecap(null)} />}
       {/* El año es Tu año, en historias (01/12, pedido: "en el año quedamos con el wrap, en formato de historias, como el de Spotify"). */}
-      {periodRecap && periodRecap.periodo === "anio" && profile && <React.Suspense fallback={null}><ResumenAparte tipo="anio" anio={Number(periodRecap.data?.prefijo) || new Date().getFullYear() - 1} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setPeriodRecap(null)} /></React.Suspense>}
+      {periodRecap && periodRecap.periodo === "anio" && profile && <ResumenSinRomper onClose={() => setPeriodRecap(null)}><ResumenAparte tipo="anio" anio={Number(periodRecap.data?.prefijo) || new Date().getFullYear() - 1} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setPeriodRecap(null)} /></ResumenSinRomper>}
       {periodRecap && periodRecap.periodo !== "anio" && <WeeklyRecapModal data={periodRecap.data} periodo={periodRecap.periodo} etiqueta={periodRecap.etiqueta} onClose={() => setPeriodRecap(null)} />}
-      {tuAnio && profile && <React.Suspense fallback={null}><ResumenAparte tipo="anio" anio={tuAnio} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setTuAnio(null)} /></React.Suspense>}
+      {tuAnio && profile && <ResumenSinRomper onClose={() => setTuAnio(null)}><ResumenAparte tipo="anio" anio={tuAnio} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setTuAnio(null)} /></ResumenSinRomper>}
       {cicloResumen && cycleStart && !periodRecap && !weeklyRecap && !sessionSummary && (
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />
       )}

@@ -229,20 +229,24 @@ describe("notasDelAnio", () => {
     expect(r.notas.asistencia).toBe(10);
     const media = notasDelAnio({ fechas: ["2026-10-05", "2026-10-21"], hasta: "2026-11-01" });
     expect(media.notas.asistencia).toBeCloseTo(5.6, 1);
+    expect(notasDelAnio({ fechas: ["2026-10-19"], hasta: "2026-11-01" }).notas.asistencia).toBe(null);
   });
   it("rendimiento: qué parte de los ejercicios superó su marca", () => {
-    const filas = [{ antes: {}, esRecord: true }, { antes: {}, esRecord: false }, { antes: null, esRecord: false }];
+    const filas = [{ antes: {}, esRecord: true }, { antes: {}, esRecord: false }, { antes: {}, esRecord: true }, { antes: {}, esRecord: false }, { antes: null, esRecord: false }];
     expect(notasDelAnio({ filas }).notas.mejor).toBe(5);
-    expect(notasDelAnio({ filas: filas.slice(0, 1) }).notas.mejor).toBe(null);
+    expect(notasDelAnio({ filas: filas.slice(0, 2) }).notas.mejor).toBe(null);
   });
   it("carga: los últimos meses contra los primeros", () => {
     expect(notasDelAnio({ volumenPorMes: [100, 100, 100, 0, 120, 120, 120] }).notas.carga).toBe(10);
-    expect(notasDelAnio({ volumenPorMes: [100, 100, 80, 80] }).notas.carga).toBe(8);
+    expect(notasDelAnio({ volumenPorMes: [100, 100, 100, 100] }).notas.carga).toBe(9.1);
+    // Un mes parado al final cuenta.
+    expect(notasDelAnio({ volumenPorMes: [100, 100, 100, 0, 0, 50] }).notas.carga).toBeLessThan(5);
     expect(notasDelAnio({ volumenPorMes: [100, 100, 100] }).notas.carga).toBe(null);
   });
   it("constancia y la nota", () => {
-    const r = notasDelAnio({ fechas: ["2026-01-05"], hasta: "2026-01-05", racha: 6 });
+    const r = notasDelAnio({ fechas: ["2026-01-05"], hasta: "2026-12-31", racha: 6 });
     expect(r.notas.constancia).toBe(5);
-    expect(r.nota).toBe(5);
+    // Empezó hace 8 semanas y fue las 8: constancia 10.
+    expect(notasDelAnio({ fechas: ["2026-11-02"], hasta: "2026-12-27", racha: 8 }).notas.constancia).toBe(10);
   });
 });
