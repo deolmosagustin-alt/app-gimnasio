@@ -304,3 +304,41 @@ export function fechaDelAnio(anio) {
   while (d.getDay() !== 3) d.setDate(d.getDate() + 1);
   return localDateStr(d);
 }
+
+// LAS NOTAS DEL AÑO (18/12, la carta de Tu año; pedido: "el paquete como del
+// FIFA, meterlo en el resumen anual"). Las mismas cuatro de la semana, medidas
+// en el año:
+// - Asistencia: las semanas con al menos una sesión, desde tu primera sesión
+//   del año hasta el final (o hasta `hasta`); el 90 % de las semanas es 10.
+// - Rendimiento: de los ejercicios que hiciste en el año y tenían marca de
+//   antes (la de tus primeras seis semanas del año cuenta como "antes"), qué
+//   parte terminó arriba de esa marca.
+// - Carga: el promedio de volumen de tus últimos tres meses con entrenamiento
+//   contra el de tus primeros tres; llegar es 10.
+// - Constancia: tu mejor racha de semanas seguidas; doce seguidas es 10.
+// `filas` sale de resumenDeCiclo(logs, primera + 42 días, fin del año).
+export function notasDelAnio({ fechas = [], hasta, volumenPorMes = [], filas = [], racha = 0 } = {}) {
+  const lunes = (iso) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localDateStr(d); };
+  const ordenadas = [...new Set(fechas)].filter(Boolean).sort();
+  let asistencia = null;
+  if (ordenadas.length && hasta) {
+    const desde = new Date(`${lunes(ordenadas[0])}T12:00:00`);
+    const fin = new Date(`${hasta}T12:00:00`);
+    const posibles = Math.max(1, Math.floor((fin - desde) / (7 * 86400000)) + 1);
+    const activas = new Set(ordenadas.map(lunes)).size;
+    if (posibles >= 2) asistencia = unDecimal(Math.min(10, (activas / posibles / 0.9) * 10));
+  }
+  const conAntes = filas.filter((f) => f.antes);
+  const rendimiento = conAntes.length >= 2 ? unDecimal(10 * conAntes.filter((f) => f.esRecord).length / conAntes.length) : null;
+  const meses = volumenPorMes.filter((v) => v > 0);
+  let carga = null;
+  if (meses.length >= 4) {
+    const n = Math.min(3, Math.floor(meses.length / 2));
+    const prom = (xs) => xs.reduce((t, v) => t + v, 0) / xs.length;
+    const ratio = prom(meses.slice(-n)) / prom(meses.slice(0, n));
+    carga = unDecimal(Math.max(0, Math.min(10, 10 * ratio)));
+  }
+  const constancia = ordenadas.length ? unDecimal(Math.max(0, Math.min(10, (racha / 12) * 10))) : null;
+  const notas = { asistencia, mejor: rendimiento, carga, constancia };
+  return { notas, ...notaDeLaSemana(notas), subieron: conAntes.filter((f) => f.esRecord).length, ejercicios: conAntes.length };
+}

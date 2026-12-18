@@ -220,3 +220,29 @@ describe("las otras notas de la semana", () => {
     expect(notaDeLaSemana({ a: 10, b: 9.6 }).masBaja).toBe(null);
   });
 });
+
+import { notasDelAnio } from "./entrenamiento";
+describe("notasDelAnio", () => {
+  it("cuenta la asistencia desde la primera semana del año", () => {
+    // Del lunes 5/10 al domingo 1/11: cuatro semanas posibles, cuatro activas.
+    const r = notasDelAnio({ fechas: ["2026-10-05", "2026-10-13", "2026-10-21", "2026-10-29"], hasta: "2026-11-01" });
+    expect(r.notas.asistencia).toBe(10);
+    const media = notasDelAnio({ fechas: ["2026-10-05", "2026-10-21"], hasta: "2026-11-01" });
+    expect(media.notas.asistencia).toBeCloseTo(5.6, 1);
+  });
+  it("rendimiento: qué parte de los ejercicios superó su marca", () => {
+    const filas = [{ antes: {}, esRecord: true }, { antes: {}, esRecord: false }, { antes: null, esRecord: false }];
+    expect(notasDelAnio({ filas }).notas.mejor).toBe(5);
+    expect(notasDelAnio({ filas: filas.slice(0, 1) }).notas.mejor).toBe(null);
+  });
+  it("carga: los últimos meses contra los primeros", () => {
+    expect(notasDelAnio({ volumenPorMes: [100, 100, 100, 0, 120, 120, 120] }).notas.carga).toBe(10);
+    expect(notasDelAnio({ volumenPorMes: [100, 100, 80, 80] }).notas.carga).toBe(8);
+    expect(notasDelAnio({ volumenPorMes: [100, 100, 100] }).notas.carga).toBe(null);
+  });
+  it("constancia y la nota", () => {
+    const r = notasDelAnio({ fechas: ["2026-01-05"], hasta: "2026-01-05", racha: 6 });
+    expect(r.notas.constancia).toBe(5);
+    expect(r.nota).toBe(5);
+  });
+});
