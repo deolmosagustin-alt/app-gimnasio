@@ -10,6 +10,8 @@ const espera = async (nombre, fn, debeAndar) => {
   try { await fn(); if (debeAndar) { ok++; console.log("✓", nombre); } else { mal++; console.log("✗", nombre, "(debía rechazarse)"); } }
   catch (e) { if (!debeAndar) { ok++; console.log("✓", nombre, "rechazado"); } else { mal++; console.log("✗", nombre, e.code || e.message); } }
 };
+const HOY = new Date().toISOString().slice(0, 10);
+const MANIANA = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
 const tokens = (n) => { const t = new Set(); n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9ñ]+/).filter(Boolean).forEach((w) => { for (let k = 2; k <= Math.min(w.length, 15); k++) t.add(w.slice(0, k)); }); return [...t]; };
 await espera("sin sesión no se lista", () => getDocs(query(collection(db, "buscador"), where("busqueda", "array-contains", "mar"), limit(25))), false);
 const yo = (await signInAnonymously(auth)).user.uid;
@@ -24,6 +26,11 @@ console.log("  encontrados:", encontrados);
 if (!encontrados.includes("Martina Paz")) { mal++; console.log("✗ no apareció Martina"); } else ok++;
 await espera("sin límite no se lista", () => getDocs(query(collection(db, "buscador"), where("busqueda", "array-contains", "mar"))), false);
 await espera("con límite 200 no se lista", () => getDocs(query(collection(db, "buscador"), limit(200))), false);
+// LA FICHA PÚBLICA: sólo sus campos y con tope de tamaño.
+{ const yoB = auth.currentUser.uid;
+await espera("public/basic: escribo mi ficha", () => setDoc(doc(db, "users", yoB, "public", "basic"), { username: "martina1234", name: "Martina", avatarData: null, topRank: { levelIdx: 3 }, updatedAt: new Date().toISOString() }), true);
+await espera("public/basic: no meto otro campo", () => setDoc(doc(db, "users", yoB, "public", "basic"), { name: "Martina", logs: {} }), false);
+await espera("public/basic: no meto una foto enorme", () => setDoc(doc(db, "users", yoB, "public", "basic"), { name: "Martina", avatarData: "x".repeat(250000) }), false); }
 // LOS CÓDIGOS DE REGALO: el dueño los crea (acá, como administrador del emulador).
 const admin = (ruta, campos) => fetch(`http://127.0.0.1:8080/v1/projects/demo-gymapp/databases/(default)/documents/${ruta}`, { method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" }, body: JSON.stringify({ fields: campos }) });
 await admin("codigos/MODUS-TEST-0001", { dias: { integerValue: "30" }, nota: { stringValue: "prueba" } });
@@ -40,15 +47,17 @@ await espera("no lo canjeo dos veces", () => updateDoc(doc(db, "codigos", "MODUS
 await espera("no lo borro", () => deleteDoc(doc(db, "codigos", "MODUS-TEST-0002")), false);
 // EL CONTADOR DE LA IA: sin sesión, crear en 1 y sumar de a uno.
 await signOut(auth);
-await espera("uso_ia: creo el del día en 1", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 1 }), true);
-await espera("uso_ia: sumo uno", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 2 }), true);
-await espera("uso_ia: no salto de a diez", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 12 }), false);
-await espera("uso_ia: no lo bajo", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 1 }), false);
-await espera("uso_ia: no meto otro campo", () => setDoc(doc(db, "uso_ia", "2026-12-03"), { personas: 3, x: 1 }), false);
+await espera("uso_ia: creo el del día en 1", () => setDoc(doc(db, "uso_ia", HOY), { personas: 1 }), true);
+await espera("uso_ia: sumo uno", () => setDoc(doc(db, "uso_ia", HOY), { personas: 2 }), true);
+await espera("uso_ia: no salto de a diez", () => setDoc(doc(db, "uso_ia", HOY), { personas: 12 }), false);
+await espera("uso_ia: no lo bajo", () => setDoc(doc(db, "uso_ia", HOY), { personas: 1 }), false);
+await espera("uso_ia: no meto otro campo", () => setDoc(doc(db, "uso_ia", HOY), { personas: 3, x: 1 }), false);
 await espera("uso_ia: no creo uno que no es fecha", () => setDoc(doc(db, "uso_ia", "hola"), { personas: 1 }), false);
-await espera("uso_ia: no creo en 50", () => setDoc(doc(db, "uso_ia", "2026-12-04"), { personas: 50 }), false);
-await espera("uso_ia: lo leo", () => getDoc(doc(db, "uso_ia", "2026-12-03")), true);
-await espera("uso_ia: no lo borro", () => deleteDoc(doc(db, "uso_ia", "2026-12-03")), false);
+await espera("uso_ia: no creo en 50", () => setDoc(doc(db, "uso_ia", MANIANA), { personas: 50 }), false);
+await espera("uso_ia: no creo uno de otro año", () => setDoc(doc(db, "uso_ia", "2025-01-15"), { personas: 1 }), false);
+await espera("uso_ia: no creo el mes 00", () => setDoc(doc(db, "uso_ia", "2026-00-10"), { personas: 1 }), false);
+await espera("uso_ia: lo leo", () => getDoc(doc(db, "uso_ia", HOY)), true);
+await espera("uso_ia: no lo borro", () => deleteDoc(doc(db, "uso_ia", HOY)), false);
 await signOut(auth);
 await signInAnonymously(auth);
 await espera("otro no usa uno ya canjeado", () => updateDoc(doc(db, "codigos", "MODUS-TEST-0001"), { usadoPor: auth.currentUser.uid, usadoEn: "x" }), false);

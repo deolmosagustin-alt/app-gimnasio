@@ -20,7 +20,7 @@ Cuando se prendan los anuncios (a las 1000 descargas) vuelve a ser **Sí**, con 
 **Dónde:** Contenido de la app › Acceso a la app › "Todas las funciones o algunas están restringidas".
 **Instrucciones para la revisión (pegar):**
 
-> La app funciona sin cuenta: en la primera pantalla, tocá "Crear perfil sin Google", escribí un nombre, elegí un PIN de 4 números y después "Empezar con esta" para tener una rutina. Así se usan Rutina, Progreso, Rutinas y el Entrenador IA.
+> La app funciona sin cuenta: en la primera pantalla, tocá "Crear perfil sin Google", escribí un nombre y tocá Continuar (el PIN es opcional). Después elegí "Empezar con esta" y los días. Así se usan Rutina, Progreso, Rutinas y Kettle, el entrenador con IA.
 > Social (amigos, ranking, aplausos) necesita iniciar sesión con cualquier cuenta de Google: tocá "Continuar con Google" en la primera pantalla. No hace falta ninguna cuenta especial ni datos de prueba.
 
 ## 3. Apps de salud
