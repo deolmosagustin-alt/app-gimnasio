@@ -5,6 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
 import { LazyMotion, m, MotionConfig } from "motion/react";
 import { despuesDelArranque } from "./arranque.js";
+import { medir, iniciarMedicion, quiereSerMedido, noMedir } from "./medicion.js";
 const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
   Play, Pause, RotateCcw, TrendingUp, TrendingDown, Dumbbell, History,
@@ -974,10 +975,12 @@ async function fetchIA(payload, { gratis = false, ...opts } = {}) {
   // bloque (ver enviarMensajeIA): no es otra pregunta de la persona.
   if (!gratis) actualizarUsoIA({ sumarme: true });
   if (!gratis && !consumirCupoIA()) {
+    medir("kettle_sin_cupo");
     const e = new Error(mensajeSinCupoIA());
     e.sinCupo = true;
     throw e;
   }
+  if (!gratis) medir("kettle_consulta", { tipo: payload?.image || payload?.images ? "foto" : "chat" });
   const res = await fetch(apiUrl("/api/ia"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -14671,6 +14674,17 @@ function usePremium() {
 const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long" }) : "");
 // `claro`: va por un portal, fuera del contenedor que lleva el tema (como la
 // barra de escribir del chat), así que el modo claro se lo pasa App.
+// Perfil: no ser medido (src/medicion.js). Se guarda en el teléfono y corta
+// la medición al instante. Sale siempre (también con la bandera apagada):
+// así se puede decir que no antes de que empiece, como dice la política.
+function MedirUso() {
+  const [medir, setMedir] = useState(quiereSerMedido);
+  const cambiar = () => { noMedir(medir); setMedir(!medir); };
+  return (
+    <ToggleRow icon={<BarChart3 size={16} />} label="Medir el uso de la app" desc="Anónimo: qué pestañas usás y cuándo entrenás, nunca tus kilos ni tus medidas." on={medir} onToggle={cambiar} />
+  );
+}
+
 function Paywall({ motivo = "perfil", onClose, claro = false }) {
   useAndroidBack(onClose);
   const prov = proveedor();
@@ -14702,6 +14716,7 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
     setComprando(true);
     setError("");
     try {
+      medir("compra_iniciada", { motivo: plan.id });
       const e = await prov.comprar(plan.id);
       if (e?.activo) {
         setRecienComprado(true);
@@ -26506,18 +26521,19 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
             <button onClick={() => setShowPrivacy(false)} aria-label="Cerrar" className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition active:scale-90"><X size={16} /></button>
           </div>
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-5 text-slate-400 text-[13px] leading-relaxed">
-            <p className="text-[11px] text-slate-600">Última actualización: noviembre de 2026</p>
+            <p className="text-[11px] text-slate-600">Última actualización: diciembre de 2026</p>
             <p>Modus Fit respeta tu privacidad. Esta política explica qué datos recopilamos, cómo los usamos y cuáles son tus derechos.</p>
             {[
               { t: "1. Datos que recopilamos", b: "Datos de entrenamiento (series, pesos, récords), datos de perfil (nombre, email, sexo, fecha de nacimiento, altura), medidas corporales, tu foto de perfil si elegís una, fotos de progreso (sólo en tu dispositivo) y datos de cuenta Google si iniciás sesión con Google. El micrófono y la cámara, sólo cuando los usás: el micrófono para dictarle al Entrenador IA (el reconocimiento de voz de tu teléfono pasa el audio a texto y no lo guardamos) y la cámara para leer el QR de un amigo o sacarle una foto a una rutina." },
               { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar recomendaciones del Chatbot (el texto se envía a la API de Google Gemini y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
               { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — podés dejar de compartirlos en cualquier momento desde Perfil, en Amigos y entrenador. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
               { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos) y la API de Google Gemini (IA): lo que le escribís al Entrenador IA, junto con tu sexo, tu edad y un resumen de tu entrenamiento y tus rutinas (no tu nombre ni tu mail), y las fotos o archivos de una rutina que importes se envían a Google para generar la respuesta o leer la rutina. Hoy usamos el plan gratuito de la API: según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas al Entrenador IA nada que no quieras compartir. Cuando Gemini no puede contestar, el mismo texto (sin fotos) va a Groq, que no lo usa para entrenar sus modelos. Cada uno tiene su propia política de privacidad." },
-              { t: "5. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
-              { t: "6. Retención y eliminación", b: "Los datos locales permanecen hasta que desinstalás la app o eliminás tu perfil. Al eliminar tu perfil (Perfil › Eliminar perfil) se borran tus datos en la nube, tu perfil público y tu cuenta. También podés pedirlo por mail, sin la app: app-gimnasio-two.vercel.app/eliminar-cuenta.html, o escribiendo a deolmosagustin@gmail.com." },
-              { t: "7. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos." },
-              { t: "8. Tus derechos", b: "Podés acceder, corregir o eliminar tus datos desde la configuración de la app en cualquier momento. Si una respuesta de la IA te parece inapropiada, reportala con la banderita que tiene debajo." },
-              { t: "9. Contacto", b: "Para preguntas sobre privacidad o solicitudes de eliminación de datos: deolmosagustin@gmail.com" },
+              { t: "5. Medición del uso", b: "Para saber si la app sirve (cuánta gente vuelve, qué se usa), medimos de forma anónima algunas acciones con Google Analytics para Firebase: que abriste la app, qué pestaña miraste, que empezaste o terminaste un entrenamiento (con su duración redondeada y cuántas series, nunca los kilos ni tus medidas), que le consultaste al Entrenador IA (no lo que le escribís), que invitaste a un amigo o compartiste algo. Va con un identificador al azar de esta instalación, sin tu nombre, tu mail ni tu cuenta, y no se usa para anuncios. Firebase Remote Config usa el mismo identificador para mandarle a la app ajustes sin publicar una versión nueva. Google estima la región por la IP y anota datos técnicos del teléfono. En Europa no medimos nada hasta pedirte permiso. Podés apagarlo en Perfil › Medir el uso de la app." },
+              { t: "6. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
+              { t: "7. Retención y eliminación", b: "Los datos locales permanecen hasta que desinstalás la app o eliminás tu perfil. Al eliminar tu perfil (Perfil › Eliminar perfil) se borran tus datos en la nube, tu perfil público y tu cuenta. También podés pedirlo por mail, sin la app: app-gimnasio-two.vercel.app/eliminar-cuenta.html, o escribiendo a deolmosagustin@gmail.com." },
+              { t: "8. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos." },
+              { t: "9. Tus derechos", b: "Podés acceder, corregir o eliminar tus datos desde la configuración de la app en cualquier momento. Si una respuesta de la IA te parece inapropiada, reportala con la banderita que tiene debajo." },
+              { t: "10. Contacto", b: "Para preguntas sobre privacidad o solicitudes de eliminación de datos: deolmosagustin@gmail.com" },
             ].map(({ t, b }) => (
               <div key={t}>
                 <p className="text-white font-bold mb-1" style={{ color: "#14B8A6" }}>{t}</p>
@@ -26546,6 +26562,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
       </div>
       </section>
 
+      <MedirUso />
       <p className="perfil-guardado"><Save size={12} aria-hidden="true" /> Tus datos se guardan en este teléfono, con una copia de seguridad automática.</p>
       <div className="flex items-center justify-center gap-1">
         <button onClick={() => setShowPrivacy(true)} className="flex items-center gap-2 justify-center py-3 px-2 rounded-2xl text-slate-500 hover:text-slate-300 transition text-xs font-semibold">
@@ -26907,7 +26924,7 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
   }, [username, myUid]);
   const agregar = async () => {
     if (!persona) return;
-    try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); }
+    try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); medir("amigo_agregado", { canal: "buscador" }); }
     catch { setEstado("ya"); }
   };
   const nombre = persona?.basic?.name?.split(" ")[0] || `@${username}`;
@@ -27014,6 +27031,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
   const invitarPorWhatsApp = () => {
     if (!miUsuario) return;
     const texto = `Sumame en Modus Fit así vemos quién entrena más esta semana: ${buildProfileQrPayload(miUsuario)}`;
+    medir("invitacion_enviada", { canal: "whatsapp" });
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
   };
 
@@ -37335,7 +37353,11 @@ export default function App() {
   // En desarrollo, ?demo=<pestaña> abre esa pestaña con el perfil de muestra
   // (main.jsx) y ?pestana=<pestaña>, sólo la pestaña, con lo que ya haya
   // guardado (lo usa scripts/probar-flujos.mjs).
+  // La medición (src/medicion.js): se carga cuando se fue la pantalla de
+  // carga. Apagada sin VITE_MEDICION_ACTIVA.
+  useEffect(() => despuesDelArranque(() => { iniciarMedicion(); }), []);
   const [tab, setTab] = useState(() => (import.meta.env.DEV && (new URLSearchParams(window.location.search).get("demo") || new URLSearchParams(window.location.search).get("pestana"))) || "rutina");
+  useEffect(() => { medir("screen_view", { firebase_screen: tab }); }, [tab]);
   // En la semana de descarga, Rutina se transforma en la descarga (ver
   // RoutineView, `modoDescarga`). "deloadDismissed" es elegir "Entrenamiento"
   // en el selector del día: vive en memoria nomás, así que cada vez que abrís
@@ -37533,7 +37555,7 @@ export default function App() {
   // (ver src/suscripcion.js). Con el cobro apagado nunca llega ningún pedido.
   const [paywall, setPaywall] = useState(null);
   useEffect(() => {
-    const abrir = (e) => setPaywall({ motivo: e.detail?.motivo || "perfil" });
+    const abrir = (e) => { medir("paywall_visto", { motivo: e.detail?.motivo || "perfil" }); setPaywall({ motivo: e.detail?.motivo || "perfil" }); };
     window.addEventListener(EVENTO_PAYWALL, abrir);
     return () => window.removeEventListener(EVENTO_PAYWALL, abrir);
   }, []);
@@ -38788,6 +38810,7 @@ export default function App() {
   // tipeado y no guardado): hasta este momento se mantienen vivos, pero una
   // vez finalizada la sesión no tiene sentido seguir arrastrándolos.
   const handleStartSession = (dayKey, deload = false) => {
+    medir("entrenamiento_iniciado", { cantidad_ejercicios: ROUTINE[dayKey]?.exercises?.length, es_descarga: deload });
     // Es cuando los avisos sirven (el descanso en la barra y su final).
     pedirPermisoDeAvisos();
     const activeSession = { dayKey, startedAt: new Date().toISOString() };
@@ -38897,6 +38920,7 @@ export default function App() {
   // el ticket"): al finalizar pasás por el molinete con la hora de salida, y
   // recién después sale el ticket. La barra al rack se sacó.
   const salirPorElMolinete = (resumen) => {
+    medir("entrenamiento_finalizado", { minutos: resumen?.minutos, series: Array.isArray(resumen?.series) ? resumen.series.length : resumen?.series, es_descarga: resumen?.descarga });
     if (getProfileSettings(profile).alertType !== "vibration") sonarMolinete();
     haptic([0, 30, 50, 60]);
     setSalidaPendiente(resumen);

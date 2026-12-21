@@ -23,11 +23,19 @@ import { fileURLToPath } from "node:url";
 // Google lo procesa sólo para responder: poné false y volvé a subirlo.
 export const GEMINI_GRATIS = true;
 
+// La medición (src/medicion.js, 18/12/2026): Google Analytics para Firebase y
+// Remote Config. Va en la declaración ANTES de prender VITE_MEDICION_ACTIVA.
+// Google la procesa por cuenta nuestra (no es compartir) y se apaga en Perfil.
+// Se declara ANTES de prender la bandera (Play pide declarar lo que la app
+// puede mandar); la app no mide nada hasta VITE_MEDICION_ACTIVA=1.
+export const MEDICION = true;
+
 const P = {
   funcion: "PSL_APP_FUNCTIONALITY",
   cuenta: "PSL_ACCOUNT_MANAGEMENT",
   personalizar: "PSL_PERSONALIZATION",
   seguridad: "PSL_FRAUD_PREVENTION_SECURITY",
+  analytics: "PSL_ANALYTICS",
 };
 
 // Todo es opcional: sin iniciar sesión con Google la app guarda todo en el
@@ -42,7 +50,13 @@ export const TIPOS = {
   PSL_USER_GENERATED_CONTENT: { que: "Rutinas, rutinas compartidas por link y retos (las rutinas van a la IA)", para: [P.funcion], comparte: GEMINI_GRATIS },
   PSL_PHOTOS: { que: "La foto de perfil y las fotos de una rutina que se importa (van a la IA)", para: [P.funcion], comparte: GEMINI_GRATIS },
   PSL_FILES_AND_DOCS: { que: "Los archivos de una rutina que se importa (van a la IA, no se guardan)", para: [P.funcion], comparte: GEMINI_GRATIS, efimero: true },
-  PSL_DEVICE_ID: { que: "La IP y el navegador que ve Firebase al iniciar sesión, contra el abuso", para: [P.seguridad] },
+  PSL_DEVICE_ID: MEDICION
+    ? { que: "La IP y el navegador que ve Firebase al iniciar sesión, contra el abuso; el id al azar de la instalación para la medición y Remote Config", para: [P.seguridad, P.analytics, P.funcion] }
+    : { que: "La IP y el navegador que ve Firebase al iniciar sesión, contra el abuso", para: [P.seguridad] },
+  // Google Analytics estima la región por la IP y anota datos del navegador y
+  // del rendimiento: se declaran de más, no de menos (pre-mortem del 18/12).
+  ...(MEDICION ? { PSL_APPROX_LOCATION: { que: "La región aproximada que Google Analytics estima por la IP, para la medición", para: [P.analytics] }, PSL_PERFORMANCE_DIAGNOSTICS: { que: "Datos técnicos del teléfono y del navegador que anota Google Analytics", para: [P.analytics] } } : {}),
+  ...(MEDICION ? { PSL_USER_INTERACTION: { que: "Las pestañas vistas y las acciones (empezar o terminar un entrenamiento, consultar a la IA, invitar, compartir), anónimas, para la medición", para: [P.analytics] } } : {}),
 };
 
 const GENERALES = {

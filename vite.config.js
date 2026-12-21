@@ -69,7 +69,9 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
-            { name: 'firebase', test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
+            // La medición (src/medicion.js) va aparte: se baja recién después del
+            // arranque y sólo con VITE_MEDICION_ACTIVA; adentro de firebase sumaba 47 KB al abrir.
+            { name: 'firebase', test: /node_modules[\\/](@firebase[\\/](?!analytics|remote-config|installations)|firebase[\\/](?!analytics|remote-config))/ },
             { name: 'ui', test: /node_modules[\\/](lucide-react|@number-flow|number-flow|react-body-highlighter)[\\/]/ },
             { name: 'capacitor', test: /node_modules[\\/]@capacitor(-firebase)?[\\/](core|authentication|local-notifications)[\\/]/ },
           ],

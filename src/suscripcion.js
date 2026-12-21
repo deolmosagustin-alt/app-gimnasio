@@ -32,6 +32,7 @@
    "Para prenderlo".
 ============================================================================ */
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { config } from "./medicion.js";
 
 export const COBRO_ACTIVO = import.meta.env.VITE_COBRO_ACTIVO === "1";
 // Los anuncios (AdMob), todavía sin hacer: se prenden junto con el cobro
@@ -128,7 +129,9 @@ export function estadoPremium() { return ESTADO; }
 export const esPremium = () => ESTADO.activo;
 // Si una función le pide Premium a esta persona ahora.
 export const necesitaPremium = () => suscripcionVisible() && !ESTADO.activo;
-export const cupoDiarioIA = () => (necesitaPremium() ? CUPO_IA_GRATIS : CUPO_IA_PREMIUM);
+// Los cupos se pueden cambiar desde Remote Config (cupo_ia_gratis y
+// cupo_ia_premium, ver src/medicion.js); sin medición, los de fábrica.
+export const cupoDiarioIA = () => (necesitaPremium() ? Number(config("cupo_ia_gratis")) || CUPO_IA_GRATIS : Number(config("cupo_ia_premium")) || CUPO_IA_PREMIUM);
 
 // ── El paywall se pide desde cualquier pantalla; lo dibuja App ──────────────
 export const EVENTO_PAYWALL = "modusfit:paywall";
