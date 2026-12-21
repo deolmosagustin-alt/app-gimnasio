@@ -1976,8 +1976,12 @@ function getPlannedTargetForWeek(set, weekInCycle, trainingMode = "planned") {
 ============================================================================ */
 // El ciclo en curso: lo fija App (null sin fecha de inicio del ciclo).
 let CICLO_ACTUAL = null;
-function sellarPlan(set) {
-  set.plannedAt = Date.now();
+// `ahora`: el mismo sello para todas las copias de un ejercicio que está en
+// dos días (21/12: cada copia tomaba su propio Date.now() y las series
+// guardadas con `planDe` de un día no coincidían con el plan del otro, que
+// perdía su historia).
+function sellarPlan(set, ahora = Date.now()) {
+  set.plannedAt = ahora;
   if (CICLO_ACTUAL != null) set.plannedCycle = CICLO_ACTUAL;
   else delete set.plannedCycle;
 }
@@ -2060,6 +2064,20 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
   const ultima = previas[0];
   if (!ultima) return { ...base, paso: semana, ajuste: null };
   const pasoUltima = ultima.paso || semana;
+  // LA VUELTA DESPUÉS DE UN PARÓN (21/12, auditoría de la planificación):
+  // antes, si cumpliste la última meta, avanzabas un escalón aunque hubieran
+  // pasado dos meses. La fuerza se mantiene unas tres semanas sin entrenar y
+  // después baja (metaanálisis de Bosquet et al., 2013); ninguna de las apps
+  // que miramos (Fitbod, Juggernaut, RP, Boostcamp, Hevy) documenta su regla.
+  // Más de 3 semanas sin esta serie: repetís la última meta; más de 6, un 10 %
+  // menos para volver a subir.
+  const diasSinEntrenar = Math.round((new Date(`${hoy}T12:00:00`) - new Date(`${ultima.date}T12:00:00`)) / 86400000);
+  if (diasSinEntrenar > 42 && ultima.meta.minutes == null && ultima.meta.kg > 0) {
+    const salto = saltoKg > 0 ? saltoKg : 2.5;
+    const r = redondearConReps(ultima.meta.kg * 0.9, ultima.meta.reps, salto, { hacia: "abajo" });
+    return { week: pasoUltima, kg: roundKg(Math.max(salto, r.kg)), reps: r.reps, paso: pasoUltima, ajuste: "vuelta" };
+  }
+  if (diasSinEntrenar > 21) return { ...ultima.meta, week: pasoUltima, paso: pasoUltima, ajuste: "vuelta" };
   // DESPUÉS DE LA ÚLTIMA SEMANA DEL PLAN (21/12, auditoría de la
   // planificación): un plan de 4 semanas en un ciclo de 8 sostenía la última
   // meta, así que al cumplirla te pedía lo mismo todas las semanas que
@@ -2106,8 +2124,9 @@ const AJUSTE_DE_META = {
   repite: ": no llegaste a la meta, hoy la repetís",
   baja: ": tres veces sin llegar, bajamos un 10 % para volver a subir",
   sigue: ": seguís desde donde quedaste",
+  vuelta: ": hace semanas que no la hacés, volvés de a poco",
 };
-const NOTA_DE_AJUSTE = { repite: "repetís", baja: "−10 %" };
+const NOTA_DE_AJUSTE = { repite: "repetís", baja: "−10 %", vuelta: "volvés" };
 // SEGUIR EL PLAN EN EL CICLO NUEVO: desde donde quedaste y de a poco, como
 // un entrenador (pedido: "debería ser de 1 rep cada tanto o, una vez que
 // superes el rango, subirle el peso muy de a poco"). Si cumpliste la última
@@ -2175,6 +2194,7 @@ function planesParaSeguir(routineDef, logs, settings, cicloActual = CICLO_ACTUAL
 function applyProgressionToRoutine(routineDef, planOrPlans) {
   const plans = Array.isArray(planOrPlans) ? planOrPlans : [planOrPlans];
   const clone = cloneRoutineDef(routineDef);
+  const ahora = Date.now();
   plans.forEach((plan) => {
     clone.dayOrder.forEach((dk) => {
       // BUG FIX: routineDef acá es el RAW routineEntry (resolveRoutineDef, no
@@ -2221,7 +2241,7 @@ function applyProgressionToRoutine(routineDef, planOrPlans) {
       if (plan.paused != null) next.plannedPaused = !!plan.paused;
       else { delete next.plannedPaused; ex.sets.forEach((s, i) => { if (i !== plan.setIndex) delete s.plannedPaused; }); }
       // Un plan nuevo es de este ciclo (ver metaDeHoy).
-      sellarPlan(next);
+      sellarPlan(next, ahora);
       ex.sets[plan.setIndex] = next;
     });
   });
@@ -2249,6 +2269,7 @@ function applyProgressionToRoutine(routineDef, planOrPlans) {
 // o {exerciseId, setIndex, week, minutes} para ejercicios de cardio.
 function applyWeeklyPlanToRoutine(routineDef, weekPlans) {
   const clone = cloneRoutineDef(routineDef);
+  const ahora = Date.now();
   weekPlans.forEach((plan) => {
     clone.dayOrder.forEach((dk) => {
       const ex = clone.days[dk]?.exercises?.find((entry) => {
@@ -2264,7 +2285,7 @@ function applyWeeklyPlanToRoutine(routineDef, weekPlans) {
         const entry = plan.minutes != null ? { week: plan.week, minutes: plan.minutes } : { week: plan.week, kg: plan.kg, reps: plan.reps };
         const nextEntries = [...prevEntries.filter((p) => p.week !== plan.week), entry].sort((a, b) => a.week - b.week);
         const next = { ...ex.sets[plan.setIndex], plannedProgression: nextEntries };
-        if (terminado || next.plannedAt == null) sellarPlan(next);
+        if (terminado || next.plannedAt == null) sellarPlan(next, ahora);
         // Mismo criterio que applyProgressionToRoutine: planificar de nuevo
         // una serie que estaba "por récord" la reactiva. Dejarla pausada en
         // silencio sería cargar una meta que no se persigue.
@@ -2311,7 +2332,10 @@ function removeExercisePlan(routineDef, exerciseId) {
 // Foto del estado de planificación de TODA la rutina — alimenta el resumen
 // "qué sigue plan y qué persigue récord" del planificador. Un ejercicio que
 // aparece en dos días es UNO solo acá (comparten id y, por lo tanto, plan).
-function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloActual = CICLO_ACTUAL } = {}) {
+// `settings`: para la meta de hoy con el salto de cada ejercicio (21/12: sin
+// él, la hoja de Tu plan usaba 2,5 kg y la serie el salto real, y el mismo
+// ejercicio mostraba dos metas distintas pasado el plan).
+function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloActual = CICLO_ACTUAL, settings = null } = {}) {
   const todos = Object.values(model?.exerciseById || {}).map((ex) => {
     const sets = ex.sets || [];
     const conPlan = sets.filter((s) => Array.isArray(s.plannedProgression) && s.plannedProgression.length > 0);
@@ -2335,7 +2359,7 @@ function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloAct
       // metaDeHoy); sin ellos, lo cargado para esta semana.
       meta: iPlan >= 0 && weekInCycle != null && !terminado
         ? (logs
-          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, logs[`${ex.id}_${iPlan}`], weekInCycle, "planned", { cicloActual })
+          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, logs[`${ex.id}_${iPlan}`], weekInCycle, "planned", { cicloActual, saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
           : getPlannedTargetForWeek({ ...sets[iPlan], plannedPaused: false }, weekInCycle))
         : null,
     };
@@ -2371,12 +2395,19 @@ function buildLinearProgression(weeks, startKg, reps, incrementKg) {
 // aumentar el peso todas las semanas.
 // `startReps`: desde dónde arranca la primera semana (la próxima de tu última
 // sesión), dentro del rango.
+// Desde el 21/12, paso a paso con `siguientePaso`, la misma regla de la serie
+// (auditoría: acá el peso saltaba justo en el tope, sin las reps de más que
+// pide un salto grande, y el arranque se recortaba al rango: con 5 reps de la
+// vez pasada en un 8-12, la semana 1 saltaba a 8).
 function buildDoubleProgression(weeks, startKg, repsMin, repsMax, incrementKg, startReps = repsMin) {
-  let kg = startKg, reps = Math.min(repsMax, Math.max(repsMin, startReps || repsMin));
-  return weeks.map((week) => {
-    const entry = { week, kg, reps };
-    if (reps >= repsMax) { kg = roundKg(kg + incrementKg); reps = repsMin; } else { reps += 1; }
-    return entry;
+  const rango = `${repsMin}-${Math.max(repsMin, repsMax)}`;
+  let actual = { kg: startKg, reps: Math.max(1, startReps || repsMin) };
+  return weeks.map((week, i) => {
+    if (i > 0) {
+      const p = siguientePaso(actual.kg, actual.reps, rango, incrementKg > 0 ? incrementKg : 0);
+      actual = p ? { kg: incrementKg > 0 ? roundKg(p.kg) : actual.kg, reps: p.reps } : { kg: actual.kg, reps: actual.reps + 1 };
+    }
+    return { week, kg: actual.kg, reps: actual.reps };
   });
 }
 
@@ -13265,7 +13296,12 @@ function deAPoco(metas, { base = null, repRange = null, salto = 2.5 } = {}) {
         if (kg < piso) kg = piso;
         reps = Math.min(reps, r ? r[1] : base.reps + 1);
       }
-    } else if (r) reps = Math.min(Math.max(reps, r[0]), r[1]);
+    } else {
+      // Sin historia, el primer peso de la IA a lo que se puede cargar con el
+      // salto del ejercicio (21/12: 42 kg en una máquina de 2,5 quedaba 42).
+      if (kg > 0) kg = Math.max(s, Math.round(kg / s) * s);
+      if (r) reps = Math.min(Math.max(reps, r[0]), r[1]);
+    }
     const sig = { ...m, kg: redondo(kg), reps };
     out.push(sig);
     prev = sig;
@@ -19493,7 +19529,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
   }, [activeRoutineDef]);
   // Cuántos ejercicios siguen el plan y cuántos volvieron a perseguir el
   // récord — alimenta la línea de estado de la tarjeta de modo.
-  const planResumen = useMemo(() => (activeRoutineDef ? summarizeRoutinePlan(buildRoutineModel(activeRoutineDef), weekInCycle, { logs, cicloActual }) : null), [activeRoutineDef, weekInCycle, logs, cicloActual]);
+  const planResumen = useMemo(() => (activeRoutineDef ? summarizeRoutinePlan(buildRoutineModel(activeRoutineDef), weekInCycle, { logs, cicloActual, settings }) : null), [activeRoutineDef, weekInCycle, logs, cicloActual, settings]);
   // Dirección del último cambio de día, para que las tarjetas entren
   // deslizándose desde el lado correcto (como pasar páginas).
   const gridRef = useRef(null);
@@ -27283,6 +27319,9 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
   // planificación anterior) — es el valor por defecto de cada campo hasta
   // que la persona lo edite.
   const existingEntryOf = (ex, si, w) => {
+    // Un plan de un ciclo que ya terminó no es el punto de partida (21/12:
+    // editar una semana revivía las demás del ciclo viejo como de éste).
+    if (planTerminado(ex?.sets?.[si])) return null;
     const existing = ex?.sets?.[si]?.plannedProgression;
     return Array.isArray(existing) ? existing.find((e) => e.week === w) : null;
   };
@@ -27379,7 +27418,9 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
   };
   // El salto de un ejercicio: el de su máquina, si lo cargaste en la serie;
   // si no, el del objetivo.
-  const saltoDelEjercicio = (ex) => (planPrefs?.saltosDePeso?.[ex.id] ? saltoDe(planPrefs, ex.id, unit) : (parseFloat(tplInc) || 0));
+  // En libras, sin un salto propio y con el de fábrica sin tocar (2,5, que es
+  // de kilos), el disco chico de libras: 5 lb, como en la serie (21/12).
+  const saltoDelEjercicio = (ex) => (planPrefs?.saltosDePeso?.[ex.id] || (unit === "lbs" && (parseFloat(tplInc) || 0) === DEFAULT_SETTINGS.planIncremento) ? saltoDe(planPrefs, ex.id, unit) : (parseFloat(tplInc) || 0));
   const applyTemplate = (ex, tpl, guardarTambien = true) => {
     const inc = saltoDelEjercicio(ex);
     // Los kilos que escribiste para el ejercicio valen para todas sus series.
@@ -31298,7 +31339,7 @@ function buildActionPlan(action, ctx) {
     if (!activeDef || !onActivateRoutine) return null;
     const setIndex = Number.isInteger(action.setIndex) && action.setIndex >= 0 ? action.setIndex : 0;
     const trainWeeks = settings?.trainWeeks || TRAIN_WEEKS;
-    const metasIA = (Array.isArray(action.metas) ? action.metas : [])
+    let metasIA = (Array.isArray(action.metas) ? action.metas : [])
       .map((m) => {
         const week = parseInt(m?.semana ?? m?.week, 10), kg = parseFloat(m?.kg), reps = parseInt(m?.reps, 10);
         if (!week || week < 1 || week > trainWeeks || isNaN(kg) || kg <= 0 || isNaN(reps) || reps <= 0) return null;
@@ -31307,6 +31348,15 @@ function buildActionPlan(action, ctx) {
       .filter(Boolean)
       .sort((a, b) => a.week - b.week);
     if (!metasIA.length) return null;
+    // A mitad de ciclo, desde la semana en curso (21/12, auditoría): la IA
+    // podía mandar la semana 1 estando en la 5, y `deAPoco` encadenaba los
+    // pasos desde la 1, así que la meta de hoy quedaba varios escalones arriba.
+    // Lo de semanas que ya pasaron se corre a la de hoy.
+    const semanaHoyIA = getWeekInfo(cycleStart, settings)?.weekInCycle;
+    if (semanaHoyIA >= 1 && semanaHoyIA <= trainWeeks && metasIA[0].week < semanaHoyIA) {
+      const corrimiento = semanaHoyIA - metasIA[0].week;
+      metasIA = metasIA.map((m) => ({ ...m, week: m.week + corrimiento })).filter((m) => m.week <= trainWeeks);
+    }
     // BUG FIX (encontrado verificando la acción a fondo): antes esto
     // buscaba "action.exercise" en la BIBLIOTECA GLOBAL (miles de
     // variantes) y recién después chequeaba si ese id específico estaba en

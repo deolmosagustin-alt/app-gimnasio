@@ -36,3 +36,19 @@ describe("metaDeHoy después de la última semana del plan", () => {
     expect(meta([], 1, "2026-12-01")).toMatchObject({ kg: 60, reps: 8 });
   });
 });
+
+describe("metaDeHoy después de un parón", () => {
+  const larga = { ...plan, plannedProgression: [1, 2, 3, 4, 5, 6, 7, 8].map((week) => ({ week, kg: 60, reps: 7 + week })) };
+  const m = (historia, semana, hoy) => metaDeHoy(larga, historia, semana, "planned", { hoy, saltoKg: 2.5 });
+  it("una semana sin venir: avanza como siempre", () => {
+    expect(m([h("2026-12-01", 60, 8, { kg: 60, reps: 8 }, 1)], 3, "2026-12-15")).toMatchObject({ reps: 9, ajuste: "sigue" });
+  });
+  it("más de tres semanas: repite la última meta", () => {
+    expect(m([h("2026-11-01", 60, 8, { kg: 60, reps: 8 }, 1)], 6, "2026-12-01")).toMatchObject({ kg: 60, reps: 8, ajuste: "vuelta" });
+  });
+  it("más de seis semanas: un 10 % menos", () => {
+    const r = m([h("2026-10-01", 60, 8, { kg: 60, reps: 8 }, 1)], 8, "2026-12-01");
+    expect(r.ajuste).toBe("vuelta");
+    expect(r.kg).toBeLessThan(60);
+  });
+});

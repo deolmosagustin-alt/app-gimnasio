@@ -292,3 +292,10 @@ describe("planDeEntrenador sin rango", () => {
     expect(plan.some((e) => e.kg > 60)).toBe(true);
   });
 });
+
+import { kgToDisplay as aLb, displayToKg as aKg } from "./utils.js";
+describe("libras de ida y vuelta", () => {
+  it("toda carga de 45 a 315 lb vuelve igual", () => {
+    for (let lb = 45; lb <= 315; lb += 2.5) expect(aLb(aKg(lb, "lbs"), "lbs")).toBe(lb);
+  });
+});

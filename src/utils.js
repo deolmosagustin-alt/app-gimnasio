@@ -63,7 +63,10 @@ export function debounce(fn, ms) {
 // displayToKg: convierte lo que escribe el usuario → kg para GUARDAR.
 export const KG_TO_LBS = 2.20462;
 export function kgToDisplay(kg, unit) { return unit === "lbs" ? Math.round(kg * KG_TO_LBS * 4) / 4 : kg; } // redondea a 0.25lbs
-export function displayToKg(val, unit) { return unit === "lbs" ? Math.round((val / KG_TO_LBS) * 4) / 4 : val; }
+// En kilos con 3 decimales (21/12): redondeado a 0,25 kg, 30 de las 55 cargas
+// de 45 a 315 lb volvían distintas (100 lb se guardaba como 45,25 kg y se
+// mostraba 99,75 lb), y las metas del plan en libras no eran cargables.
+export function displayToKg(val, unit) { return unit === "lbs" ? Math.round((val / KG_TO_LBS) * 1000) / 1000 : val; }
 export function weightLabel(unit) { return unit === "lbs" ? "lbs" : "kg"; }
 
 export function rpeColor(v) {
