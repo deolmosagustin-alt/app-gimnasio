@@ -12065,8 +12065,17 @@ function obtenerAudioContext() {
 // Los oyentes se quedan puestos a propósito en vez de usar { once: true }:
 // iOS vuelve a suspender el contexto cada vez que la app pasa a segundo
 // plano, así que hace falta poder reanudarlo más de una vez.
+//
+// Crearlo cuesta (21/12, medido con el procesador 4 veces más lento: 411 ms
+// en el primer toque, que casi siempre es cambiar de pestaña y lo trababa).
+// Todos los sonidos son de una sesión (el molinete, el descanso, el disco,
+// la campana, el ticket), así que el toque lo crea sólo con una sesión en
+// curso (AUDIO_EN_SESION, que pone App); el molinete lo crea al tocar
+// "Iniciar sesión", que también es un gesto. Si ya existe, sólo se reanuda.
+let AUDIO_EN_SESION = false;
 if (typeof window !== "undefined") {
   const desbloquear = () => {
+    if (!ctxAudio && !AUDIO_EN_SESION) return;
     const a = obtenerAudioContext();
     if (a && a.state === "suspended") a.resume().catch(() => {});
   };
@@ -37958,6 +37967,9 @@ export default function App() {
     haptic([0, 40, 60, 40]);
   };
   useEffect(() => { iniciarSesionRef.current = handleStartSession; });
+  // El toque crea el audio sólo con una sesión en curso (ver obtenerAudioContext).
+  const haySesion = !!profile?.activeSession;
+  useEffect(() => { AUDIO_EN_SESION = haySesion; }, [haySesion]);
   // Arma el resumen del entrenamiento de hoy: volumen (con factor de
   // mancuernas), series, ejercicios y los récords superados. Se calcula ANTES
   // de cerrar la sesión, con los logs que ya están guardados.
