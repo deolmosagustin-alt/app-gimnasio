@@ -785,7 +785,7 @@ const CSS_NUEVO = letraEscalable(`
 .wr-barra-anio .manga { width: 40px; }
 .wr-barra-anio .eje { width: 120px; }
 .wr-barra-anio .disco { width: 10px; height: 46px; border-radius: 3px; background: color-mix(in oklab, var(--c) 80%, black); animation: wsDisco .5s cubic-bezier(.34, 1.3, .64, 1) both; }
-.wr-barra-anio.arriba { transform: translateY(-34vh) scale(1.3); }
+.wr-barra-anio.arriba { transform: translateY(-3vh) scale(1.25); }
 .wr-v-barra .wr-escena { padding-bottom: 70px; }
 @media (prefers-reduced-motion: reduce) {
   .ws, .ws *, .wr, .wr * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
