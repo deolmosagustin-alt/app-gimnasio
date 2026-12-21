@@ -7574,15 +7574,15 @@ label.ajuste-rotulo { display: block; }
    cemento liso y, el mismo 16/11, ladrillo a la vista ("no me gustó") y
    revoque pintado en dos tonos ("cambiá la pared"): no vuelvas a ésos. La
    primera capa es el piso, que sigue debajo de los botones. */
-.rutina-activa.rack-nuevo { background:
-    linear-gradient(to top, #2a2b2e 0 138px, transparent 139px),
+.rutina-activa.rack-nuevo > .rack-escena { background:
+    linear-gradient(to top, #2a2b2e 0 10px, transparent 10px),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Cpath d='M0 0.5H240M0.5 0V150' fill='none' stroke='%23000' stroke-opacity='.4'/%3E%3Cpath d='M0 1.5H240M1.5 0V150' fill='none' stroke='%23fff' stroke-opacity='.06'/%3E%3C/svg%3E") 0 0 / 240px 150px,
     radial-gradient(ellipse 75% 50% at 22% 0%, rgba(255,255,255,.1), transparent 70%),
     radial-gradient(ellipse at 70% 30%, rgba(255,255,255,.05), transparent 40%), radial-gradient(ellipse at 30% 70%, rgba(0,0,0,.16), transparent 45%),
     repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0 1px, transparent 1px 6px),
     linear-gradient(#4a4b4d, #3e3f41) !important; }
-.light-mode .rutina-activa.rack-nuevo { background:
-    linear-gradient(to top, #b6b7b5 0 138px, transparent 139px),
+.light-mode .rutina-activa.rack-nuevo > .rack-escena { background:
+    linear-gradient(to top, #b6b7b5 0 10px, transparent 10px),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Cpath d='M0 0.5H240M0.5 0V150' fill='none' stroke='%23000' stroke-opacity='.2'/%3E%3Cpath d='M0 1.5H240M1.5 0V150' fill='none' stroke='%23fff' stroke-opacity='.55'/%3E%3C/svg%3E") 0 0 / 240px 150px,
     radial-gradient(ellipse 75% 50% at 22% 0%, rgba(255,255,255,.5), transparent 70%),
     radial-gradient(ellipse at 70% 30%, rgba(255,255,255,.3), transparent 40%), radial-gradient(ellipse at 30% 70%, rgba(0,0,0,.05), transparent 45%),
@@ -7814,6 +7814,8 @@ label.ajuste-rotulo { display: block; }
 .light-mode .sello-semana { --sello: #b23c40; }
 .light-mode .sello-semana.entrenamiento { --sello: color-mix(in oklab, var(--c, #14B8A6) 75%, #0d3b35); }
 .sello-semana:active { transform: scale(.94); }
+.sello-saltear { display: block; min-height: 44px; margin: 0 0 -10px 34%; padding: 0 2px; background: none; font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left; }
+.sello-saltear u { text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--text-strong); }
 @keyframes selloEstampa { 0% { transform: scale(1.7); opacity: 0; } 55% { transform: scale(.94); opacity: 1; } 75% { transform: scale(1.03); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sello-semana { animation: none; } }
 
@@ -7857,6 +7859,12 @@ label.ajuste-rotulo { display: block; }
 .light-mode .frecuencia-fila .marcas { color: color-mix(in oklab, var(--c, var(--tono)) 70%, black); }
 @media (max-width: 359px) { .frecuencia-lista { grid-template-columns: minmax(0, 1fr); } }
 /* Balance y Cronograma, debajo del rack, con aire y planos. */
+.rutina-activa.rack-nuevo > .rack-escena { position: relative; display: grid; gap: 16px; margin: -16px -16px 0; padding: 16px 16px 10px; overflow: hidden; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 1px 0 rgba(0,0,0,.45); }
+.light-mode .rutina-activa.rack-nuevo > .rack-escena { box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 1px 0 rgba(0,0,0,.12); }
+.rutina-activa.rack-nuevo > .rack-escena > * { position: relative; z-index: 1; }
+/* El dibujo del Balance en su recuadro hundido, del alto de los cajones del ciclo. */
+.balance-escena { padding: 14px 14px 10px; border-radius: 18px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+.balance-escena .barra-equilibrio { max-width: 260px; }
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
 .rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: 15px; font-weight: 700; background: color-mix(in oklab, var(--c, var(--tono)) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--tono)) 22%, transparent); }
@@ -19458,7 +19466,7 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
 let LISTA_DE_EJERCICIOS_ARMADA = false;
-function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
+function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onSaltearDescarga = null, descargaSalteada = false, descargaAPedidoDia = false, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
   // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
   // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
   // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
@@ -19843,6 +19851,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
                   esta semana, como si el profe te la hubiera marcado; tocarlo
                   estampa el otro encima. */}
               {conSello && !previa && (
+                <>
                 <button
                   key={pideDescarga ? "descarga" : "entrenamiento"}
                   onClick={() => { haptic([0, 18, 40, 12]); onModoDescarga(!pideDescarga); }}
@@ -19852,6 +19861,19 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
                 >
                   <span>{pideDescarga ? "Descarga" : "Entrenamiento"}</span>
                 </button>
+                {/* SALTEAR LA DESCARGA (21/12, pedido): en la semana de
+                    descarga del ciclo o en la anterior, una línea chica debajo
+                    del sello. Se guarda por ciclo (descargaSalteada), así no
+                    vuelve al abrir la app; antes elegir "Entrenamiento" en la
+                    semana de descarga vivía en memoria nomás. */}
+                {onSaltearDescarga && weekInfo && (weekInfo.isDeload || (weekInfo.weekInCycle === weekInfo.trainWeeks && !descargaAPedidoDia)) && (
+                  <button type="button" className="sello-saltear" onClick={() => { haptic(10); onSaltearDescarga(!descargaSalteada); }} aria-pressed={!!descargaSalteada}>
+                    {descargaSalteada
+                      ? <>{weekInfo.isDeload ? "Descarga salteada" : "Sin la próxima descarga"} · <u>Deshacer</u></>
+                      : <u>{weekInfo.isDeload ? "Saltear esta descarga" : "Saltear la próxima descarga"}</u>}
+                  </button>
+                )}
+                </>
               )}
             </div>
           )}
@@ -19945,13 +19967,10 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
           </div>
           {avanceDia.total > 0 && (
             <div className="plataforma-pie">
-              {/* Con la sesión iniciada, cuántas series llevás está arriba, en la
-                  barra (ChipSesion): acá no se repite (30/11, pedido). */}
-              {!sessionForThisDay && <p className="dia-barra-texto">
-                {modoDescarga
-                  ? <><b><NumberFlow value={Math.min(avanceDescarga.hechas, avanceDescarga.total)} /></b> de {avanceDescarga.total} series de descarga{avanceDescarga.hechas >= avanceDescarga.total ? ": listo por hoy" : ""}</>
-                  : <><b><NumberFlow value={Math.min(avanceDia.hechas, avanceDia.total)} /></b> de {avanceDia.total} series{avanceDia.hechas >= avanceDia.total ? ": barra completa" : ""}</>}
-              </p>}
+              {/* El "0 de 21 series" de arriba de Iniciar sesión se sacó (21/12,
+                  pedido): lo dice la barra con sus discos y, con la sesión
+                  iniciada, ChipSesion arriba. El lector de pantalla lo lee en
+                  la etiqueta de la barra. */}
               {/* LA NOTA DEL PROFE (04/11, pedido: "que la nota de la descarga
                   aparezca distinto, no sólo texto así como así"): la regla de la
                   semana escrita a mano en un papelito pegado con cinta, cada
@@ -35106,6 +35125,13 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
               día (la de hoy, levantada) y su etiqueta de cartón colgando con
               lo que toca; abajo, en el travesaño, la chapa con el nombre de
               tu rutina atornillada. Reemplaza a las baldosas de los días. */}
+          {/* LA ESCENA, APARTE (21/12, pedido: "al expandirse Balance y
+              Cronograma no tienen que llevar el piso largo"): la pared de
+              hormigón, el rack y el piso van en su propio recuadro arriba;
+              lo de abajo (Hoy toca, los botones y lo que abren) apoya en la
+              placa de grafito. Antes la pared y el piso cubrían la tarjeta
+              entera y crecían con lo que se abría. */}
+          <div className="rack-escena">
           <div className="flex items-center gap-3">
             <p className="rutina-activa-linea flex-1 min-w-0"><span className="pared-cinta a-mano">Tu rutina</span></p>
             <button onClick={() => setShareTarget(activeDef)} aria-label="Compartir rutina activa" className="boton-redondo shrink-0"><Share2 size={16} /></button>
@@ -35123,6 +35149,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             })}
             onElegir={onGoToDay ? (d) => onGoToDay(d.dia.key) : null}
           />
+          </div>
 
           {/* El día que toca hoy, como botón para ir directo. */}
           {(() => {
@@ -35149,7 +35176,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             <div className="space-y-4 tab-fade-in">
               {/* Empuje contra tracción, en la balanza: si una pesa más, la
                   barra se inclina. Abajo, el detalle por músculo. */}
-              <BarraEquilibrio routineDef={activeDef} />
+              <div className="balance-escena"><BarraEquilibrio routineDef={activeDef} /></div>
               <BalanceMuscular routineDef={activeDef} />
               <AnaliticaRutina routineDef={activeDef} />
             </div>
@@ -36856,7 +36883,11 @@ export default function App() {
   // semana desde el inicio, `totalWeek`); la semana siguiente vuelve sola.
   const infoSemana = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile)) : null;
   const descargaAPedido = !!infoSemana && !infoSemana.isDeload && getProfileSettings(profile).descargaManual === infoSemana.totalWeek;
-  const isDeloadWeek = !!infoSemana?.isDeload || descargaAPedido;
+  // SALTEAR LA DESCARGA (21/12): `descargaSalteada` es el número del ciclo
+  // cuya descarga te salteás; esa semana se entrena normal y no vuelve al
+  // abrir la app. El ciclo sigue contando igual.
+  const descargaSalteada = !!infoSemana && getProfileSettings(profile).descargaSalteada === infoSemana.cycleNumber;
+  const isDeloadWeek = (!!infoSemana?.isDeload && !descargaSalteada) || descargaAPedido;
   // El ciclo en curso: con él se sella cada plan nuevo (ver metaDeHoy).
   const cicloEnCurso = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile))?.cycleNumber ?? null : null;
   useEffect(() => { CICLO_ACTUAL = cicloEnCurso; }, [cicloEnCurso]);
@@ -38203,11 +38234,14 @@ export default function App() {
             }} /></PestanaGuardada>}
             {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
-            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={deloadDismissed} descargaPrevia={descargaPrevia} onModoDescarga={(on) => {
+            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={deloadDismissed || descargaSalteada} descargaPrevia={descargaPrevia} onModoDescarga={(on) => {
               if (on) setDescargaPrevia(false);
               if (infoSemana && !infoSemana.isDeload) { handleUpdateSettings({ descargaManual: on ? infoSemana.totalWeek : null }); setDeloadDismissed(false); return; }
+              // En la semana de descarga del ciclo, el sello es saltearla y
+              // queda guardado (antes era en memoria y volvía al abrir la app).
+              if (infoSemana) { handleUpdateSettings({ descargaSalteada: on ? null : infoSemana.cycleNumber }); setDeloadDismissed(false); return; }
               setDeloadDismissed(!on);
-            }} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
+            }} descargaSalteada={descargaSalteada} descargaAPedidoDia={descargaAPedido} onSaltearDescarga={infoSemana ? (si) => { handleUpdateSettings({ descargaSalteada: si ? infoSemana.cycleNumber : null }); setDeloadDismissed(false); if (si) setDescargaPrevia(false); } : null} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
             {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
             {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} /></PestanaGuardada>}
             {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={handleSetCycleStart} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}

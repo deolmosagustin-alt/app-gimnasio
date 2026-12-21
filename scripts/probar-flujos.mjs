@@ -120,7 +120,7 @@ try {
     const afuera = await page.locator(".dia-seccion .barra-cargada .disco-lugar.afuera").count();
     const lugares = await page.locator(".dia-seccion .barra-cargada .disco-lugar").count();
     ok("la barra suelta los discos que sobran", afuera > 0 && afuera < lugares, `${afuera} de ${lugares} afuera`);
-    const texto = await page.locator(".dia-barra-texto").innerText();
+    const texto = (await page.locator(".dia-seccion .barra-cargada").first().getAttribute("aria-label")) || "";
     ok("cuenta las series de descarga", /series de descarga/.test(texto), texto.replace(/\s+/g, " "));
     ok("la hoja del plan se pliega", (await page.locator(".plegable-descarga.plegada").count()) === 1);
     ok("no queda la pantalla aparte vieja", (await page.getByText("Recuperación activa").count()) === 0);
