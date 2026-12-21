@@ -24410,6 +24410,19 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
 
   return (
     <div className="space-y-4">
+      {/* EL CICLO, fijo ARRIBA del riel (21/12, pedido: "Tu ciclo tiene que
+          ir arriba del riel de secciones"). Va afuera del bloque de abajo,
+          que se rearma con cada sección: así no parpadea ni se vuelve a
+          animar al cambiar de Rango a Historial, Ejercicios o Medidas. */}
+      {(cycleStart ? (
+          <WeekCalendar cycleStart={cycleStart} logs={logs} sessions={sessions} settings={settings} onGoToDeload={onGoToDeload} metaSemanal={weekSchedule ? Object.values(weekSchedule).filter(Boolean).length || null : null} />
+        ) : (
+          <button onClick={onGoToProfile} className="w-full flex items-center gap-3 bg-amber-500/10 border border-amber-500/25 rounded-2xl px-4 py-3.5 text-left hover:bg-amber-500/15 transition">
+            <div className="icono-suelto aviso"><AlertTriangle size={16} /></div>
+            <div className="flex-1 min-w-0"><p className="text-sm font-bold text-white">No registraste el inicio de tu ciclo</p><p className="text-[11px] text-amber-300/80">Sin esa fecha no podemos calcular en qué semana estás ni cuándo te toca la descarga. Tocá para configurarla</p></div>
+            <ChevronRight size={16} className="text-amber-400 shrink-0" />
+          </button>
+        ))}
       {/* Selector de sección — misma píldora deslizante que ya usa el
           selector de Social (Amigos/Buscar/Ranking/Entrenador): un solo
           elemento que se desliza y cambia de color, en vez de que cada
@@ -24428,21 +24441,6 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           quedaba una caja llenando exactamente otra caja. Acá no hace falta
           ningún contenedor extra: el lavado del color va sobre la tarjeta
           que YA existía en cada sección (ver los `background` de abajo). */}
-      {/* EL CICLO, fijo debajo del riel (16/11, pedido: "que el recuadro del
-          ciclo no se vaya si cambiás de Rango a Historial, Ejercicios o
-          Medidas"). Va afuera del bloque de abajo, que se rearma con cada
-          sección: así no parpadea ni se vuelve a animar. Antes estaba sólo
-          en Rango, porque arriba de las cuatro secciones empujaba la gráfica
-          y el calendario; el pedido de ahora manda. */}
-      {(cycleStart ? (
-          <WeekCalendar cycleStart={cycleStart} logs={logs} sessions={sessions} settings={settings} onGoToDeload={onGoToDeload} metaSemanal={weekSchedule ? Object.values(weekSchedule).filter(Boolean).length || null : null} />
-        ) : (
-          <button onClick={onGoToProfile} className="w-full flex items-center gap-3 bg-amber-500/10 border border-amber-500/25 rounded-2xl px-4 py-3.5 text-left hover:bg-amber-500/15 transition">
-            <div className="icono-suelto aviso"><AlertTriangle size={16} /></div>
-            <div className="flex-1 min-w-0"><p className="text-sm font-bold text-white">No registraste el inicio de tu ciclo</p><p className="text-[11px] text-amber-300/80">Sin esa fecha no podemos calcular en qué semana estás ni cuándo te toca la descarga. Tocá para configurarla</p></div>
-            <ChevronRight size={16} className="text-amber-400 shrink-0" />
-          </button>
-        ))}
       <div key={activeSection} className="tab-fade-in space-y-3">
         {activeSection === "chart" && (() => {
           const colorEj = selEx?.color || EVOLUTION_CHART_COLOR;
@@ -36798,8 +36796,8 @@ const RECORRIDOS = {
     { sel: "nav.barra-pestanas", titulo: "Todo lo demás, abajo", texto: "Tu progreso, tus amigos, tus rutinas y el entrenador con IA." },
   ],
   progreso: [
-    { sel: ".pestanas-internas", titulo: "Cuatro miradas", texto: "Tu rango por músculo, el cuaderno de cada día, la gráfica de cada ejercicio y tus medidas.", accion: "Tocá una para cambiar de mirada." },
     { sel: ".cajones-pizarra", titulo: "Tu ciclo", texto: "Un cajón por semana: el de color entero es esta. El último, más bajo, es la semana de descarga." },
+    { sel: ".pestanas-internas", titulo: "Cuatro miradas", texto: "Tu rango por músculo, el cuaderno de cada día, la gráfica de cada ejercicio y tus medidas.", accion: "Tocá una para cambiar de mirada." },
     { sel: ".figura-cuerpo", titulo: "Tu nivel en cada músculo", texto: "Cada músculo, del color de su rango. Tocá uno para ver tu mejor marca y cuánto te falta para el siguiente.", accion: "Tocá un músculo del muñeco." },
   ],
   rutinas: [
