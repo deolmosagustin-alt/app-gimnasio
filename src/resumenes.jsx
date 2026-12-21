@@ -349,17 +349,8 @@ function cartaDelAnio({ anio, data, logs, trainingSessions }) {
 // "innová más, no te pegues a lo que ya está hecho". Las dos piezas comparten
 // lo mismo: pantalla entera en grafito, una idea por pantalla, números enormes
 // en Mona Sans (angosta para el número, ancha para el nombre) y el color sólo
-// donde está el dato. Cada una tiene direcciones para elegir; la elegida se
-// guarda en el teléfono (`?semana=` o `?anio=` en la dirección, para probar).
-const VARIANTES = { semana: ["dial", "pulso", "discos"], anio: ["cinetica", "barra"] };
-function varianteDe(tipo) {
-  try {
-    const q = new URLSearchParams(window.location.search).get(tipo);
-    if (VARIANTES[tipo].includes(q)) localStorage.setItem(`modusfit_variante_${tipo}`, q);
-    const v = localStorage.getItem(`modusfit_variante_${tipo}`);
-    return VARIANTES[tipo].includes(v) ? v : VARIANTES[tipo][0];
-  } catch { return VARIANTES[tipo][0]; }
-}
+// donde está el dato. La semana es el dial y el año, la letra cinética (elegidos
+// el 21/12; el pulso, los discos y la barra del año se descartaron).
 // Un número que sube de 0 a `hasta` (el contador del Wrapped).
 function useCuenta(hasta, activo = true, dura = 1100) {
   const [v, setV] = useState(0);
@@ -382,7 +373,6 @@ function numeroDeSemana(lunes) {
   return Math.ceil(((jueves - new Date(jueves.getFullYear(), 0, 1)) / 86400000 + 1) / 7);
 }
 
-// ---------- Los tres formatos de la semana ----------
 // DIAL: la semana es la esfera del reloj de pared, en siete gajos; los días
 // que fuiste se encienden en orden con su color.
 function SemanaDial({ dias, centro, sub }) {
@@ -399,47 +389,12 @@ function SemanaDial({ dias, centro, sub }) {
     </div>
   );
 }
-// PULSO: siete columnas, cada una tan alta como lo que levantaste ese día;
-// suben una tras otra, como un ecualizador.
-function SemanaPulso({ dias, centro, sub }) {
-  const max = Math.max(1, ...dias.map((d) => d.volumen || 0));
-  return (
-    <div className="ws-pulso-lugar">
-      <div className="ws-grande"><b className="ws-num">{centro}</b><small>{sub}</small></div>
-      <div className="ws-pulso" role="img" aria-label={dias.map((d) => `${d.nombre}: ${d.series ? `${d.series} series` : "descanso"}`).join(", ")}>
-        {dias.map((d, i) => (
-          <span key={i} className={d.series ? "on" : ""} style={{ "--f": d.series ? 0.18 + (0.82 * (d.volumen || 0)) / max : 0, "--c": pastel(d.color), "--i": i }}>
-            <i /><small>{d.l}</small>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-// DISCOS: la manga de la barra; cada día que fuiste entra un disco de su
-// color, más grande cuanto más levantaste. Los días de descanso no cargan.
-function SemanaDiscos({ dias, centro, sub }) {
-  const hechos = dias.filter((d) => d.series);
-  const max = Math.max(1, ...hechos.map((d) => d.volumen || 0));
-  return (
-    <div className="ws-pulso-lugar">
-      <div className="ws-grande"><b className="ws-num">{centro}</b><small>{sub}</small></div>
-      <div className="ws-manga" role="img" aria-label={`Discos cargados: ${hechos.map((d) => d.nombre).join(", ") || "ninguno"}`}>
-        <span className="ws-manga-tope" />
-        {hechos.map((d, i) => (
-          <span key={d.f} className="ws-disco" style={{ "--h": 0.5 + (0.5 * (d.volumen || 0)) / max, "--c": pastel(d.color), "--i": i }}><small>{d.l}</small></span>
-        ))}
-        <span className="ws-manga-barra" />
-      </div>
-    </div>
-  );
-}
 
 // ---------- LA SEMANA ----------
 // Tres pantallas, una idea por pantalla: la semana (el formato elegido), lo
 // que levantaste contra la semana pasada y tu mejor marca. Se pasa con un
 // toque a la derecha; a la izquierda vuelve.
-function SemanaNueva({ data, onClose, variante }) {
+function SemanaNueva({ data, onClose }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const u = weightLabel(unit);
@@ -456,7 +411,6 @@ function SemanaNueva({ data, onClose, variante }) {
   const marca = (data.marcas || [])[0];
   const domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
   const fechas = `${lunes.getDate()}/${lunes.getMonth() + 1} al ${domingo.getDate()}/${domingo.getMonth() + 1}`;
-  const Formato = { dial: SemanaDial, pulso: SemanaPulso, discos: SemanaDiscos }[variante] || SemanaDial;
   const pantallas = ["semana", "volumen", marca ? "marca" : "series"];
   const ultima = i === pantallas.length - 1;
   const tocar = (e) => {
@@ -468,7 +422,7 @@ function SemanaNueva({ data, onClose, variante }) {
   const p = pantallas[i];
   const tono = pastel(dias.find((d) => d.series)?.color || "#7aa2ff");
   return createPortal(
-    <div className={`ws ws-v-${variante}`} role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono }}>
+    <div className="ws" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono }}>
       <div className="ws-arriba">
         <span className="ws-chip">Semana {numeroDeSemana(lunes)} · {fechas}</span>
         <button onClick={onClose} aria-label="Cerrar" className="ws-redondo"><X size={18} /></button>
@@ -477,7 +431,7 @@ function SemanaNueva({ data, onClose, variante }) {
         <div key={p} className={`ws-pantalla de-${p}`} aria-live="polite">
           {p === "semana" && (<>
             <p className="ws-frase">Tu semana</p>
-            <Formato dias={dias} centro={data.dias} sub={planeados ? `de ${planeados} días` : data.dias === 1 ? "día" : "días"} />
+            <SemanaDial dias={dias} centro={data.dias} sub={planeados ? `de ${planeados} días` : data.dias === 1 ? "día" : "días"} />
           </>)}
           {p === "volumen" && (<>
             <p className="ws-frase">Levantaste</p>
@@ -555,7 +509,7 @@ function FundaCarta({ carta, nivel, data, nombre, mujer, anio, onFuera }) {
 // - "barra": lo mismo, y abajo una barra que suma un disco por historia; en
 //   la última, la levantás.
 const LUCES = { tapa: "#c9ccd4", dias: "#8fb4ff", kilos: "#f2b36b", carta: "#e8c56f", ejercicio: "#8fe0c4", mes: "#c7a6ff", racha: "#ff9b8a", final: "#e9eaee" };
-function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", onClose, variante }) {
+function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", onClose }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const { nombre: nombrePerfil, mujer } = useFotoDelPerfil();
@@ -593,7 +547,7 @@ function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", on
   const maxMes = Math.max(1, ...meses.map((m) => m.dias));
   const puntos = Math.min(366, data.dias || 0);
   return createPortal(
-    <div className={`wr wr-v-${variante}`} role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": LUCES[p] || "#c9ccd4" }}>
+    <div className="wr" role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": LUCES[p] || "#c9ccd4" }}>
       <span className="wr-luz" aria-hidden="true" />
       <div className="wr-barras" aria-hidden="true">
         {pantallas.map((x, k) => <span key={x} className={k < i ? "llena" : k === i ? (pausa || espera ? "corre pausa" : "corre") : ""} style={k === i ? { animationDuration: p === "carta" ? "7s" : "5.2s" } : undefined} />)}
@@ -659,13 +613,6 @@ function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", on
           )}
         </div>
       </div>
-      {variante === "barra" && (
-        <div className={`wr-barra-anio ${ultima ? "arriba" : ""}`} aria-hidden="true">
-          <span className="manga" />
-          {pantallas.slice(0, i + 1).map((x) => <span key={x} className="disco" style={{ "--c": LUCES[x] }} />)}
-          <span className="eje" />
-        </div>
-      )}
       <div className="wr-abajo">
         <span />
         {ultima ? <button onClick={onClose} className="ws-boton">Vamos por {anio + 1}</button>
@@ -717,21 +664,7 @@ const CSS_NUEVO = letraEscalable(`
 .ws-dial .letra { font: 700 13px "Mona Sans", sans-serif; fill: var(--suave); text-anchor: middle; }
 .ws-dial .letra.on { fill: var(--tinta); }
 .ws-dial-centro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
-.ws-dial-centro small, .ws-grande small { font-size: 15px; font-weight: 700; color: var(--suave); }
-.ws-pulso-lugar { display: grid; justify-items: center; gap: 22px; width: 100%; }
-.ws-grande { display: grid; justify-items: center; }
-.ws-pulso { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; width: min(92%, 330px); height: 190px; align-items: end; }
-.ws-pulso span { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 8px; }
-.ws-pulso i { align-self: end; height: max(6px, calc(100% * var(--f))); border-radius: 10px; background: var(--tenue); transform-origin: bottom; }
-.ws-pulso span.on i { background: var(--c); animation: wsColumna .7s cubic-bezier(.34, 1.4, .64, 1) both; animation-delay: calc(.3s + var(--i) * 90ms); }
-.ws-pulso small { font-size: 13px; font-weight: 700; color: var(--suave); }
-.ws-pulso span.on small { color: var(--tinta); }
-.ws-manga { position: relative; display: flex; align-items: center; gap: 3px; height: 170px; padding-left: 6px; }
-.ws-manga-tope { width: 12px; height: 40px; border-radius: 3px; background: #7a7d85; }
-.ws-manga-barra { width: 70px; height: 16px; border-radius: 0 4px 4px 0; background: linear-gradient(#b8bbc2, #6d7078); }
-.ws-disco { position: relative; display: grid; place-items: center; width: 26px; height: calc(170px * var(--h)); border-radius: 6px; background: linear-gradient(90deg, color-mix(in oklab, var(--c) 70%, black), var(--c) 45%, color-mix(in oklab, var(--c) 80%, black)); animation: wsDisco .55s cubic-bezier(.34, 1.3, .64, 1) both; animation-delay: calc(.3s + var(--i) * 160ms); }
-.ws-disco small { font-size: 12px; font-weight: 850; color: rgba(12,13,16,.75); }
-@keyframes wsDisco { from { opacity: 0; transform: translateX(160px); } }
+.ws-dial-centro small { font-size: 15px; font-weight: 700; color: var(--suave); }
 .wr-luz { position: absolute; inset: auto -30% -40% -30%; height: 75%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--luz) 40%, transparent), transparent); pointer-events: none; }
 .wr-barras { position: relative; z-index: 3; display: flex; gap: 4px; padding-top: 10px; }
 .wr-barras span { flex: 1; height: 3px; border-radius: 3px; background: var(--tenue); overflow: hidden; }
@@ -780,26 +713,18 @@ const CSS_NUEVO = letraEscalable(`
 .wr-funda-escena.fuera .wr-funda { transform: translateY(120%); opacity: 0; pointer-events: none; }
 .wr-funda-escena.adentro .wr-carta-giro { animation: wrAsoma 1.8s ease-in-out .8s 2; }
 @keyframes wrAsoma { 50% { transform: translateY(calc(28% + var(--y))) rotateY(180deg); } }
-.wr-barra-anio { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 2; display: flex; align-items: center; gap: 2px; translate: -50% 0; transition: transform .9s cubic-bezier(.34, 1.4, .64, 1); }
-.wr-barra-anio .manga, .wr-barra-anio .eje { height: 8px; border-radius: 3px; background: linear-gradient(#c3c6cc, #6d7078); }
-.wr-barra-anio .manga { width: 40px; }
-.wr-barra-anio .eje { width: 120px; }
-.wr-barra-anio .disco { width: 10px; height: 46px; border-radius: 3px; background: color-mix(in oklab, var(--c) 80%, black); animation: wsDisco .5s cubic-bezier(.34, 1.3, .64, 1) both; }
-.wr-barra-anio.arriba { transform: translateY(-3vh) scale(1.25); }
-.wr-v-barra .wr-escena { padding-bottom: 70px; }
 @media (prefers-reduced-motion: reduce) {
   .ws, .ws *, .wr, .wr * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
 `);
 
 const HOJA_RESUMENES = { __html: CSS_RESUMENES + CSS_NUEVO };
-// tipo: "semana" o "anio". La dirección se elige con varianteDe.
+// tipo: "semana" o "anio".
 export default function Resumen({ tipo, ...props }) {
-  const [variante] = useState(() => varianteDe(tipo === "anio" ? "anio" : "semana"));
   return (
     <>
       <style dangerouslySetInnerHTML={HOJA_RESUMENES} />
-      {tipo === "anio" ? <TuAnioNuevo {...props} variante={variante} /> : <SemanaNueva {...props} variante={variante} />}
+      {tipo === "anio" ? <TuAnioNuevo {...props} /> : <SemanaNueva {...props} />}
     </>
   );
 }
