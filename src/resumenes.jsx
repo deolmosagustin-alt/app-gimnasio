@@ -1,7 +1,7 @@
 // LOS RESÚMENES QUE CARGAN APARTE (18/12): la semana fichada y Tu año con su
 // sobre y su carta. Viven acá, con su CSS, y App los carga con React.lazy al
 // abrir uno: no suman al arranque.
-import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { X, ChevronRight } from "lucide-react";
 import { haptic, kgToDisplay, weightLabel, localDateStr, todayStr } from "./utils";
@@ -9,143 +9,37 @@ import { MUSCLE_GROUPS, EXERCISE_LIBRARY } from "./data";
 import { resumenDeCiclo, notasDelAnio } from "./entrenamiento.js";
 import {
   ANTERIOR_POLY_ORDER, ANTERIOR_POLY_POINTS, POSTERIOR_POLY_ORDER, POSTERIOR_POLY_POINTS, MUJER_ANTERIOR_POLY_POINTS, MUJER_POSTERIOR_POLY_POINTS,
-  BODY_HIGHLIGHTER_SLUG_MAP, MarcaPesa, MarcasTiza, MedallaMes, NOMBRES_MES, capaDeVentanas, capitalizar, computePrefixRecap,
-  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal,
+  BODY_HIGHLIGHTER_SLUG_MAP, MarcaPesa, NOMBRES_MES, capaDeVentanas, capitalizar, computePrefixRecap,
+  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, musculoPrincipal,
 } from "./App.jsx";
 
 const CSS_RESUMENES = letraEscalable(`
 /* ===== LA SEMANA: el estadio, el sobre y la carta ===== */
-.se-pantalla { position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; color: #fff; background: radial-gradient(120% 55% at 50% 108%, color-mix(in oklab, var(--luz) 20%, #0c0d12), #07080b 68%); padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 6px) max(16px, env(safe-area-inset-left, 0px)); }
-.se-estadio { position: absolute; inset: 0; pointer-events: none; }
-.se-estadio i { position: absolute; top: -14%; width: 46%; height: 95%; background: linear-gradient(180deg, rgba(255,255,255,.2), transparent 78%); clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%); filter: blur(8px); transform-origin: 50% 0; animation: seReflector 6s ease-in-out infinite alternate; }
-.se-estadio i:nth-child(1) { left: -12%; transform: rotate(-22deg); }
-.se-estadio i:nth-child(2) { right: -12%; transform: rotate(22deg); animation-delay: -3s; }
-.se-estadio span { position: absolute; left: 10%; right: 10%; bottom: -18%; height: 40%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--luz) 26%, transparent), transparent); filter: blur(10px); }
-@keyframes seReflector { from { opacity: .3; } to { opacity: .65; } }
-.paso-salida .se-estadio i { opacity: .1 !important; animation: none; }
 /* El sobre que se rompe (04/12): foil grafito con la franja dorada, el
    borde dentado arriba y abajo, y la línea de corte. --p (0 a 1) es cuánto
    se rompió: lo pone el dedo. */
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
-.se-sobre-escena { display: grid; justify-items: center; gap: 22px; }
-.se-sobre-titulos { display: grid; justify-items: center; gap: 6px; padding: 0 12px; }
-.se-sobre-explica { margin: 0; max-width: 30ch; font-size: 14px; line-height: 1.35; font-weight: 600; text-align: center; text-wrap: balance; color: rgba(255,255,255,.62); animation: spSube .6s cubic-bezier(.23, 1, .32, 1) .3s both; }
-.se-pantalla.paso-sobre .se-sobre-explica { animation-delay: 2.1s; }
-.se-sobre-mano { position: relative; perspective: 900px; }
 /* EL SOBRE DE SUPLEMENTO (04/12, cuarta vuelta; pedido: "que tenga relieve y
    parezca un paquete", "que tenga una estética similar al resto de la app"):
    foil grafito mate con forma de almohada, el sellado prensado arriba y abajo,
    las muescas para abrirlo y una etiqueta de papel como la del ticket. */
-.se-sobre { --p: 0; --corte: 15%; --sello: 9%; container-type: inline-size; position: relative; z-index: 1; display: block; width: min(58vw, 224px); aspect-ratio: 3 / 4.6; padding: 0; border: 0; background: none; color: #17181d; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; transform-style: preserve-3d; filter: drop-shadow(0 30px 30px rgba(0,0,0,.55)) drop-shadow(0 4px 6px rgba(0,0,0,.4)); }
-.se-sobre.entero { animation: seSobreArma .75s cubic-bezier(.2, 1.1, .35, 1) 1.05s both, seMece 5s ease-in-out 1.8s infinite; }
-@keyframes seSobreArma { from { opacity: 0; transform: scale(1.12); filter: blur(6px) drop-shadow(0 30px 30px rgba(0,0,0,.55)); } }
 .se-dorso.en-sobre { animation: seDorsoAparece .1s linear 1.1s both; }
 @keyframes seDorsoAparece { from { opacity: 0; } }
-.se-sobre.rompiendo { cursor: grabbing; transform: rotateY(calc((var(--p) - .5) * -14deg)) rotateX(4deg) scale(1.03); transition: transform .25s cubic-bezier(.23, 1, .32, 1); }
-.se-sobre.pista { animation: seSobrePista .9s cubic-bezier(.23, 1, .32, 1); }
-@keyframes seSobreLlega { from { opacity: 0; transform: translateY(70px) rotateX(30deg) rotate(-6deg) scale(.88); } }
-@keyframes seMece { 0%, 100% { transform: rotateY(-8deg) rotateX(3deg) translateY(0); } 50% { transform: rotateY(8deg) rotateX(-1deg) translateY(-6px); } }
-@keyframes seFlota { 0%, 100% { translate: 0 0; rotate: 0deg; } 50% { translate: 0 -8px; rotate: .7deg; } }
-@keyframes seSobrePista { 0%, 100% { --p: 0; } 35% { --p: .14; } 60% { --p: .1; } }
-.se-sobre:focus-visible { outline: 2px solid #fff; outline-offset: 6px; border-radius: 6px; }
-.se-sobre-brillo { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(38% 46% at var(--bx, 34%) 42%, rgba(255,255,255,.2), transparent 70%), linear-gradient(100deg, transparent calc(var(--bx, 34%) - 14%), rgba(255,255,255,.1) var(--bx, 34%), transparent calc(var(--bx, 34%) + 14%)); mix-blend-mode: screen; animation: seBrilloMece 5s ease-in-out 1.1s 3; }
-.se-sobre.rompiendo .se-sobre-brillo { animation: none; --bx: calc(20% + var(--p) * 60%); }
 @property --bx { syntax: "<percentage>"; inherits: true; initial-value: 34%; }
-@keyframes seBrilloMece { 0%, 100% { --bx: 26%; } 50% { --bx: 70%; } }
-.se-sobre-abanico { position: absolute; inset: 0; z-index: 2; background: repeating-conic-gradient(from 0deg at 50% 36%, rgba(255,255,255,.06) 0 5deg, transparent 5deg 13deg); -webkit-mask: radial-gradient(42% 26% at 50% 36%, #000, transparent); mask: radial-gradient(42% 26% at 50% 36%, #000, transparent); }
-.se-sobre-figura { position: absolute; z-index: 2; left: 50%; top: 18%; height: 33%; translate: -50% 0; filter: drop-shadow(0 5px 8px rgba(0,0,0,.55)); }
-.se-sobre-figura .se-cuerpo, .se-intro .se-cuerpo { height: 100%; }
-.se-sobre-figura .se-cuerpo-vista, .se-intro .se-cuerpo-vista { max-width: none; }
 /* La entrada (04/12, pedido: "que se enfoque el muñeco de Progreso y haga la
    transición al paquete usando el muñeco como imagen central"): el muñeco
    grande, la luz que lo recorre de arriba abajo, se achica a su lugar y el
    sobre se arma alrededor. */
-.se-intro { position: absolute; z-index: 4; left: 50%; top: 18%; height: 33%; translate: -50% 0; pointer-events: none; transform-origin: 50% 50%; opacity: 0; filter: drop-shadow(0 0 18px rgba(255,255,255,.2)); }
-.se-intro-scan { position: absolute; left: -20%; right: -20%; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.9), transparent); box-shadow: 0 0 12px 2px rgba(255,255,255,.4); opacity: 0; animation: seIntroScan .55s ease-in-out 1.15s both; }
-.se-sobre-mano.con-intro .se-sobre.entero { animation: seMece 5s ease-in-out 2.4s infinite; }
-.se-sobre-mano.con-intro .se-dorso.en-sobre { animation: seDorsoAparece .1s linear 2.3s both; }
-.se-sobre-mano.en-intro .se-sobre { pointer-events: none; }
-.se-sobre-mano.con-intro .se-sobre-dedo { animation-delay: 3s; }
 /* La pantalla arranca transparente (se ve la app de atrás, con el muñeco) y
    se oscurece mientras la cámara se acerca. */
-.se-pantalla.paso-sobre { background: transparent; }
-.se-pantalla.paso-sobre::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 55% at 50% 108%, color-mix(in oklab, var(--luz) 20%, #0c0d12), #07080b 68%); animation: seOscurece .9s ease .1s both; }
-@keyframes seOscurece { from { opacity: 0; } }
-.se-pantalla.paso-sobre .se-estadio, .se-pantalla.paso-sobre .sp-arriba, .se-pantalla.paso-sobre .sp-abajo { animation: seOscurece .6s ease 1s both; }
-.se-pantalla.paso-sobre .se-sobre-titulos > .sp-frase, .se-pantalla.paso-sobre .se-sobre-escena > .sp-ayuda { animation-delay: 2s; }
 /* El paquete dibujado. */
-.se-paquete { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.se-paquete .pq-arrugas path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.se-paquete .pq-arrugas .luz { stroke: rgba(255,255,255,.22); stroke-width: .8; }
-.se-paquete .pq-arrugas .sombra { stroke: rgba(0,0,0,.5); stroke-width: .9; }
-.se-paquete .pq-arrugas .canto { stroke: rgba(255,255,255,.14); stroke-width: 1; }
-.se-paquete .filo { fill: none; stroke: rgba(0,0,0,.6); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.se-sobre-tapa.rota .se-paquete { filter: brightness(1.25); }
-@keyframes seIntroScan { 0% { opacity: 0; top: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; top: 100%; } }
-.se-sobre-cuerpo { position: absolute; inset: 0; clip-path: inset(var(--corte) 0 0 0); -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 8px 6px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, conic-gradient(from -45deg at 50% 100%, #0000 0 0, #000 0 90deg, #0000 0) bottom / 8px 6px repeat-x; }
 /* La etiqueta: papel como el del ticket, pegada al frente. */
-.se-sobre-etiqueta { position: absolute; z-index: 2; left: 11%; right: 11%; top: 54%; display: grid; gap: 3px; padding: 8px 9px 5px; border-radius: 6px; background: #ece6d8; color: #17181d; background-image: linear-gradient(90deg, rgba(0,0,0,.12), transparent 18%, transparent 78%, rgba(0,0,0,.16)); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 6px 14px rgba(0,0,0,.35); }
-.se-etq-marca { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: #5d6068; }
-.se-etq-marca svg { width: 11px; color: #17181d; }
-.se-etq-marca em { margin-left: auto; font-style: normal; letter-spacing: 0; color: #17181d; }
-.se-sobre-etiqueta > * { min-width: 0; }
-.se-etq-titulo { white-space: nowrap; font-size: clamp(22px, 15cqw, 30px); line-height: .86; font-weight: 900; font-stretch: 62%; letter-spacing: -0.01em; }
-.se-etq-fechas { white-space: nowrap; font-size: 11px; font-weight: 700; color: #4b4e55; }
-.se-etq-tabla { display: grid; margin-top: 2px; border-top: 2.5px solid #17181d; }
-.se-etq-tabla span { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0 1px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.se-etq-tabla b { font-weight: 900; }
 /* La tira de arriba: el sello, la muesca y "abrir acá". */
-.se-sobre-tapa { position: absolute; inset: 0; z-index: 3; -webkit-mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 8px 6px repeat-x; mask: linear-gradient(#000 0 0) bottom / 100% calc(100% - 6px) no-repeat, conic-gradient(from 135deg at 50% 0, #0000 0 0, #000 0 90deg, #0000 0) top / 8px 6px repeat-x; }
-.se-sobre-tapa.entera { clip-path: inset(0 0 calc(100% - var(--corte)) calc(var(--p) * 100%)); }
-.se-sobre-tapa.rota { clip-path: inset(0 calc(100% - var(--p) * 100%) calc(100% - var(--corte)) 0); transform-origin: calc(var(--p) * 100%) var(--corte); transform: translateY(calc(var(--p) * -10px)) rotate(calc(var(--p) * -12deg)); }
-.se-sobre-linea { position: absolute; z-index: 4; left: 9px; right: 9px; top: var(--corte); height: 1.5px; translate: 0 -50%; background: repeating-linear-gradient(90deg, rgba(236,230,216,.4) 0 4px, transparent 4px 8px); opacity: calc(1 - var(--p)); }
 /* La boca: lo que se ve adentro cuando se abre, oscuro y con la luz. */
-.se-sobre-grieta { position: absolute; z-index: 4; left: 0; top: var(--corte); width: calc(var(--p) * 100%); height: 3px; translate: 0 -50%; border-radius: 3px; background: color-mix(in oklab, var(--luz-carta) 40%, white); box-shadow: 0 0 10px 3px var(--luz-carta), 0 0 34px 10px color-mix(in oklab, var(--luz-carta) 60%, transparent); opacity: min(1, calc(var(--p) * 8)); }
-.se-sobre-rayos { position: absolute; z-index: 2; left: -12%; right: -12%; bottom: calc(100% - var(--corte)); height: 80%; -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent); pointer-events: none; transform-origin: 50% 100%; transform: scaleY(calc(.2 + var(--p) * .8)); opacity: calc(var(--p) * .85); background: radial-gradient(55% 90% at calc(10% + var(--p) * 40%) 100%, color-mix(in oklab, var(--luz-carta) 75%, white), transparent 70%); filter: blur(8px); mix-blend-mode: screen; }
-.se-sobre-dedo { position: absolute; z-index: 5; left: 6%; top: calc(15% - 22px); width: 44px; height: 44px; pointer-events: none; animation: seDedo 2.2s cubic-bezier(.45, 0, .2, 1) 2.3s infinite; opacity: 0; }
-.se-sobre-dedo i { position: absolute; inset: 10px; border-radius: 999px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 6px rgba(255,255,255,.18), 0 4px 14px rgba(0,0,0,.4); }
 /* Las chispas al terminar de abrirlo. */
-.se-sobre-chispas { position: absolute; z-index: 6; left: 50%; top: 14%; width: 0; height: 0; pointer-events: none; }
-.se-sobre-chispas i { position: absolute; left: 0; top: 0; width: 3px; height: 26px; margin-left: -1.5px; border-radius: 3px; background: linear-gradient(180deg, color-mix(in oklab, var(--luz-carta) 30%, white), transparent); transform-origin: 50% 0; transform: rotate(var(--a)) translateY(10px) scaleY(.2); opacity: 0; animation: seChispaSale .7s cubic-bezier(.2, .8, .3, 1) .15s forwards; }
-@keyframes seChispaSale { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(120px) scaleY(1); } }
-@keyframes seDedo { 0% { opacity: 0; transform: translateX(0) scale(.8); } 12% { opacity: 1; transform: translateX(0) scale(1); } 70% { opacity: 1; transform: translateX(min(42vw, 160px)); } 85%, 100% { opacity: 0; transform: translateX(min(42vw, 160px)) scale(.8); } }
 /* Roto: la tira vuela, la carta sale, chispas, y el sobre cae. */
-.se-sobre.roto { animation: seSobreBaja .65s cubic-bezier(.55, 0, .75, .2) 1.05s forwards; }
-.se-sobre.roto .se-sobre-tapa { animation: seTapaVuela .55s cubic-bezier(.2, .7, .3, 1) forwards; }
-.se-sobre.roto .se-sobre-grieta { animation: seGrietaAbre .5s ease-out forwards; }
-.se-sobre.roto .se-sobre-rayos { animation: seRayosAbre .8s ease-out forwards; }
-@keyframes seTapaVuela { to { transform: translate(-60px, -190px) rotate(-38deg); opacity: 0; } }
-@keyframes seSobreBaja { to { transform: translateY(110%) scale(.92); opacity: 0; } }
-@keyframes seGrietaAbre { to { height: 26px; box-shadow: 0 0 40px 18px var(--luz-carta), 0 0 120px 50px color-mix(in oklab, var(--luz-carta) 60%, transparent); } }
-@keyframes seRayosAbre { to { transform: scaleY(1.8); opacity: 1; } }
 /* La salida: la luz del color de la carta, el polvo que sube y los tres datos */
-.se-salida { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
-.se-haz { position: absolute; left: 50%; bottom: -12%; width: 78%; height: 135%; translate: -50% 0; background: linear-gradient(0deg, color-mix(in oklab, var(--luz) 85%, white), color-mix(in oklab, var(--luz) 38%, transparent) 46%, transparent 86%); clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%); filter: blur(16px); opacity: 0; transform-origin: bottom; animation: seHaz 1.1s cubic-bezier(.23, 1, .32, 1) .05s forwards; }
-@keyframes seHaz { from { opacity: 0; transform: scaleY(.15); } to { opacity: .6; transform: scaleY(1); } }
-.se-polvo { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.se-polvo i { position: absolute; bottom: -10px; left: calc(30% + var(--i) * 3%); width: 3px; height: 3px; border-radius: 999px; background: color-mix(in oklab, var(--luz) 60%, white); box-shadow: 0 0 8px var(--luz); opacity: 0; animation: sePolvo 3.4s linear calc(var(--i) * 230ms) infinite; }
-.se-polvo i:nth-child(3n) { width: 2px; height: 2px; animation-duration: 4.2s; }
-.se-polvo i:nth-child(4n) { left: calc(38% + var(--i) * 2%); }
-@keyframes sePolvo { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .9; } 100% { opacity: 0; transform: translateY(-78vh) translateX(10px); } }
-.se-dato { position: relative; display: grid; justify-items: center; gap: 10px; text-align: center; animation: seDato 1.25s cubic-bezier(.23, 1, .32, 1) both; }
-@keyframes seDato { 0% { opacity: 0; transform: scale(1.35); filter: blur(10px); } 22%, 78% { opacity: 1; transform: scale(1); filter: blur(0); } 100% { opacity: 0; transform: scale(.94); filter: blur(4px); } }
-.se-dato-icono { width: 64px; height: 64px; display: grid; place-items: center; color: var(--luz); }
-.se-dato-icono svg { filter: drop-shadow(0 0 14px color-mix(in oklab, var(--luz) 70%, transparent)); }
-.se-dato-icono > svg { width: 40px; height: 40px; }
-.se-dato-escudo { position: relative; width: 46px; display: grid; place-items: center; }
-.se-dato-escudo svg { width: 100%; fill: color-mix(in oklab, var(--c) 66%, #6a6c72); stroke: rgba(255,255,255,.55); stroke-width: 1.2; }
-.se-dato-escudo b { position: absolute; font-size: 22px; font-weight: 900; color: #fff; }
-.se-dato-pos { font-size: 36px; font-weight: 900; font-stretch: 66%; color: var(--luz); }
-.se-dato small { font-size: 15px; font-weight: 750; color: rgba(255,255,255,.75); }
-.se-dato b { font-size: clamp(52px, 17vw, 70px); line-height: .9; font-weight: 900; font-stretch: 64%; text-shadow: 0 0 46px color-mix(in oklab, var(--luz) 70%, transparent); }
-.se-dato .se-dato-icono b { font-size: 36px; text-shadow: none; }
-.se-dato .se-dato-escudo b { font-size: 22px; }
-.se-aparece { position: relative; display: grid; justify-items: center; gap: 12px; animation: seVoltea .9s cubic-bezier(.2, 1.15, .35, 1) both; }
 @keyframes seVoltea { 0% { opacity: .2; transform: perspective(900px) rotateY(180deg) scale(.72); filter: brightness(2.2); } 55% { opacity: 1; } 100% { transform: perspective(900px) rotateY(0) scale(1); filter: none; } }
-.se-revela { position: relative; display: grid; justify-items: center; gap: 16px; }
-.se-revela-dato { min-height: 168px; display: grid; place-items: end center; }
-.se-nivel { margin: 0; display: grid; justify-items: center; gap: 2px; font-size: 15px; font-weight: 800; color: var(--luz); animation: spSube .5s ease .9s both; }
-.se-nivel small { font-size: 12px; font-weight: 650; color: rgba(255,255,255,.6); }
 /* La carta (04/12, tercera vuelta): el escudo con hombros curvos, doble
    marco y la piedrita de la punta; tu cuerpo de la semana grabado en el
    metal; la media con relieve; el nombre entre dos filetes y las cuatro notas
@@ -227,66 +121,11 @@ const CSS_RESUMENES = letraEscalable(`
 .se-dorso-pesa { position: relative; width: 32%; color: var(--c); filter: drop-shadow(0 0 14px color-mix(in oklab, var(--c) 70%, transparent)); }
 .se-dorso .se-carta-brillo { mix-blend-mode: screen; opacity: .5; }
 .se-dorso.en-sobre { position: absolute; left: 8%; top: 7%; width: 84%; z-index: 0; }
-.se-sobre-mano.roto .se-dorso.en-sobre { animation: seDorsoSube 1s cubic-bezier(.2, .8, .3, 1) .3s forwards; }
-@keyframes seDorsoSube { to { transform: translateY(-62%) scale(1.04); } }
 .se-dorso.flotando { width: min(44vw, 176px); animation: seDorsoEntra .6s cubic-bezier(.23, 1, .32, 1) both, seFlota 3s ease-in-out .6s infinite; }
 @keyframes seDorsoEntra { from { opacity: 0; transform: translateY(-30px) scale(.9); } }
 /* La mejora: tu carta de la semana pasada contra ésta. */
-.se-mejora { display: grid; justify-items: center; gap: 20px; }
-.se-mejora-fila { display: flex; align-items: center; gap: 12px; }
-.se-mejora-antes { animation: spSube .5s ease both; }
-.se-mejora-ahora { animation: seMejoraEntra .9s cubic-bezier(.2, 1.4, .4, 1) .4s both; }
-.se-mejora-ahora .se-carta { width: 132px; }
-@keyframes seMejoraEntra { from { opacity: 0; transform: scale(.7) rotate(6deg); } }
-.se-flecha { color: rgba(255,255,255,.5); animation: spSube .5s ease .3s both; }
-.se-flecha.sube { color: #8fe0a8; } .se-flecha.baja { color: #ffa395; }
-.se-delta { margin: 0; padding: 4px 22px; border-radius: 999px; font-size: 44px; line-height: 1.1; font-weight: 900; font-stretch: 70%; color: rgba(255,255,255,.85); background: rgba(255,255,255,.07); animation: spGolpe .8s cubic-bezier(.2, 1.4, .4, 1) 1.1s both; }
-.se-delta.sube { color: #8fe0a8; background: rgba(143,224,168,.12); }
-.se-delta.baja { color: #ffa395; background: rgba(255,163,149,.12); }
-.se-cambio { margin: 0; font-size: 16px; font-weight: 650; color: rgba(255,255,255,.72); animation-delay: 1.3s; }
-.se-cambio b { color: var(--luz); }
 /* Los atributos: tu media, de qué está hecha, y el detalle de cada nota. */
-.se-atributos { display: grid; justify-items: center; gap: 14px; width: 100%; }
-.se-media { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 340px; animation: spSube .5s cubic-bezier(.23, 1, .32, 1) both; }
-.se-media .se-carta-lugar.mini .se-carta { width: 92px; }
-.se-media-texto { display: grid; gap: 4px; }
-.se-media-titulo { margin: 0; font-size: 26px; line-height: 1; font-weight: 900; font-stretch: 72%; color: var(--luz); }
-.se-media-cuenta { margin: 0; font-size: 14px; line-height: 1.35; font-weight: 600; color: rgba(255,255,255,.72); text-wrap: balance; }
-.se-notas { display: grid; gap: 6px; width: 100%; max-width: 340px; }
-.se-notas button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(48px, 30%) 2.2em; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 14px; text-align: left; color: #fff; background: rgba(255,255,255,.045); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); transition: background-color .2s ease, box-shadow .2s ease, transform .12s cubic-bezier(.23, 1, .32, 1); animation: spSube .45s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
-.se-notas button:active { transform: scale(.98); }
-.se-notas button.on { background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--luz) 75%, transparent); }
-.se-notas button:disabled { opacity: .45; }
-.se-notas span { font-size: 15px; font-weight: 750; }
-.se-notas i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--luz) calc(var(--f) * 100%), rgba(255,255,255,.12) 0); }
-.se-notas b { font-size: 24px; line-height: 1; font-weight: 900; font-stretch: 72%; text-align: right; }
-.se-notas button.on b { color: var(--luz); }
-.se-detalle { display: grid; justify-items: center; gap: 12px; width: 100%; max-width: 340px; padding: 14px 16px 16px; border-radius: 20px; background: rgba(255,255,255,.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); animation: spSube .4s cubic-bezier(.23, 1, .32, 1) both; }
-.se-detalle-que { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; text-align: center; color: rgba(255,255,255,.8); text-wrap: pretty; }
-.se-detalle-pie { margin: 0; font-size: 14px; font-weight: 700; text-align: center; color: var(--luz); }
-.se-extras { margin: 0; font-size: 14px; font-weight: 650; color: rgba(255,255,255,.66); animation: spSube .5s ease 1s both; }
-.se-tildes { width: 100%; max-width: 290px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.se-tildes span { display: grid; justify-items: center; gap: 4px; min-width: 0; font-size: 11px; font-weight: 750; color: rgba(255,255,255,.55); }
-.se-tildes span > svg { width: 100%; max-width: 34px; height: auto; aspect-ratio: 1; padding: 8px; border-radius: 999px; color: #101114; background: var(--luz); animation: seDisco .45s cubic-bezier(.2, 1.5, .4, 1) var(--d) both; }
-.se-tildes span:not(.fue)::before { content: ""; width: 100%; max-width: 34px; aspect-ratio: 1; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); }
-@keyframes seDisco { from { opacity: 0; transform: scaleY(.3); } }
-.se-marcas { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 9px; }
-.se-marcas li { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto; align-items: center; gap: 10px; font-size: 13px; font-weight: 650; animation: spSube .4s ease var(--d) both; }
-.se-marcas span { line-height: 1.2; }
-.se-marcas i { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--luz) calc(var(--f) * 100%), rgba(255,255,255,.14) 0); }
-.se-marcas b { font-size: 12px; color: rgba(255,255,255,.72); white-space: nowrap; }
-.se-columnas { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); align-items: end; gap: 7px; width: 100%; height: 90px; }
-.se-columnas span { display: flex; align-items: end; height: 100%; }
-.se-columnas i { width: 100%; height: calc(4px + var(--f) * 84px); border-radius: 7px 7px 3px 3px; background: rgba(255,255,255,.16); transform-origin: bottom; animation: seDisco .6s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
-.se-columnas .actual i { background: var(--luz); }
-.se-detalle .marcas-tiza { color: #ecebe4; }
 /* El final: la carta, la frase y lo que falta para subirla. */
-.se-fin { display: grid; justify-items: center; gap: 16px; width: 100%; }
-.se-objetivo { display: grid; gap: 6px; width: 100%; max-width: 330px; padding: 14px 16px; border-radius: 20px; background: rgba(255,255,255,.055); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--luz) 32%, transparent); animation-delay: .35s; }
-.se-objetivo small { font-size: 12px; font-weight: 800; color: var(--luz); }
-.se-objetivo p { margin: 0; font-size: 15px; font-weight: 650; line-height: 1.35; }
-.se-objetivo-nivel { color: rgba(255,255,255,.7); font-size: 14px !important; }
-.se-objetivo-nivel b { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   .se-intro, .se-intro-aro, .se-intro-scan, .se-dorso.en-sobre, .se-sobre-dedo, .se-polvo i, .se-carta-chispas i, .se-sobre.entero, .se-mejora-ahora, .se-delta { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -452,204 +291,6 @@ function DorsoCarta({ nivel, className = "" }) {
     </div>
   );
 }
-// EL PAQUETE, DIBUJADO (04/12, quinta vuelta; pedido: "el paquete está raro,
-// no parece un paquete"): un SVG que se estira al tamaño del sobre. Foil
-// metálico grafito con reflejos en franjas (como el papel metalizado de un
-// sobre de cartas), los costados que se pellizcan junto a los sellos (el
-// sobre inflado), las arrugas que salen de las esquinas, la sombra arriba y
-// abajo del bulto y los sellos prensados con estrías.
-const PAQUETE_CUERPO = "M0 11 C3.4 14 1.6 24 1.3 34 L1 122 C1.6 132 3.4 142 0 145 L100 145 C96.6 142 98.4 132 99 122 L98.7 34 C98.4 24 96.6 14 100 11 Z";
-function ArtePaquete({ id }) {
-  const u = (n) => `url(#pq-${n}-${id})`;
-  return (
-    <svg className="se-paquete" viewBox="0 0 100 156" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={`pq-foil-${id}`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#0f1013" /><stop offset=".08" stopColor="#30333a" /><stop offset=".2" stopColor="#5d626c" /><stop offset=".29" stopColor="#2b2e35" />
-          <stop offset=".52" stopColor="#1b1d22" /><stop offset=".7" stopColor="#2d3037" /><stop offset=".84" stopColor="#4f545e" /><stop offset=".94" stopColor="#25282e" /><stop offset="1" stopColor="#0e0f12" />
-        </linearGradient>
-        <linearGradient id={`pq-sombra-${id}`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset=".07" stopColor="#000" stopOpacity=".65" /><stop offset=".19" stopColor="#000" stopOpacity="0" /><stop offset=".82" stopColor="#000" stopOpacity="0" /><stop offset=".93" stopColor="#000" stopOpacity=".7" />
-        </linearGradient>
-        <linearGradient id={`pq-sello-${id}`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#1d1f24" /><stop offset=".2" stopColor="#5a5e68" /><stop offset=".35" stopColor="#30333a" /><stop offset=".7" stopColor="#3a3e46" /><stop offset=".86" stopColor="#585d67" /><stop offset="1" stopColor="#1a1c20" />
-        </linearGradient>
-        <pattern id={`pq-estria-${id}`} width="2.4" height="12" patternUnits="userSpaceOnUse">
-          <rect width="1.1" height="12" fill="#000" opacity=".4" /><rect x="1.3" width=".5" height="12" fill="#fff" opacity=".14" />
-        </pattern>
-        <radialGradient id={`pq-luz-${id}`}><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
-      </defs>
-      <path d={PAQUETE_CUERPO} fill={u("foil")} />
-      <ellipse cx="22" cy="78" rx="6" ry="54" fill={u("luz")} opacity=".5" />
-      <ellipse cx="81" cy="82" rx="3.6" ry="46" fill={u("luz")} opacity=".32" />
-      <path d={PAQUETE_CUERPO} fill={u("sombra")} />
-      <g className="pq-arrugas">
-        <path d="M2 11.6 Q10 16 13.5 25 M7.5 11.6 Q14 15 18.5 19.5 M98 11.6 Q90 16 86.5 25 M92.5 11.6 Q86 15 81.5 19.5 M2 144.4 Q10 140 13.5 131 M7.5 144.4 Q14 141 18.5 136.5 M98 144.4 Q90 140 86.5 131 M92.5 144.4 Q86 141 81.5 136.5" className="luz" />
-        <path d="M2.6 12.4 Q10.6 16.8 14.1 25.8 M98.6 12.4 Q90.6 16.8 87.1 25.8 M2.6 143.6 Q10.6 139.2 14.1 130.2 M98.6 143.6 Q90.6 139.2 87.1 130.2" className="sombra" />
-        <path d="M1.4 34 L1.2 122 M98.6 34 L98.8 122" className="canto" />
-      </g>
-      <rect x="0" y="0" width="100" height="11" fill={u("sello")} />
-      <rect x="0" y="0" width="100" height="11" fill={u("estria")} />
-      <rect x="0" y="145" width="100" height="11" fill={u("sello")} />
-      <rect x="0" y="145" width="100" height="11" fill={u("estria")} />
-      <path d="M0 11 H100 M0 145 H100" className="filo" />
-    </svg>
-  );
-}
-// EL SOBRE QUE SE ROMPE: deslizás el dedo por la línea de arriba y la tira se
-// va despegando hasta donde llegó el dedo (si frenás, frena); por la
-// rajadura sale la luz del nivel. Roto, la carta (dada vuelta) sube y sale del
-// sobre, que cae. Con el teclado, Enter lo abre solo; un toque sin deslizar
-// muestra cómo.
-function SobreRompible({ titulo, dias, series = 0, fechas = "", nivel, onAbierto }) {
-  const sobre = useRef(null);
-  const p = useRef(0);
-  const desde = useRef(null);
-  const ultimoTic = useRef(0);
-  const movio = useRef(false);
-  const roto = useRef(false);
-  const [estado, setEstado] = useState("entero"); // entero | rompiendo | roto
-  const [pista, setPista] = useState(false);
-  // LA TRANSICIÓN (04/12, pedido: "como un video: que se enfoque en el muñeco
-  // y que ese muñeco se vaya transformando en el paquete"): si el muñeco de
-  // Progreso está en pantalla, una copia suya viaja al centro y crece mientras
-  // todo se oscurece; se funde en la silueta plateada, y el sobre crece a
-  // partir de ella mientras la silueta vuelve a su lugar en el frente. Si no
-  // está a la vista, la silueta aparece en el centro y sigue igual.
-  const silueta = useRef(null);
-  const mano = useRef(null);
-  const [conIntro] = useState(() => typeof window !== "undefined" && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches && typeof Element !== "undefined" && !!Element.prototype.animate);
-  const [intro, setIntro] = useState(conIntro);
-  useLayoutEffect(() => {
-    if (!intro) return undefined;
-    const sil = silueta.current, paquete = sobre.current;
-    if (!sil || !paquete) return undefined;
-    const vw = window.innerWidth, vh = window.innerHeight;
-    const lugar = sil.getBoundingClientRect(), caja = paquete.getBoundingClientRect();
-    const alto = Math.min(vh * 0.5, 420);
-    const cx = vw / 2, cy = vh * 0.46;
-    const foco = `translate(${cx - (lugar.left + lugar.width / 2)}px, ${cy - (lugar.top + lugar.height / 2)}px) scale(${alto / lugar.height})`;
-    const curva = "cubic-bezier(.65, 0, .25, 1)";
-    const animaciones = [];
-    const fuente = [...document.querySelectorAll(".rango-escena svg")].find((el) => {
-      const r = el.getBoundingClientRect();
-      return r.width > 30 && r.height > 60 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
-    });
-    let copia = null;
-    if (fuente) {
-      const r = fuente.getBoundingClientRect();
-      copia = fuente.cloneNode(true);
-      copia.removeAttribute("id");
-      copia.setAttribute("aria-hidden", "true");
-      Object.assign(copia.style, { position: "fixed", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: "0", zIndex: "160", pointerEvents: "none", transformOrigin: "50% 50%" });
-      document.body.appendChild(copia);
-      const llega = `translate(${cx - (r.left + r.width / 2)}px, ${cy - (r.top + r.height / 2)}px) scale(${alto / r.height})`;
-      animaciones.push(copia.animate([
-        { transform: "none", opacity: 1, filter: "none" },
-        { transform: llega, opacity: 1, filter: "none", offset: 0.5 },
-        { transform: llega, opacity: 1, filter: "brightness(1.6) grayscale(1)", offset: 0.66 },
-        { transform: llega, opacity: 0, filter: "brightness(2.2) grayscale(1)" },
-      ], { duration: 1500, easing: curva, fill: "forwards" }));
-    }
-    const desde = fuente ? 0.6 : 0.12;
-    animaciones.push(sil.animate([
-      { transform: `${foco} scale(${fuente ? 1 : 0.7})`, opacity: 0, filter: "blur(6px)" },
-      { transform: foco, opacity: 0, filter: "blur(6px)", offset: desde - 0.08 },
-      { transform: foco, opacity: 1, filter: "blur(0)", offset: desde },
-      { transform: foco, opacity: 1, filter: "blur(0)", offset: 0.72 },
-      { transform: "none", opacity: 1, filter: "blur(0)" },
-    ], { duration: 2300, easing: curva, fill: "forwards" }));
-    const de = (n) => `${Math.max(0, Math.min(100, n)).toFixed(1)}%`;
-    const recorte = `inset(${de(((lugar.top - caja.top) / caja.height) * 100)} ${de(((caja.right - lugar.right) / caja.width) * 100)} ${de(((caja.bottom - lugar.bottom) / caja.height) * 100)} ${de(((lugar.left - caja.left) / caja.width) * 100)} round 40%)`;
-    animaciones.push(paquete.animate([
-      { clipPath: recorte, opacity: 0 },
-      { clipPath: recorte, opacity: 0, offset: 0.7 },
-      { clipPath: recorte, opacity: 1, offset: 0.74 },
-      { clipPath: "inset(-10% -10% -10% -10% round 0%)", opacity: 1 },
-    ], { duration: 2300, easing: curva }));
-    const fin = setTimeout(() => { copia?.remove(); setIntro(false); }, 2350);
-    return () => { clearTimeout(fin); animaciones.forEach((a) => a.cancel()); copia?.remove(); };
-    // Corre una sola vez, al abrir.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const pintar = (v) => { p.current = v; sobre.current?.style.setProperty("--p", v.toFixed(4)); };
-  const terminar = () => {
-    if (roto.current) return;
-    roto.current = true;
-    pintar(1); setEstado("roto");
-    haptic([0, 30, 40, 60, 120, 20]);
-    setTimeout(onAbierto, 1750);
-  };
-  const autoAbrir = () => {
-    const t0 = performance.now(), p0 = p.current;
-    const paso = (t) => { const k = Math.min(1, (t - t0) / 700); pintar(p0 + (1 - p0) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(paso); else terminar(); };
-    requestAnimationFrame(paso);
-  };
-  const bajar = (e) => {
-    if (roto.current) return;
-    desde.current = { x: e.clientX, p: p.current, ancho: sobre.current?.getBoundingClientRect().width || 200 };
-    movio.current = false;
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sin captura */ }
-  };
-  const mover = (e) => {
-    const d = desde.current;
-    if (!d || roto.current) return;
-    const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 6) movio.current = true;
-    const v = Math.max(p.current, Math.min(1, d.p + Math.max(0, dx) / (d.ancho * 0.92)));
-    if (v === p.current) return;
-    if (estado === "entero") { setEstado("rompiendo"); setPista(false); }
-    pintar(v);
-    if (v - ultimoTic.current >= 0.08) { ultimoTic.current = v; haptic(5); }
-    if (v >= 0.97) { desde.current = null; terminar(); }
-  };
-  const soltar = () => {
-    desde.current = null;
-    if (!roto.current && p.current >= 0.86) autoAbrir();
-  };
-  const tocar = (e) => {
-    if (roto.current) return;
-    if (e.detail === 0) { autoAbrir(); return; }
-    if (!movio.current && p.current < 0.05) { setPista(false); requestAnimationFrame(() => setPista(true)); haptic(10); }
-  };
-  return (
-    <div className="se-sobre-escena">
-      <div className="se-sobre-titulos">
-        <p className="sp-frase sp-entra">Llegó tu sobre del año</p>
-        <p className="se-sobre-explica">Adentro está tu carta: no es suerte, es tu año puntuado.</p>
-      </div>
-      <div ref={mano} className={`se-sobre-mano ${estado} ${conIntro ? "con-intro" : ""} ${intro ? "en-intro" : ""}`} style={{ "--luz-carta": nivel.luz }}>
-        <DorsoCarta nivel={nivel} className="en-sobre" />
-        {intro && <span ref={silueta} className="se-intro" aria-hidden="true"><CuerpoCarta silueta id="intro" /><span className="se-intro-scan" /></span>}
-        <button ref={sobre} type="button" className={`se-sobre ${estado} ${pista ? "pista" : ""}`}
-          onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
-          aria-label="Abrir el sobre: deslizá el dedo por la línea de arriba, o tocá Enter">
-          <span className="se-sobre-cuerpo">
-            <ArtePaquete id="c" />
-            <span className="se-sobre-abanico" aria-hidden="true" />
-            <span className="se-sobre-figura" aria-hidden="true"><CuerpoCarta silueta id="sobre" /></span>
-            <span className="se-sobre-etiqueta" aria-hidden="true">
-              <span className="se-etq-marca"><MarcaPesa />Modus Fit<em>Carta del año</em></span>
-              <b className="se-etq-titulo">{titulo}</b>
-              {fechas && <small className="se-etq-fechas">{fechas}</small>}
-              <span className="se-etq-tabla"><span>{dias} {dias === 1 ? "día" : "días"}<b>{series} series</b></span></span>
-            </span>
-                        <span className="se-sobre-brillo" aria-hidden="true" />
-          </span>
-          <span className="se-sobre-tapa entera" aria-hidden="true"><ArtePaquete id="te" /></span>
-          <span className="se-sobre-tapa rota" aria-hidden="true"><ArtePaquete id="tr" /></span>
-          <span className="se-sobre-linea" aria-hidden="true" />
-          <span className="se-sobre-grieta" aria-hidden="true" />
-          <span className="se-sobre-rayos" aria-hidden="true" />
-        </button>
-        {estado === "entero" && <span className="se-sobre-dedo" aria-hidden="true"><i /></span>}
-        {estado === "roto" && <span className="se-sobre-chispas" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--a": `${-90 + i * (180 / 13)}deg` }} />)}</span>}
-      </div>
-      <p className="sp-ayuda">{estado === "roto" ? "" : pista ? "Deslizá el dedo por la línea de arriba" : "Deslizá para abrir"}</p>
-    </div>
-  );
-}
-
 function rachaDeSemanasDelAnio(sesiones, anio) {
   const semanas = new Set((sesiones || []).filter((x) => String(x?.date || "").startsWith(String(anio))).map((x) => localDateStr(lunesDe(new Date(`${x.date}T12:00:00`)))));
   let mejor = 0, actual = 0;
@@ -660,131 +301,6 @@ function rachaDeSemanasDelAnio(sesiones, anio) {
   }
   return mejor;
 }
-// ROMPER LA TAPA (Tu año): tres toques y el año sale con un estallido. Cada
-// toque raja un poco más el vidrio.
-// TU AÑO, LA VERSIÓN SIMPLE (10/12, pedido: "la app se tiene que sentir
-// fluida; el anual, pero de manera más simple"): siete historias quietas, sin
-// juegos, sin luces que se mueven de fondo y sin pedir los datos de tus
-// amigos. Sale una sola vez, cuando le toca (ver App).
-function HistoriasDelAnio({ anio, logs, trainingSessions, nombre = "", onClose }) {
-  useAndroidBack(onClose);
-  const unit = useWeightUnit();
-  const data = useMemo(() => computePrefixRecap(logs || {}, trainingSessions || [], String(anio)), [anio, logs, trainingSessions]);
-  const racha = useMemo(() => rachaDeSemanasDelAnio(trainingSessions, anio), [trainingSessions, anio]);
-  const [i, setI] = useState(0);
-  const [pausa, setPausa] = useState(false);
-  const top5 = (data?.topEjercicios || []).slice(0, 5);
-  const mesTop = data?.meses ? data.meses.reduce((m, x) => (x.dias > m.dias ? x : m), data.meses[0]) : null;
-  const toneladas = (data?.volumen || 0) / 1000;
-  const elefantes = toneladas / 6;
-  const PARES = [["#c9b8ff", "#6f5cff"], ["#8fe0cf", "#2f8f7d"], ["#f3a99b", "#c2453a"], ["#f1d58e", "#c08a1e"], ["#a9c8ff", "#3e63d6"], ["#f3a9c8", "#b9437a"], ["#c6e58f", "#5f8f2a"]];
-  const pantallas = data ? [
-    { k: "tapa" },
-    { k: "dias" },
-    { k: "kilos" },
-    ...(mesTop?.dias ? [{ k: "mes" }] : []),
-    ...(top5.length >= 3 ? [{ k: "top" }] : []),
-    ...(racha >= 2 ? [{ k: "racha" }] : []),
-    { k: "final" },
-  ].map((p, n) => ({ ...p, luz: PARES[n % PARES.length][0], luz2: PARES[n % PARES.length][1] })) : [];
-  const ultima = i === pantallas.length - 1;
-  useEffect(() => {
-    if (pausa || ultima || !pantallas.length) return undefined;
-    const t = setTimeout(() => setI((n) => Math.min(n + 1, pantallas.length - 1)), 6800);
-    return () => clearTimeout(t);
-  }, [i, pausa, ultima, pantallas.length]);
-  if (!data || typeof document === "undefined") return null;
-  const p = pantallas[i];
-  const tocar = (e) => {
-    if (e.target.closest("button, a")) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
-    else if (!ultima) setI((n) => n + 1);
-  };
-  const nombreMes = (m) => capitalizar(NOMBRES_MES[m]);
-  const kgDe = (e) => (e?.mejor?.kg ? `${e.mejor.reps} × ${conComa(Math.round(kgToDisplay(e.mejor.kg, unit) * 10) / 10)}` : null);
-  return createPortal(
-    <div className="ya ya-simple" role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": p.luz, "--luz2": p.luz2 }}>
-      <div className="ya-barras" aria-hidden="true">
-        {pantallas.map((x, k) => <span key={x.k} className={k < i ? "llena" : k === i ? (pausa ? "corre pausa" : "corre") : ""} />)}
-      </div>
-      <div className="sp-arriba ya-arriba">
-        <span className="sp-chip">Tu {anio}</span>
-        <button onClick={onClose} aria-label="Cerrar" className="sp-redondo"><X size={18} /></button>
-      </div>
-      <div className="ya-escena" onClick={tocar} onPointerDown={(e) => { if (!e.target.closest("button")) setPausa(true); }} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
-        <div key={p.k} className={`ya-historia de-${p.k}`} aria-live="polite">
-          {p.k === "tapa" && (<>
-            <p className="sp-frase">{nombre ? `${nombre}, este fue` : "Este fue"}</p>
-            <p className="ya-anio num-display">{anio}</p>
-            <p className="sp-sub">tu año en el gimnasio</p>
-          </>)}
-          {p.k === "dias" && (<>
-            <p className="sp-frase">Fuiste</p>
-            <p className="sp-enorme num-display">{numeroAR(data.dias)}</p>
-            <p className="sp-sub">{data.dias === 1 ? "día" : "días"} al gimnasio{data.minutos ? `, ${numeroAR(Math.round(data.minutos / 60))} horas` : ""}</p>
-          </>)}
-          {p.k === "kilos" && (<>
-            <p className="sp-frase">Levantaste</p>
-            <p className="sp-enorme num-display">{numeroAR(Math.round(toneladas))}</p>
-            <p className="sp-sub">toneladas</p>
-            {elefantes >= 1 && <p className="ya-nota">Como {numeroAR(Math.round(elefantes))} {Math.round(elefantes) === 1 ? "elefante" : "elefantes"}</p>}
-          </>)}
-          {p.k === "mes" && (<>
-            <p className="sp-frase">Tu mes más fuerte</p>
-            <div className="ya-medalla"><MedallaMes prefijo={mesTop.prefijo} numero={mesTop.dias} /></div>
-            <p className="ya-grande">{nombreMes(mesTop.mes)}</p>
-            <p className="sp-sub">{mesTop.dias} días</p>
-          </>)}
-          {p.k === "top" && (<>
-            <p className="sp-frase">Tus ejercicios del año</p>
-            <ol className="ya-top">
-              {top5.map((e, k) => (
-                <li key={e.nombre} className={k === 0 ? "uno" : ""}>
-                  <b className="num-display">{k + 1}</b>
-                  <span className="ya-tapa" aria-hidden="true">{e.nombre.slice(0, 1)}</span>
-                  <span className="ya-top-txt"><strong>{e.nombre}</strong><small>{e.dias} días{kgDe(e) ? ` · ${kgDe(e)}` : ""}</small></span>
-                </li>
-              ))}
-            </ol>
-          </>)}
-          {p.k === "racha" && (<>
-            <p className="sp-frase">Tu mejor racha</p>
-            <p className="sp-enorme num-display">{racha}</p>
-            <p className="sp-sub">semanas seguidas</p>
-            <MarcasTiza dias={Math.min(25, racha)} max={25} alto={26} />
-          </>)}
-          {p.k === "final" && (
-            <div className="ya-tarjeta">
-              <div className="ya-tarjeta-cab">
-                <span className="ya-tarjeta-marca"><MarcaPesa />Modus Fit</span>
-                <b className="num-display">{anio}</b>
-              </div>
-              {nombre && <p className="ya-tarjeta-nombre">{nombre}</p>}
-              <div className="ya-tarjeta-cols">
-                <div><small>Tus ejercicios</small><ol>{top5.slice(0, 3).map((e) => <li key={e.nombre}>{e.nombre}</li>)}</ol></div>
-                <div><small>Tus meses</small><ol>{[...(data.meses || [])].sort((a, b) => b.dias - a.dias).filter((m) => m.dias).slice(0, 3).map((m) => <li key={m.mes}>{nombreMes(m.mes)}</li>)}</ol></div>
-              </div>
-              <div className="ya-tarjeta-numeros">
-                <span><b className="num-display">{data.dias}</b><small>días</small></span>
-                <span><b className="num-display">{numeroAR(Math.round(toneladas))}</b><small>toneladas</small></span>
-                <span><b className="num-display">{numeroAR(data.records || 0)}</b><small>récords</small></span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="sp-abajo ya-abajo">
-        {ultima ? <button onClick={onClose} className="sp-pildora">Vamos por {anio + 1}</button>
-          : <button onClick={() => setI((n) => n + 1)} className="sp-siguiente" aria-label="Siguiente"><ChevronRight size={20} /></button>}
-      </div>
-    </div>,
-    capaDeVentanas()
-  );
-}
-
-
-
 // ============ TU AÑO: EL SOBRE, LA CARTA DEL AÑO Y LAS HISTORIAS ============
 // (18/12, pedido: "el paquete como del FIFA, meterlo en el resumen anual y que
 // el semanal sea algo más simple"). El año abre con el sobre: lo rompés con el
@@ -825,194 +341,465 @@ function cartaDelAnio({ anio, data, logs, trainingSessions }) {
     ],
   };
 }
-function TuAnio(props) {
-  const { anio, logs, trainingSessions, onClose } = props;
-  useAndroidBack(onClose);
-  const { nombre: nombrePerfil, mujer } = useFotoDelPerfil();
-  const data = useMemo(() => computePrefixRecap(logs || {}, trainingSessions || [], String(anio)), [anio, logs, trainingSessions]);
-  const carta = useMemo(() => cartaDelAnio({ anio, data, logs, trainingSessions }), [anio, data, logs, trainingSessions]);
-  const [fase, setFase] = useState(carta ? "sobre" : "historias");
-  if (!data || typeof document === "undefined") return null;
-  if (fase === "historias" || !carta) return <HistoriasDelAnio {...props} />;
-  const nivel = nivelDeCarta(carta.media);
-  const nombre = props.nombre || nombrePerfil;
-  const musculo = data.topMusculo?.nombre ? musculoPrincipal(data.topMusculo.nombre) : null;
-  const toneladas = Math.round((data.volumen || 0) / 1000);
-  const nombreNivel = nivel.k === "especial" ? "Equipo del año" : `Carta de ${nivel.nombre.toLowerCase()}`;
-  return createPortal(
-    <div className={`se-pantalla nivel-${nivel.k} paso-${fase === "sobre" ? "sobre" : "salida"}`} style={{ "--luz": fase === "sobre" ? "#cfd3dc" : nivel.luz }} role="dialog" aria-modal="true" aria-label={`Tu ${anio}: tu carta del año`}>
-      <div className="se-estadio" aria-hidden="true"><i /><i /><span /></div>
-      <div className="sp-arriba">
-        <span className="sp-chip">Tu {anio}</span>
-        <button onClick={onClose} aria-label="Cerrar" className="sp-redondo"><X size={18} /></button>
-      </div>
-      <div key={fase} className="sp-escena">
-        {fase === "sobre" && <SobreRompible titulo={`Tu ${anio}`} dias={data.dias} series={data.series || 0} fechas={MESES_DEL_ANIO(data) === 1 ? "1 mes en el gimnasio" : `${MESES_DEL_ANIO(data)} meses en el gimnasio`} nivel={nivel} onAbierto={() => setFase("carta")} />}
-        {fase === "carta" && (
-          <div className="se-salida">
-            <span className="se-haz" aria-hidden="true" />
-            <div className="se-aparece">
-              <p className="se-nivel">{nombreNivel}<small>Tu puntuación del año</small></p>
-              <CartaSemana sello="Equipo del año" media={carta.media} nivel={nivel} posicion={posicionDe(musculo)} nombre={nombre} musculos={data.musculos || []} mujer={mujer} fechas={String(anio)} atributos={carta.atributos} />
-              <p className="se-extras">{data.dias} {data.dias === 1 ? "día" : "días"} · {numeroAR(toneladas, 0)} toneladas · {data.records || 0} {data.records === 1 ? "récord" : "récords"}</p>
-              <ul className="ya-notas" aria-label="De qué está hecha tu media">
-                {carta.atributos.filter((a) => a.n != null).map((a) => <li key={a.k}><b>{a.largo}</b><span>{a.dato}</span></li>)}
-              </ul>
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="sp-abajo">
-        <span className="sp-hueco" />
-        {fase === "carta" ? <button onClick={() => { haptic(10); setFase("historias"); }} className="sp-pildora">Ver tu año</button> : <span className="sp-hueco" />}
-      </div>
-    </div>,
-    capaDeVentanas()
-  );
-}
-const MESES_DEL_ANIO = (data) => (data.meses || []).filter((m) => m.dias > 0).length;
 
-// ===================== LA SEMANA, FICHADA =====================
-// (18/12, pedido: "que el resumen semanal sea algo un poco más simple, que
-// vaya de la mano con la estética de la app"). Una sola hoja: la tarjeta de
-// asistencia de cartón con los siete días, tres números contra la semana
-// pasada, tus récords y, como cierre, el sello de goma que la da por fichada
-// (el momento fuerte y el final, la regla del pico y el final). Se ve en
-// diez segundos, como el resumen semanal de Strava o el de Apple Fitness:
-// números, contra la semana pasada, y nada que haya que destrabar.
+// ============================ LA SEGUNDA VUELTA (18/12) ============================
+// Pedido: "el resumen semanal, con ese sketch como de escrito, abandonarlo lo
+// más posible; cambiar el formato del calendario; se ve saturado", "que el
+// anual sea como el de Spotify, pero que una de las secciones sea el sobre",
+// "innová más, no te pegues a lo que ya está hecho". Las dos piezas comparten
+// lo mismo: pantalla entera en grafito, una idea por pantalla, números enormes
+// en Mona Sans (angosta para el número, ancha para el nombre) y el color sólo
+// donde está el dato. Cada una tiene direcciones para elegir; la elegida se
+// guarda en el teléfono (`?semana=` o `?anio=` en la dirección, para probar).
+const VARIANTES = { semana: ["dial", "pulso", "discos"], anio: ["cinetica", "barra"] };
+function varianteDe(tipo) {
+  try {
+    const q = new URLSearchParams(window.location.search).get(tipo);
+    if (VARIANTES[tipo].includes(q)) localStorage.setItem(`modusfit_variante_${tipo}`, q);
+    const v = localStorage.getItem(`modusfit_variante_${tipo}`);
+    return VARIANTES[tipo].includes(v) ? v : VARIANTES[tipo][0];
+  } catch { return VARIANTES[tipo][0]; }
+}
+// Un número que sube de 0 a `hasta` (el contador del Wrapped).
+function useCuenta(hasta, activo = true, dura = 1100) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (!activo) return undefined;
+    let raf = 0;
+    const t0 = performance.now();
+    const quieto = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const paso = (t) => { const k = quieto ? 1 : Math.min(1, (t - t0) / dura); setV(hasta * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(paso); };
+    raf = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(raf);
+  }, [hasta, activo, dura]);
+  return v;
+}
+const LETRAS = ["L", "M", "M", "J", "V", "S", "D"];
+const NOMBRES_DIA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const pastel = (c) => `color-mix(in oklab, ${c || "#8a8c92"} 78%, white)`;
 function numeroDeSemana(lunes) {
   const jueves = new Date(lunes); jueves.setDate(lunes.getDate() + 3);
   return Math.ceil(((jueves - new Date(jueves.getFullYear(), 0, 1)) / 86400000 + 1) / 7);
 }
-function SemanaFichada({ data, onClose, enCurso = false }) {
+
+// ---------- Los tres formatos de la semana ----------
+// DIAL: la semana es la esfera del reloj de pared, en siete gajos; los días
+// que fuiste se encienden en orden con su color.
+function SemanaDial({ dias, centro, sub }) {
+  const R = 92, C = 2 * Math.PI * R, hueco = 10, largo = C / 7 - hueco;
+  return (
+    <div className="ws-dial" role="img" aria-label={`Fuiste ${dias.filter((d) => d.series).map((d) => d.nombre).join(", ") || "ningún día"}`}>
+      <svg viewBox="0 0 240 240" aria-hidden="true">
+        {dias.map((d, i) => (
+          <circle key={i} cx="120" cy="120" r={R} className={d.series ? "gajo on" : "gajo"} style={{ "--c": pastel(d.color), "--i": i, strokeDasharray: `${largo} ${C - largo}`, strokeDashoffset: -(i * (C / 7)) + C / 4 - hueco / 2 }} />
+        ))}
+        {dias.map((d, i) => { const a = ((i + 0.5) / 7) * 2 * Math.PI - Math.PI / 2; return <text key={i} x={120 + 116 * Math.cos(a)} y={120 + 116 * Math.sin(a) + 4} className={d.series ? "letra on" : "letra"}>{d.l}</text>; })}
+      </svg>
+      <div className="ws-dial-centro"><b className="ws-num">{centro}</b><small>{sub}</small></div>
+    </div>
+  );
+}
+// PULSO: siete columnas, cada una tan alta como lo que levantaste ese día;
+// suben una tras otra, como un ecualizador.
+function SemanaPulso({ dias, centro, sub }) {
+  const max = Math.max(1, ...dias.map((d) => d.volumen || 0));
+  return (
+    <div className="ws-pulso-lugar">
+      <div className="ws-grande"><b className="ws-num">{centro}</b><small>{sub}</small></div>
+      <div className="ws-pulso" role="img" aria-label={dias.map((d) => `${d.nombre}: ${d.series ? `${d.series} series` : "descanso"}`).join(", ")}>
+        {dias.map((d, i) => (
+          <span key={i} className={d.series ? "on" : ""} style={{ "--f": d.series ? 0.18 + (0.82 * (d.volumen || 0)) / max : 0, "--c": pastel(d.color), "--i": i }}>
+            <i /><small>{d.l}</small>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+// DISCOS: la manga de la barra; cada día que fuiste entra un disco de su
+// color, más grande cuanto más levantaste. Los días de descanso no cargan.
+function SemanaDiscos({ dias, centro, sub }) {
+  const hechos = dias.filter((d) => d.series);
+  const max = Math.max(1, ...hechos.map((d) => d.volumen || 0));
+  return (
+    <div className="ws-pulso-lugar">
+      <div className="ws-grande"><b className="ws-num">{centro}</b><small>{sub}</small></div>
+      <div className="ws-manga" role="img" aria-label={`Discos cargados: ${hechos.map((d) => d.nombre).join(", ") || "ninguno"}`}>
+        <span className="ws-manga-tope" />
+        {hechos.map((d, i) => (
+          <span key={d.f} className="ws-disco" style={{ "--h": 0.5 + (0.5 * (d.volumen || 0)) / max, "--c": pastel(d.color), "--i": i }}><small>{d.l}</small></span>
+        ))}
+        <span className="ws-manga-barra" />
+      </div>
+    </div>
+  );
+}
+
+// ---------- LA SEMANA ----------
+// Tres pantallas, una idea por pantalla: la semana (el formato elegido), lo
+// que levantaste contra la semana pasada y tu mejor marca. Se pasa con un
+// toque a la derecha; a la izquierda vuelve.
+function SemanaNueva({ data, onClose, variante }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const u = weightLabel(unit);
-  const { nombre } = useFotoDelPerfil();
-  const [sellada, setSellada] = useState(false);
-  // La hoja va por un portal, afuera del contenedor que lleva el tema.
-  const [claro] = useState(() => typeof document !== "undefined" && !!document.querySelector("#root .light-mode"));
-  useEffect(() => {
-    const t = setTimeout(() => { setSellada(true); haptic([0, 35]); }, 900);
-    return () => clearTimeout(t);
-  }, []);
+  const [i, setI] = useState(0);
+  const vol = Math.round(kgToDisplay(data?.volumen || 0, unit));
+  const cuenta = useCuenta(vol, i === 1);
   if (!data || typeof document === "undefined") return null;
   const lunes = data.lunes ? new Date(`${data.lunes}T12:00:00`) : lunesDe(new Date());
+  const porFecha = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
+  const dias = LETRAS.map((l, k) => { const d = new Date(lunes); d.setDate(lunes.getDate() + k); const f = localDateStr(d); return { l, f, nombre: NOMBRES_DIA[k], ...(porFecha[f] || {}) }; });
+  const planeados = data.puntajes?.asistencia?.planeados || 0;
+  const historia = data.historia || [];
+  const maxH = Math.max(1, ...historia.map((h) => h.volumen));
+  const marca = (data.marcas || [])[0];
   const domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
-  const fechas = lunes.getMonth() === domingo.getMonth()
-    ? `${lunes.getDate()} al ${domingo.getDate()} de ${NOMBRES_MES[domingo.getMonth()]}`
-    : `${lunes.getDate()} de ${NOMBRES_MES[lunes.getMonth()]} al ${domingo.getDate()} de ${NOMBRES_MES[domingo.getMonth()]}`;
-  const asis = data.puntajes?.asistencia || {};
-  const planeados = asis.planeados || 0;
-  const ant = data.anterior || null;
-  const cambio = (ahora, antes) => {
-    if (!ant || antes == null) return null;
-    const d = ahora - antes;
-    return d === 0 ? { t: "igual que la pasada", c: "" } : { t: `${d > 0 ? "+" : "−"}${numeroAR(Math.abs(d), 0)} que la pasada`, c: d > 0 ? "sube" : "" };
+  const fechas = `${lunes.getDate()}/${lunes.getMonth() + 1} al ${domingo.getDate()}/${domingo.getMonth() + 1}`;
+  const Formato = { dial: SemanaDial, pulso: SemanaPulso, discos: SemanaDiscos }[variante] || SemanaDial;
+  const pantallas = ["semana", "volumen", marca ? "marca" : "series"];
+  const ultima = i === pantallas.length - 1;
+  const tocar = (e) => {
+    if (e.target.closest("button")) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
+    else if (!ultima) { haptic(6); setI((n) => n + 1); }
   };
-  const vol = Math.round(kgToDisplay(data.volumen || 0, unit));
-  const volAntes = ant ? Math.round(kgToDisplay(ant.volumen || 0, unit)) : null;
-  const filas = [
-    { k: "dias", rotulo: "Días", valor: planeados ? `${data.dias} de ${planeados}` : String(data.dias), cambio: cambio(data.dias, ant?.dias) },
-    { k: "series", rotulo: "Series", valor: numeroAR(data.series || 0, 0), cambio: cambio(data.series || 0, ant?.series) },
-    { k: "volumen", rotulo: "Volumen", valor: <>{vol >= 10000 ? `${numeroAR(vol / 1000, 1)} mil` : numeroAR(vol, 0)}<small> {u}</small></>, cambio: typeof data.vsAnterior === "number" ? { t: `${data.vsAnterior >= 0 ? "+" : "−"}${Math.abs(data.vsAnterior)} % que la pasada`, c: data.vsAnterior > 0 ? "sube" : "" } : (volAntes != null ? cambio(vol, volAntes) : null) },
-  ];
-  const marcas = (data.marcas || []).slice(0, 3);
-  const sigue = planeados && data.dias < planeados
-    ? `La que viene: ${planeados} ${planeados === 1 ? "día" : "días"}, como tu cronograma.`
-    : planeados ? "Cumpliste tu cronograma. La que viene, lo mismo." : null;
+  const p = pantallas[i];
+  const tono = pastel(dias.find((d) => d.series)?.color || "#7aa2ff");
   return createPortal(
-    <div className={`sf-fondo modal-bg-in ${claro ? "light-mode" : ""}`} onClick={onClose}>
-      <div className="sf-hoja" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} onClick={(e) => e.stopPropagation()}>
-        <button onClick={onClose} aria-label="Cerrar" className="boton-redondo sf-cerrar"><X size={18} /></button>
-        <article className="sf-tarjeta light-mode">
-          <header className="sf-cab">
-            <span className="sf-marca"><MarcaPesa />Modus Fit</span>
-            <span>Tarjeta de asistencia</span>
-          </header>
-          <div className="sf-titulo">
-            <h2>Semana {numeroDeSemana(lunes)}</h2>
-            <p>{fechas}{nombre ? <> · <span className="a-mano">{nombre}</span></> : null}</p>
-          </div>
-          <TarjetaSemana data={data} />
-          <dl className="sf-totales">
-            {filas.map((f) => (
-              <div key={f.k}>
-                <dt>{f.rotulo}</dt>
-                <dd className="num-display">{f.valor}</dd>
-                {f.cambio && <dd className={`sf-cambio ${f.cambio.c}`}>{f.cambio.t}</dd>}
+    <div className={`ws ws-v-${variante}`} role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono }}>
+      <div className="ws-arriba">
+        <span className="ws-chip">Semana {numeroDeSemana(lunes)} · {fechas}</span>
+        <button onClick={onClose} aria-label="Cerrar" className="ws-redondo"><X size={18} /></button>
+      </div>
+      <div className="ws-escena" onClick={tocar}>
+        <div key={p} className={`ws-pantalla de-${p}`} aria-live="polite">
+          {p === "semana" && (<>
+            <p className="ws-frase">Tu semana</p>
+            <Formato dias={dias} centro={data.dias} sub={planeados ? `de ${planeados} días` : data.dias === 1 ? "día" : "días"} />
+          </>)}
+          {p === "volumen" && (<>
+            <p className="ws-frase">Levantaste</p>
+            <p className="ws-enorme">{numeroAR(Math.round(cuenta), 0)}<small>{u}</small></p>
+            {typeof data.vsAnterior === "number" && <p className={`ws-pildora ${data.vsAnterior > 0 ? "sube" : ""}`}>{data.vsAnterior >= 0 ? "+" : "−"}{Math.abs(data.vsAnterior)} % que la semana pasada</p>}
+            {historia.length > 1 && (
+              <div className="ws-historia" aria-hidden="true">
+                {historia.map((h, k) => <i key={k} className={h.actual ? "actual" : ""} style={{ "--f": h.volumen / maxH, "--i": k }} />)}
               </div>
-            ))}
-          </dl>
-          {marcas.length > 0 && (
-            <div className="sf-records">
-              <p className="sf-rotulo">{data.records === 1 ? "Récord de la semana" : `Récords de la semana · ${data.records}`}</p>
-              <ul>
-                {marcas.map((m) => <li key={m.exercise}><span>{m.exercise}</span><b className="num-display">{m.reps} × {conComa(Math.round(kgToDisplay(m.kg, unit) * 10) / 10)} {u}</b></li>)}
-              </ul>
-            </div>
-          )}
-          <footer className="sf-pie">
-            <p className="sf-sigue">{sigue || "Semana anotada."}</p>
-            <span className={`sf-sello ${sellada ? "puesto" : ""}`} aria-hidden={!sellada}>
-              {enCurso ? "Hasta hoy" : "Fichada"}<small>{`${domingo.getDate()}/${domingo.getMonth() + 1}/${String(domingo.getFullYear()).slice(2)}`}</small>
-            </span>
-          </footer>
-        </article>
-        <button onClick={onClose} className="boton-pildora w-full">Listo</button>
+            )}
+          </>)}
+          {p === "marca" && (<>
+            <p className="ws-frase">Tu mejor marca</p>
+            <p className="ws-nombre">{marca.exercise}</p>
+            <p className="ws-enorme oro">{marca.reps}<span>×</span>{conComa(Math.round(kgToDisplay(marca.kg, unit) * 10) / 10)}<small>{u}</small></p>
+            {data.records > 1 && <p className="ws-sub">y {data.records - 1} {data.records === 2 ? "récord más" : "récords más"} esta semana</p>}
+          </>)}
+          {p === "series" && (<>
+            <p className="ws-frase">Hiciste</p>
+            <p className="ws-enorme">{data.series || 0}<small>series</small></p>
+            <p className="ws-sub">Sin récords esta semana: la que viene, por uno.</p>
+          </>)}
+        </div>
+      </div>
+      <div className="ws-abajo">
+        <span className="ws-puntos" aria-hidden="true">{pantallas.map((x, k) => <i key={x} className={k === i ? "on" : ""} />)}</span>
+        {ultima ? <button onClick={onClose} className="ws-boton">Listo</button>
+          : <button onClick={() => { haptic(6); setI((n) => n + 1); }} className="ws-redondo blanco" aria-label="Siguiente"><ChevronRight size={20} /></button>}
       </div>
     </div>,
     capaDeVentanas()
   );
 }
 
-const CSS_SEMANA = letraEscalable(`
-.sf-fondo { position: fixed; inset: 0; z-index: 150; display: flex; align-items: flex-end; justify-content: center; background: var(--velo-fuerte, rgba(0,0,0,.6)); }
-.sf-hoja { position: relative; width: min(100%, 460px); max-height: 100dvh; overflow-y: auto; display: grid; gap: 14px; padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); border-radius: 26px 26px 0 0; background: var(--app-bg); box-shadow: 0 -1px 0 var(--hairline); animation: sfSube var(--dur-pantalla, 420ms) var(--sale, cubic-bezier(.23, 1, .32, 1)) both; }
-@keyframes sfSube { from { transform: translateY(40px); opacity: 0; } }
-.sf-cerrar { position: absolute; top: 12px; right: 12px; z-index: 2; }
-.sf-tarjeta { position: relative; display: grid; gap: 12px; margin-top: 30px; padding: 16px 14px 18px; border-radius: 10px; color: #2c2924; background: linear-gradient(180deg, #efe7d3, #e6dcc3); box-shadow: inset 0 0 0 1px rgba(80,68,50,.28), 0 10px 24px rgba(0,0,0,.18); overflow: hidden; }
-.sf-tarjeta::before { content: ""; position: absolute; top: 0; left: 50%; width: 46px; height: 12px; translate: -50% -50%; border-radius: 999px; background: var(--app-bg); box-shadow: inset 0 0 0 1px rgba(80,68,50,.3); }
-.sf-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 750; color: #6f6553; border-bottom: 1.5px solid rgba(80,68,50,.3); padding-bottom: 8px; }
-.sf-marca { display: inline-flex; align-items: center; gap: 5px; color: #2c2924; }
-.sf-marca svg { width: 14px; height: 15px; }
-.sf-titulo h2 { margin: 0; font-size: 36px; line-height: 1; font-weight: 800; font-stretch: 80%; letter-spacing: -.01em; }
-.sf-titulo p { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: #6f6553; }
-.sf-titulo .a-mano { font-size: 20px; color: #2f4b8f; }
-.sf-tarjeta .semana-tarjeta { padding: 0; background: none; box-shadow: none; }
-.sf-tarjeta .semana-tarjeta-rotulo { display: none; }
-.sf-totales { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1.5px solid rgba(80,68,50,.3); border-bottom: 1.5px solid rgba(80,68,50,.3); }
-.sf-totales > div { display: grid; align-content: start; gap: 2px; padding: 10px 8px; }
-.sf-totales > div + div { border-left: 1px dashed rgba(80,68,50,.35); }
-.sf-totales dt { font-size: 12px; font-weight: 700; color: #6f6553; }
-.sf-totales dd { margin: 0; white-space: nowrap; font-size: clamp(19px, 5.8vw, 24px); line-height: 1.05; font-weight: 800; font-stretch: 80%; }
-.sf-totales dd small { font-size: 12px; font-weight: 700; font-stretch: 100%; color: #6f6553; }
-.sf-totales dd.sf-cambio { white-space: normal; font-size: 11px; line-height: 1.25; font-weight: 650; font-stretch: 100%; color: #7d735f; }
-.sf-totales dd.sf-cambio.sube { color: #2f7a4b; }
-.sf-rotulo { margin: 0 0 4px; font-size: 12px; font-weight: 750; color: #6f6553; }
-.sf-records ul { margin: 0; padding: 0; list-style: none; display: grid; }
-.sf-records li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 14px; font-weight: 650; border-bottom: 1px dotted rgba(80,68,50,.35); }
-.sf-records li:last-child { border-bottom: 0; }
-.sf-records li b { font-size: 15px; font-weight: 800; color: #8a5a00; white-space: nowrap; }
-.sf-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; }
-.sf-sello { flex: none; display: grid; justify-items: center; padding: 6px 12px 5px; border: 3px solid currentColor; border-radius: 8px; color: rgba(178, 38, 38, .82); font-size: 20px; font-weight: 850; letter-spacing: .04em; line-height: 1; rotate: -11deg; opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
-.sf-sello small { font-size: 11px; font-weight: 750; letter-spacing: .08em; margin-top: 2px; }
-.sf-sello.puesto { animation: sfSello .42s cubic-bezier(.2, 1.6, .4, 1) both; }
-@keyframes sfSello { 0% { opacity: 0; transform: scale(1.9); } 55% { opacity: .95; transform: scale(.94); } 100% { opacity: .9; transform: scale(1); } }
-.sf-sigue { margin: 0; font-size: 13px; font-weight: 650; line-height: 1.35; color: #6f6553; }
-.ya-notas { width: min(100%, 300px); margin: 6px auto 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.ya-notas li { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: rgba(255,255,255,.72); }
-.ya-notas b { font-weight: 750; color: #fff; }
-@media (prefers-reduced-motion: reduce) { .sf-hoja, .sf-sello.puesto { animation: none; } .sf-sello.puesto { opacity: .9; } }
+// ---------- LA FUNDA: tu carta del año, una historia más ----------
+// (pedido: "que una de las secciones sea esto del sobre, reducido; no tomes
+// los conceptos iguales"). En vez del sobre que se rompe, una funda de
+// grafito con la carta adentro: la subís con el dedo (o tocás) y sale, gira
+// en 3D y queda de frente (el giro de carta del Wrapped 2026).
+function FundaCarta({ carta, nivel, data, nombre, mujer, anio, onFuera }) {
+  const [estado, setEstado] = useState("adentro"); // adentro | tirando | fuera
+  const [y, setY] = useState(0);
+  const desde = useRef(null);
+  const afuera = useRef(false);
+  const sacar = () => { if (afuera.current) return; afuera.current = true; haptic([0, 25, 40, 50]); setEstado("fuera"); setY(0); onFuera?.(); };
+  const bajar = (e) => { if (estado === "fuera") return; desde.current = e.clientY; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sin captura */ } };
+  const mover = (e) => {
+    if (desde.current == null || estado === "fuera") return;
+    const d = Math.max(0, desde.current - e.clientY);
+    setY(d); setEstado("tirando");
+    if (d > 120) { desde.current = null; sacar(); }
+  };
+  const soltar = () => { if (desde.current == null) return; desde.current = null; if (y > 50) sacar(); else { setY(0); setEstado("adentro"); } };
+  const musculo = data.topMusculo?.nombre ? musculoPrincipal(data.topMusculo.nombre) : null;
+  return (
+    <div className={`wr-funda-escena ${estado}`}>
+      <div className="wr-carta-giro" style={{ "--y": `${-y}px` }}>
+        <div className="wr-cara dorso"><DorsoCarta nivel={nivel} /></div>
+        <div className="wr-cara frente"><CartaSemana sello="Equipo del año" media={carta.media} nivel={nivel} posicion={posicionDe(musculo)} nombre={nombre} musculos={data.musculos || []} mujer={mujer} fechas={String(anio)} atributos={carta.atributos} chica /></div>
+      </div>
+      <button type="button" className="wr-funda" onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={() => { if (y < 6) sacar(); }} aria-label="Sacar tu carta del año">
+        <span className="wr-funda-ranura" aria-hidden="true" />
+        <span className="wr-funda-marca"><MarcaPesa />Carta del año</span>
+        <b className="wr-funda-anio">{anio}</b>
+      </button>
+    </div>
+  );
+}
+
+// ---------- TU AÑO ----------
+// Historias a pantalla entera, como el Wrapped: una frase corta, un número
+// enorme y el movimiento que dice el dato. Dos direcciones:
+// - "cinetica": la letra se estira (Mona Sans va de ancha a angosta), los
+//   días caen como puntos, los números cuentan.
+// - "barra": lo mismo, y abajo una barra que suma un disco por historia; en
+//   la última, la levantás.
+const LUCES = { tapa: "#c9ccd4", dias: "#8fb4ff", kilos: "#f2b36b", carta: "#e8c56f", ejercicio: "#8fe0c4", mes: "#c7a6ff", racha: "#ff9b8a", final: "#e9eaee" };
+function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", onClose, variante }) {
+  useAndroidBack(onClose);
+  const unit = useWeightUnit();
+  const { nombre: nombrePerfil, mujer } = useFotoDelPerfil();
+  const data = useMemo(() => computePrefixRecap(logs || {}, trainingSessions || [], String(anio)), [anio, logs, trainingSessions]);
+  const carta = useMemo(() => cartaDelAnio({ anio, data, logs, trainingSessions }), [anio, data, logs, trainingSessions]);
+  const racha = useMemo(() => rachaDeSemanasDelAnio(trainingSessions, anio), [trainingSessions, anio]);
+  const [i, setI] = useState(0);
+  const [pausa, setPausa] = useState(false);
+  const [cartaFuera, setCartaFuera] = useState(false);
+  const toneladas = (data?.volumen || 0) / 1000;
+  const top = (data?.topEjercicios || [])[0];
+  const meses = data?.meses || [];
+  const mesTop = meses.length ? meses.reduce((m, x) => (x.dias > m.dias ? x : m), meses[0]) : null;
+  const pantallas = data ? ["tapa", "dias", "kilos", ...(carta ? ["carta"] : []), ...(top ? ["ejercicio"] : []), ...(mesTop?.dias ? ["mes"] : []), ...(racha >= 2 ? ["racha"] : []), "final"] : [];
+  const p = pantallas[i];
+  const ultima = i === pantallas.length - 1;
+  const espera = p === "carta" && !cartaFuera;
+  const diasCuenta = useCuenta(data?.dias || 0, p === "dias", 1300);
+  const tonCuenta = useCuenta(toneladas, p === "kilos", 1300);
+  useEffect(() => {
+    if (pausa || ultima || espera || !pantallas.length) return undefined;
+    const t = setTimeout(() => setI((n) => Math.min(n + 1, pantallas.length - 1)), p === "carta" ? 7000 : 5200);
+    return () => clearTimeout(t);
+  }, [i, pausa, ultima, espera, pantallas.length, p]);
+  if (!data || typeof document === "undefined") return null;
+  const nivel = carta ? nivelDeCarta(carta.media) : null;
+  const nombre = nombreProp || nombrePerfil;
+  const tocar = (e) => {
+    if (e.target.closest("button, .wr-funda-escena")) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
+    else if (!ultima && !espera) setI((n) => n + 1);
+  };
+  const nombreMes = (m) => capitalizar(NOMBRES_MES[m]);
+  const maxMes = Math.max(1, ...meses.map((m) => m.dias));
+  const puntos = Math.min(366, data.dias || 0);
+  return createPortal(
+    <div className={`wr wr-v-${variante}`} role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": LUCES[p] || "#c9ccd4" }}>
+      <span className="wr-luz" aria-hidden="true" />
+      <div className="wr-barras" aria-hidden="true">
+        {pantallas.map((x, k) => <span key={x} className={k < i ? "llena" : k === i ? (pausa || espera ? "corre pausa" : "corre") : ""} style={k === i ? { animationDuration: p === "carta" ? "7s" : "5.2s" } : undefined} />)}
+      </div>
+      <div className="wr-arriba">
+        <span className="ws-chip">Tu {anio}</span>
+        <button onClick={onClose} aria-label="Cerrar" className="ws-redondo"><X size={18} /></button>
+      </div>
+      <div className="wr-escena" onClick={tocar} onPointerDown={(e) => { if (!e.target.closest("button, .wr-funda-escena")) setPausa(true); }} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
+        <div key={p} className={`wr-historia de-${p}`} aria-live="polite">
+          {p === "tapa" && (<>
+            <p className="wr-frase">{nombre ? `${nombre}, esto fue` : "Esto fue"}</p>
+            <p className="wr-anio" aria-label={String(anio)}>{String(anio).split("").map((c, k) => <span key={k} style={{ "--i": k }}>{c}</span>)}</p>
+            <p className="wr-sub">en el gimnasio</p>
+          </>)}
+          {p === "dias" && (<>
+            <p className="wr-frase">Fuiste</p>
+            <p className="wr-enorme">{Math.round(diasCuenta)}</p>
+            <p className="wr-sub">días</p>
+            <div className="wr-lluvia" aria-hidden="true">{Array.from({ length: puntos }, (_, k) => <i key={k} style={{ "--d": `${Math.round(k * (1400 / Math.max(1, puntos)))}ms` }} />)}</div>
+          </>)}
+          {p === "kilos" && (<>
+            <p className="wr-frase">Levantaste</p>
+            <p className="wr-enorme">{numeroAR(tonCuenta, toneladas < 10 ? 1 : 0)}</p>
+            <p className="wr-sub">toneladas</p>
+            {toneladas >= 6 && <p className="wr-nota">Como {numeroAR(Math.round(toneladas / 6), 0)} {Math.round(toneladas / 6) === 1 ? "elefante" : "elefantes"}, de a una serie</p>}
+          </>)}
+          {p === "carta" && (<>
+            <p className="wr-frase">{cartaFuera ? (nivel.k === "especial" ? "Equipo del año" : `Carta de ${nivel.nombre.toLowerCase()}`) : "Tu año, en una carta"}</p>
+            <FundaCarta carta={carta} nivel={nivel} data={data} nombre={nombre} mujer={mujer} anio={anio} onFuera={() => setCartaFuera(true)} />
+            <p className="wr-ayuda">{cartaFuera ? `Media ${carta.media}: asistencia, rendimiento, carga y constancia` : "Subila con el dedo"}</p>
+          </>)}
+          {p === "ejercicio" && (<>
+            <p className="wr-frase">Tu ejercicio</p>
+            <p className="wr-ejercicio">{top.nombre}</p>
+            <p className="wr-sub">{top.dias} días{top.mejor?.kg ? ` · mejor ${top.mejor.reps} × ${conComa(Math.round(kgToDisplay(top.mejor.kg, unit) * 10) / 10)} ${weightLabel(unit)}` : ""}</p>
+            <ol className="wr-lista">{(data.topEjercicios || []).slice(1, 5).map((e, k) => <li key={e.nombre} style={{ "--i": k }}><b>{k + 2}</b>{e.nombre}</li>)}</ol>
+          </>)}
+          {p === "mes" && (<>
+            <p className="wr-frase">Tu mes más fuerte</p>
+            <p className="wr-ejercicio">{nombreMes(mesTop.mes)}</p>
+            <div className="wr-meses" aria-hidden="true">{meses.map((m, k) => <span key={k} className={m === mesTop ? "top" : ""} style={{ "--f": m.dias / maxMes, "--i": k }}><i /><small>{NOMBRES_MES[m.mes].slice(0, 1).toUpperCase()}</small></span>)}</div>
+            <p className="wr-sub">{mesTop.dias} días</p>
+          </>)}
+          {p === "racha" && (<>
+            <p className="wr-frase">Tu mejor racha</p>
+            <p className="wr-enorme">{racha}</p>
+            <p className="wr-sub">semanas seguidas</p>
+            <div className="wr-semanas" aria-hidden="true">{Array.from({ length: Math.min(52, racha) }, (_, k) => <i key={k} style={{ "--i": k }} />)}</div>
+          </>)}
+          {p === "final" && (
+            <div className="wr-final">
+              <span className="wr-final-marca"><MarcaPesa />Modus Fit · {anio}</span>
+              {nombre && <b className="wr-final-nombre">{nombre}</b>}
+              <dl>
+                <div><dt>Días</dt><dd>{data.dias}</dd></div>
+                <div><dt>Toneladas</dt><dd>{numeroAR(toneladas, toneladas < 10 ? 1 : 0)}</dd></div>
+                <div><dt>Récords</dt><dd>{data.records || 0}</dd></div>
+                {carta && <div><dt>Tu carta</dt><dd>{carta.media}</dd></div>}
+              </dl>
+              {top && <p className="wr-final-pie">Tu ejercicio: {top.nombre}</p>}
+            </div>
+          )}
+        </div>
+      </div>
+      {variante === "barra" && (
+        <div className={`wr-barra-anio ${ultima ? "arriba" : ""}`} aria-hidden="true">
+          <span className="manga" />
+          {pantallas.slice(0, i + 1).map((x) => <span key={x} className="disco" style={{ "--c": LUCES[x] }} />)}
+          <span className="eje" />
+        </div>
+      )}
+      <div className="wr-abajo">
+        <span />
+        {ultima ? <button onClick={onClose} className="ws-boton">Vamos por {anio + 1}</button>
+          : espera ? <span /> : <button onClick={() => setI((n) => n + 1)} className="ws-redondo blanco" aria-label="Siguiente"><ChevronRight size={20} /></button>}
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
+
+const CSS_NUEVO = letraEscalable(`
+.ws, .wr { --fondo: #0c0d10; --tinta: #f2f2ee; --suave: rgba(242,242,238,.62); --tenue: rgba(242,242,238,.14); position: fixed; inset: 0; z-index: 150; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; color: var(--tinta); background: var(--fondo); padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 10px) max(16px, env(safe-area-inset-left, 0px)); animation: wsEntra .32s ease both; }
+.wr { grid-template-rows: auto auto 1fr auto; }
+@keyframes wsEntra { from { opacity: 0; } }
+.ws-arriba, .wr-arriba, .ws-abajo, .wr-abajo { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
+.ws-chip { padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--tenue); }
+.ws-redondo { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; color: var(--tinta); background: var(--tenue); }
+.ws-redondo.blanco { color: #0c0d10; background: var(--tinta); }
+.ws-boton { min-height: 48px; padding: 0 26px; border: 0; border-radius: 999px; font-size: 16px; font-weight: 800; color: #0c0d10; background: var(--tinta); }
+.ws-puntos { display: flex; gap: 6px; }
+.ws-puntos i { width: 7px; height: 7px; border-radius: 999px; background: var(--tenue); transition: width .3s ease, background .3s ease; }
+.ws-puntos i.on { width: 22px; background: var(--tinta); }
+.ws-escena, .wr-escena { position: relative; z-index: 2; display: grid; min-height: 0; }
+.ws-pantalla, .wr-historia { display: grid; align-content: center; justify-items: center; gap: 14px; text-align: center; }
+.ws-pantalla > *, .wr-historia > * { animation: wsSube .6s cubic-bezier(.23, 1, .32, 1) both; }
+.ws-pantalla > :nth-child(2), .wr-historia > :nth-child(2) { animation-delay: .12s; }
+.ws-pantalla > :nth-child(3), .wr-historia > :nth-child(3) { animation-delay: .24s; }
+.ws-pantalla > :nth-child(4), .wr-historia > :nth-child(4) { animation-delay: .36s; }
+@keyframes wsSube { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } }
+.ws-frase, .wr-frase { margin: 0; font-size: 22px; font-weight: 750; color: var(--suave); }
+.ws-num { font-size: 88px; line-height: .9; font-weight: 850; font-stretch: 75%; color: var(--tinta); }
+.ws-enorme, .wr-enorme { margin: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: clamp(84px, 30vw, 150px); line-height: .85; font-weight: 900; font-stretch: 75%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ws-enorme small { font-size: 22px; font-weight: 750; font-stretch: 100%; letter-spacing: 0; color: var(--suave); }
+.ws-enorme span { font-size: .5em; color: var(--suave); }
+.ws-enorme.oro { color: #f0cd78; }
+.ws-nombre, .wr-ejercicio { margin: 0; max-width: 92%; font-size: clamp(30px, 10vw, 52px); line-height: .95; font-weight: 850; font-stretch: 125%; text-wrap: balance; }
+.ws-sub, .wr-sub { margin: 0; font-size: 17px; font-weight: 650; color: var(--suave); }
+.ws-pildora { margin: 4px 0 0; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 750; background: var(--tenue); color: var(--suave); }
+.ws-pildora.sube { color: #0c0d10; background: #8fe0a6; }
+.ws-historia { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin-top: 10px; }
+.ws-historia i { width: 14px; height: calc(8px + 56px * var(--f)); border-radius: 4px; background: var(--tenue); transform-origin: bottom; animation: wsColumna .6s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.35s + var(--i) * 50ms); }
+.ws-historia i.actual { background: var(--tono); }
+@keyframes wsColumna { from { transform: scaleY(0); } }
+.ws-dial { position: relative; width: min(78vw, 300px); aspect-ratio: 1; }
+.ws-dial svg { width: 100%; height: 100%; overflow: visible; }
+.ws-dial .gajo { fill: none; stroke: var(--tenue); stroke-width: 22; }
+.ws-dial .gajo.on { stroke: var(--c); animation: wsGajo .5s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.3s + var(--i) * 110ms); }
+@keyframes wsGajo { from { stroke: rgba(242,242,238,.14); stroke-width: 10; } }
+.ws-dial .letra { font: 700 13px "Mona Sans", sans-serif; fill: var(--suave); text-anchor: middle; }
+.ws-dial .letra.on { fill: var(--tinta); }
+.ws-dial-centro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
+.ws-dial-centro small, .ws-grande small { font-size: 15px; font-weight: 700; color: var(--suave); }
+.ws-pulso-lugar { display: grid; justify-items: center; gap: 22px; width: 100%; }
+.ws-grande { display: grid; justify-items: center; }
+.ws-pulso { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; width: min(92%, 330px); height: 190px; align-items: end; }
+.ws-pulso span { display: grid; grid-template-rows: 1fr auto; height: 100%; gap: 8px; }
+.ws-pulso i { align-self: end; height: max(6px, calc(100% * var(--f))); border-radius: 10px; background: var(--tenue); transform-origin: bottom; }
+.ws-pulso span.on i { background: var(--c); animation: wsColumna .7s cubic-bezier(.34, 1.4, .64, 1) both; animation-delay: calc(.3s + var(--i) * 90ms); }
+.ws-pulso small { font-size: 13px; font-weight: 700; color: var(--suave); }
+.ws-pulso span.on small { color: var(--tinta); }
+.ws-manga { position: relative; display: flex; align-items: center; gap: 3px; height: 170px; padding-left: 6px; }
+.ws-manga-tope { width: 12px; height: 40px; border-radius: 3px; background: #7a7d85; }
+.ws-manga-barra { width: 70px; height: 16px; border-radius: 0 4px 4px 0; background: linear-gradient(#b8bbc2, #6d7078); }
+.ws-disco { position: relative; display: grid; place-items: center; width: 26px; height: calc(170px * var(--h)); border-radius: 6px; background: linear-gradient(90deg, color-mix(in oklab, var(--c) 70%, black), var(--c) 45%, color-mix(in oklab, var(--c) 80%, black)); animation: wsDisco .55s cubic-bezier(.34, 1.3, .64, 1) both; animation-delay: calc(.3s + var(--i) * 160ms); }
+.ws-disco small { font-size: 12px; font-weight: 850; color: rgba(12,13,16,.75); }
+@keyframes wsDisco { from { opacity: 0; transform: translateX(160px); } }
+.wr-luz { position: absolute; inset: auto -30% -40% -30%; height: 75%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--luz) 40%, transparent), transparent); pointer-events: none; }
+.wr-barras { position: relative; z-index: 3; display: flex; gap: 4px; padding-top: 10px; }
+.wr-barras span { flex: 1; height: 3px; border-radius: 3px; background: var(--tenue); overflow: hidden; }
+.wr-barras span.llena { background: var(--tinta); }
+.wr-barras span.corre { background: linear-gradient(90deg, var(--tinta) 50%, var(--tenue) 50%) 100% 0 / 200% 100% no-repeat; animation: wrCorre linear both; }
+.wr-barras span.pausa { animation-play-state: paused; }
+@keyframes wrCorre { to { background-position: 0 0; } }
+.wr-anio { margin: 0; display: flex; font-size: clamp(110px, 36vw, 190px); line-height: .85; font-weight: 900; letter-spacing: -.03em; }
+.wr-anio span { display: inline-block; font-stretch: 75%; animation: wrEstira 1.1s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.2s + var(--i) * 120ms); }
+@keyframes wrEstira { from { font-stretch: 125%; opacity: 0; transform: translateY(30%) scaleY(.6); } 60% { font-stretch: 75%; } }
+.wr-lluvia { display: grid; grid-template-columns: repeat(20, 8px); gap: 4px; justify-content: center; max-width: 92%; margin-top: 8px; }
+.wr-lluvia i { width: 8px; height: 8px; border-radius: 999px; background: var(--luz); animation: wrCae .7s cubic-bezier(.34, 1.3, .64, 1) both; animation-delay: calc(.4s + var(--d)); }
+@keyframes wrCae { from { opacity: 0; transform: translateY(-46vh); } }
+.wr-nota, .wr-ayuda { margin: 0; font-size: 15px; font-weight: 650; color: var(--suave); }
+.wr-lista { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.wr-lista li { display: flex; gap: 10px; align-items: baseline; justify-content: center; font-size: 17px; font-weight: 700; color: var(--suave); animation: wsSube .5s ease both; animation-delay: calc(.5s + var(--i) * 90ms); }
+.wr-lista b { font-stretch: 75%; color: var(--luz); }
+.wr-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; width: min(92%, 340px); height: 150px; align-items: end; }
+.wr-meses span { display: grid; grid-template-rows: 1fr auto; gap: 6px; height: 100%; }
+.wr-meses i { align-self: end; height: max(4px, calc(100% * var(--f))); border-radius: 5px; background: var(--tenue); transform-origin: bottom; animation: wsColumna .6s ease both; animation-delay: calc(.3s + var(--i) * 50ms); }
+.wr-meses span.top i { background: var(--luz); }
+.wr-meses small { font-size: 11px; font-weight: 700; color: var(--suave); }
+.wr-semanas { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 88%; }
+.wr-semanas i { width: 14px; height: 22px; border-radius: 4px; background: var(--luz); animation: wsColumna .4s ease both; animation-delay: calc(.4s + var(--i) * 40ms); }
+.wr-final { display: grid; gap: 14px; width: min(88%, 330px); padding: 22px; border-radius: 22px; text-align: left; background: linear-gradient(160deg, #1c1e24, #121317); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), 0 30px 60px rgba(0,0,0,.5); }
+.wr-final-marca { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 750; color: var(--suave); }
+.wr-final-marca svg { width: 14px; height: 15px; }
+.wr-final-nombre { font-size: 40px; line-height: 1; font-weight: 850; font-stretch: 125%; }
+.wr-final dl { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
+.wr-final dt { font-size: 12px; font-weight: 700; color: var(--suave); }
+.wr-final dd { margin: 0; font-size: 40px; line-height: 1; font-weight: 900; font-stretch: 75%; }
+.wr-final-pie { margin: 0; font-size: 14px; font-weight: 650; color: var(--suave); }
+.wr-funda-escena { position: relative; display: grid; place-items: center; width: 100%; height: min(58vh, 430px); perspective: 1100px; touch-action: none; }
+.wr-carta-giro { position: absolute; top: 4%; width: min(56vw, 216px); aspect-ratio: 5 / 7.4; transform-style: preserve-3d; transform: translateY(calc(34% + var(--y))) rotateY(180deg); transition: transform .25s ease; }
+.wr-funda-escena.tirando .wr-carta-giro { transition: none; }
+.wr-funda-escena.fuera .wr-carta-giro { transform: translateY(0) rotateY(0deg); transition: transform 1s cubic-bezier(.34, 1.25, .64, 1); }
+.wr-cara { position: absolute; inset: 0; backface-visibility: hidden; display: grid; place-items: center; }
+.wr-cara.dorso { transform: rotateY(180deg); }
+.wr-cara .se-carta-lugar { width: 100%; display: grid; place-items: center; }
+.wr-cara .se-carta-lugar.chica .se-carta, .wr-cara .se-dorso { width: 100%; }
+.wr-funda { position: absolute; bottom: 0; z-index: 2; display: grid; justify-items: center; align-content: end; gap: 4px; width: min(64vw, 250px); height: 58%; padding: 0 0 20px; border: 0; border-radius: 18px 18px 22px 22px; color: var(--tinta); background: linear-gradient(170deg, #2a2c33, #15161a 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), inset 0 0 0 1px rgba(255,255,255,.06), 0 24px 40px rgba(0,0,0,.55); touch-action: none; cursor: grab; transition: transform .7s cubic-bezier(.5, 0, .75, 0), opacity .5s ease .2s; }
+.wr-funda-ranura { position: absolute; top: 0; left: 50%; width: 64px; height: 16px; translate: -50% -40%; border-radius: 0 0 999px 999px; background: var(--fondo); }
+.wr-funda-marca { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 750; color: var(--suave); }
+.wr-funda-marca svg { width: 13px; height: 14px; }
+.wr-funda-anio { font-size: 56px; line-height: .9; font-weight: 900; font-stretch: 75%; }
+.wr-funda-escena.fuera .wr-funda { transform: translateY(120%); opacity: 0; pointer-events: none; }
+.wr-funda-escena.adentro .wr-carta-giro { animation: wrAsoma 1.8s ease-in-out .8s 2; }
+@keyframes wrAsoma { 50% { transform: translateY(calc(28% + var(--y))) rotateY(180deg); } }
+.wr-barra-anio { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 2; display: flex; align-items: center; gap: 2px; translate: -50% 0; transition: transform .9s cubic-bezier(.34, 1.4, .64, 1); }
+.wr-barra-anio .manga, .wr-barra-anio .eje { height: 8px; border-radius: 3px; background: linear-gradient(#c3c6cc, #6d7078); }
+.wr-barra-anio .manga { width: 40px; }
+.wr-barra-anio .eje { width: 120px; }
+.wr-barra-anio .disco { width: 10px; height: 46px; border-radius: 3px; background: color-mix(in oklab, var(--c) 80%, black); animation: wsDisco .5s cubic-bezier(.34, 1.3, .64, 1) both; }
+.wr-barra-anio.arriba { transform: translateY(-34vh) scale(1.3); }
+.wr-v-barra .wr-escena { padding-bottom: 70px; }
+@media (prefers-reduced-motion: reduce) {
+  .ws, .ws *, .wr, .wr * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}
 `);
 
-const HOJA_RESUMENES = { __html: CSS_RESUMENES + CSS_SEMANA };
-// tipo: "semana" o "anio".
+const HOJA_RESUMENES = { __html: CSS_RESUMENES + CSS_NUEVO };
+// tipo: "semana" o "anio". La dirección se elige con varianteDe.
 export default function Resumen({ tipo, ...props }) {
+  const [variante] = useState(() => varianteDe(tipo === "anio" ? "anio" : "semana"));
   return (
     <>
       <style dangerouslySetInnerHTML={HOJA_RESUMENES} />
-      {tipo === "anio" ? <TuAnio {...props} /> : <SemanaFichada {...props} />}
+      {tipo === "anio" ? <TuAnioNuevo {...props} variante={variante} /> : <SemanaNueva {...props} variante={variante} />}
     </>
   );
 }
