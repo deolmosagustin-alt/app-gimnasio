@@ -129,9 +129,13 @@ export function planDeEntrenador(base, { repRange, salto = 2.5, desde = 1, seman
   const patron = CADENCIAS[cadencia] || CADENCIAS.intermedio;
   const out = [];
   let actual = { kg: base.kg || 0, reps: base.reps };
+  // Sin rango en la serie, uno corto alrededor de la base, FIJO (21/12): se
+  // recalculaba cada semana desde las reps de esa semana, así que las reps
+  // subían para siempre y el peso nunca.
+  const rango = rangoDeReps(repRange) ? repRange : `${base.reps}-${base.reps + 2}`;
   for (let k = 0; k < Math.max(1, semanas); k++) {
     if (patron[k % patron.length]) {
-      const p = siguientePaso(actual.kg, actual.reps, repRange || `${actual.reps}-${actual.reps + 2}`, salto);
+      const p = siguientePaso(actual.kg, actual.reps, rango, salto);
       if (p) actual = { kg: p.kg, reps: p.reps };
     }
     out.push({ week: desde + k, kg: actual.kg, reps: actual.reps });
@@ -215,6 +219,43 @@ export function esDelDia(h, dia, fechasPorDia) {
   if (fechasPorDia?.[dia]?.has(h.date)) return true;
   for (const k in fechasPorDia || {}) if (k !== dia && fechasPorDia[k].has(h.date)) return false;
   return true;
+}
+// LA VEZ PASADA DE UNA SERIE (21/12, "las marcas son sagradas"): lo último
+// anotado antes de hoy, sin las series de descarga (livianas a propósito).
+export function ultimaVezDe(historia, hoy) {
+  let mejor = null;
+  for (const h of historia || []) {
+    if (!h?.date || h.date >= hoy || h.deload) continue;
+    if (!(h.reps > 0) && !(h.minutes > 0)) continue;
+    if (!mejor || h.date > mejor.date) mejor = h;
+  }
+  return mejor;
+}
+// Con qué se escribe la serie y qué dice "antes": lo de ESTE día en esta serie;
+// si este día no la tiene (el ejercicio está en dos días y es la primera vez
+// en éste), lo del ejercicio entero (`logsGenerales`); y si la serie es nueva
+// (sumaste una cuarta), lo de la serie anterior más cercana, marcado con
+// `deSerie`. Antes, en esos dos casos, la serie salía vacía y decía "primera
+// vez" aunque el ejercicio tuviera meses de historia.
+export function marcasDeLaSerie(logs, logsGenerales, id, i, hoy) {
+  const de = (fuente, j) => ultimaVezDe(fuente?.[`${id}_${j}`], hoy);
+  const propia = de(logs, i) || de(logsGenerales, i);
+  if (propia) return propia;
+  for (let j = i - 1; j >= 0; j--) {
+    const otra = de(logs, j) || de(logsGenerales, j);
+    if (otra) return { ...otra, deSerie: j + 1 };
+  }
+  return null;
+}
+// Una marca escrita corta: "8 × 80", "7/5 × 22,5" a un lado, "12 reps" a peso
+// corporal, "25 min" en cardio. `peso` convierte los kilos a la unidad de la app.
+export function textoDeMarca(m, peso = (k) => k) {
+  if (!m) return "";
+  if (m.minutes != null && !(m.reps > 0)) return `${m.minutes} min`;
+  const reps = m.lados?.i > 0 && m.lados?.d > 0 ? `${m.lados.i}/${m.lados.d}` : `${m.reps}`;
+  const kg = Number(m.kg) || 0;
+  if (kg <= 0) return `${reps} reps`;
+  return `${reps} × ${String(Math.round(peso(kg) * 100) / 100).replace(".", ",")}`;
 }
 export const porFecha = (a, b) => ((a?.date || "") < (b?.date || "") ? -1 : (a?.date || "") > (b?.date || "") ? 1 : 0);
 

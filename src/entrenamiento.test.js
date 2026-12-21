@@ -250,3 +250,45 @@ describe("notasDelAnio", () => {
     expect(notasDelAnio({ fechas: ["2026-11-02"], hasta: "2026-12-27", racha: 8 }).notas.constancia).toBe(10);
   });
 });
+
+// LAS MARCAS SON SAGRADAS (21/12): la vez pasada sale siempre que haya algo.
+import { marcasDeLaSerie, ultimaVezDe, textoDeMarca } from "./entrenamiento.js";
+describe("marcasDeLaSerie", () => {
+  const hoy = "2026-12-21";
+  it("lo último antes de hoy, sin descargas", () => {
+    const h = [{ date: "2026-12-10", reps: 8, kg: 80 }, { date: "2026-12-14", reps: 5, kg: 60, deload: true }, { date: hoy, reps: 9, kg: 80 }];
+    expect(ultimaVezDe(h, hoy)).toMatchObject({ date: "2026-12-10", reps: 8 });
+  });
+  it("un día sin historia usa la del ejercicio entero", () => {
+    const delDia = { press_0: [] };
+    const todos = { press_0: [{ date: "2026-12-15", reps: 8, kg: 70, dia: "dia1" }] };
+    expect(marcasDeLaSerie(delDia, todos, "press", 0, hoy)).toMatchObject({ reps: 8, kg: 70 });
+  });
+  it("una serie nueva usa la anterior más cercana y lo marca", () => {
+    const logs = { press_0: [{ date: "2026-12-15", reps: 10, kg: 70 }], press_1: [{ date: "2026-12-15", reps: 8, kg: 75 }] };
+    expect(marcasDeLaSerie(logs, null, "press", 3, hoy)).toMatchObject({ reps: 8, kg: 75, deSerie: 2 });
+  });
+  it("sin nada, null", () => {
+    expect(marcasDeLaSerie({}, null, "press", 0, hoy)).toBe(null);
+  });
+  it("el cardio cuenta por minutos", () => {
+    expect(ultimaVezDe([{ date: "2026-12-01", minutes: 25 }], hoy)).toMatchObject({ minutes: 25 });
+  });
+});
+describe("textoDeMarca", () => {
+  it("con peso, a un lado, a peso corporal, cardio y libras", () => {
+    expect(textoDeMarca({ reps: 8, kg: 82.5 })).toBe("8 × 82,5");
+    expect(textoDeMarca({ reps: 5, kg: 20, lados: { i: 7, d: 5 } })).toBe("7/5 × 20");
+    expect(textoDeMarca({ reps: 12, kg: 0 })).toBe("12 reps");
+    expect(textoDeMarca({ minutes: 25 })).toBe("25 min");
+    expect(textoDeMarca({ reps: 8, kg: 100 }, (k) => Math.round(k * 2.20462 * 4) / 4)).toBe("8 × 220,5");
+  });
+});
+import { planDeEntrenador as planEnt } from "./entrenamiento.js";
+describe("planDeEntrenador sin rango", () => {
+  it("el rango queda fijo y el peso sube", () => {
+    const plan = planEnt({ kg: 60, reps: 8 }, { repRange: null, salto: 2.5, semanas: 6, cadencia: "principiante" });
+    expect(Math.max(...plan.map((e) => e.reps))).toBeLessThanOrEqual(10);
+    expect(plan.some((e) => e.kg > 60)).toBe(true);
+  });
+});

@@ -75,7 +75,7 @@ import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana } from "./entrenamiento.js";
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca } from "./entrenamiento.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
@@ -2060,12 +2060,28 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
   const ultima = previas[0];
   if (!ultima) return { ...base, paso: semana, ajuste: null };
   const pasoUltima = ultima.paso || semana;
+  // DESPUÉS DE LA ÚLTIMA SEMANA DEL PLAN (21/12, auditoría de la
+  // planificación): un plan de 4 semanas en un ciclo de 8 sostenía la última
+  // meta, así que al cumplirla te pedía lo mismo todas las semanas que
+  // quedaban (y si no llegabas, `masLiviana` te devolvía a la del plan aunque
+  // ya ibas por encima). Pasado el plan, sigue como un entrenador: cumpliste,
+  // un paso de la doble progresión desde la meta que tenías; no llegaste, la
+  // repetís.
+  const ultimaSemanaPlan = Math.max(...setDef.plannedProgression.map((e) => e.week || 0));
+  const pasadoElPlan = pasoUltima >= ultimaSemanaPlan;
   if (cumpleMeta(ultima, ultima.meta)) {
     const paso = Math.max(1, Math.min(semana, pasoUltima + 1));
+    if (pasadoElPlan && paso > pasoUltima && ultima.meta.minutes == null) {
+      const sig = siguientePaso(ultima.meta.kg || 0, ultima.meta.reps || 0, setDef.repRange, saltoKg > 0 ? saltoKg : 2.5);
+      if (sig) return { week: paso, kg: roundKg(sig.kg), reps: sig.reps, paso, ajuste: null };
+    }
+    // Dos veces en la misma semana (un día que se repite): la misma meta.
+    if (pasadoElPlan) return { ...ultima.meta, week: paso, paso, ajuste: null };
     return { ...entrada(paso), paso, ajuste: paso < semana ? "sigue" : null };
   }
-  // No llegaste. Una semana más liviana del plan se respeta tal cual.
-  if (masLiviana(base, ultima.meta)) return { ...base, paso: semana, ajuste: null };
+  // No llegaste. Una semana más liviana del plan se respeta tal cual (sólo
+  // mientras dura el plan).
+  if (!pasadoElPlan && masLiviana(base, ultima.meta)) return { ...base, paso: semana, ajuste: null };
   // BAJAR, A LA TERCERA (26/11, reporte: "en algunas series sigue el bug del
   // −10 %"): con dos fallos bajaba, y quedarse dos veces a dos reps es normal
   // en una serie pesada. Ahora, como StrongLifts y Starting Strength, baja el
@@ -8232,17 +8248,14 @@ label.ajuste-rotulo { display: block; }
 .foco-ajustes.con-salto .foco-salto { flex: none; width: 46px; background: transparent; box-shadow: none; }
 .foco-ajustes.con-salto .foco-salto.abierto { background: var(--velo); }
 .foco-ref.record b { color: var(--record); }
-/* La vez pasada ⇄ el récord, en la serie con plan: chico como el "kg ⇄". */
-button.foco-ref.alterna { align-items: center; padding: 0; border-radius: 999px; }
-button.foco-ref.alterna:active { opacity: 1; }
-button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
-/* 26/11: el reloj (la vez pasada) y la copa (el récord), en un riel chico
-   como el de las pestañas: lo elegido va lleno; la copa, en dorado. */
-.ref-interruptor { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque, 100ms); }
-.ref-interruptor > span { display: grid; place-items: center; width: 24px; height: 20px; border-radius: 999px; color: var(--text-faint); transition: background var(--dur-chico, 240ms), color var(--dur-chico, 240ms); }
-.ref-interruptor > span.on { background: var(--surface-3); color: var(--text-strong); box-shadow: inset 0 1px 0 var(--brillo), inset 0 0 0 1px var(--hairline); }
-.foco-ref.record .ref-interruptor > span.on { color: var(--record); }
 .foco-ref-icono { align-self: center; flex: none; opacity: .8; }
+/* Las dos marcas (21/12): la vez pasada y el récord, juntas a la derecha.
+   En un teléfono angosto o con la letra grande bajan enteras a la línea de
+   abajo, alineadas a la derecha, sin cortarse. */
+.foco-cabecera { flex-wrap: wrap; row-gap: 4px; }
+.foco-refs { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.foco-refs .foco-ref { margin-left: 0; align-items: center; gap: 4px; }
+.foco-ref.antes .foco-ref-icono { color: var(--text-faint); }
 .foco-ref.record .foco-ref-icono { color: var(--record); opacity: 1; }
 
 /* ── LA LISTA DE EJERCICIOS (13/11): a la derecha, qué cargar; las rayitas de
@@ -12842,51 +12855,46 @@ function esUnilateral(ex) {
 // terminado queda a la vista como cualquiera, hasta que lo cierres o arranque
 // otro.
 const relojDeLado = (timerId) => (timerId ? `lado:${timerId}` : null);
-function EntreLados({ exercise, accent, timerId, serie = null, series = null, settings, onUpdateSettings }) {
+// A UN LADO, FÁCIL DE ENCONTRAR (21/12, pedido: "activarlo está muy
+// escondido"): `settings.entreLados[id]` existe = el ejercicio se anota lado
+// por lado; su valor son los segundos de descanso entre lados (0 = sin
+// descanso). A los que `esUnilateral` reconoce se les ofrece acá, debajo de la
+// serie, "Anotar cada lado"; prendido, el mismo renglón dice el descanso y lo
+// deja cambiar o volver a anotar los dos juntos. También en el armado.
+function EntreLados({ exercise, accent, timerId, settings, onUpdateSettings }) {
   const [eligiendo, setEligiendo] = useState(false);
   const idLado = relojDeLado(timerId);
   const { estado } = useRelojDescanso(idLado || "__sin__");
-  const seg = Number(settings?.entreLados?.[exercise.id]) || 0;
-  if (!timerId || (!seg && !esUnilateral(exercise))) return null;
-  const guardar = (v) => {
-    if (!onUpdateSettings) return;
+  const valor = settings?.entreLados?.[exercise?.id];
+  const prendido = typeof valor === "number";
+  const seg = prendido ? valor : 0;
+  if (!exercise || exercise.cardio || !onUpdateSettings) return null;
+  if (!prendido && !esUnilateral(exercise)) return null;
+  const corriendo = estado === "running" || estado === "paused";
+  if (corriendo && !eligiendo) return null;
+  const guardar = (v, seguirEligiendo = false) => {
     const todos = { ...(settings?.entreLados || {}) };
-    if (v > 0) todos[exercise.id] = v; else delete todos[exercise.id];
+    if (v == null) delete todos[exercise.id]; else todos[exercise.id] = v;
     onUpdateSettings({ entreLados: todos });
     haptic(10);
-    setEligiendo(false);
+    setEligiendo(seguirEligiendo);
   };
-  const corriendo = estado === "running" || estado === "paused";
-  // Mientras corre, el reloj está en el visor dado vuelta: acá no va nada.
-  if (corriendo && !eligiendo) return null;
-  // 28/11: con el descanso entre lados prendido, el lado se cambia arriba del
-  // visor (Izq. y Der.) y el tiempo se elige en el armado de la rutina: acá
-  // no queda nada. Sólo se ofrece prenderlo en un ejercicio a un lado.
-  if (seg > 0 && !eligiendo) return null;
   return (
     <div className="entre-lados" style={{ "--c": accent }}>
-      {seg > 0 ? (
-        <div className="entre-lados-fila">
-          <button className="entre-lados-iniciar" disabled={corriendo}
-            onClick={() => {
-              haptic(15);
-              // 26/11 ("ver lo de los descansos en ejercicios unilaterales"):
-              // si tocás el cambio de lado, ya hiciste el primer lado, así que
-              // el descanso entre series terminó. Antes seguía corriendo y el
-              // dock mostraba ése: el reloj del cambio de lado quedaba oculto.
-              Object.keys(ACTIVE_REST_TIMERS).forEach((id) => { if (!id.startsWith("lado:") && !id.startsWith("cardio_")) terminarDescanso(id); });
-              iniciarDescanso(idLado, { segundos: seg, ejercicio: exercise.name || null, siguiente: "el otro lado", color: accent, serie, series }); }}>
-            <ArrowLeftRight size={15} /> Otro lado
-          </button>
-          {onUpdateSettings && <button className="entre-lados-tiempo num-display" onClick={() => setEligiendo((v) => !v)} aria-expanded={eligiendo} aria-label={`Descanso entre lados: ${relojCorto(seg)}. Cambiar`}>{relojCorto(seg)}</button>}
-        </div>
-      ) : onUpdateSettings && (
-        <button className="enlace-suave" onClick={() => setEligiendo((v) => !v)} aria-expanded={eligiendo}><ArrowLeftRight size={14} /> Descanso entre lados</button>
+      {prendido ? (
+        <button className="enlace-suave" onClick={() => setEligiendo((v) => !v)} aria-expanded={eligiendo}>
+          <ArrowLeftRight size={14} /> Cada lado aparte · {seg > 0 ? `${relojCorto(seg)} de descanso` : "sin descanso"}
+        </button>
+      ) : (
+        <button className="enlace-suave" onClick={() => guardar(0, true)}>
+          <ArrowLeftRight size={14} /> Anotar cada lado por separado
+        </button>
       )}
       {eligiendo && (
         <div className="entre-lados-opciones" role="group" aria-label="Cuánto descansar entre un lado y el otro">
+          <button onClick={() => guardar(0)} aria-pressed={prendido && seg === 0} className={`armado-salto ${prendido && seg === 0 ? "activo" : ""}`}>Sin descanso</button>
           {ENTRE_LADOS.map((v) => <button key={v} onClick={() => guardar(v)} aria-pressed={seg === v} className={`armado-salto ${seg === v ? "activo" : ""}`}>{relojCorto(v)}</button>)}
-          {seg > 0 && <button onClick={() => guardar(0)} className="armado-salto">Sacar</button>}
+          <button onClick={() => guardar(null)} className="armado-salto">Los dos juntos</button>
         </div>
       )}
     </div>
@@ -16026,7 +16034,7 @@ function describePlannedOutcome(target, hecho, esRecord, unit) {
   return { type: "down", msg: `Te faltó para la meta: ${target.reps} × ${conComa(kgToDisplay(target.kg, unit))} ${weightLabel(unit)}.` };
 }
 
-function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false }) {
+function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null }) {
   // Modo "rutina planificada" (ver DEFAULT_SETTINGS.trainingMode): si hay
   // una meta cargada para ESTA semana, se muestra "Marca a alcanzar" en
   // vez de "Récord" — pensado para quien sigue un plan con cargas ya
@@ -16070,25 +16078,34 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // Cardio no tiene una "carga" comparable (no hay kg×reps) — el récord
   // ahí es, simplemente, la sesión más larga en minutos. La distancia es
   // un dato extra que se guarda si lo cargás, pero no decide el récord.
+  // LAS MARCAS SON SAGRADAS (21/12, pedido: "siempre voy a querer ver mi marca
+  // de la semana anterior y mi récord; hay veces que falla, queda mal o no se
+  // ve"). Si este día todavía no tiene nada en esta serie (el ejercicio está
+  // en dos días y es la primera vez en éste), el récord y la vez pasada salen
+  // del ejercicio entero (`logsGenerales`); y si la serie es nueva (sumaste
+  // una cuarta), de la serie anterior más cercana (ver marcasDeLaSerie).
+  const historiaGeneral = logsGenerales?.[key];
+  const historiaPR = history.length ? history : (historiaGeneral || history);
   const computedPR = useMemo(() => {
-    if (cardio) { let best = null; history.forEach((h) => { if (!best || (h.minutes || 0) > (best.minutes || 0)) best = { minutes: h.minutes, km: h.km }; }); return best; }
+    if (cardio) { let best = null; historiaPR.forEach((h) => { if (!h?.deload && (!best || (h.minutes || 0) > (best.minutes || 0))) best = { minutes: h.minutes, km: h.km }; }); return best; }
     // La marca "a superar" se elige por 1RM ESTIMADO, no por volumen. Con
     // volumen, 95×8 (760) le ganaba a 110×5 (550) y se mostraba la serie
     // más liviana como tu mejor marca — que es justo lo que se veía mal en
     // el muñeco y en el "A superar". Por 1RM, 110×5 (128) supera a 95×8 (120).
-    let best = setDef.pr ? { ...setDef.pr } : null; history.forEach((h) => { if (!best || prScore(h.kg, h.reps) > prScore(best.kg, best.reps)) best = { kg: h.kg, reps: h.reps }; }); return best;
-  }, [history, setDef.pr, cardio]);
+    // Sin las series de descarga: son livianas a propósito y, sin otra marca,
+    // una de 5 × 60 quedaba como "tu récord".
+    let best = setDef.pr ? { ...setDef.pr } : null; historiaPR.forEach((h) => { if (h?.deload || !(h?.reps > 0)) return; if (!best || prScore(h.kg, h.reps) > prScore(best.kg, best.reps)) best = { kg: h.kg, reps: h.reps, ...(h.lados ? { lados: h.lados } : {}) }; }); return best;
+  }, [historiaPR, setDef.pr, cardio]);
   // Pedido: "ver qué hiciste la vez pasada" (opción activable,
   // fieldSettings.showLastSession). Es lo ÚLTIMO que hiciste en ESTA misma
   // serie, no tu récord histórico: para elegir la carga de hoy sirve más
   // que una marca de hace meses. Se ignora lo de hoy (estás en el medio de
   // esa sesión) y las marcas de la semana de descarga (pesos reducidos a
   // propósito, no comparables).
-  const lastSession = useMemo(() => {
-    const past = history.filter((h) => h?.date && h.date !== today && !h.deload);
-    if (!past.length) return null;
-    return past.reduce((a, b) => (b.date > a.date ? b : a));
-  }, [history, today]);
+  const lastSession = useMemo(
+    () => marcasDeLaSerie(logs, logsGenerales, exerciseId, setIndex, today),
+    [logs, logsGenerales, exerciseId, setIndex, today]
+  );
   const currentPR = useMemo(() => {
     if (!override && !computedPR) return null;
     // Un récord EDITADO A MANO (manual: true) manda SIEMPRE mientras exista:
@@ -16120,7 +16137,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // cuenta el lado que hizo menos.
   const ladoId = activa ? relojDeLado(restTimerId) : null;
   const lado = useRelojDescanso(ladoId || "__sin__");
-  const porLado = !!fieldSettings?.entreLados?.[exerciseId] && !cardio;
+  // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
+  // segundos de descanso entre lados; 0 = sin descanso, desde el 21/12).
+  const porLado = typeof fieldSettings?.entreLados?.[exerciseId] === "number" && !cardio;
   const [ladoVisible, setLadoVisible] = useState("i");
   const [estadoLadoVisto, setEstadoLadoVisto] = useState(lado.estado);
   if (estadoLadoVisto !== lado.estado) {
@@ -16175,18 +16194,25 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pasoKg = saltoDe(fieldSettings, exerciseId, unit);
   // En la semana de adaptación (la que sigue a la descarga) no se suma nada:
   // lo de la vez pasada, tal cual.
-  const pasoProgresion = !cardio && !isPlannedMode && lastSession && fieldSettings.showProgressionSuggestion !== false
+  // (Lo prestado de otra serie se escribe tal cual: la progresión es de cada
+  // serie.)
+  const pasoProgresion = !cardio && !isPlannedMode && lastSession && !lastSession.deSerie && lastSession.reps > 0 && fieldSettings.showProgressionSuggestion !== false
     ? adaptacion
-      ? { kg: kgToDisplay(lastSession.kg, unit), reps: lastSession.reps, motivo: "adaptacion" }
-      : siguientePaso(kgToDisplay(lastSession.kg, unit), lastSession.reps, setDef.repRange, pasoKg, { rpe: lastSession.rpe ?? null })
+      ? { kg: kgToDisplay(lastSession.kg || 0, unit), reps: lastSession.reps, motivo: "adaptacion" }
+      : siguientePaso(kgToDisplay(lastSession.kg || 0, unit), lastSession.reps, setDef.repRange, pasoKg, { rpe: lastSession.rpe ?? null })
     : null;
-  const escribeProgresion = !!pasoProgresion && fieldSettings.showLastSession !== false && fieldSettings.prefillLastSession !== false;
+  // Desde el 21/12 la serie viene escrita SIEMPRE (pedido: "la serie se tiene
+  // que autorrellenar siempre con la marca de la vez pasada"): el ajuste "La
+  // vez pasada, ya escrita" se sacó de Qué ves al registrar, y quien lo tenía
+  // apagado veía la serie vacía.
+  const escribeProgresion = !!pasoProgresion;
   const sugerido = isPlannedMode && !cardio && plannedTarget?.kg != null && plannedTarget?.reps
     ? { reps: String(plannedTarget.reps), kg: String(kgToDisplay(plannedTarget.kg, unit)) }
     : escribeProgresion
       ? { reps: String(pasoProgresion.reps), kg: String(pasoProgresion.kg) }
-      : fieldSettings.showLastSession !== false && fieldSettings.prefillLastSession !== false && lastSession && !cardio
-        ? { reps: String(lastSession.reps), kg: String(kgToDisplay(lastSession.kg, unit)) }
+      : lastSession && !cardio && lastSession.reps > 0
+        // A un lado, cada cara con lo suyo de la vez pasada.
+        ? { reps: String(lastSession.lados?.i > 0 ? lastSession.lados.i : lastSession.reps), kg: String(kgToDisplay(lastSession.kg || 0, unit)), ...(lastSession.lados?.d > 0 ? { repsD: String(lastSession.lados.d) } : {}) }
         : null;
   // La serie viene AUTOCOMPLETADA con lo último que hiciste en ella. El
   // intento anterior mostraba el número en gris y pedía un toque extra para
@@ -16227,7 +16253,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     haptic(10);
   };
   // Las reps del lado derecho: si no las tocaste, las mismas que el izquierdo.
-  const repsD = draft.repsD ?? reps;
+  const repsD = draft.repsD ?? (draft.reps == null ? sugerido?.repsD : null) ?? reps;
   const ajustarD = (delta) => {
     const n = parseFloat(repsD || "0");
     updateDraft({ repsD: String(Math.max(0, Math.round((isNaN(n) ? 0 : n) + delta))) });
@@ -16250,6 +16276,17 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const updateExtraRow = (idx, patch) => updateDraft({ extra: extraRows.map((x, i) => (i === idx ? { ...x, ...patch } : x)) });
   const removeExtraRow = (idx) => updateDraft({ extra: extraRows.filter((_, i) => i !== idx) });
   const [feedback, setFeedback] = useState(null);
+  // EL ✓ DEL IZQUIERDO PASA AL DERECHO (21/12, pedido: "en vez de tocar la
+  // pestaña Der. para confirmar que hiciste el izquierdo, tocás el ✓ con el
+  // lado izquierdo y el visor pasa solo al derecho; tocás el ✓ con el derecho
+  // y la serie se da por hecha"). Arranca el descanso entre lados si hay uno.
+  // Las pestañas Izq. y Der. quedan para corregir un lado.
+  const listoIzquierdo = () => {
+    const r = parseFloat(draft.reps ?? sugerido?.reps ?? ""), k = parseFloat(draft.kg ?? sugerido?.kg ?? "");
+    if (!(r > 0) || isNaN(k) || k < 0) { setFeedback({ type: "error", msg: `Completá reps y ${weightLabel(unit)} del lado izquierdo.` }); return; }
+    setFeedback(null);
+    pasarALado("d");
+  };
   const [showRpeLocal, setShowRpeLocal] = useState(false);
   const showRpe = showRpeLocal || rpe != null;
   // ── Nota de ESTA serie ────────────────────────────────────────────────────
@@ -16560,7 +16597,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // línea: las hechas con lo que hiciste, las que faltan con su objetivo.
   // Tocar un renglón lo pone en foco (o lo abre para corregirlo).
   const guardadaHoy = !!yaRegistradaHoy && hasActiveSession && !draft.editing;
-  const editarGuardada = () => updateDraft({ reps: String(yaRegistradaHoy.reps), kg: String(kgToDisplay(yaRegistradaHoy.kg, unit)), editing: true });
+  // A un lado, cada cara con lo suyo (antes las dos volvían con el lado que
+  // hizo menos y, al guardar, se perdía el otro).
+  const editarGuardada = () => updateDraft({ reps: String(yaRegistradaHoy.lados?.i ?? yaRegistradaHoy.reps), ...(yaRegistradaHoy.lados ? { repsD: String(yaRegistradaHoy.lados.d) } : {}), kg: String(kgToDisplay(yaRegistradaHoy.kg, unit)), editing: true });
   const cancelarEdicion = () => { if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; }); };
   const abrirCorreccion = () => { setEditReps(currentPR?.reps ?? ""); setEditKg(currentPR ? kgToDisplay(currentPR.kg, unit) : ""); setEditingPR((e) => !e); };
   // kg ⇄ lbs: cambia la unidad de TODA la app (ver el comentario de `unit`),
@@ -16697,6 +16736,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           {isPlannedMode && plannedTarget?.minutes != null && (
             <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }}><ClipboardCheck size={12} /> {plannedTarget.minutes} min</span>
           )}
+          {/* La vez pasada también en el cardio (21/12: sólo salía el récord). */}
+          {lastSession?.minutes > 0 && !(currentPR?.minutes === lastSession.minutes) && (
+            <span className="serie-chip" style={{ color: "var(--text-muted)", backgroundColor: "var(--velo)" }} aria-label={`La vez pasada: ${lastSession.minutes} minutos`}><History size={12} /> {lastSession.minutes} min{lastSession.km ? ` · ${lastSession.km} km` : ""}</span>
+          )}
           {currentPR?.minutes ? (
             <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }} aria-label={`Tu récord: ${currentPR.minutes} minutos`}><Trophy size={12} /> {currentPR.minutes} min{currentPR.km ? ` · ${currentPR.km} km` : ""}</span>
           ) : (
@@ -16830,9 +16873,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     const referencia = !hechaHoy && (isPlannedMode && plannedTarget.kg != null
       ? { icono: null, texto: `${plannedTarget.reps}×${conComa(kgToDisplay(plannedTarget.kg, unit))}` }
       : currentPR
-        ? { icono: <Trophy size={13} />, texto: `${currentPR.reps}×${conComa(kgToDisplay(currentPR.kg, unit))}` }
+        ? { icono: <Trophy size={13} />, texto: textoDeMarca(currentPR, (k) => kgToDisplay(k, unit)) }
         : lastSession
-          ? { icono: <History size={13} />, texto: `${lastSession.reps}×${conComa(kgToDisplay(lastSession.kg, unit))}` }
+          ? { icono: <History size={13} />, texto: textoDeMarca(lastSession, (k) => kgToDisplay(k, unit)) }
           : null);
     const alTocar = hechaHoy ? editarGuardada : onEnfocar;
     return (
@@ -16890,16 +16933,24 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // ── EN FOCO: el tablero ─────────────────────────────────────────────────
   // Si la vez pasada hiciste tu récord, arriba dice "récord 8 × 80" y abajo
   // "la vez pasada 8 × 80 kg": la misma marca dos veces. Abajo va "tu récord".
-  const pasadaEsRecord = !!(currentPR && lastSession && !isPlannedMode && Number(lastSession.reps) === Number(currentPR.reps) && Math.abs((Number(lastSession.kg) || 0) - (Number(currentPR.kg) || 0)) < 0.01);
-  const laVezPasada = lastSession ? (pasadaEsRecord ? <>antes, <b>tu récord</b></> : <>antes <b>{lastSession.reps} × {conComa(kgToDisplay(lastSession.kg, unit))} {u}</b></>) : null;
+  // LAS DOS MARCAS, SIEMPRE (21/12, pedido: "siempre voy a querer ver mi
+  // marca de la semana anterior y mi récord"): arriba a la derecha, la vez
+  // pasada (el reloj) y tu récord (la copa, en dorado; se toca para
+  // corregirlo), con plan o sin plan. Antes, sin plan se veía sólo el récord
+  // (la vez pasada, sólo con la progresión prendida) y con plan una de las dos,
+  // a elegir. Si la vez pasada fue tu récord, una sola ficha con los dos íconos.
+  const pasadaEsRecord = !!(currentPR && lastSession && !lastSession.deSerie && Number(lastSession.reps) === Number(currentPR.reps) && Math.abs((Number(lastSession.kg) || 0) - (Number(currentPR.kg) || 0)) < 0.01);
+  const pesoApp = (k) => kgToDisplay(k, unit);
+  const marcaDicha = (m) => (m && m.reps > 0 && !(Number(m.kg) > 0) ? `${m.lados ? `${m.lados.i}/${m.lados.d}` : m.reps} repeticiones a peso corporal` : m ? `${m.lados ? `${m.lados.i} y ${m.lados.d}` : m.reps} por ${conComa(pesoApp(m.kg || 0))} ${u}` : "");
+  const sello = escribeProgresion && !draft.editing
+    ? (pasoProgresion.motivo === "peso" ? "sube el peso" : pasoProgresion.motivo === "fallo" ? "hoy lo mismo" : pasoProgresion.motivo === "adaptacion" ? "lo mismo, a 2 del fallo" : "+1 rep")
+    : null;
   return (
     <div className={`serie serie-foco ${liveBeats ? "va-record" : ""}`} style={{ "--c": accent }}>
       {campana && <CampanaRecord key={campana.n} campana={campana} />}
-      {/* Una sola línea: el rango de esta serie (del color del día; el número
-          de serie se sacó a pedido) y contra qué jugás —la meta de esta
-          semana si hay una; si no, tu récord, que se toca para corregirlo—.
-          Lo de la vez pasada ya no va en una caja aparte: viene escrito en
-          el visor (ver `sugerido`), y repetirlo era la mitad del ruido. */}
+      {/* Una sola línea: el rango de esta serie (del color del día), qué cambia
+          hoy (+1 rep, sube el peso, repetís) y, a la derecha, la vez pasada y
+          tu récord. El visor viene escrito con lo de hoy (ver `sugerido`). */}
       <div className="foco-cabecera">
         <p className="foco-titulo">
           {/* Menos texto (26/11, pedido: "eso de 3-5 reps y meta, busquemos
@@ -16911,64 +16962,28 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           {setDef.type === "dropset" && <span className="foco-tipo">drop-set</span>}
           {setDef.type === "restpause" && <span className="foco-tipo">rest-pause</span>}
           {isPlannedMode && !cardio && !draft.editing && NOTA_DE_AJUSTE[plannedTarget.ajuste] && <span className="foco-hoy" title={`La vez pasada${AJUSTE_DE_META[plannedTarget.ajuste]}`}>{NOTA_DE_AJUSTE[plannedTarget.ajuste]}</span>}
+          {sello && <span className="foco-hoy">{sello}</span>}
         </p>
         {draft.editing ? (
           <button onClick={cancelarEdicion} className="foco-cancelar">Cancelar</button>
-        ) : isPlannedMode ? (
-          // Menos texto (13/11, pedido): el visor ya trae escrita la meta de
-          // hoy (lo dice la ficha "meta" al lado del rango), así que acá va lo
-          // que hiciste la vez pasada, y se fue el renglón de abajo.
-          // La vez pasada o el récord (25/11, pedido: "poder elegir si quiero
-          // que me muestre lo que hice la vez pasada o el récord", "con tener
-          // una mala semana ya no podés seguir bien eso", "un botón chiquito
-          // como el de alternar kg y lbs"): se alterna tocándolo, para todas
-          // las series (`settings.refDelPlan`).
-          (() => {
-            if (cardio || (!lastSession && !currentPR)) return <span className="foco-ref">primera vez</span>;
-            const verRecord = (fieldSettings?.refDelPlan === "record" && currentPR) || !lastSession;
-            const ref = verRecord ? currentPR : lastSession;
-            const texto = `${ref.reps} × ${conComa(kgToDisplay(ref.kg, unit))}`;
-            const puede = !!(onUpdateSettings && lastSession && currentPR);
-            const Tag = puede ? "button" : "span";
-            return (
-              <Tag className={`foco-ref ${verRecord ? "record" : ""} ${puede ? "alterna" : ""}`}
-                {...(puede ? { onClick: () => { haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); } } : {})}
-                aria-label={`${verRecord ? "Tu récord" : "La vez pasada"}: ${ref.reps} por ${conComa(kgToDisplay(ref.kg, unit))} ${u}.${puede ? ` Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}`}>
-                {/* 26/11 (pedido: "cambiando las palabras por la copita y un
-                    reloj"): en vez de "antes" y "récord", un interruptor con el
-                    reloj (la vez pasada) y la copa (tu récord); lo elegido,
-                    lleno. Con uno solo de los dos, va sólo su ícono. */}
-                {puede ? (
-                  <span className="ref-interruptor" aria-hidden="true">
-                    <span className={verRecord ? "" : "on"}><History size={12} /></span>
-                    <span className={verRecord ? "on" : ""}><Trophy size={12} /></span>
-                  </span>
-                ) : verRecord ? <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /> : <History size={12} className="foco-ref-icono" aria-hidden="true" />}
-                <b>{texto}</b>
-              </Tag>
-            );
-          })()
-        ) : currentPR ? (
-          <button onClick={abrirCorreccion} className="foco-ref record" aria-label={`Tu récord: ${currentPR.reps}×${kgToDisplay(currentPR.kg, unit)}${u}. Tocá para corregirlo`}>
-            récord <b>{currentPR.reps} × {conComa(kgToDisplay(currentPR.kg, unit))}</b>{override?.manual && <Edit3 size={11} className="opacity-60 self-center" />}
-          </button>
-        ) : (
+        ) : !lastSession && !currentPR ? (
           <span className="foco-ref">primera vez</span>
+        ) : (
+          <span className="foco-refs" data-recorrido="marcas-serie">
+            {lastSession && !pasadaEsRecord && (
+              <span className="foco-ref antes" aria-label={`La vez pasada${lastSession.deSerie ? `, en la serie ${lastSession.deSerie}` : ""}: ${marcaDicha(lastSession)}`}>
+                <History size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(lastSession, pesoApp)}</b>
+              </span>
+            )}
+            {currentPR && (
+              <button onClick={abrirCorreccion} className="foco-ref record" aria-label={`${pasadaEsRecord ? "La vez pasada hiciste tu récord" : "Tu récord"}: ${marcaDicha(currentPR)}. Tocá para corregirlo`}>
+                {pasadaEsRecord && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
+                <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(currentPR, pesoApp)}</b>{override?.manual && <Edit3 size={11} className="opacity-60 self-center" aria-hidden="true" />}
+              </button>
+            )}
+          </span>
         )}
       </div>
-      {/* Si la serie no viene propuesta (opción apagada), lo de la vez pasada
-          va abajo y chico: sigue siendo el mejor dato para elegir la carga. */}
-      {!sugerido && fieldSettings.showLastSession === true && lastSession && (
-        <p className="foco-pasada">{laVezPasada}</p>
-      )}
-      {/* Siguiendo un plan, lo que hiciste la vez pasada (pedido: "que muestre
-          en algún lado lo que hiciste la última vez cuando el ejercicio es
-          planificado") y, si la meta se corrigió, por qué. */}
-{/* (el renglón "antes…" del plan pasó arriba a la derecha) */}
-      {/* La serie viene con la progresión: arriba, de dónde sale. */}
-      {escribeProgresion && !draft.editing && (
-        <p className="foco-pasada">{laVezPasada}<span className="foco-hoy">{pasoProgresion.motivo === "peso" ? "sube el peso" : pasoProgresion.motivo === "fallo" ? "hoy lo mismo" : pasoProgresion.motivo === "adaptacion" ? "lo mismo, a 2 del fallo" : "+1 rep"}</span></p>
-      )}
 
       {/* El visor: reps × kilos en grande y el ✓. Vienen propuestos con lo de
           la vez pasada: si no cambió nada, es un solo toque. Si lo escrito ya
@@ -16996,7 +17011,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
             ? <button onClick={cambiarUnidad} aria-label={`Pasar a ${unit === "kg" ? "libras" : "kilos"} en toda la app`} className="foco-campo-rotulo">{u}<ArrowUpDown size={10} className="rotate-90" /></button>
             : <span className="foco-campo-rotulo" aria-hidden="true">{u}</span>}
         </div>
-        <button ref={saveBtnRef} onClick={handleSave} aria-label="Guardar serie" className={`foco-guardar ${saved ? "hecha" : ""}`}>
+        <button ref={saveBtnRef} onClick={porLado ? listoIzquierdo : handleSave} aria-label={porLado ? "Listo el lado izquierdo: pasar al derecho" : "Guardar serie"} className={`foco-guardar ${saved ? "hecha" : ""}`}>
           <Check size={24} strokeWidth={2.6} className={saved ? "draw-check" : ""} />
         </button>
       </div>
@@ -18290,8 +18305,8 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
           )}
           {setsToShow.map((s, i) => <React.Fragment key={`${exercise.id}:frag:${i}`}>
             <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}>
-            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => setFocoElegido(i)} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} />
-            {i === foco && hasActiveSession && <EntreLados exercise={exercise} accent={accent} timerId={restTimerId} serie={i + 1} series={setsToShow.length} settings={settings} onUpdateSettings={onUpdateSettings} />}
+            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => setFocoElegido(i)} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} />
+            {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={restTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
             </m.div>
             {timerSlot === i + 1 && settings.autoStartRestTimer !== true && (
               <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
@@ -25439,7 +25454,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold text-white">Qué ves al registrar</p>
           <p className="text-[12px] text-slate-500 mt-0.5 leading-snug">
-            {(() => { const flags = [settings.showGeneralWarmup !== false, settings.showRpe !== false, settings.showWarmup !== false, settings.show1RMPercent !== false, settings.showCoaching !== false, settings.showExerciseNote !== false, settings.showPersonalNote !== false, settings.showStagnation === true, settings.showProgressionSuggestion === true, settings.showLastSession === true, settings.showMuscle !== false]; const on = flags.filter(Boolean).length; return on === flags.length ? "Todo prendido" : `${on} de ${flags.length} prendidas`; })()}
+            {(() => { const flags = [settings.showGeneralWarmup !== false, settings.showRpe !== false, settings.showWarmup !== false, settings.show1RMPercent !== false, settings.showCoaching !== false, settings.showExerciseNote !== false, settings.showPersonalNote !== false, settings.showStagnation === true, settings.showProgressionSuggestion === true, settings.showMuscle !== false]; const on = flags.filter(Boolean).length; return on === flags.length ? "Todo prendido" : `${on} de ${flags.length} prendidas`; })()}
           </p>
         </div>
         <ChevronRight size={16} className="text-slate-600 shrink-0" />
@@ -30013,7 +30028,7 @@ function CambiarEjercicio({ ex, existingIds, onElegir, onCerrar }) {
 // UN EJERCICIO DEL DÍA: cerrado es un renglón (el asa para arrastrarlo, el
 // nombre, el músculo y sus series en rayitas); abierto, sus series y lo
 // demás: mancuernas, superserie, subir, bajar, cambiar y quitar.
-function ArmadoEjercicio({ ex, i, abierto, onAbrir, siguiente, enlazadoArriba, enlazadoAbajo, existingIds, dumbbellFactor, onToggleDumbbell, salto = null, onSalto = null, entreLados = 0, onEntreLados = null, onConfigChange, onQuitar, onSubir, onBajar, onToggleSuperset, onCambiar, recienAgregado, saliendo, arrastrando, sinTransicion = false, desplazamiento, onAsa }) {
+function ArmadoEjercicio({ ex, i, abierto, onAbrir, siguiente, enlazadoArriba, enlazadoAbajo, existingIds, dumbbellFactor, onToggleDumbbell, salto = null, onSalto = null, entreLados = null, onEntreLados = null, onConfigChange, onQuitar, onSubir, onBajar, onToggleSuperset, onCambiar, recienAgregado, saliendo, arrastrando, sinTransicion = false, desplazamiento, onAsa }) {
   const unit = useWeightUnit();
   const [cambiando, setCambiando] = useState(false);
   const n = ex.sets?.length || 0;
@@ -30085,17 +30100,24 @@ function ArmadoEjercicio({ ex, i, abierto, onAbrir, siguiente, enlazadoArriba, e
               <p className="armado-nota">{salto === (unit === "lbs" ? 5 : 2.5) ? "El disco chico. Si es una máquina con placas, elegí lo que sube cada placa." : `Como una máquina de placas de ${conComa(salto)} ${weightLabel(unit)}: la serie, tu plan y la descarga suben y bajan de a eso.`}</p>
             </div>
           )}
+          {/* A un lado (21/12): un interruptor a la vista, con el descanso
+              entre lados debajo. A los que el catálogo reconoce, dice que es
+              lo recomendado. */}
           {!ex.cardio && onEntreLados && (
-            <div className="armado-saltos">
-              <span className="armado-campo-rotulo">Descanso entre lados</span>
-              <div className="armado-saltos-opciones" role="group" aria-label="Cuánto descansar entre un lado y el otro">
-                <button onClick={() => onEntreLados(0)} aria-pressed={!entreLados} className={`armado-salto ${!entreLados ? "activo" : ""}`}>No</button>
-                {ENTRE_LADOS.map((v) => (
-                  <button key={v} onClick={() => onEntreLados(v)} aria-pressed={entreLados === v} className={`armado-salto ${entreLados === v ? "activo" : ""}`}>{relojCorto(v)}</button>
-                ))}
-              </div>
-              {entreLados > 0 && <p className="armado-nota">Para los ejercicios de un lado por vez: en la serie aparece "Cambio de lado", que arranca un reloj de {relojCorto(entreLados)}.</p>}
-            </div>
+            <>
+              <InterruptorArmado titulo="Cada lado por separado" desc={entreLados != null ? "En la serie anotás el izquierdo, tocás el ✓ y pasa al derecho." : esUnilateral(ex) ? "Recomendado: es a un brazo o una pierna." : "Para un ejercicio a un brazo o una pierna."} on={entreLados != null} onToggle={() => onEntreLados(entreLados != null ? null : 0)} />
+              {entreLados != null && (
+                <div className="armado-saltos">
+                  <span className="armado-campo-rotulo">Descanso entre lados</span>
+                  <div className="armado-saltos-opciones" role="group" aria-label="Cuánto descansar entre un lado y el otro">
+                    <button onClick={() => onEntreLados(0)} aria-pressed={entreLados === 0} className={`armado-salto ${entreLados === 0 ? "activo" : ""}`}>No</button>
+                    {ENTRE_LADOS.map((v) => (
+                      <button key={v} onClick={() => onEntreLados(v)} aria-pressed={entreLados === v} className={`armado-salto ${entreLados === v ? "activo" : ""}`}>{relojCorto(v)}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
           {siguiente && (
             <InterruptorArmado titulo="Superserie con el siguiente" desc={`${siguiente.name} va enseguida, sin descanso entre los dos`} on={!!ex.supersetNext} onToggle={onToggleSuperset} />
@@ -30406,10 +30428,10 @@ function ArmadoDia({ day, dayIdx, totalDays, otherDays = [], descansos, cuando, 
                   onUpdateSettings({ saltosDePeso: saltos });
                   haptic(10);
                 } : null}
-                entreLados={Number(entreLados?.[ex.id]) || 0}
+                entreLados={typeof entreLados?.[ex.id] === "number" ? entreLados[ex.id] : null}
                 onEntreLados={onUpdateSettings ? (v) => {
                   const todos = { ...(entreLados || {}) };
-                  if (v > 0) todos[ex.id] = v; else delete todos[ex.id];
+                  if (v == null) delete todos[ex.id]; else todos[ex.id] = v;
                   onUpdateSettings({ entreLados: todos });
                   haptic(10);
                 } : null}
@@ -31072,7 +31094,7 @@ function buildActionPlan(action, ctx) {
   // ("Personalizá tu ficha"), expuestos acá para poder prenderlos/apagarlos
   // por chat en vez de tener que ir a buscarlos.
   if (action.type === "config_ficha") {
-    const FICHA_FIELDS = { showGeneralWarmup: "Calentamiento general", showRpe: "Esfuerzo (RPE/RIR)", showWarmup: "Aproximaciones", show1RMPercent: "Porcentaje de 1RM", showCoaching: "Consejos al guardar", showExerciseNote: "Consejos del ejercicio", showPersonalNote: "Notas por serie", showStagnation: "Aviso de estancamiento", showProgressionSuggestion: "Progresión sugerida", showLastSession: "La vez pasada, ya escrita", showMuscle: "El músculo de cada ejercicio", compactSetRow: "Filas compactas" };
+    const FICHA_FIELDS = { showGeneralWarmup: "Calentamiento general", showRpe: "Esfuerzo (RPE/RIR)", showWarmup: "Aproximaciones", show1RMPercent: "Porcentaje de 1RM", showCoaching: "Consejos al guardar", showExerciseNote: "Consejos del ejercicio", showPersonalNote: "Notas por serie", showStagnation: "Aviso de estancamiento", showProgressionSuggestion: "Progresión sugerida", showMuscle: "El músculo de cada ejercicio", compactSetRow: "Filas compactas" };
     const patch = {}; const items = [];
     Object.keys(FICHA_FIELDS).forEach((key) => {
       if (typeof action[key] === "boolean") { patch[key] = action[key]; items.push(`${FICHA_FIELDS[key]}: ${action[key] ? "activado" : "desactivado"}`); }
@@ -31753,7 +31775,6 @@ const SETTINGS_FIELD_META = {
   showPersonalNote: { icon: StickyNote, label: "Nota personal", format: (v) => (v ? "Sí" : "No") },
   showStagnation: { icon: AlertTriangle, label: "Aviso de estancamiento", format: (v) => (v ? "Sí" : "No") },
   showProgressionSuggestion: { icon: TrendingUp, label: "Sugerencia de progresión", format: (v) => (v ? "Sí" : "No") },
-  showLastSession: { icon: History, label: "La vez pasada, ya escrita", format: (v) => (v ? "Sí" : "No") },
   compactSetRow: { icon: Layers, label: "Filas compactas", format: (v) => (v ? "Sí" : "No") },
 };
 function buildSettingsChanges(action) {
@@ -35832,7 +35853,7 @@ const RECORRIDOS = {
     { sel: ".ejercicio", titulo: "Anotá cada serie", texto: "Tocá un ejercicio: las reps y los kilos ya vienen escritos con lo que toca hoy. Lo guardás con el ✓ y el descanso arranca solo.", accion: "Ajustá con − y + sin abrir el teclado." },
     // Sale sólo con un ejercicio abierto que sigue un plan y tiene las dos
     // marcas (si no, el paso se saltea, como cualquiera sin su pieza).
-    { sel: ".foco-ref.alterna", titulo: "La vez pasada o tu récord", texto: "Con el reloj ves lo que hiciste la vez pasada; con la copa, tu récord. Lo que elijas queda para todas las series.", accion: "Tocalo para cambiar entre el reloj y la copa." },
+    { sel: ".foco-refs", titulo: "La vez pasada y tu récord", texto: "Con el reloj, lo que hiciste la vez pasada en esta serie; con la copa, tu récord. La serie ya viene escrita con lo de hoy.", accion: "Tocá la copa si tenés que corregir tu récord." },
     { sel: "nav.barra-pestanas", titulo: "Todo lo demás, abajo", texto: "Tu progreso, tus amigos, tus rutinas y el entrenador con IA." },
   ],
   progreso: [
@@ -36096,12 +36117,12 @@ const SECONDARY_TAB_BACK = { perfil: "rutina" };
 // expliquen todas las opciones y una cuarta de personalizar"). Cada formato
 // fija las trece opciones de Qué ves al registrar, todas explícitas (algunas
 // se leen como "prendida salvo false" y otras como "apagada salvo true").
-const CLAVES_FICHA = ["showGeneralWarmup", "showLastSession", "showRpe", "showPersonalNote", "show1RMPercent", "showProgressionSuggestion", "showMuscle", "showExerciseNote", "showWarmup", "showStagnation", "showCoaching", "autoStartRestTimer", "showKm"];
+const CLAVES_FICHA = ["showGeneralWarmup", "showRpe", "showPersonalNote", "show1RMPercent", "showProgressionSuggestion", "showMuscle", "showExerciseNote", "showWarmup", "showStagnation", "showCoaching", "autoStartRestTimer", "showKm"];
 const FORMATOS_FICHA = [
   { key: "justo", nombre: "Lo justo", bajada: "La serie y nada más: viene escrita con la vez pasada y el descanso arranca solo.",
-    valores: { showGeneralWarmup: false, showLastSession: true, showRpe: false, showPersonalNote: false, show1RMPercent: false, showProgressionSuggestion: true, showMuscle: true, showExerciseNote: false, showWarmup: false, showStagnation: false, showCoaching: false, autoStartRestTimer: true, showKm: false } },
+    valores: { showGeneralWarmup: false, showRpe: false, showPersonalNote: false, show1RMPercent: false, showProgressionSuggestion: true, showMuscle: true, showExerciseNote: false, showWarmup: false, showStagnation: false, showCoaching: false, autoStartRestTimer: true, showKm: false } },
   { key: "equilibrado", nombre: "Equilibrado", bajada: "Lo justo, más el calentamiento, las aproximaciones y cómo te fue en cada serie.", recomendado: true,
-    valores: { showGeneralWarmup: true, showLastSession: true, showRpe: false, showPersonalNote: false, show1RMPercent: false, showProgressionSuggestion: true, showMuscle: true, showExerciseNote: false, showWarmup: true, showStagnation: true, showCoaching: true, autoStartRestTimer: true, showKm: false } },
+    valores: { showGeneralWarmup: true, showRpe: false, showPersonalNote: false, show1RMPercent: false, showProgressionSuggestion: true, showMuscle: true, showExerciseNote: false, showWarmup: true, showStagnation: true, showCoaching: true, autoStartRestTimer: true, showKm: false } },
   { key: "completo", nombre: "Completo", bajada: "Todo: el esfuerzo de cada serie, notas, el % de tu 1RM, consejos de técnica y los kilómetros del cardio.",
     valores: Object.fromEntries(CLAVES_FICHA.map((c) => [c, true])) },
 ];
@@ -36162,7 +36183,6 @@ function gruposDeLaFicha() {
       { key: "showGeneralWarmup", icon: <Activity size={17} />, label: "Calentamiento general", desc: "La movilidad de 10 minutos antes de los ejercicios del día." },
     ] },
     { titulo: "En cada serie", opciones: [
-      { key: "showLastSession", icon: <History size={17} />, label: "La vez pasada, ya escrita", desc: "La serie viene con lo que hiciste ahí la última vez: si no cambió nada, es un toque." },
       { key: "showRpe", icon: <Activity size={17} />, label: "Esfuerzo (RPE o RIR)", desc: "Del 1 al 10, qué tan dura fue la serie." },
       { key: "showPersonalNote", icon: <StickyNote size={17} />, label: "Notas por serie", desc: "Tu propia nota en cada serie." },
       { key: "show1RMPercent", icon: <Percent size={17} />, label: "Porcentaje de tu 1RM", desc: "Escribís un porcentaje y te carga el peso." },
@@ -36189,7 +36209,8 @@ function FichaEjemplo({ s }) {
   const u = weightLabel(unit);
   const k = (kg) => conComa(kgToDisplay(kg, unit));
   const on = (key) => s[key] !== false;
-  const escrita = on("showLastSession");
+  // Desde el 21/12 la serie viene escrita siempre (ver `sugerido` en SetRow).
+  const escrita = true;
   return (
     <>
           {/* La serie de ejemplo: las mismas clases que al entrenar. */}
@@ -36210,10 +36231,12 @@ function FichaEjemplo({ s }) {
               {on("showWarmup") && <p className="ficha-aproximaciones bounce-in"><Flame size={13} /> Ver las aproximaciones</p>}
               <div className="serie serie-foco">
                 <div className="foco-cabecera">
-                  <p className="foco-titulo"><span className="foco-rango">8-10 reps</span></p>
-                  <span className="foco-ref record">récord <b>8 × {k(80)}</b></span>
+                  <p className="foco-titulo"><span className="foco-rango">8-10 reps</span>{on("showProgressionSuggestion") && <span className="foco-hoy bounce-in">+1 rep</span>}</p>
+                  <span className="foco-refs">
+                    <span className="foco-ref antes"><History size={12} className="foco-ref-icono" /><b>8 × {k(77.5)}</b></span>
+                    <span className="foco-ref record"><Trophy size={12} className="foco-ref-icono" /><b>8 × {k(80)}</b></span>
+                  </span>
                 </div>
-                {escrita && on("showProgressionSuggestion") && <p className="foco-pasada bounce-in">antes <b>8 × {k(77.5)} {u}</b><span className="foco-hoy">+1 rep</span></p>}
                 <div className="foco-visor">
                   <div className="foco-campo"><span className={`foco-input flex items-center justify-center ${escrita ? "" : "vacio"}`}>{escrita ? (on("showProgressionSuggestion") ? "9" : "8") : "–"}</span><span className="foco-campo-rotulo">reps</span></div>
                   <span className="foco-por">×</span>
