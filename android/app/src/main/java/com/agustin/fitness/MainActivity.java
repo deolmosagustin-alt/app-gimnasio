@@ -31,6 +31,11 @@ public class MainActivity extends BridgeActivity {
         inicioArranque = SystemClock.uptimeMillis();
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         splash.setKeepOnScreenCondition(() -> !paginaVisible && SystemClock.uptimeMillis() - inicioArranque < 8000);
+        // Sin desvanecido (21/12): la página ya muestra la misma mancuerna en
+        // el mismo lugar, así que el splash se saca de una. Con el desvanecido
+        // de Android la mancuerna se apagaba y volvía a aparecer (filmado en el
+        // emulador: medio segundo sin mancuerna).
+        splash.setOnExitAnimationListener((vista) -> vista.remove());
         registerPlugin(RestTimerPlugin.class);
         registerPlugin(TodayWidgetPlugin.class);
         super.onCreate(savedInstanceState);

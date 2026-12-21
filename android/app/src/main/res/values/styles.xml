@@ -11,6 +11,12 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- El fondo de la ventana, oscuro como la app (21/12): hasta que la
+             página carga (y siempre con un WebView viejo) Capacitor deja la
+             WebView con márgenes del alto de las barras del sistema, y lo de
+             atrás era el fondo claro del tema: franjas blancas arriba y abajo
+             en el modo oscuro, y un corte al irse el splash. -->
+        <item name="android:windowBackground">@color/app_bg</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
