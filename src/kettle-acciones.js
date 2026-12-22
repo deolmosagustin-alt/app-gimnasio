@@ -81,13 +81,14 @@ export const indiceDeSerie = (v) => { const n = numero(v); return n != null && n
 export function accionEnKilos(accion, unidad) {
   if (!accion || unidad !== "lbs") return accion;
   const aKg = (v) => { const n = numero(v); return n == null ? v : displayToKg(n, "lbs"); };
-  const conKg = (o) => (o && typeof o === "object" && o.kg != null ? { ...o, kg: aKg(o.kg) } : o);
+  const conKg = (o) => (o && typeof o === "object" ? { ...o, ...(o.kg != null ? { kg: aKg(o.kg) } : {}), ...(o.kgAntes != null ? { kgAntes: aKg(o.kgAntes) } : {}) } : o);
   const out = conKg(accion);
   return {
     ...out,
     ...(out.bodyWeightKg != null ? { bodyWeightKg: aKg(out.bodyWeightKg) } : {}),
     ...(Array.isArray(out.metas) ? { metas: out.metas.map(conKg) } : {}),
     ...(Array.isArray(out.sets) ? { sets: out.sets.map(conKg) } : {}),
+    ...(Array.isArray(out.series) ? { series: out.series.map(conKg) } : {}),
   };
 }
 

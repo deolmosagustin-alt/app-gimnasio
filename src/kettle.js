@@ -71,7 +71,7 @@ const mejorRepsDe = (filas) => filas.reduce((m, { h }) => (h.deload ? m : Math.m
 // cuántos días tiene el cronograma; `sesiones`: trainingSessions; `diaDe(exId,
 // fecha, registro)`: el nombre del día de la rutina, sólo para un ejercicio que
 // está en más de uno (sin eso, sus dos días se leían como subas y bajas).
-export function analisisParaKettle({ logs, sesiones = [], hoy, info = () => null, factor = () => 1, planeadosPorSemana = null, nombreGrupo = (g) => g, maxEjercicios = 18, unidad = "kg", diaDe = () => null } = {}) {
+export function analisisParaKettle({ logs, sesiones = [], hoy, info = () => null, factor = () => 1, planeadosPorSemana = null, nombreGrupo = (g) => g, maxEjercicios = 18, unidad = "kg", diaDe = () => null, conTendencias = true } = {}) {
   const peso = enUnidad(unidad);
   const lunesHoy = lunesDe(hoy);
   const semanas = Array.from({ length: 8 }, (_, k) => sumarDias(lunesHoy, -7 * (7 - k))); // de la más vieja a esta
@@ -143,8 +143,8 @@ export function analisisParaKettle({ logs, sesiones = [], hoy, info = () => null
         const prev = Math.max(...vals.slice(-6, -3));
         const delta = prev > 0 ? ((rec - prev) / prev) * 100 : 0;
         fila.tendencia = delta > 2 ? `subiendo +${r1(delta)}%` : delta < -2 ? `bajando ${r1(delta)}%` : "estancado";
-        if (fila.tendencia === "estancado" && fila.semanasSinRecord >= 4 && fila.diasSinHacerlo <= 21) alertas.push(`${fila.n}: ${fila.semanasSinRecord} semanas sin récord (estancado)`);
-        if (delta < -5 && fila.diasSinHacerlo <= 21) alertas.push(`${fila.n}: bajó ${r1(-delta)}% en sus últimas sesiones`);
+        if (conTendencias && fila.tendencia === "estancado" && fila.semanasSinRecord >= 4 && fila.diasSinHacerlo <= 21) alertas.push(`${fila.n}: ${fila.semanasSinRecord} semanas sin récord (estancado)`);
+        if (conTendencias && delta < -5 && fila.diasSinHacerlo <= 21) alertas.push(`${fila.n}: bajó ${r1(-delta)}% en sus últimas sesiones`);
       }
     }
     ejercicios.push(fila);
