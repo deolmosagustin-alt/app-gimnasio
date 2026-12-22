@@ -167,8 +167,10 @@ export function equilibrarReps(objetivo, redondeado, reps, { maxCambio = 2, solo
 // Redondear un peso al salto del ejercicio, y las reps con él.
 export function redondearConReps(kg, reps, salto = 2.5, { hacia = "cerca", soloBajar = false } = {}) {
   if (!(kg > 0) || !(salto > 0)) return { kg, reps };
-  const f = hacia === "abajo" ? Math.floor : hacia === "arriba" ? Math.ceil : Math.round;
-  let r = f(kg / salto - 1e-9) * salto;
+  // El margen va hacia el lado contrario al redondeo: con el mismo margen
+  // para todos, un múltiplo justo (45 kg de a 2,5) bajaba otro salto.
+  const x = kg / salto;
+  let r = (hacia === "abajo" ? Math.floor(x + 1e-9) : hacia === "arriba" ? Math.ceil(x - 1e-9) : Math.round(x - 1e-9)) * salto;
   if (r <= 0) r = salto;
   r = Math.round(r * 100) / 100;
   return { kg: r, reps: equilibrarReps(kg, r, reps, { soloBajar }) };

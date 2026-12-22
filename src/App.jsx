@@ -23213,7 +23213,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                       serie de ese día sólo mientras tocás. Las métricas y el
                       período van en rieles debajo. Antes: tres cajas con
                       número y cambio, un globo sobre la gráfica y el ritmo. */}
-                  <LecturaEvo key={`${selId}-${met.k}-${rangoSel?.k || "todo"}`} registrar={registrarLectura} visibles={visibles} met={met} decimales={decimales} esPuntaje={esPuntaje} esCardio={esCardio} sinPeso={sinPeso} uLabel={uLabel} marcas={marcas} />
+                  <LecturaEvo key={`lectura-${selId}-${met.k}-${rangoSel?.k || "todo"}`} registrar={registrarLectura} visibles={visibles} met={met} decimales={decimales} esPuntaje={esPuntaje} esCardio={esCardio} sinPeso={sinPeso} uLabel={uLabel} marcas={marcas} />
 
                   <GraficaTiempo
                     key={`${selId}-${met.k}-${rangoSel?.k || "todo"}`}
@@ -30298,6 +30298,11 @@ const LISTA_DE_REPS_REGEX = /\s(\d{1,2}(?:\s*[-–/]\s*\d{1,2}){2,})\s*(?:reps?|
 const SERIES_DE_REGEX = /(\d+)\s*(?:series|sets)\s*(?:de\s*)?(\d+)(?:\s*(?:a|-|–)\s*(\d+))?/i;
 const FECHA_REGEX = /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/;
 
+// La viñeta o el número de una lista ("1.", "2)", "3 -", "- ", "• ", "4 Press").
+// Antes se sacaban todos los dígitos del principio: "2. 3x12 aperturas" quedaba
+// "x12 aperturas" y "- 21s curl" quedaba "s curl", los dos tomados como días.
+const VINETA_DE_LISTA = /^\s*(?:[-•*·]+|\d{1,2}\s*[.)]|\d{1,2}\s*[-–]\s(?=\D)|\d{1,2}\s+(?!(?:series|sets|x)\b)(?=[a-záéíóúñ]))\s*/i;
+
 // Parsea texto libre (extraído de un PDF/Excel, o pegado a mano) y devuelve
 // una lista de "días" con sus ejercicios ya resueltos.
 function parseRoutineFromText(rawText) {
@@ -30310,7 +30315,7 @@ function parseRoutineFromText(rawText) {
   };
   const lines = String(rawText || "").split(/\r?\n/)
     .filter((l) => !esCabeceraDeTabla(l))
-    .map((l) => spreadsheetRowToFreeTextLine(l.replace(/^[-•*\d.)\s]+/, "").trim()))
+    .map((l) => spreadsheetRowToFreeTextLine(l.replace(VINETA_DE_LISTA, "").trim()))
     .filter(Boolean);
   const days = [];
   let current = null;

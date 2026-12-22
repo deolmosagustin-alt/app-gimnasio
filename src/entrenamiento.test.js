@@ -127,6 +127,14 @@ describe("redondeos coherentes", () => {
   it("redondea al salto de una máquina de 7 kg y ajusta", () => {
     expect(redondearConReps(66, 10, 7)).toEqual({ kg: 63, reps: 12 });
   });
+  it("un múltiplo justo no baja otro salto (consultor, 22/12)", () => {
+    expect(redondearConReps(45, 8, 2.5, { hacia: "abajo" })).toEqual({ kg: 45, reps: 8 });
+    expect(redondearConReps(40, 8, 5, { hacia: "abajo" })).toEqual({ kg: 40, reps: 8 });
+    expect(redondearConReps(22.5, 8, 2.5, { hacia: "abajo" })).toEqual({ kg: 22.5, reps: 8 });
+    expect(redondearConReps(45, 8, 2.5, { hacia: "arriba" }).kg).toBe(45);
+    expect(redondearConReps(46, 8, 2.5, { hacia: "abajo" }).kg).toBe(45);
+    expect(redondearConReps(44, 8, 2.5, { hacia: "arriba" }).kg).toBe(45);
+  });
 });
 
 import { resumenDeCiclo } from "./entrenamiento.js";
