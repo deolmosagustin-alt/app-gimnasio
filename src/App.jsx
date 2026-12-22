@@ -45,7 +45,7 @@ import { auth, googleProvider, db } from "./firebase";
 import {
   yt, mkSets, cloneRoutineDef, debounce, kgToDisplay, displayToKg, weightLabel,
   rpeColor, haptic, localDateStr, todayStr, formatTime, vol, estimate1RM, prScore, isHeavyRepRange,
-  tint, setThemeMode, normalizePhoneForMatching, hashPhoneKey, KG_TO_LBS, edadDe, cumpleanosEscrito,
+  tint, setThemeMode, temaClaro, normalizePhoneForMatching, hashPhoneKey, KG_TO_LBS, edadDe, cumpleanosEscrito,
 } from "./utils";
 // Feature social (amigos + entrenador/alumno) — todo el acceso a Firestore
 // de esto vive en social.js, App.jsx solo llama y dibuja el resultado.
@@ -5806,7 +5806,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 /* La vista previa de una rutina. */
 .modal-rutina { width: 100%; max-width: 28rem; max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
 .modal-rutina-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; }
-.modal-rutina-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 18px; padding: 2px 18px 18px; }
+.modal-rutina-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; padding: 2px 18px 18px; }
 .modal-rutina-cuerpo .atleta-datos { background: var(--surface-2); box-shadow: none; }
 .modal-rutina-pie { display: grid; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--hairline); }
 .modal-rutina-activa { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--text-muted); background: var(--velo); }
@@ -6917,7 +6917,7 @@ label.ajuste-rotulo { display: block; }
 .plan-ej-cuerpo { flex: 1; min-width: 0; display: grid; gap: 2px; padding-top: 4px; text-align: left; }
 .plan-ej-nombre { font-size: 0.9375rem; font-weight: 650; line-height: 1.25; color: var(--text-strong); text-wrap: pretty; }
 .plan-ej-sub { font-size: 0.75rem; line-height: 1.35; color: var(--text-muted); }
-.plan-ej-detalle { display: grid; gap: 12px; padding: 4px 12px 14px; }
+.plan-ej-detalle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 4px 12px 14px; }
 /* La progresión de un ejercicio: un escalón por semana, con su número. */
 .plan-mini { display: flex; align-items: stretch; gap: 4px; height: 96px; }
 .plan-mini-semana { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
@@ -6966,12 +6966,13 @@ label.ajuste-rotulo { display: block; }
 .plan-mini-valor.doble { height: 28px; }
 .plan-mini-reps { display: block; font-weight: 500; color: var(--text-faint); }
 .plan-mini.chico:has(.plan-mini-valor.doble) { height: 88px; }
-.plan-series { display: grid; }
+.plan-series { display: grid; grid-template-columns: minmax(0, 1fr); }
 .plan-serie { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .plan-serie + .plan-serie { box-shadow: 0 -1px 0 var(--hairline); }
 .plan-serie .serie-galleta { align-self: flex-start; margin-top: 8px; }
 .plan-select { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 0; border-radius: 12px; outline: none; font-size: 0.8125rem; color: var(--text-strong); background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
 .plan-serie .plan-select { align-self: flex-start; }
+@media (max-width: 359px) { .plan-serie { gap: 6px; } .plan-serie .plan-num.chico { width: 50px; } .plan-serie .plan-select { padding: 0 2px 0 8px; } }
 .plan-fase { display: flex; gap: 6px; }
 .plan-plantillas { display: grid; gap: 8px; }
 .plan-plantillas-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -18953,7 +18954,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
       // Se traduce lo que devolvió la IA a los ids reales de la rutina y se
       // descarta lo que no matchee: un nombre inventado nunca se aplica en
       // silencio sobre un ejercicio parecido.
-            const planes = [];
+      const planes = [];
       const noReconocidos = new Set();
       crudo.forEach((item) => {
         const ex = matchExerciseInRoutineModel(model, item?.ejercicio || "");
@@ -27218,7 +27219,11 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
   const unidadEj = (ex) => (ex.cardio ? "min" : weeks.some((w) => parseFloat(valueOf(ex, 0, w, "kg")) > 0) || !esCorporal(ex) ? weightLabel(unit) : "reps");
   const objetivoActual = planObjetivoDe(objetivo);
   const semanaCargada = (w) => dayExercises.some((ex) => medidaDe(ex, 0, w) > 0);
-  return (
+  // Por la capa de las ventanas (22/12): adentro de la pestaña, un bloque con
+  // content-visibility encierra lo `fixed`, y el planificador se abría con el
+  // título y la cruz tapados por la barra de arriba. La capa no lleva el modo claro: va acá.
+  return createPortal(
+    <div className={temaClaro() ? "contents light-mode" : "contents"}><div data-tono-afuera="" className="contents">
     <div className="fixed inset-0 z-[125] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
       <div className="modal-rutina modal-pop-in plan" role="dialog" aria-modal="true" aria-label="Planificar la progresión" onClick={(e) => e.stopPropagation()}>
         <div className="modal-rutina-cabeza">
@@ -27569,6 +27574,8 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
         )}
       </div>
     </div>
+    </div></div>,
+    capaDeVentanas()
   );
 }
 
