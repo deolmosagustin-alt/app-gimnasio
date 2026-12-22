@@ -203,7 +203,11 @@ export const CSS_PROPUESTA_RUTINA = `
 
 /* C, el dock que anota. */
 .rp-proxima { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-.dock-una-fila .rp-proxima { padding-left: 4px; }
+.dock-una-fila .rp-proxima { padding-left: 14px; }
+.session-bar-dock .dock-tarjeta:has(.rp-proxima) { width: auto !important; margin-left: 0 !important; border-radius: 28px !important; }
+.dock-una-fila:has(> .rp-proxima) > .boton-finalizar { position: relative; width: 44px; height: 44px; padding: 0; justify-content: center; gap: 0; margin: 0 8px 0 4px; }
+.dock-una-fila:has(> .rp-proxima) > .boton-finalizar span { display: none; }
+.dock-una-fila .rp-proxima { padding-top: 6px; padding-bottom: 6px; }
 .rp-proxima-fila { padding: 8px 10px 6px 14px; border-bottom: 1px solid var(--hairline); }
 .rp-proxima-texto { flex: 1; min-width: 0; display: grid; gap: 1px; text-align: left; min-height: 44px; align-content: center; }
 .rp-proxima-nombre { font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
