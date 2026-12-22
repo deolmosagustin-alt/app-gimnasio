@@ -7865,14 +7865,14 @@ label.ajuste-rotulo { display: block; }
 /* El dibujo del Balance en su recuadro hundido, del alto de los cajones del ciclo. */
 .balance-escena { padding: 14px 14px 10px; border-radius: 18px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
 .balance-escena .barra-equilibrio { max-width: 260px; }
-/* ── PROPUESTAS DEL 21/12 (rama previa-rutinas) ── */
+/* ── RUTINAS Y KETTLE, LO ELEGIDO EL 21/12 ── */
 /* El nombre fundido en la bocha: relieve de la misma goma. */
 .pesa-grabado text { font-family: 'Mona Sans Variable', system-ui, sans-serif; font-weight: 850; font-stretch: 78%; letter-spacing: .02em; dominant-baseline: middle; }
-.pesa-grabado-sombra { fill: rgba(0,0,0,.6); }
-.pesa-grabado-luz { fill: rgba(255,255,255,.42); }
-.pesa-grabado-cara { fill: color-mix(in oklab, var(--d, #777) 66%, white); }
-.light-mode .pesa-grabado-cara { fill: color-mix(in oklab, var(--d, #999) 70%, white); }
-.rutina-activa.rack-nuevo .rack-kb-pesa .pesa-rusa { width: 84%; }
+.pesa-grabado-sombra { fill: rgba(0,0,0,.72); }
+.pesa-grabado-luz { fill: rgba(255,255,255,.3); }
+.pesa-grabado-cara { fill: color-mix(in oklab, var(--d, #777) 42%, white); }
+.light-mode .pesa-grabado-cara { fill: color-mix(in oklab, var(--d, #999) 50%, white); }
+.rutina-activa.rack-nuevo .rack-kb-pesa .pesa-rusa { width: 94%; }
 .rack-kb-pesa.con-pesa:active .pesa-grabado { opacity: .85; }
 /* A. Listones: el revestimiento acústico de listones negros de los gimnasios
    boutique, con la tira de luz cálida escondida arriba. */
@@ -7886,22 +7886,6 @@ label.ajuste-rotulo { display: block; }
     linear-gradient(to top, #b8b9b6 0 10px, transparent 10px),
     linear-gradient(to bottom, rgba(255,186,120,.25), transparent 40%),
     repeating-linear-gradient(90deg, #8d8f93 0 3px, #d7d8da 3px 4px, #cbccce 4px 15px, #b9babd 15px 17px) !important; }
-/* B. Acolchada: los paneles de vinilo de la pared de un gimnasio de box, con
-   la costura y el relleno que se ve por la luz. */
-.rutina-activa.rack-nuevo > .rack-escena.fondo-b { background:
-    linear-gradient(to top, #232427 0 10px, transparent 10px),
-    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(255,255,255,.08), transparent 70%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23353840'/%3E%3Cstop offset='.5' stop-color='%232b2e35'/%3E%3Cstop offset='1' stop-color='%2321242a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='90' height='120' fill='%2314161a'/%3E%3Crect x='2' y='2' width='86' height='116' rx='9' fill='url(%23g)'/%3E%3Crect x='2.5' y='2.5' width='85' height='4' rx='2' fill='%23fff' fill-opacity='.07'/%3E%3Crect x='7' y='7' width='76' height='106' rx='6' fill='none' stroke='%23000' stroke-opacity='.35' stroke-dasharray='2 2.5'/%3E%3C/svg%3E") 0 0 / 90px 120px !important; }
-.light-mode .rutina-activa.rack-nuevo > .rack-escena.fondo-b { background:
-    linear-gradient(to top, #b8b9b6 0 10px, transparent 10px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23e6e7ea'/%3E%3Cstop offset='.5' stop-color='%23d8dade'/%3E%3Cstop offset='1' stop-color='%23c8cace'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='90' height='120' fill='%23a9acb2'/%3E%3Crect x='2' y='2' width='86' height='116' rx='9' fill='url(%23g)'/%3E%3Crect x='7' y='7' width='76' height='106' rx='6' fill='none' stroke='%23000' stroke-opacity='.2' stroke-dasharray='2 2.5'/%3E%3C/svg%3E") 0 0 / 90px 120px !important; }
-/* C. Estudio: sin pared. El rack solo, bajo una luz de arriba, sobre un fondo
-   que dobla en piso sin junta (el ciclorama de una foto de producto). */
-.rutina-activa.rack-nuevo > .rack-escena.fondo-c { background:
-    radial-gradient(ellipse 46% 9% at 50% 93%, rgba(0,0,0,.55), transparent 70%),
-    radial-gradient(ellipse 62% 70% at 50% -8%, rgba(255,255,255,.17), rgba(255,255,255,.04) 55%, transparent 75%),
-    linear-gradient(#1b1c1f, #222327 70%, #2a2b2f) !important; }
-.rutina-activa.rack-nuevo > .rack-escena.fondo-c .piso-rack { opacity: 0; }
 /* El rótulo de la escena, impreso como una cinta de rotuladora (sin letra a mano). */
 .rack-escena .pared-cinta { font-family: 'Mona Sans Variable', system-ui, sans-serif; font-size: 14px; font-weight: 800; font-stretch: 82%; letter-spacing: .06em; color: #f1f2f4; background: #17181b; padding: 5px 10px 6px; border-radius: 3px; rotate: -1deg; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 2px 4px rgba(0,0,0,.4); }
 /* KETTLE A. La pizarra limpia: la misma pizarra, con la letra de la app (sin
@@ -7910,69 +7894,24 @@ label.ajuste-rotulo { display: block; }
 .kettle-a .pizarra-ia-saludo { font-family: inherit; font-size: 15px; font-weight: 600; color: var(--tiza-suave); }
 .kettle-a .pizarra-ia-pregunta { font-family: inherit; font-size: 28px; font-weight: 760; font-stretch: 86%; line-height: 1.05; letter-spacing: -.01em; text-shadow: none; }
 .kettle-a .ia-tarjeta.postit { rotate: 0deg !important; min-height: 0; padding: 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--tiza); background: rgba(236,235,228,.07); box-shadow: inset 0 0 0 1px rgba(236,235,228,.16); }
-.kettle-a .ia-tarjeta.postit .ia-tarjeta-icono { margin: 0; color: var(--tiza); opacity: .9; }
+.kettle-a .ia-tarjeta.postit .ia-tarjeta-icono, .light-mode .kettle-a .ia-tarjeta.postit .ia-tarjeta-icono { margin: 0; color: var(--tiza); opacity: .9; }
+/* Los demás pedidos, también con la letra de la app (venían con la tiza a mano). */
+.kettle-a .pizarra-ia .chip-accion, .light-mode .kettle-a .pizarra-ia .chip-accion { height: 40px; font-family: inherit; font-size: 14px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(236,235,228,.22); }
 .kettle-a .ia-tarjeta.postit .ia-tarjeta-titulo { color: var(--tiza); font-size: 14px; line-height: 1.15; }
 .kettle-a .ia-tarjeta-dato, .kettle-a .ia-tarjeta-bajada { display: none; }
 .kettle-a .ia-tarjeta.postit:active { background: rgba(236,235,228,.14); }
 .kettle-mas { justify-self: start; min-height: 44px; padding: 0 4px; font-size: 13px; font-weight: 650; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; background: none; }
 .kettle-mas.en-pizarra { color: var(--tiza-suave); margin-top: 4px; }
-/* KETTLE B. Kettle al frente: sin pizarra. Kettle grande flota sobre su
-   sombra, mira hacia abajo cuando escribís, saluda si lo tocás; al lado, su
-   globo, y abajo cuatro respuestas rápidas que entran de a una. */
-.kettle-frente { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px; padding: 8px 2px 4px; }
-.kettle-frente-avatar { position: relative; display: grid; place-items: center; width: 112px; height: 124px; background: none; -webkit-tap-highlight-color: transparent; }
-.kettle-frente-avatar .avatar-profe { position: relative; z-index: 1; animation: kettleFlota 3.2s ease-in-out 1.6s 3 both; }
-.kettle-frente-sombra { position: absolute; left: 18%; right: 18%; bottom: 2px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.4), transparent); animation: kettleSombra 3.2s ease-in-out 1.6s 3 both; }
-.light-mode .kettle-frente-sombra { background: radial-gradient(closest-side, rgba(0,0,0,.18), transparent); }
-@keyframes kettleFlota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-@keyframes kettleSombra { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.8); opacity: .6; } }
-.kettle-globo { position: relative; padding: 12px 14px; border-radius: 18px 18px 18px 6px; background: var(--surface-2); box-shadow: var(--placa-canto); animation: kettleGlobo .42s var(--sale, cubic-bezier(.2,.8,.2,1)) .35s both; transform-origin: 0% 100%; }
-.kettle-globo::before { content: ""; position: absolute; left: -7px; bottom: 10px; width: 14px; height: 14px; background: inherit; border-radius: 2px; rotate: 45deg; }
-.kettle-globo p { font-size: 14px; color: var(--text-muted); }
-.kettle-globo h2 { font-size: 24px; font-weight: 760; font-stretch: 86%; line-height: 1.05; color: var(--text-strong); }
-@keyframes kettleGlobo { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
-.kettle-respuestas { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-.kettle-respuesta { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px 12px; border-radius: 16px; text-align: left; font-size: 14px; font-weight: 650; line-height: 1.15; color: var(--text-strong); background: color-mix(in oklab, var(--tono) 12%, var(--surface-1)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tono) 26%, transparent); animation: kettleEntra .36s var(--sale, ease-out) calc(.55s + var(--i) * 70ms) both; }
-.kettle-respuesta:active { transform: scale(.96); }
-.kettle-respuesta-icono { color: var(--tono); display: inline-flex; }
-@keyframes kettleEntra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.kettle-frente .kettle-mas { grid-column: 1 / -1; }
-.kettle-mas-lista { grid-column: 1 / -1; }
-/* KETTLE C. La tira de pedidos: una cabecera chica (Kettle y la pregunta) y
-   los ocho pedidos como tarjetas en una tira que se desliza. */
-.kettle-tira { display: grid; gap: 12px; }
-.kettle-tira-cabeza { display: flex; align-items: center; gap: 12px; }
-.kettle-tira-avatar { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: none; }
-.kettle-tira-nombre { font-size: 13px; font-weight: 650; color: var(--tono); }
-.kettle-tira-pregunta { font-size: 22px; font-weight: 760; font-stretch: 86%; line-height: 1.05; color: var(--text-strong); }
-.kettle-tira-riel { display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 16px 6px; margin: 0 -16px; scrollbar-width: none; }
-.kettle-tira-riel::-webkit-scrollbar { display: none; }
-.kettle-tira-pedido { scroll-snap-align: start; display: grid; align-content: start; gap: 6px; min-height: 112px; padding: 12px; border-radius: 18px; text-align: left; background: var(--surface-2); box-shadow: var(--placa-canto); animation: kettleEntra .36s var(--sale, ease-out) calc(.15s + var(--i) * 50ms) both; }
-.kettle-tira-pedido:active { transform: scale(.96); }
-.kettle-tira-icono { color: var(--tono); display: inline-flex; }
-.kettle-tira-titulo { font-size: 14px; font-weight: 700; line-height: 1.15; color: var(--text-strong); }
-.kettle-tira-dato { font-size: 12px; color: var(--text-muted); }
-/* Todas: mira hacia abajo cuando escribís. */
+/* Kettle mira hacia abajo cuando escribís, y se toca para que salude. */
+.kettle-toca { position: relative; display: inline-grid; place-items: center; background: none; -webkit-tap-highlight-color: transparent; }
+.kettle-toca::after { content: ""; position: absolute; inset: -7px; }
 .avatar-profe .ap-ojos { transition: transform .25s ease; }
 .avatar-profe.mira .ap-ojos { transform: translate(0, 1.3px); }
-@media (prefers-reduced-motion: reduce) { .kettle-frente-avatar .avatar-profe, .kettle-frente-sombra, .kettle-globo, .kettle-respuesta, .kettle-tira-pedido { animation: none !important; } }
 /* Las novedades: Kettle salta afuera de la tarjeta antes de saludar. */
 .novedades-kettle { overflow: visible; }
 .novedades-kettle-salta { margin-top: -64px; animation: novedadesSalta .7s cubic-bezier(.3, 1.4, .5, 1) .15s both; }
 @keyframes novedadesSalta { 0% { transform: translateY(40px) scale(.6); opacity: 0; } 60% { transform: translateY(-10px) scale(1.04); opacity: 1; } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .novedades-kettle-salta { animation: none; } }
-/* El selector de las propuestas (sólo en la vista previa). */
-.selector-propuestas { position: fixed; z-index: 400; right: 10px; top: calc(env(safe-area-inset-top, 0px) + 64px); display: grid; justify-items: end; gap: 8px; }
-.selector-propuestas.abierto { left: 10px; padding: 12px; border-radius: 18px; background: var(--surface-1); box-shadow: 0 12px 40px rgba(0,0,0,.5), var(--placa-canto); }
-.selector-propuestas-fila { display: grid; gap: 6px; width: 100%; font-size: 12px; font-weight: 650; color: var(--text-muted); }
-.selector-propuestas-fila .segmentado { display: flex; gap: 4px; }
-.selector-propuestas-fila button { flex: 1; min-height: 40px; border-radius: 12px; font-size: 13px; font-weight: 650; color: var(--text-strong); background: var(--surface-2); }
-.selector-propuestas-fila button[aria-pressed="true"] { background: var(--accion-fondo, #9fe3d8); color: var(--accion-tinta, #0b1a17); }
-.selector-propuestas-boton { min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #111; background: #ffd65a; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
-.light-mode .rutina-activa.rack-nuevo > .rack-escena.fondo-c { background:
-    radial-gradient(ellipse 46% 9% at 50% 93%, rgba(0,0,0,.22), transparent 70%),
-    radial-gradient(ellipse 62% 70% at 50% -8%, rgba(255,255,255,.8), transparent 75%),
-    linear-gradient(#dfe0e3, #d3d4d8 70%, #c8c9cd) !important; }
 
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
@@ -17619,46 +17558,6 @@ const DIAS_DE_LA_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes",
 // se lee pesa rusa y no candado.
 const ASA_PESA_RUSA = "M9.8 22.4 C8.4 13.6 11.4 6.1 20 6.1 C28.6 6.1 31.6 13.6 30.2 22.4";
 const BOCHA_PESA_RUSA = "M13.1 39.5 A13 13 0 1 1 26.9 39.5 Z";
-// LAS PROPUESTAS DEL 21/12 (rama previa-rutinas): el fondo del rack
-// (?rack=a|b|c) y la pizarra de Kettle (?kettle=a|b|c). Se recuerda lo
-// elegido; el selector flotante (SelectorPropuestas) sólo sale en la vista
-// previa y en desarrollo.
-function variantePrevia(clave, def) {
-  // Fuera de la vista previa y de desarrollo vale siempre la de fábrica: un
-  // ?rack=c en la dirección no le cambia la app a nadie.
-  if (!(import.meta.env.DEV || /previa-rutinas/.test(window.location.hostname))) return def;
-  try {
-    const q = new URLSearchParams(window.location.search).get(clave);
-    if (q) localStorage.setItem(`modusfit_previa_${clave}`, q);
-    return q || localStorage.getItem(`modusfit_previa_${clave}`) || def;
-  } catch { return def; }
-}
-const PREVIA_RACK = typeof window !== "undefined" ? variantePrevia("rack", "a") : "a";
-const PREVIA_KETTLE = typeof window !== "undefined" ? variantePrevia("kettle", "a") : "a";
-const HAY_PROPUESTAS = typeof window !== "undefined" && (import.meta.env.DEV || /previa-rutinas/.test(window.location.hostname));
-const PROPUESTAS = {
-  rack: [["a", "Listones"], ["b", "Acolchada"], ["c", "Estudio"]],
-  kettle: [["a", "Pizarra limpia"], ["b", "Kettle al frente"], ["c", "Tira de pedidos"]],
-};
-function SelectorPropuestas() {
-  const [abierto, setAbierto] = useState(false);
-  if (!HAY_PROPUESTAS) return null;
-  const actual = { rack: PREVIA_RACK, kettle: PREVIA_KETTLE };
-  const ir = (clave, v) => { const u = new URL(window.location.href); u.searchParams.set(clave, v); window.location.assign(u.toString()); };
-  return createPortal(
-    <div className={`selector-propuestas ${abierto ? "abierto" : ""}`}>
-      {abierto && Object.entries(PROPUESTAS).map(([clave, ops]) => (
-        <div key={clave} className="selector-propuestas-fila">
-          <span>{clave === "rack" ? "Fondo del rack" : "Kettle"}</span>
-          <div className="segmentado">{ops.map(([v, t]) => <button key={v} aria-pressed={actual[clave] === v} onClick={() => ir(clave, v)}>{t}</button>)}</div>
-        </div>
-      ))}
-      <button className="selector-propuestas-boton" onClick={() => setAbierto((a) => !a)}>{abierto ? "Cerrar" : "Propuestas"}</button>
-    </div>,
-    document.body
-  );
-}
-
 // EL NOMBRE FUNDIDO (propuesta del 21/12, pedido: "el nombre del día grabado
 // en la pesa misma, como fundido en el hierro o la goma, no como un
 // cartel"): como el número de kilos de una pesa de verdad, en relieve en la
@@ -17708,13 +17607,18 @@ function PesaRusa({ vacia = false, grabado = null }) {
       <path className="pesa-rusa-brillo" d="M10.9 27.2 A9.6 9.6 0 0 1 15.6 19.4" />
       {grabado && (() => {
         const t = nombreParaGrabar(grabado);
-        const largo = t.length > 4 ? { textLength: Math.min(20, 3.6 + t.length * 2.4), lengthAdjust: "spacingAndGlyphs" } : {};
-        const fs = t.length <= 3 ? 7.4 : t.length <= 5 ? 6.4 : 5.6;
+        // Lo más grande que entra en la parte de la bocha que se ve arriba del
+        // labio de la bandeja (de y 15,5 a 32): el ancho de la cuerda en y 25
+        // es de unas 24 unidades, y el nombre ocupa a lo sumo 20. Antes medía 6 px en pantalla y no se leía.
+        // El largo, siempre fijo y adentro de la bocha (con 4 letras se salía
+        // por los costados y parecía una calcomanía).
+        const largo = { textLength: Math.min(20, 3 + t.length * 3.5), lengthAdjust: "spacingAndGlyphs" };
+        const fs = t.length <= 3 ? 9.2 : t.length <= 5 ? 8.4 : t.length <= 7 ? 7.4 : 6.6;
         return (
           <g className="pesa-grabado" style={{ fontSize: `${fs}px` }}>
-            <text x="20.4" y="26.45" textAnchor="middle" className="pesa-grabado-sombra" {...largo}>{t}</text>
-            <text x="19.7" y="25.7" textAnchor="middle" className="pesa-grabado-luz" {...largo}>{t}</text>
-            <text x="20" y="26" textAnchor="middle" className="pesa-grabado-cara" {...largo}>{t}</text>
+            <text x="20.45" y="25.6" textAnchor="middle" className="pesa-grabado-sombra" {...largo}>{t}</text>
+            <text x="19.7" y="24.75" textAnchor="middle" className="pesa-grabado-luz" {...largo}>{t}</text>
+            <text x="20" y="25" textAnchor="middle" className="pesa-grabado-cara" {...largo}>{t}</text>
           </g>
         );
       })()}
@@ -33121,58 +33025,14 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           se tiene que ir ampliando hacia abajo, debajo de la pizarra"): antes
           desaparecía con el primer mensaje y en su lugar quedaba una tira de
           pedidos que se deslizaba de costado. */}
-      <section className={`ia-inicio kettle-${PREVIA_KETTLE} ${esInicio ? "" : "con-charla"}`} aria-label={esInicio ? "Empezar una conversación" : "Pedidos para el entrenador"}>
-          {/* LAS PROPUESTAS DE KETTLE (21/12, pedido: "la pizarra tiene mucha
-              letra, mucha cosa"). B: Kettle grande al frente, con su globo y
-              cuatro respuestas rápidas, sin pizarra. C: una cabecera chica y
-              los pedidos en una tira que se desliza. A (abajo): la pizarra,
-              limpia. */}
-          {PREVIA_KETTLE === "b" && !resumenCharla ? (
-            <div className="kettle-frente">
-              <button type="button" className="kettle-frente-avatar" onClick={() => { haptic(8); setSaludoKettle((n) => n + 1); }} aria-label={`${NOMBRE_IA}: tocalo para que te salude`}>
-                <AvatarProfe key={saludoKettle} tam={104} saluda mira={!!input} pensando={isSending} className="en-pizarra" />
-                <span className="kettle-frente-sombra" aria-hidden="true" />
-              </button>
-              <div className="kettle-globo">
-                <p>{primerNombre ? `Hola, ${primerNombre}.` : "Hola."}</p>
-                <h2>¿Qué vemos hoy?</h2>
-              </div>
-              <div className="kettle-respuestas">
-                {ATAJOS_IA.slice(0, 4).map((c, k) => (
-                  <button key={c.label} onClick={() => { haptic(8); handleQuickPrompt(c); }} disabled={isSending} className="kettle-respuesta" style={{ "--i": k }}>
-                    <span className="kettle-respuesta-icono" aria-hidden="true">{c.icon}</span>{c.titulo}
-                  </button>
-                ))}
-              </div>
-              <button type="button" onClick={() => setMasPedidos((v) => !v)} className="kettle-mas" aria-expanded={masPedidos}>{masPedidos ? "Menos" : "Más pedidos"}</button>
-              {masPedidos && <div className="ia-mas kettle-mas-lista">{ATAJOS_IA.slice(4).map((c) => <button key={c.label} onClick={() => handleQuickPrompt(c)} disabled={isSending} className="chip-accion">{c.icon}<span>{c.label}</span></button>)}</div>}
-            </div>
-          ) : PREVIA_KETTLE === "c" && !resumenCharla ? (
-            <div className="kettle-tira">
-              <div className="kettle-tira-cabeza">
-                <button type="button" className="kettle-tira-avatar" onClick={() => { haptic(8); setSaludoKettle((n) => n + 1); }} aria-label={`${NOMBRE_IA}: tocalo para que te salude`}>
-                  <AvatarProfe key={saludoKettle} tam={48} saluda mira={!!input} pensando={isSending} className="en-pizarra" />
-                </button>
-                <div>
-                  <p className="kettle-tira-nombre">{NOMBRE_IA}</p>
-                  <h2 className="kettle-tira-pregunta">{primerNombre ? `¿En qué te ayudo, ${primerNombre}?` : "¿En qué te ayudo?"}</h2>
-                </div>
-              </div>
-              <div className="kettle-tira-riel">
-                {ATAJOS_IA.map((c, k) => {
-                  const { flojo, dia, yaEntreno } = pistasInicio;
-                  const dato = c.label === "Punto débil" && flojo ? `${flojo.label}` : c.label === "Plan de hoy" ? (yaEntreno ? "Ya entrenaste" : dia ? dia.label : "Descanso") : null;
-                  return (
-                    <button key={c.label} onClick={() => { haptic(8); handleQuickPrompt(c); }} disabled={isSending} className="kettle-tira-pedido" style={{ "--i": k }}>
-                      <span className="kettle-tira-icono" aria-hidden="true">{c.icon}</span>
-                      <span className="kettle-tira-titulo">{c.titulo || c.label}</span>
-                      <span className="kettle-tira-dato">{dato || c.bajada || ""}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
+      <section className={`ia-inicio kettle-a ${esInicio ? "" : "con-charla"}`} aria-label={esInicio ? "Empezar una conversación" : "Pedidos para el entrenador"}>
+          {/* LA PIZARRA LIMPIA (21/12, elegida entre tres; pedido: "la pizarra
+              tiene mucha letra, mucha cosa"): el saludo y la pregunta en la letra
+              de la app, sin tiza a mano; las cuatro notas planas, sin el dato
+              debajo, y los demás pedidos detrás de "Más pedidos". Kettle mira
+              hacia abajo mientras escribís y saluda si lo tocás. Se probaron y
+              no quedaron: Kettle grande al frente con su globo y una tira de
+              pedidos que se desliza. */}
           <div className={`pizarra-ia ${tizaHoy || borrando ? "escribe" : ""} ${borrando ? "borrando" : ""}`}>
           {borrando && <span className="pizarra-ia-borrador-pasa" aria-hidden="true" />}
           {resumenCharla ? (
@@ -33186,7 +33046,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
               )}
             </div>
           ) : (<>
-          <p className="pizarra-ia-saludo"><AvatarProfe tam={30} saluda className="en-pizarra" />{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
+          <p className="pizarra-ia-saludo"><button type="button" className="kettle-toca" onClick={() => { haptic(8); setSaludoKettle((n) => n + 1); }} aria-label={`${NOMBRE_IA}: tocalo para que te salude`}><AvatarProfe key={saludoKettle} tam={30} saluda mira={!!input} pensando={isSending} className="en-pizarra" /></button>{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
           <h2 className="pizarra-ia-pregunta">¿En qué te ayudo hoy?</h2>
           </>)}
           {!resumenCharla && <div className="ia-tarjetas">
@@ -33213,8 +33073,8 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
               );
             })}
           </div>}
-          {PREVIA_KETTLE === "a" && !resumenCharla && <button type="button" onClick={() => setMasPedidos((v) => !v)} className="kettle-mas en-pizarra" aria-expanded={masPedidos}>{masPedidos ? "Menos" : "Más pedidos"}</button>}
-          {(PREVIA_KETTLE !== "a" || resumenCharla || masPedidos) && <div className="ia-mas">
+          {!resumenCharla && <button type="button" onClick={() => setMasPedidos((v) => !v)} className="kettle-mas en-pizarra" aria-expanded={masPedidos}>{masPedidos ? "Menos" : "Más pedidos"}</button>}
+          {(resumenCharla || masPedidos) && <div className="ia-mas">
             {(resumenCharla ? ATAJOS_IA.slice(0, 4) : ATAJOS_IA.slice(4)).map((c) => (
               <button key={c.label} onClick={() => handleQuickPrompt(c)} disabled={isSending} className="chip-accion">
                 {c.icon}<span>{c.label}</span>
@@ -33223,7 +33083,6 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           </div>}
           <span className="pizarra-ia-bandeja" aria-hidden="true"><i className="tiza" /><i className="borrador" /></span>
           </div>
-          )}
       </section>
 
       {!esInicio && <div className="ia-charla space-y-3">
@@ -35355,7 +35214,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
               lo de abajo (Hoy toca, los botones y lo que abren) apoya en la
               placa de grafito. Antes la pared y el piso cubrían la tarjeta
               entera y crecían con lo que se abría. */}
-           <div className={`rack-escena fondo-${PREVIA_RACK}`}>
+           <div className={"rack-escena fondo-a"}>
           <div className="flex items-center gap-3">
             <p className="rutina-activa-linea flex-1 min-w-0"><span className="pared-cinta a-mano">Tu rutina</span></p>
             <button onClick={() => setShareTarget(activeDef)} aria-label="Compartir rutina activa" className="boton-redondo shrink-0"><Share2 size={16} /></button>
@@ -36397,7 +36256,11 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
         // Se sienta afuera de la tarjeta, en su borde de arriba: viaja con ella
         // de paso en paso y nunca tapa sus botones.
         const kx = izquierdaTarjeta + anchoTarjeta - tam - 62;
-        const ky = Math.max(8, yTarjeta - tam + 6);
+        // Con la tarjeta debajo de la pieza, sentado arriba la tapaba (el
+        // sello, el botón del cronograma, la pizarra: visto en las novedades
+        // del 21/12): si entra, va colgado del borde de abajo de la tarjeta.
+        const debajoEntra = abajo && caja && yTarjeta + altoTarjeta + tam < alto - 8;
+        const ky = debajoEntra ? yTarjeta + altoTarjeta - 8 : Math.max(8, yTarjeta - tam + 6);
         const mira = caja ? (caja.left + caja.width / 2 < kx + tam / 2 ? -1 : 1) : 1;
         return (
           <span className="recorrido-kettle-viaje" style={{ transform: `translate(${Math.round(kx)}px, ${Math.round(ky)}px)` }} aria-hidden="true">
@@ -38595,7 +38458,6 @@ export default function App() {
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />
       )}
       {showWelcome && <WelcomeIntro onClose={() => setShowWelcome(false)} onOpenTutorial={() => { setHelpStartTab(null); setShowHelp(true); }} onUpdateSettings={handleUpdateSettings} settings={profile ? getProfileSettings(profile) : null} />}
-      <SelectorPropuestas />
       {novedades === "carta" && <NovedadesKettle onCerrar={() => { marcarNovedadesVistas(); setNovedades(null); }} onVer={() => {
         marcarNovedadesVistas();
         const orden = [...new Set(NOVEDADES.pasos.map((p) => p.tab))];
