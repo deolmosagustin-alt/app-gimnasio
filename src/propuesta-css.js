@@ -177,4 +177,55 @@ export const CSS_PROPUESTA = `
 .pm-disparo { width: 74px; height: 74px; border-radius: 999px; border: 4px solid #fff; padding: 4px; }
 .pm-disparo span { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 999px; background: #fff; color: #17181b; font-size: 15px; font-weight: 800; }
 .pm-disparo:disabled { opacity: .35; }
+
+/* EVOLUCIÓN (22/12) */
+.ev { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ev-escena { --ev: color-mix(in oklab, var(--c, var(--tono)) 82%, #8a8c92); display: grid; grid-template-columns: minmax(0, 1fr); border-radius: 22px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); overflow: hidden; contain: layout paint style; }
+.light-mode .ev-escena { box-shadow: inset 0 1px 2px rgba(20, 24, 34, .06); }
+.ev-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; padding: 16px 18px 0; }
+.ev-numero { display: flex; align-items: baseline; gap: 6px; color: var(--text-strong); }
+.ev-numero b { font-size: 54px; line-height: 1; }
+.ev-numero small { font-size: 15px; color: var(--text-muted); }
+.ev-cambio { margin-left: auto; display: grid; justify-items: end; color: var(--text-muted); white-space: nowrap; }
+.ev-cambio b { font-size: 16px; line-height: 1.3; }
+.ev-cambio span { font-size: 12px; }
+.ev-cambio.sube b { color: #4ade80; }
+.light-mode .ev-cambio.sube b { color: #15803d; }
+.ev-detalle { width: 100%; min-height: 1.4em; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.ev-escena > .ev-detalle { padding: 18px; }
+.ev-plano { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; min-height: 14px; }
+.ev-plano svg { display: block; outline: none; cursor: crosshair; }
+.ev-plano svg:focus-visible { outline: 2px solid var(--hairline-fuerte); outline-offset: -4px; border-radius: 14px; }
+.ev-linea { fill: none; stroke: var(--ev); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; animation: evTraza .9s cubic-bezier(.3, .7, .2, 1) backwards; }
+@keyframes evTraza { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+.ev-plano text { font-size: 12px; font-weight: 650; fill: var(--text-muted); }
+.ev-aro { fill: var(--panel-sunken); stroke: var(--text-faint); stroke-width: 1.5; }
+.ev-semana { stroke: var(--text-faint); stroke-width: 4; stroke-linecap: round; opacity: .55; }
+.ev-inicio circle { fill: var(--ev); }
+.ev-record circle, .ev-ultimo.record { fill: var(--record); }
+.ev-record text { fill: var(--record); }
+.ev-ultimo { fill: var(--ev); stroke: var(--panel-sunken); stroke-width: 3; }
+.ev-dedo, .ev-barra { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.ev-dedo::after { content: ""; position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 999px; background: var(--text-strong); border: 3px solid var(--surface-1); }
+.ev-dedo.record::after { background: var(--record); }
+.ev-dedo i { position: absolute; left: -.5px; top: 0; width: 1px; background: var(--text-faint); }
+.ev-barra { height: 7px; border-radius: 7px; background: var(--ev); }
+.ev-barra b { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); font-size: 12px; font-weight: 800; color: var(--text-strong); }
+.ev-sesion { fill: var(--text-faint); opacity: .55; }
+.ev-tramo line { stroke: color-mix(in oklab, var(--text-faint) 70%, transparent); stroke-width: 7; stroke-linecap: round; }
+.ev-fechas { display: flex; justify-content: space-between; padding: 6px 18px 14px; font-size: 12px; color: var(--text-faint); }
+.ev-periodo { display: flex; justify-content: space-around; padding: 0 8px 6px; border-top: 1px solid var(--hairline); }
+.ev-periodo button { flex: 1; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.ev-periodo button[aria-selected="true"] { color: var(--text-strong); font-weight: 800; box-shadow: inset 0 2px 0 var(--ev); }
+.ev .segmentado.chico button { min-height: 44px; }
+.ev-linea.fina { stroke-width: 2; }
+.ev-nota { padding: 0 18px 16px; font-size: 13px; color: var(--text-muted); }
+.ev-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 14px; font-size: 13px; color: var(--text-muted); }
+@media (max-width: 360px) { .ev-cabeza { gap: 2px 6px; padding: 14px 14px 0 18px; } .ev-numero { gap: 4px; } .ev-numero b { font-size: 42px; } .ev-cambio b { font-size: 14px; } .pm-elegir { gap: 0; } }
+@media (prefers-reduced-motion: reduce) { .ev-linea { animation: none; } }
+.pm-elegir { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 6px; }
+.pm-elegir button { display: grid; gap: 1px; justify-items: center; min-height: 56px; padding: 8px 4px; border-radius: 16px; font-size: 12px; color: var(--text-muted); }
+.pm-elegir b { font-size: 19px; line-height: 1.1; color: var(--text-muted); }
+.pm-elegir button[aria-selected="true"] { background: var(--surface-3); }
+.pm-elegir button[aria-selected="true"] b { color: var(--text-strong); }
 `;

@@ -83,7 +83,7 @@ import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
-import { HistorialPropuesta, MedidasPropuesta } from "./propuesta-historial-medidas.jsx";
+import { EvolucionPropuesta, HistorialPropuesta, MedidasPropuesta } from "./propuesta-historial-medidas.jsx";
 import { CSS_PROPUESTA } from "./propuesta-css.js";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
@@ -23117,6 +23117,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                 />
               )}
 
+              <EvolucionPropuesta filas={chartData} cardio={esCardio} uLabel={uLabel} marcas={marcas} nombre={selEx?.name || "este ejercicio"} onMarcar={(lunes) => setMarcando({ lunes })}>
               {n === 0 ? (
                 <div className="text-center text-slate-500 py-8">
                   <span className="galleta icono-galleta mx-auto mb-3" aria-hidden="true"><Activity size={17} /></span>
@@ -23187,9 +23188,10 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                   )}
 
                   <button onClick={() => setMarcando({ lunes: lunesIso(ultimoV.fecha) })} className="enlace-suave mx-auto"><Flag size={13} /> Marcar una semana</button>
-                  {marcando && <MarcaSemanaModal marcas={marcas} lunesInicial={marcando.lunes} onGuardar={guardarMarca} onClose={() => setMarcando(null)} />}
                 </>
               )}
+              </EvolucionPropuesta>
+              {marcando && <MarcaSemanaModal marcas={marcas} lunesInicial={marcando.lunes} onGuardar={guardarMarca} onClose={() => setMarcando(null)} />}
             </section>
           );
         })()}

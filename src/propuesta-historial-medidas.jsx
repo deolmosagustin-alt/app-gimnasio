@@ -6,9 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { KG_TO_LBS, displayToKg, kgToDisplay, temaClaro, todayStr } from "./utils";
 import { DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
-import { chequeosDeMedidas, estadoDelChequeo, medidaValida, ultimoDelChequeo } from "./progreso.js";
+import { chequeosDeMedidas, estadoDelChequeo, medidaValida, parDeChequeos } from "./progreso.js";
 import { Anotar, DE_FABRICA, TIPOS, VisorFoto, coma, corta, larga, signo, useAncho } from "./progreso-piezas.jsx";
 import { carriles, claveDe, diasEntre, haceCuanto, loQueSigue, lunes, planContraHecho, sumarDias } from "./propuesta-historial.js";
+import { EscenaEvo, Evolucion } from "./propuesta-evolucion.jsx";
+import { filasDeMuestra } from "./propuesta-evolucion.js";
 import { ANTERIOR_POLY_ORDER, ANTERIOR_POLY_POINTS, MUJER_ANTERIOR_POLY_POINTS, capaDeVentanas, useAndroidBack } from "./App.jsx";
 
 /* ---------- el selector de la vista previa ---------- */
@@ -24,6 +26,7 @@ function useAjuste(k, def) {
   return v;
 }
 const OPCIONES = {
+  evolucion: [["hoy", "Como hoy", "La gráfica integrada en la tarjeta."], ["a", "La línea", "La gráfica en su recuadro, sin grilla. Arrastrá el dedo y el número lo sigue."], ["b", "Por tramos", "Cada semana o mes es una barra a la altura de su promedio."]],
   historial: [["hoy", "Como hoy", "La tarjeta con el mes."], ["a", "El camino", "Tu línea contra lo que marca tu cronograma. Tocá un punto para ver ese día."], ["b", "Los carriles", "Un carril por día de tu rutina: se ve cuál quedó atrás."], ["c", "Día por día", "Deslizás la regla y abajo lees qué hiciste. Punteado, lo que faltó."]],
   medidas: [["hoy", "Como hoy", "El chequeo de ahora."], ["a", "De a un paso", "El mismo chequeo: primero cómo venís, y anotar te lleva de la mano."], ["b", "La foto", "Antes y ahora en una sola imagen."], ["c", "La silueta", "Cada medida en su lugar del cuerpo."]],
 };
@@ -36,7 +39,7 @@ function Selector({ pieza, elegida, datos }) {
       </div>
       <p className="pv-que">{OPCIONES[pieza].find(([k]) => k === elegida)?.[2]}</p>
       <div className="pv-opciones chicas" role="radiogroup" aria-label="Con qué datos">
-        {[["muchos", "Seis semanas"], ["pocos", "Recién empieza"], ["mios", "Mis datos"]].map(([k, l]) => <button key={k} role="radio" aria-checked={datos === k} className={datos === k ? "activo" : ""} onClick={() => poner("datos", k)}>{l}</button>)}
+        {[["muchos", "Seis semanas"], ["pocos", "Recién empieza"], ...(pieza === "evolucion" ? [["anio", "Un año"], ["corporal", "Sin peso"]] : []), ["mios", "Mis datos"]].map(([k, l]) => <button key={k} role="radio" aria-checked={datos === k} className={datos === k ? "activo" : ""} onClick={() => poner(pieza === "evolucion" ? "datosEvo" : "datos", k)}>{l}</button>)}
       </div>
     </div>
   );
@@ -76,6 +79,17 @@ const fotosDeMuestra = (hoy, pocas) => (pocas ? [] : [
 ]);
 
 /* ---------- los enchufes ---------- */
+export function EvolucionPropuesta({ children, filas, cardio, uLabel, marcas, nombre, onMarcar }) {
+  const elegida = useAjuste("evolucion", "a"), datos = useAjuste("datosEvo", "muchos"), hoy = todayStr();
+  const muestra = useMemo(() => (datos === "mios" ? null : filasDeMuestra(hoy, datos)), [datos, hoy]);
+  if (!EN_VISTA_PREVIA) return children;
+  return (
+    <>
+      <Selector pieza="evolucion" elegida={elegida} datos={datos} />
+      {elegida === "hoy" ? children : <Evolucion key={datos} forma={elegida === "b" ? "tramos" : "linea"} filas={muestra || filas} cardio={muestra ? false : cardio} uLabel={muestra ? "kg" : uLabel} nombre={nombre} marcas={muestra ? (datos === "muchos" ? { [lunes(sumarDias(hoy, -17))]: "viaje" } : {}) : marcas} onMarcar={onMarcar} />}
+    </>
+  );
+}
 export function HistorialPropuesta({ children, sesiones, cronograma, rutina, unidad, onAbrir, renderCuaderno }) {
   const elegida = useAjuste("historial", "a");
   const datos = useAjuste("datos", "muchos");
@@ -421,27 +435,22 @@ function Comparador({ a, b }) {
 }
 
 // A. DE A UN PASO: el chequeo elegido el 21/12, dado vuelta. Arriba, cómo
-// venís; anotar es una ventana que pide una cosa por vez.
+// venís, con la misma escena que Evolución: una medida grande con su línea y
+// las demás para elegir. Anotar es una ventana que pide una cosa por vez.
 function ChequeoPorPasos(props) {
   const m = useMedidas(props);
   const { proximo, faltan } = estadoDelChequeo(m.chequeos, todayStr());
-  const [abierto, setAbierto] = useState(false);
-  const [contra, setContra] = useState(0);
-  const n = m.chequeos.length, ahora = m.chequeos[n - 1], antes = n > 1 ? m.chequeos[Math.min(contra, n - 2)] : null;
-  const filas = ahora ? TIPOS.map((t) => { const s = m.serie(t.k); const b = ultimoDelChequeo(s, ahora); return b && { k: t.k, b, a: antes && s.find((x) => antes.fechas.includes(x.date)) }; }).filter(Boolean) : [];
-  const fa = antes && ultimoDelChequeo(m.fotos, antes), fb = ahora && ultimoDelChequeo(m.fotos, ahora);
-  const toca = !n || faltan === 0;
+  const [abierto, setAbierto] = useState(false), [sel, setSel] = useState(null);
+  const con = TIPOS.filter((t) => m.serie(t.k).length), t = con.find((x) => x.k === sel) || con[0];
+  const n = m.chequeos.length, toca = !n || faltan === 0;
+  const fotos = parDeChequeos(m.fotos, m.chequeos), sola = m.fotos[m.fotos.length - 1];
   return (
     <section className="tarjeta-tonal p-4 pm" aria-label="Medidas">
-      {toca ? (
-        <div className="pm-toca"><p>{n ? "Te toca el chequeo" : "Tu primer chequeo"}</p><span>Peso, cintura y una foto. Dos minutos.</span><button className="boton-pildora" onClick={() => setAbierto(true)}>Empezar</button></div>
-      ) : (
-        <div className="pm-cabeza"><p>{antes ? "Cómo venís" : "Tu primer chequeo"}<span>Próximo: {larga(proximo)}</span></p><button className="boton-tonal" onClick={() => setAbierto(true)}>Anotar</button></div>
-      )}
-      {n > 2 && <div className="pm-contra" role="radiogroup" aria-label="Comparar con">{m.chequeos.slice(0, -1).map((c, i) => <button key={c.desde} role="radio" aria-checked={i === contra} className={i === contra ? "activo" : ""} onClick={() => setContra(i)}>{corta(c.desde)}</button>)}</div>}
-      {filas.length > 0 && <ul className="pm-tabla">{filas.map((f) => <Fila key={f.k} m={m} {...f} />)}</ul>}
-      {fa && fb && <Comparador key={`${fa.id}${fb.id}`} a={fa} b={fb} />}
-      <Privada />
+      <div className="pm-cabeza"><p>{!n ? "Tu primer chequeo" : toca ? "Te toca el chequeo" : "Medidas"}<span>{toca ? "Peso, cintura y una foto" : `Próximo chequeo: ${larga(proximo)}`}</span></p><button className={toca ? "boton-pildora" : "boton-tonal"} onClick={() => setAbierto(true)}>{toca ? "Empezar" : "Anotar"}</button></div>
+      {t && <EscenaEvo key={t.k} puntos={m.serie(t.k).map((x) => ({ fecha: x.date, v: m.enPantalla(t.k, x.value) }))} unidad={m.unidadDe(t.k)} nombre={t.l} titulo={t.l} alto={150} />}
+      {con.length > 1 && <div className="pm-elegir" role="tablist" aria-label="Qué medida">{con.map((x) => <button key={x.k} role="tab" aria-selected={x === t} onClick={() => setSel(x.k)}><span>{x.l}</span><b className="num-display">{coma(m.enPantalla(x.k, m.ultima(x.k).value))}</b></button>)}</div>}
+      {fotos ? <Comparador key={`${fotos.a.id}${fotos.b.id}`} a={fotos.a} b={fotos.b} /> : sola && <div className="pm-comparador sola"><img src={sola.dataUrl} alt={`Tu foto del ${larga(sola.date)}`} /><span className="izq">{corta(sola.date)}</span></div>}
+      {m.fotos.length > 0 && <Privada />}
       <TodoLoAnotado m={m} {...props} />
       {abierto && <PasoAPaso m={m} onAddPhoto={props.onAddPhoto} onClose={() => setAbierto(false)} />}
     </section>
