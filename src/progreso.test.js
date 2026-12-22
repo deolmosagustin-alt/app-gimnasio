@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, valorDelChequeo, medidaValida } from "./progreso.js";
+import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida } from "./progreso.js";
 
 describe("escalaAbanico", () => {
   it("deja el cero a la vista y redondea", () => {
@@ -8,94 +8,93 @@ describe("escalaAbanico", () => {
     expect(e.hi).toBeGreaterThanOrEqual(12);
     expect(e.lo).toBeLessThan(0);
   });
-  it("un cambio enorme no aplasta la escala", () => {
-    const e = escalaAbanico([4, 5, 6, 7, 8, 9, 10, 11, 12, 300]);
-    expect(e.hi).toBeLessThan(300);
+  it("un cambio enorme no aplasta al resto, con muchos o con pocos ejercicios", () => {
+    expect(escalaAbanico([4, 5, 6, 7, 8, 9, 10, 11, 12, 300]).hi).toBeLessThan(50);
+    expect(escalaAbanico([4, 6, 300]).hi).toBeLessThan(50);
+    expect(escalaAbanico([-3, -80, 4]).lo).toBeGreaterThan(-50);
+  });
+  it("el único ejercicio entra entero", () => {
+    expect(escalaAbanico([300]).hi).toBeGreaterThanOrEqual(300);
   });
   it("con bajas, la escala baja lo necesario", () => {
-    const e = escalaAbanico([-12, 4]);
-    expect(e.lo).toBeLessThanOrEqual(-12);
+    expect(escalaAbanico([-12, 4]).lo).toBeLessThanOrEqual(-12);
   });
-  it("sin datos no se rompe", () => {
-    expect(escalaAbanico([]).marcas.length).toBeGreaterThan(1);
+  it("nunca llena la gráfica de rayas", () => {
+    [[-60, 4], [300], [80, -80], [1, -1], [900, 800], []].forEach((c) => {
+      const n = escalaAbanico(c).marcas.length;
+      expect(n).toBeGreaterThan(1);
+      expect(n).toBeLessThanOrEqual(6);
+    });
   });
 });
 
-describe("chequeos de medidas", () => {
-  const m = {
-    weight: [{ date: "2026-09-01", value: 80 }, { date: "2026-09-08", value: 79.6 }, { date: "2026-10-01", value: 79 }, { date: "2026-10-20", value: 78.4 }],
-    waist: [{ date: "2026-09-01", value: 86 }, { date: "2026-10-01", value: 85 }],
-  };
-  it("agrupa en ventanas de 4 semanas", () => {
-    const c = chequeosDeMedidas(m, []);
-    expect(c.map((x) => x.desde)).toEqual(["2026-09-01", "2026-10-01"]);
-    expect(c[1].fechas).toEqual(["2026-10-01", "2026-10-20"]);
+const dias = (desde, cada, n) => Array.from({ length: n }, (_, i) => { const d = new Date(`${desde}T12:00:00`); d.setDate(d.getDate() + i * cada); return { date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, value: 80 - i }; });
+
+describe("los chequeos", () => {
+  it("pesándote todos los días o una vez por semana, uno cada cuatro semanas", () => {
+    expect(chequeosDeMedidas({ weight: dias("2026-09-01", 1, 60) }).map((c) => c.desde)).toEqual(["2026-09-01", "2026-09-29", "2026-10-27"]);
+    expect(chequeosDeMedidas({ weight: dias("2026-09-01", 7, 9) }).map((c) => c.desde)).toEqual(["2026-09-01", "2026-09-29", "2026-10-27"]);
   });
-  it("el valor de un chequeo es el último de esas fechas", () => {
-    const c = chequeosDeMedidas(m, []);
-    expect(valorDelChequeo(m, "weight", c[1])).toBe(78.4);
-    expect(valorDelChequeo(m, "waist", c[1])).toBe(85);
-    expect(valorDelChequeo(m, "arm", c[1])).toBeNull();
+  it("una vez por mes, cada vez es uno, aunque vuelvas unos días antes", () => {
+    const m = { weight: [{ date: "2026-09-01", value: 80 }, { date: "2026-09-26", value: 79 }, { date: "2026-10-30", value: 78 }] };
+    expect(chequeosDeMedidas(m).length).toBe(3);
   });
-  it("cuenta las fotos como un día de chequeo", () => {
-    const c = chequeosDeMedidas({}, [{ id: "a", date: "2026-11-02" }]);
-    expect(c.length).toBe(1);
+  it("cuenta las fotos e ignora los valores rotos", () => {
+    expect(chequeosDeMedidas({}, [{ id: "a", date: "2026-11-02" }]).length).toBe(1);
+    expect(chequeosDeMedidas({ weight: [{ date: "2026-10-01", value: null }] })).toEqual([]);
+    expect(chequeosDeMedidas(undefined, undefined)).toEqual([]);
   });
-  it("cuánto falta para el próximo", () => {
-    const c = chequeosDeMedidas(m, []);
-    const e = estadoDelChequeo(c, "2026-10-10");
-    expect(e.proximo).toBe("2026-10-27");
-    expect(e.faltan).toBe(17);
-    expect(e.actual).toBeNull();
-    expect(e.anterior.desde).toBe("2026-09-01");
+});
+
+describe("cuánto falta", () => {
+  const c = chequeosDeMedidas({ weight: [{ date: "2026-09-01", value: 80 }] });
+  it("cuatro semanas desde que lo empezaste", () => {
+    expect(estadoDelChequeo(c, "2026-09-01")).toMatchObject({ proximo: "2026-09-29", faltan: 28, avance: 0 });
+    expect(estadoDelChequeo(c, "2026-09-28")).toMatchObject({ faltan: 1 });
+    expect(estadoDelChequeo(c, "2026-09-28").actual).not.toBeNull();
   });
-  it("con el chequeo recién hecho, el próximo es en 4 semanas", () => {
-    const c = chequeosDeMedidas(m, []);
-    const e = estadoDelChequeo(c, "2026-10-22");
-    expect(e.actual.fechas).toEqual(["2026-10-20"]);
-    expect(e.faltan).toBeGreaterThan(7);
+  it("el día que toca te toca, y si te lo salteaste también", () => {
+    ["2026-09-29", "2026-10-10", "2027-03-01"].forEach((hoy) => {
+      expect(estadoDelChequeo(c, hoy)).toMatchObject({ faltan: 0, avance: 1, actual: null });
+    });
   });
   it("sin nada anotado, el primero es hoy", () => {
-    const e = estadoDelChequeo([], "2026-10-22");
-    expect(e.faltan).toBe(0);
-    expect(e.actual).toBeNull();
+    expect(estadoDelChequeo([], "2026-10-22")).toMatchObject({ faltan: 0, actual: null });
   });
-  it("ignora valores rotos", () => {
-    const c = chequeosDeMedidas({ weight: [{ date: "2026-10-01", value: null }] }, []);
-    expect(c).toEqual([]);
+  it("con el reloj del teléfono atrasado no se rompe", () => {
+    expect(estadoDelChequeo(c, "2026-08-01").avance).toBe(0);
   });
 });
 
-describe("casos borde del chequeo", () => {
-  it("con un solo chequeo de varios días compara su primer día con el último", () => {
-    const m = { weight: [{ date: "2026-10-01", value: 80 }, { date: "2026-10-15", value: 79 }] };
-    const e = estadoDelChequeo(chequeosDeMedidas(m, []), "2026-10-16");
-    expect(valorDelChequeo(m, "weight", e.anterior)).toBe(80);
-    expect(valorDelChequeo(m, "weight", e.ultimo)).toBe(79);
+describe("la comparación", () => {
+  const par = (lista, m = { weight: lista }) => parDeChequeos(lista, chequeosDeMedidas(m));
+  it("lo último de cada chequeo, con la fecha en que lo anotaste", () => {
+    const p = par([{ date: "2026-09-15", value: 78.6 }, { date: "2026-09-29", value: 78 }, { date: "2026-10-06", value: 77.8 }, { date: "2026-10-13", value: 77.4 }, { date: "2026-10-20", value: 77.1 }]);
+    expect(p.a).toEqual({ date: "2026-10-06", value: 77.8 });
+    expect(p.b).toEqual({ date: "2026-10-20", value: 77.1 });
   });
-  it("con un solo registro no hay con qué comparar", () => {
-    const e = estadoDelChequeo(chequeosDeMedidas({ weight: [{ date: "2026-10-01", value: 80 }] }, []), "2026-10-16");
-    expect(e.anterior).toBeNull();
+  it("con un solo chequeo, el primer día con el último", () => {
+    const p = par([{ date: "2026-10-01", value: 80 }, { date: "2026-10-08", value: 79.5 }, { date: "2026-10-15", value: 79 }]);
+    expect([p.a.value, p.b.value]).toEqual([80, 79]);
   });
-  it("una ventana vacía en el medio no rompe la cuenta", () => {
-    const m = { weight: [{ date: "2026-06-01", value: 82 }, { date: "2026-10-01", value: 79 }] };
-    const c = chequeosDeMedidas(m, []);
-    expect(c.length).toBe(2);
-    const e = estadoDelChequeo(c, "2026-10-10");
-    expect(e.anterior.desde).toBe("2026-06-01");
-    expect(e.faltan).toBeGreaterThan(0);
+  it("un registro no se compara con sí mismo", () => {
+    expect(par([{ date: "2026-10-01", value: 80 }])).toBeNull();
+    const cintura = [{ date: "2026-10-01", value: 85 }];
+    expect(par(cintura, { waist: cintura, weight: dias("2026-10-01", 7, 3) })).toBeNull();
   });
-  it("anotar dos días seguidos no corre el próximo chequeo", () => {
-    const m1 = { weight: [{ date: "2026-09-01", value: 80 }, { date: "2026-09-27", value: 79 }] };
-    const m2 = { weight: [...m1.weight, { date: "2026-09-28", value: 79 }] };
-    const a = estadoDelChequeo(chequeosDeMedidas(m1, []), "2026-09-28").proximo;
-    const b = estadoDelChequeo(chequeosDeMedidas(m2, []), "2026-09-28").proximo;
-    expect(a).toBe(b);
+  it("si falta en uno de los dos, no hay comparación", () => {
+    const cintura = [{ date: "2026-09-01", value: 85 }];
+    expect(par(cintura, { waist: cintura, weight: dias("2026-09-01", 28, 2) })).toBeNull();
   });
-  it("los topes de lo que se puede anotar", () => {
-    expect(medidaValida("weight", 600)).toBe(false);
-    expect(medidaValida("weight", 78.4)).toBe(true);
-    expect(medidaValida("waist", 150)).toBe(true);
-    expect(medidaValida("arm", 150)).toBe(false);
+  it("de dos fotos del mismo día, la primera de la lista (la más nueva)", () => {
+    const fotos = [{ id: "b", date: "2026-10-01" }, { id: "a", date: "2026-10-01" }];
+    expect(ultimoDelChequeo(fotos, chequeosDeMedidas({}, fotos)[0]).id).toBe("b");
   });
+});
+
+it("los topes de lo que se puede anotar", () => {
+  expect(medidaValida("weight", 600)).toBe(false);
+  expect(medidaValida("weight", 78.4)).toBe(true);
+  expect(medidaValida("arm", 150)).toBe(false);
+  expect(medidaValida("waist", NaN)).toBe(false);
 });

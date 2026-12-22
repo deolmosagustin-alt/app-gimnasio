@@ -57,29 +57,13 @@ export function diaMesCortoAR(x) {
 export function numeroEsAR(v, max = 3, min = 0) {
   const x = Number(v);
   const tope = Math.max(min, max);
-  if (!isFinite(x) || Math.abs(x) >= 1e15) return x.toLocaleString("es-AR", { minimumFractionDigits: min, maximumFractionDigits: tope });
-  const negativo = x < 0 || Object.is(x, -0);
   const abs = Math.abs(x);
-  let entero, dec;
-  if (abs < 1e-6) { entero = "0"; dec = "0".repeat(tope); } else {
-    let [e, f = ""] = String(abs).split(".");
-    if (f.length > tope) {
-      const sube = f.charCodeAt(tope) >= 53; // "5"
-      f = f.slice(0, tope);
-      if (sube) {
-        // Suma 1 en la última cifra que queda, con acarreo.
-        const cifras = (e + f).split("").map(Number);
-        let i = cifras.length - 1;
-        while (i >= 0) { if (cifras[i] === 9) { cifras[i] = 0; i--; } else { cifras[i]++; break; } }
-        if (i < 0) cifras.unshift(1);
-        const todo = cifras.join("");
-        e = todo.slice(0, todo.length - tope) || "0";
-        f = todo.slice(todo.length - tope);
-      }
-    }
-    entero = e; dec = f.padEnd(min, "0");
-  }
+  if (!(abs < 1e12)) return x.toLocaleString("es-AR", { minimumFractionDigits: min, maximumFractionDigits: tope });
+  // Correr la coma sobre el texto ("1.005e2") y no multiplicando, que da 100,49.
+  const cifras = String(abs < 1e-6 ? 0 : Math.round(Number(`${abs}e${tope}`))).padStart(tope + 1, "0");
+  const corte = cifras.length - tope;
+  const entero = cifras.slice(0, corte).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  let dec = cifras.slice(corte);
   while (dec.length > min && dec.endsWith("0")) dec = dec.slice(0, -1);
-  entero = entero.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${negativo ? "-" : ""}${entero}${dec ? "," + dec : ""}`;
+  return `${x < 0 || Object.is(x, -0) ? "-" : ""}${entero}${dec ? "," + dec : ""}`;
 }
