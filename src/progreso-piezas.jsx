@@ -8,18 +8,20 @@
      (decir "perdés grasa" con una cinta métrica sería un dato de salud que
      no tenemos).
    La lógica sin React vive en `progreso.js`, con pruebas. */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { kgToDisplay, displayToKg, todayStr } from "./utils";
+import { KG_TO_LBS, kgToDisplay, displayToKg, todayStr } from "./utils";
 import { numeroEsAR } from "./formato.js";
 import { resumenDeCiclo } from "./entrenamiento.js";
-import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, valorDelChequeo, medidaValida } from "./progreso.js";
+import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida } from "./progreso.js";
+import { capaDeVentanas, useAndroidBack } from "./App.jsx";
 
 const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : numeroEsAR(n, d, 0));
 const signo = (n, d = 1) => (n > 0 ? `+${coma(n, d)}` : n < 0 ? `−${coma(Math.abs(n), d)}` : "0");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const corta = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
-const larga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
+// Con el año sólo si no es éste.
+const larga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === todayStr().slice(0, 4) ? "" : ` de ${iso.slice(0, 4)}`}`;
 
 function useAncho(ref) {
   const [w, setW] = useState(0);
@@ -43,18 +45,18 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
   const nuevos = filas.filter((f) => f.nuevo);
   const records = lineas.filter((f) => f.esRecord).length;
   const [sel, setSel] = useState(null);
-  const elegida = lineas.find((f) => f.id === sel) || lineas[0] || null;
+  const elegida = lineas.find((f) => f.id === sel) || lineas[0];
   const u = unidad === "lbs" ? "lb" : "kg";
-  const marca = (m, corporal) => (corporal ? `${m.reps} reps` : `${m.reps} × ${coma(kgToDisplay(m.kg, unidad))}`);
+  const marca = (m, corporal, conUnidad = true) => (corporal ? `${m.reps} reps` : `${m.reps} × ${coma(kgToDisplay(m.kg, unidad))}${conUnidad ? ` ${u}` : ""}`);
 
   if (!filas.length) return <p className="abanico-vacio">Todavía no hay series anotadas en este ciclo.</p>;
   // El primer ciclo no tiene con qué compararse: sus marcas, y nada más.
   if (!lineas.length) {
     return (
       <div className="abanico">
-        <div className="abanico-titular"><b className="num-display">{nuevos.length}</b><span>primeras marcas<small>El próximo ciclo vas a ver cuánto subiste</small></span></div>
+        <div className="abanico-titular"><b className="num-display">{nuevos.length}</b><span>{nuevos.length === 1 ? "primera marca" : "primeras marcas"}<small>El próximo ciclo vas a ver cuánto subiste</small></span></div>
         <ul className="abanico-lista">
-          {nuevos.map((f) => <li key={f.id}><span className="abanico-nombre">{f.nombre}</span><span className="abanico-marca num-display">{marca(f.ahora, f.corporal)}{f.corporal ? "" : ` ${u}`}</span></li>)}
+          {nuevos.map((f) => <li key={f.id} className="abanico-fila"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-marca num-display">{marca(f.ahora, f.corporal)}</span></li>)}
         </ul>
       </div>
     );
@@ -63,73 +65,69 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
     <div className="abanico">
       <div className="abanico-titular">
         <b className="num-display">{records}</b>
-        <span>{records === 1 ? "récord" : "récords"}<small>de {lineas.length} ejercicios</small></span>
+        <span>{records === 1 ? "récord" : "récords"}<small>de {lineas.length} {lineas.length === 1 ? "ejercicio" : "ejercicios"}</small></span>
       </div>
       <Abanico lineas={lineas} elegida={elegida} onElegir={setSel} />
-      {elegida && (
-        <div className={`abanico-foco ${elegida.esRecord ? "record" : ""}`} aria-live="polite">
-          <p className="abanico-foco-nombre">{elegida.nombre}</p>
-          <p className="abanico-foco-marca num-display">{marca(elegida.antes, elegida.corporal)}<span aria-hidden="true"> → </span><span className="sr-only"> a </span>{marca(elegida.ahora, elegida.corporal)}{!elegida.corporal && <small> {u}</small>}</p>
-          <span className={`abanico-cambio ${elegida.cambio > 0 ? "sube" : ""}`}>{signo(elegida.cambio)} %</span>
-        </div>
-      )}
+      <div className={`abanico-foco ${elegida.esRecord ? "record" : ""}`} aria-live="polite">
+        <p className="abanico-foco-nombre">{elegida.nombre}</p>
+        <p className="abanico-foco-marca num-display"><span>{marca(elegida.antes, elegida.corporal, false)}</span> <span><span aria-hidden="true">→ </span><span className="sr-only">a </span>{marca(elegida.ahora, elegida.corporal, false)}{!elegida.corporal && <small> {u}</small>}</span></p>
+        <Cambio valor={elegida.cambio} />
+      </div>
       <ul className="abanico-lista" aria-label="Ejercicios">
         {lineas.map((f) => (
           <li key={f.id}>
-            <button aria-pressed={f.id === elegida?.id} onClick={() => setSel(f.id)} className={f.id === elegida?.id ? "activa" : ""}>
+            <button aria-pressed={f === elegida} onClick={() => setSel(f.id)} className={`abanico-fila ${f === elegida ? "activa" : ""}`}>
               <span className="abanico-nombre">{f.nombre}{f.esRecord && <span className="sr-only">, récord</span>}</span>
-              <span className={`abanico-cambio ${f.cambio > 0 ? "sube" : ""}`}>{signo(f.cambio)} %</span>
+              <Cambio valor={f.cambio} />
             </button>
           </li>
         ))}
         {nuevos.map((f) => (
-          <li key={f.id}><span className="abanico-fila-quieta"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-cambio">nuevo</span></span></li>
+          <li key={f.id} className="abanico-fila"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-cambio">nuevo</span></li>
         ))}
       </ul>
     </div>
   );
 }
 
+function Cambio({ valor }) {
+  return <span className={`abanico-cambio ${valor > 0 ? "sube" : ""}`}>{signo(valor)} %</span>;
+}
+
 // El dibujo: todas las líneas salen del mismo punto (tu marca de antes) y
-// terminan en su cambio. Un cambio muy grande (un ejercicio a peso corporal
-// de 5 a 20 reps) no aplasta al resto: la escala va hasta el 90 % de los
-// cambios y lo que pasa de ahí queda en el borde, con una flecha.
+// terminan en su cambio. Lo que se escapa de la escala (ver escalaAbanico)
+// queda en el borde, con una flecha. La elegida se dibuja otra vez, encima.
 function Abanico({ lineas, elegida, onElegir }) {
   const ref = useRef(null);
   const w = useAncho(ref);
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const esc = escalaAbanico(lineas.map((f) => f.cambio));
   const H = 210, arriba = 12, abajo = 24, derecha = 44;
   const x0 = 8, x1 = Math.max(120, w - derecha);
   const y = (v) => arriba + (1 - (v - esc.lo) / (esc.hi - esc.lo)) * (H - arriba - abajo);
   const curva = (v) => `M${x0},${y(0)} C${x0 + (x1 - x0) * 0.42},${y(0)} ${x0 + (x1 - x0) * 0.58},${y(v)} ${x1},${y(v)}`;
-  const ordenadas = [...lineas].sort((a, b) => (a.id === elegida?.id) - (b.id === elegida?.id));
+  const linea = (f, clase, r) => {
+    const v = Math.max(esc.lo, Math.min(esc.hi, f.cambio));
+    return (
+      <g key={`${clase}-${f.id}`} className={`abanico-linea ${clase}`} onClick={() => onElegir(f.id)}>
+        <path d={curva(v)} className="abanico-toque" />
+        <path d={curva(v)} pathLength="1" className="abanico-trazo" />
+        {v === f.cambio ? <circle cx={x1} cy={y(v)} r={r} className="abanico-punta" />
+          : <path d={`M${x1 - 1},${y(v) - 4}l6,4l-6,4z`} className="abanico-punta" />}
+      </g>
+    );
+  };
   return (
     <div ref={ref} className="abanico-grafica">
       {w > 0 && (
-        <svg width={w} height={H} role="img" aria-label={`Cambio de cada ejercicio desde tu mejor marca de antes del ciclo: ${lineas.map((f) => `${f.nombre} ${signo(f.cambio)} %`).join(", ")}`}>
-          <defs>
-            <marker id={`${uid}-f`} viewBox="0 0 6 6" refX="3" refY="3" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0L6,3L0,6Z" className="abanico-flecha" /></marker>
-          </defs>
+        <svg width={w} height={H} aria-hidden="true">
           {esc.marcas.map((t) => (
             <g key={t}>
               <line x1={x0} x2={x1} y1={y(t)} y2={y(t)} className={t === 0 ? "abanico-cero" : "abanico-raya"} />
-              <text x={x1 + 8} y={y(t) + 4} className="abanico-eje">{t > 0 ? `+${t}` : t === 0 ? "0" : `−${-t}`} %</text>
+              <text x={x1 + 8} y={y(t) + 4} className="abanico-eje">{signo(t)} %</text>
             </g>
           ))}
-          {ordenadas.map((f) => {
-            const v = Math.max(esc.lo, Math.min(esc.hi, f.cambio));
-            const on = f.id === elegida?.id;
-            const fuera = v !== f.cambio;
-            const clase = on ? (f.esRecord ? "record" : "elegida") : f.cambio > 0 ? "sube" : "baja";
-            return (
-              <g key={f.id} className={`abanico-linea ${clase}`} onClick={() => onElegir(f.id)}>
-                <path d={curva(v)} className="abanico-toque" />
-                <path d={curva(v)} className="abanico-trazo" markerEnd={fuera ? `url(#${uid}-f)` : undefined} />
-                {!fuera && <circle cx={x1} cy={y(v)} r={on ? 4.5 : 2.6} className="abanico-punta" />}
-              </g>
-            );
-          })}
+          {lineas.map((f) => linea(f, f.cambio > 0 ? "sube" : "baja", 2.6))}
+          {linea(elegida, elegida.esRecord ? "record" : "elegida", 4.5)}
           <circle cx={x0} cy={y(0)} r="4" className="abanico-origen" />
           <text x={x0} y={H - 5} className="abanico-eje">antes</text>
           <text x={x1} y={H - 5} textAnchor="end" className="abanico-eje">este ciclo</text>
@@ -151,16 +149,18 @@ const TIPOS = [
 ];
 const DE_FABRICA = { weight: 70, waist: 80, chest: 95, arm: 32, leg: 55 };
 
-export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", onAddMeasurement, onDeleteMeasurement, onAddPhoto, onDeletePhoto, capa = null }) {
+export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", onAddMeasurement, onDeleteMeasurement, onAddPhoto, onDeletePhoto }) {
   const hoy = todayStr();
-  const u = unidad === "lbs" ? "lb" : "kg";
-  const unidadDe = (k) => (k === "weight" ? u : "cm");
-  // Lo que se muestra va en la unidad de quien mira; el peso se guarda en kg.
-  const enPantalla = (k, v) => (v == null ? null : k === "weight" ? kgToDisplay(v, unidad) : v);
+  const enLibras = unidad === "lbs";
+  const unidadDe = (k) => (k !== "weight" ? "cm" : enLibras ? "lb" : "kg");
+  // El peso se guarda en kg. Acá las libras van de a 0,1 (kgToDisplay las
+  // lleva al cuarto, que es para discos: el + de a 0,1 no movía nada).
+  const enPantalla = (k, v) => Math.round(v * (k === "weight" && enLibras ? KG_TO_LBS : 1) * 10) / 10;
+  const aGuardar = (k, v) => (k === "weight" ? displayToKg(v, unidad) : v);
+  const conUnidad = (k, v) => `${coma(enPantalla(k, v))} ${unidadDe(k)}`;
   const chequeos = useMemo(() => chequeosDeMedidas(measurements, photos), [measurements, photos]);
-  const estado = estadoDelChequeo(chequeos, hoy);
-  const actual = estado.actual; // el chequeo en curso (de los últimos 7 días), si hay
-  const anterior = estado.anterior;
+  const { proximo, faltan, avance, actual } = estadoDelChequeo(chequeos, hoy);
+  const anotadas = (k) => (measurements[k] || []).filter((x) => x?.date && Number.isFinite(x.value));
   const [abierto, setAbierto] = useState(null);
   const [mas, setMas] = useState(false);
   const [foto, setFoto] = useState(null);
@@ -169,51 +169,50 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
   const [errorFoto, setErrorFoto] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
   const inputFoto = useRef(null);
-  const ultimoDe = (k) => { const h = [...(measurements[k] || [])].sort((a, b) => (a.date < b.date ? 1 : -1)); return h[0] || null; };
-  const hechoHoy = (k) => !!actual && valorDelChequeo(measurements, k, actual) != null;
-  const fotosDelChequeo = (c) => (c ? photos.filter((p) => c.fechas.includes(p.date)).sort((a, b) => (a.date < b.date ? 1 : -1)) : []);
-  const fotoDelChequeo = (c) => fotosDelChequeo(c)[0] || null;
-  // Lo que se anota pasa por los topes en kg o cm.
-  const valida = (k, v) => medidaValida(k, k === "weight" ? displayToKg(v, unidad) : v);
-  const fotoActual = fotoDelChequeo(actual);
+  const fotoActual = ultimoDelChequeo(photos, actual);
   const elegirFoto = async (file) => {
     if (!file) return;
     setSubiendo(true); setErrorFoto(false);
     try { await onAddPhoto?.(file); } catch { setErrorFoto(true); } finally { setSubiendo(false); }
   };
-  const pasos = [
-    { k: "weight", l: "Peso" },
-    { k: "waist", l: "Cintura" },
-  ];
-  const extras = TIPOS.filter((t) => !["weight", "waist"].includes(t.k));
-  const titulo = estado.faltan <= 0 ? (actual ? "Chequeo de hoy" : "Te toca hoy") : larga(estado.proximo);
+  const anotar = (k) => {
+    const ultima = anotadas(k).reduce((m, x) => (!m || x.date > m.date ? x : m), null);
+    return <Anotar key={k} tipo={k} unidad={unidadDe(k)} valida={(v) => medidaValida(k, aGuardar(k, v))} inicial={enPantalla(k, ultima?.value ?? DE_FABRICA[k])}
+      onGuardar={(v) => { onAddMeasurement?.(k, aGuardar(k, v)); setAbierto(null); setMas(false); }} />;
+  };
+  const extras = TIPOS.slice(2);
+  // La comparación: cada medida con las fechas en que la anotaste de verdad.
+  const filas = TIPOS.map((t) => ({ ...t, par: parDeChequeos(anotadas(t.k), chequeos) })).filter((f) => f.par);
+  const fotos = parDeChequeos(photos, chequeos);
+  const fechasDe = (par) => `${corta(par.a.date)} → ${corta(par.b.date)}`;
+  const titulo = filas.length ? fechasDe(filas[0].par) : fotos ? fechasDe(fotos) : null;
 
   return (
     <section className="tarjeta-tonal chequeo p-4" aria-label="Chequeo de medidas">
       <div className="chequeo-cabeza">
-        <span className="sr-only">{estado.faltan > 0 ? `Faltan ${estado.faltan} días para el próximo chequeo.` : ""}</span>
-        <div className="chequeo-anillo" style={{ "--f": estado.avance }} aria-hidden="true">
-          <b className="num-display">{Math.max(0, estado.faltan)}</b><small>{estado.faltan === 1 ? "día" : "días"}</small>
+        <div className="chequeo-anillo" style={{ "--f": avance }} aria-hidden="true">
+          <b className="num-display">{faltan}</b><small>{faltan === 1 ? "día" : "días"}</small>
         </div>
         <div className="min-w-0">
           <p className="chequeo-rotulo">{chequeos.length ? "Próximo chequeo" : "Tu primer chequeo"}</p>
-          <p className="chequeo-fecha">{chequeos.length ? titulo : "Hoy"}</p>
+          <p className="chequeo-fecha">{!chequeos.length ? "Hoy" : faltan === 0 ? "Te toca hoy" : <>{larga(proximo)}<span className="sr-only">, en {faltan} {faltan === 1 ? "día" : "días"}</span></>}</p>
           <p className="chequeo-sub">Cada 4 semanas: peso, cintura y una foto</p>
         </div>
       </div>
 
       <ul className="chequeo-pasos">
-        {pasos.map((p, i) => {
-          const hecho = hechoHoy(p.k);
-          const ult = ultimoDe(p.k);
+        {TIPOS.slice(0, 2).map((p, i) => {
+          const suya = anotadas(p.k);
+          const ultima = suya.reduce((m, x) => (!m || x.date > m.date ? x : m), null);
+          const hecho = !!ultimoDelChequeo(suya, actual);
           return (
             <li key={p.k}>
               <button className={`chequeo-paso ${hecho ? "hecho" : ""}`} aria-expanded={abierto === p.k} onClick={() => setAbierto(abierto === p.k ? null : p.k)}>
                 <span className="chequeo-paso-n" aria-hidden="true">{hecho ? <Tilde /> : i + 1}</span>
                 <span className="chequeo-paso-nombre">{p.l}{hecho && <span className="sr-only">, anotado en este chequeo</span>}</span>
-                <span className="chequeo-paso-valor num-display">{ult ? `${coma(enPantalla(p.k, ult.value))} ${unidadDe(p.k)}` : ""}</span>
+                {ultima && <span className="chequeo-paso-valor num-display">{conUnidad(p.k, ultima.value)}</span>}
               </button>
-              {abierto === p.k && <Anotar tipo={p.k} unidad={unidadDe(p.k)} decimales={p.k === "weight" && unidad === "lbs" ? 2 : 1} valida={(v) => valida(p.k, v)} inicial={enPantalla(p.k, ult?.value) ?? (p.k === "weight" ? kgToDisplay(DE_FABRICA.weight, unidad) : DE_FABRICA[p.k])} onGuardar={(v) => { onAddMeasurement?.(p.k, p.k === "weight" ? displayToKg(v, unidad) : v); setAbierto(null); }} />}
+              {abierto === p.k && anotar(p.k)}
             </li>
           );
         })}
@@ -236,40 +235,37 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
               <div className="segmentado chico" role="tablist" aria-label="Qué medida">
                 {extras.map((t) => <button key={t.k} role="tab" aria-selected={abierto === t.k} className={abierto === t.k ? "activo" : ""} onClick={() => setAbierto(t.k)}>{t.l}</button>)}
               </div>
-              {extras.some((t) => t.k === abierto) && <Anotar key={abierto} tipo={abierto} unidad="cm" valida={(v) => valida(abierto, v)} inicial={ultimoDe(abierto)?.value ?? DE_FABRICA[abierto]} onGuardar={(v) => { onAddMeasurement?.(abierto, v); setAbierto(null); setMas(false); }} />}
+              {extras.some((t) => t.k === abierto) && anotar(abierto)}
             </div>
           )}
         </li>
       </ul>
 
-      {anterior && (actual || estado.ultimo) && (() => {
-        const ahora = actual || estado.ultimo;
-        const filas = TIPOS.map((t) => ({ ...t, a: enPantalla(t.k, valorDelChequeo(measurements, t.k, anterior)), b: enPantalla(t.k, valorDelChequeo(measurements, t.k, ahora)) })).filter((f) => f.a != null && f.b != null);
-        const fa = fotoDelChequeo(anterior), fb = fotoDelChequeo(ahora);
-        if (!filas.length && !(fa && fb)) return null;
-        return (
-          <div className="chequeo-comparar">
-            <p className="chequeo-titulo">{corta(anterior.desde)} → {corta(ahora.desde)}</p>
-            {fa && fb && (
-              <div className="chequeo-fotos">
-                {[fa, fb].map((f) => <button key={f.id} onClick={() => setFoto(f)} aria-label={`Ver la foto del ${larga(f.date)}`}><img src={f.dataUrl} alt="" /><span>{corta(f.date)}</span></button>)}
-              </div>
-            )}
-            {filas.length > 0 && (
-              <ul className="chequeo-tabla">
-                {filas.map((f) => (
-                  <li key={f.k} aria-label={`${f.l}: de ${coma(f.a)} a ${coma(f.b)} ${unidadDe(f.k)}`}>
-                    <span className="chequeo-tabla-nombre">{f.l}</span>
-                    <span className="num-display chequeo-tabla-antes">{coma(f.a)}</span>
-                    <span className="num-display">{coma(f.b)}</span>
-                    <span className="chequeo-cambio">{Math.abs(f.b - f.a) < 0.05 ? "=" : `${signo(f.b - f.a)} ${unidadDe(f.k)}`}</span>
+      {titulo && (
+        <div className="chequeo-comparar">
+          <p className="chequeo-titulo">{titulo}</p>
+          {fotos && (
+            <div className="chequeo-fotos">
+              {[fotos.a, fotos.b].map((f) => <button key={f.id} onClick={() => setFoto(f)} aria-label={`Ver la foto del ${larga(f.date)}`}><img src={f.dataUrl} alt="" /><span>{corta(f.date)}</span></button>)}
+            </div>
+          )}
+          {filas.length > 0 && (
+            <ul className="chequeo-tabla">
+              {filas.map(({ k, l, par }) => {
+                const a = enPantalla(k, par.a.value), b = enPantalla(k, par.b.value);
+                return (
+                  <li key={k}>
+                    <span className="chequeo-tabla-nombre">{l}{fechasDe(par) !== titulo && <small>{fechasDe(par)}</small>}</span>
+                    <span className="num-display chequeo-tabla-antes">{coma(a)}</span>
+                    <span className="num-display">{coma(b)}</span>
+                    <span className="chequeo-cambio">{a === b ? "=" : `${signo(b - a)} ${unidadDe(k)}`}</span>
                   </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      })()}
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Todo lo anotado, chequeo por chequeo: cada medida y su foto
           (nada de lo que se veía en la vista vieja queda sin acceso). */}
@@ -277,25 +273,27 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
         <details className="chequeo-historia">
           <summary>Todos los chequeos <span>{chequeos.length}</span></summary>
           <ul className="chequeo-lista">
-            {[...chequeos].reverse().map((c) => {
-              const valores = TIPOS.flatMap((t) => (measurements[t.k] || []).filter((x) => c.fechas.includes(x.date) && Number.isFinite(x.value)).map((x) => ({ ...t, date: x.date, v: enPantalla(t.k, x.value) }))).sort((x, y) => (x.date < y.date ? -1 : 1));
-              const fs = fotosDelChequeo(c);
-              const abiertoEste = editando === c.desde;
+            {chequeos.map((c, n) => {
+              const valores = TIPOS.flatMap((t) => anotadas(t.k).filter((x) => c.fechas.includes(x.date)).map((x) => ({ ...t, ...x }))).sort((x, y) => (x.date < y.date ? -1 : 1));
+              const fs = photos.filter((p) => c.fechas.includes(p.date));
+              const editar = editando === n;
+              // Lo último de cada medida en este chequeo, en un renglón.
+              const resumen = TIPOS.map((t) => [t, ultimoDelChequeo(anotadas(t.k), c)]).filter(([, x]) => x).map(([t, x]) => `${t.l} ${conUnidad(t.k, x.value)}`).join(" · ");
               return (
-                <li key={c.desde}>
+                <li key={n}>
                   <div className="chequeo-lista-cabeza">
                     <span className="chequeo-tabla-nombre">{larga(c.desde)}</span>
-                    {valores.length > 0 && <button className="enlace-suave" aria-expanded={abiertoEste} onClick={() => { setEditando(abiertoEste ? null : c.desde); setBorrar(null); }}>{abiertoEste ? "Listo" : "Editar"}</button>}
+                    {valores.length > 0 && <button className="enlace-suave" aria-expanded={editar} aria-label={`${editar ? "Listo con" : "Editar"} el chequeo del ${larga(c.desde)}`} onClick={() => { setEditando(editar ? null : n); setBorrar(null); }}>{editar ? "Listo" : "Editar"}</button>}
                   </div>
-                  {!abiertoEste && valores.length > 0 && <p className="chequeo-lista-valores">{TIPOS.map((t) => { const x = [...valores].reverse().find((y) => y.k === t.k); return x ? `${t.l} ${coma(x.v)} ${unidadDe(t.k)}` : null; }).filter(Boolean).join(" · ")}</p>}
-                  {abiertoEste && (
+                  {!editar && resumen && <p className="chequeo-lista-valores">{resumen}</p>}
+                  {editar && (
                     <ul className="chequeo-editar">
                       {valores.map((x) => {
                         const clave = `${x.k}|${x.date}`;
                         return (
                           <li key={clave}>
                             <span>{x.l} · {corta(x.date)}</span>
-                            <b className="num-display">{coma(x.v)} {unidadDe(x.k)}</b>
+                            <b className="num-display">{conUnidad(x.k, x.value)}</b>
                             <button className={`chequeo-borrar ${borrar === clave ? "seguro" : ""}`} onClick={() => { if (borrar === clave) { onDeleteMeasurement?.(x.k, x.date); setBorrar(null); } else setBorrar(clave); }} aria-label={borrar === clave ? `Confirmar: borrar ${x.l} del ${larga(x.date)}` : `Borrar ${x.l} del ${larga(x.date)}`}>{borrar === clave ? "¿Borrar?" : "✕"}</button>
                           </li>
                         );
@@ -309,11 +307,11 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
                   )}
                 </li>
               );
-            })}
+            }).reverse()}
           </ul>
         </details>
       )}
-      {foto && (() => { const v = <VisorFoto foto={foto} onCerrar={() => setFoto(null)} onBorrar={() => { onDeletePhoto?.(foto.id); setFoto(null); }} />; const destino = capa?.(); return destino ? createPortal(v, destino) : v; })()}
+      {foto && createPortal(<VisorFoto foto={foto} onCerrar={() => setFoto(null)} onBorrar={() => { onDeletePhoto?.(foto.id); setFoto(null); }} />, capaDeVentanas())}
     </section>
   );
 }
@@ -323,29 +321,29 @@ function Tilde() {
 }
 
 // El número con su − y su +, como el visor de la serie. Se puede escribir.
-function Anotar({ tipo, unidad, inicial, onGuardar, decimales = 1, valida = () => true }) {
-  const paso = TIPOS.find((t) => t.k === tipo)?.paso || 0.5;
-  const f = 10 ** decimales;
-  const [texto, setTexto] = useState(() => coma(Math.round(inicial * f) / f, decimales));
-  const valor = parseFloat(String(texto).replace(",", "."));
-  const valido = isFinite(valor) && valor > 0 && valida(valor);
-  const mover = (d) => { const base = isFinite(valor) && valor > 0 ? valor : inicial; setTexto(coma(Math.max(paso, Math.round((base + d) * f) / f), decimales)); };
+function Anotar({ tipo, unidad, inicial, onGuardar, valida }) {
+  const { l, paso } = TIPOS.find((t) => t.k === tipo);
+  const [texto, setTexto] = useState(() => coma(inicial));
+  const valor = Math.round(parseFloat(texto.replace(",", ".")) * 10) / 10;
+  const valido = valida(valor);
+  const mover = (d) => setTexto(coma(Math.max(paso, Math.round(((valor || inicial) + d) * 10) / 10)));
   return (
     <div className="chequeo-anotar">
       <button className="boton-redondo" onClick={() => mover(-paso)} aria-label={`Menos ${coma(paso)}`}>−</button>
       <label className="chequeo-anotar-valor">
-        <input inputMode="decimal" value={texto} onChange={(e) => { if (/^\d{0,3}([.,]\d{0,2})?$/.test(e.target.value)) setTexto(e.target.value); }} aria-label={`${TIPOS.find((t) => t.k === tipo)?.l} en ${unidad}`} className="num-display" />
+        <input inputMode="decimal" value={texto} onChange={(e) => { if (/^\d{0,3}([.,]\d?)?$/.test(e.target.value)) setTexto(e.target.value); }} aria-label={`${l} en ${unidad}`} className="num-display" />
         <small>{unidad}</small>
       </label>
       <button className="boton-redondo" onClick={() => mover(paso)} aria-label={`Más ${coma(paso)}`}>+</button>
-      <button className="chequeo-ok" disabled={!valido} onClick={() => onGuardar(Math.round(valor * f) / f)} aria-label={valido ? "Guardar" : "Ese número no parece una medida"}><Tilde /></button>
+      <button className="chequeo-ok" disabled={!valido} onClick={() => onGuardar(valor)} aria-label={valido ? "Guardar" : "Ese número no parece una medida"}><Tilde /></button>
     </div>
   );
 }
 
 function VisorFoto({ foto, onCerrar, onBorrar }) {
-  const [seguro, setSeguro] = useState(false);
+  useAndroidBack(onCerrar);
   useEffect(() => { const f = (e) => e.key === "Escape" && onCerrar(); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [onCerrar]);
+  const [seguro, setSeguro] = useState(false);
   return (
     <div className="chequeo-visor" role="dialog" aria-modal="true" aria-label={`Foto del ${larga(foto.date)}`} onClick={onCerrar}>
       <img src={foto.dataUrl} alt={`Foto del ${larga(foto.date)}`} onClick={(e) => e.stopPropagation()} />
@@ -388,13 +386,12 @@ export const CSS_PROGRESO = `
 .abanico-linea.baja .abanico-punta { fill: var(--text-faint); }
 .abanico-linea.elegida .abanico-punta { fill: var(--tono); }
 .abanico-linea.record .abanico-punta { fill: var(--record); }
-.abanico-flecha { fill: var(--text-faint); }
-.abanico-linea.elegida .abanico-flecha { fill: var(--tono); }
-.abanico-linea .abanico-trazo { animation: abanicoAbre var(--dur-momento) var(--sale) both; stroke-dasharray: 400; }
-@keyframes abanicoAbre { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+.abanico-linea .abanico-trazo { animation: abanicoAbre var(--dur-momento) var(--sale) both; stroke-dasharray: 1; }
+@keyframes abanicoAbre { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .abanico-foco { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
 .abanico-foco-nombre { grid-column: 1 / -1; font-size: 13px; color: var(--text-muted); }
-.abanico-foco-marca { font-size: 22px; color: var(--text-strong); line-height: 1.1; white-space: nowrap; min-width: 0; }
+.abanico-foco-marca { min-width: 0; font-size: 22px; color: var(--text-strong); line-height: 1.15; }
+.abanico-foco-marca > span { white-space: nowrap; }
 .abanico-foco-marca small { font-size: 13px; color: var(--text-muted); }
 .abanico-cambio { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); white-space: nowrap; }
 .abanico-cambio.sube { color: #4ade80; background: color-mix(in oklab, #4ade80 13%, transparent); }
@@ -402,11 +399,10 @@ export const CSS_PROGRESO = `
 .abanico-foco.record .abanico-cambio { color: var(--record); background: color-mix(in oklab, var(--record) 15%, transparent); }
 .abanico-lista { border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); overflow: hidden; }
 .abanico-lista li + li { box-shadow: inset 0 1px 0 var(--hairline); }
-.abanico-lista button, .abanico-fila-quieta, .abanico-lista > li:not(:has(button, .abanico-fila-quieta)) { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; text-align: left; }
-.abanico-lista button.activa { background: color-mix(in oklab, var(--tono) 13%, transparent); }
-.abanico-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); display: flex; align-items: center; gap: 7px; }
+.abanico-fila { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; text-align: left; }
+.abanico-fila.activa { background: color-mix(in oklab, var(--tono) 13%, transparent); }
+.abanico-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); }
 .abanico-marca { font-size: 15px; color: var(--text-muted); white-space: nowrap; }
-.abanico-copa { width: 7px; height: 7px; border-radius: 2px; background: var(--record); transform: rotate(45deg); flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .abanico-linea .abanico-trazo { animation: none; } }
 
 /* EL CHEQUEO (Medidas, 21/12) */
@@ -445,11 +441,12 @@ export const CSS_PROGRESO = `
 .chequeo-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .chequeo-fotos button { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--surface-2); }
 .chequeo-fotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.chequeo-fotos span { position: absolute; left: 8px; bottom: 8px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--velo); color: #fff; }
+.chequeo-fotos span { position: absolute; left: 8px; bottom: 8px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .6); color: #fff; }
 .chequeo-tabla { border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); overflow: hidden; }
 .chequeo-tabla li { display: grid; grid-template-columns: minmax(0, 1.2fr) 1fr 1fr auto; gap: 8px; align-items: center; padding: 10px 14px; min-height: 46px; font-size: 15px; color: var(--text-strong); }
 .chequeo-tabla li + li { box-shadow: inset 0 1px 0 var(--hairline); }
 .chequeo-tabla-nombre { font-size: 14px; font-weight: 600; }
+.chequeo-tabla-nombre small { display: block; font-size: 12px; font-weight: 500; color: var(--text-faint); }
 .chequeo-tabla-antes { color: var(--text-muted); }
 .chequeo-cambio { font-size: 13px; font-weight: 700; color: var(--text-muted); white-space: nowrap; justify-self: end; }
 .chequeo-historia summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--text-muted); }
@@ -470,9 +467,10 @@ export const CSS_PROGRESO = `
 .chequeo-lista-foto { width: 44px; height: 44px; border-radius: 10px; overflow: hidden; flex-shrink: 0; }
 .chequeo-lista-foto img { width: 100%; height: 100%; object-fit: cover; }
 .chequeo-lista-valores { font-size: 13px; color: var(--text-muted); }
-.chequeo-visor { position: fixed; inset: 0; z-index: 160; background: var(--velo-fuerte); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+.chequeo-visor { position: fixed; inset: 0; z-index: 160; background: rgba(0, 0, 0, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
 .chequeo-visor img { max-width: 100%; max-height: 72dvh; border-radius: 18px; object-fit: contain; }
-.chequeo-visor-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; color: var(--text-strong); font-size: 14px; }
+.chequeo-visor-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; color: #fff; font-size: 14px; }
+.chequeo-visor .boton-tonal { color: #fff; background: rgba(255, 255, 255, .14); }
 @media (max-width: 360px) { .chequeo-tabla li { grid-template-columns: minmax(0, 1fr) auto auto auto; } .chequeo-anillo { width: 64px; height: 64px; } }
 
 /* LA LECTURA (Evolución, 21/12): un número grande que sigue al dedo. */
@@ -485,6 +483,7 @@ export const CSS_PROGRESO = `
 .evo-lectura-cambio.sube { color: #4ade80; background: color-mix(in oklab, #4ade80 13%, transparent); }
 .light-mode .evo-lectura-cambio.sube { color: #15803d; background: color-mix(in oklab, #16a34a 12%, transparent); }
 .evo-lectura-cambio.record { color: var(--record); background: color-mix(in oklab, var(--record) 15%, transparent); }
-.evo-lectura-dia { font-size: 13px; color: var(--text-muted); min-height: 1.4em; }
+.evo-lectura-dia { font-size: 13px; color: var(--text-muted); line-height: 1.4; min-height: 1.4em; }
+.evo-lectura-dia.dos { min-height: 2.8em; }
 .evo-rieles { display: grid; gap: 8px; }
 `;

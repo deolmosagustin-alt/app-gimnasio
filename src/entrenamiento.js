@@ -204,22 +204,27 @@ export function resumenDeCiclo(logs, desde, hasta) {
     if (!Array.isArray(historial)) return;
     const id = clave.replace(/_\d+$/, "");
     historial.forEach((h) => {
-      if (!h?.date || h.deload || !(h.reps > 0) || h.minutes != null) return;
-      const e = porEjercicio[id] || (porEjercicio[id] = { id, antes: null, ahora: null, series: 0 });
-      if (h.date < desde) { if (!e.antes || puntaje(h) > puntaje(e.antes)) e.antes = h; }
-      else if (h.date < hasta) { e.series++; if (!e.ahora || puntaje(h) > puntaje(e.ahora)) e.ahora = h; }
+      if (!h?.date || h.deload || !(h.reps > 0) || h.minutes != null || h.date >= hasta) return;
+      const e = porEjercicio[id] || (porEjercicio[id] = { id, series: 0, peso: {}, corporal: {} });
+      if (h.date >= desde) e.series++;
+      // Los kilos se comparan con kilos y las reps con reps: unas dominadas
+      // con lastre no tienen nada que ver con las de a peso corporal.
+      const modo = h.kg > 0 ? e.peso : e.corporal, cuando = h.date < desde ? "antes" : "ahora";
+      if (!modo[cuando] || puntaje(h) > puntaje(modo[cuando])) modo[cuando] = h;
     });
   });
-  const filas = Object.values(porEjercicio).filter((e) => e.ahora).map((e) => {
-    const a = e.antes ? puntaje(e.antes) : 0, b = puntaje(e.ahora);
-    const corporal = !(e.ahora.kg > 0);
+  const filas = Object.values(porEjercicio).filter((e) => e.series).map((e) => {
+    // El modo que tiene las dos puntas; si no hay, el de este ciclo.
+    const modo = [e.peso, e.corporal].find((m) => m.antes && m.ahora) || (e.peso.ahora ? e.peso : e.corporal);
+    const { antes, ahora } = modo, corporal = modo === e.corporal;
+    const a = antes ? puntaje(antes) : 0, b = puntaje(ahora);
     return {
       id: e.id, series: e.series, corporal,
-      antes: e.antes ? { kg: e.antes.kg || 0, reps: e.antes.reps, rm: corporal ? null : Math.round(a * 10) / 10 } : null,
-      ahora: { kg: e.ahora.kg || 0, reps: e.ahora.reps, rm: corporal ? null : Math.round(b * 10) / 10, date: e.ahora.date },
-      esRecord: !!e.antes && b > a + 1e-6,
-      nuevo: !e.antes,
-      cambio: e.antes && a > 0 ? Math.round(((b - a) / a) * 1000) / 10 : null,
+      antes: antes ? { kg: antes.kg || 0, reps: antes.reps, rm: corporal ? null : Math.round(a * 10) / 10 } : null,
+      ahora: { kg: ahora.kg || 0, reps: ahora.reps, rm: corporal ? null : Math.round(b * 10) / 10, date: ahora.date },
+      esRecord: !!antes && b > a + 1e-6,
+      nuevo: !antes,
+      cambio: antes && a > 0 ? Math.round(((b - a) / a) * 1000) / 10 : null,
     };
   }).sort((x, y) => (y.esRecord - x.esRecord) || ((y.cambio ?? -999) - (x.cambio ?? -999)));
   return { filas, records: filas.filter((f) => f.esRecord).length, nuevos: filas.filter((f) => f.nuevo).length };

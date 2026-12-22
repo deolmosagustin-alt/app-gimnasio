@@ -5956,28 +5956,12 @@ button.carrera-carril:active { background: var(--velo); }
 @media (prefers-reduced-motion: reduce) { .grafica-linea, .grafica-relleno, .grafica-ultimo, .grafica-record { animation: none; } }
 /* Las métricas de la evolución, como pestañas: cada una dice su último valor
    y cuánto cambió en el período. La elegida es la que dibuja la gráfica. */
-.evo-metricas { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 20px; background: var(--surface-2); }
-.evo-metrica { position: relative; display: grid; gap: 2px; min-width: 0; padding: 10px 10px 9px; border-radius: 16px; text-align: left; color: var(--text-muted); transition: background-color .2s ease, box-shadow .2s ease; }
 /* La elegida, tonal en el color de la línea (03/11: llevaba arriba una
    rayita de color, el filete que se sacó de las tarjetas). */
-.evo-metrica[aria-selected="true"] { background: color-mix(in oklab, var(--c, var(--tono)) 13%, var(--surface-1)); box-shadow: var(--placa-canto); }
-.evo-metrica[aria-selected="true"] .evo-metrica-nombre { color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); }
-.light-mode .evo-metrica[aria-selected="true"] .evo-metrica-nombre { color: color-mix(in oklab, var(--c, var(--tono)) 70%, black); }
-.evo-metrica-nombre { font-size: 12px; font-weight: 600; }
-.evo-metrica-valor { display: flex; align-items: baseline; gap: 3px; min-width: 0; color: var(--text-strong); }
-.evo-metrica-valor b { font-size: 1.3rem; line-height: 1.05; font-weight: 750; }
-.evo-metrica-valor small { font-size: 11px; font-weight: 600; color: var(--text-muted); }
-.evo-metrica-cambio { font-size: 12px; font-weight: 650; line-height: 1.25; color: var(--text-faint); }
-.evo-metrica-cambio small { display: block; font-size: 11px; font-weight: 500; color: var(--text-faint); }
-.evo-metrica[aria-selected="true"] .evo-metrica-cambio { color: var(--text-muted); }
 /* Un cambio para bien (más 1RM, más peso, más volumen) dice que es bueno en
    verde, a media croma como todos los acentos; uno para abajo queda gris. */
-.evo-metrica-cambio.sube, .evo-metrica[aria-selected="true"] .evo-metrica-cambio.sube, .resumen-kpi span.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 78%, white); }
-.light-mode .evo-metrica-cambio.sube, .light-mode .evo-metrica[aria-selected="true"] .evo-metrica-cambio.sube, .light-mode .resumen-kpi span.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 70%, black); }
-.evo-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 6px !important; }
-.evo-pie .segmentado { flex: none; }
-.evo-ritmo { font-size: 13px; color: var(--text-muted); }
-.evo-ritmo b { font-weight: 700; color: var(--text-strong); }
+.resumen-kpi span.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 78%, white); }
+.light-mode .resumen-kpi span.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 70%, black); }
 .sesion-renglon { display: grid; grid-template-columns: 28px 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--surface-2); }
 .sesion-renglon.record { background: var(--surface-2); }
 .sesion-renglon-marca { width: 26px; height: 26px; --galleta-fondo: color-mix(in oklab, var(--c, var(--tono)) 72%, white); color: color-mix(in oklab, var(--c, var(--tono)) 18%, #07080a); }
@@ -6828,31 +6812,6 @@ label.ajuste-rotulo { display: block; }
 .modal-mano-marcas span.gana.tinta-rango, .modal-mano-rangos b.tinta-rango { color: color-mix(in oklab, var(--rango-c) 80%, white); }
 .light-mode .modal-mano-marcas span.gana.tinta-rango, .light-mode .modal-mano-rangos b.tinta-rango { color: color-mix(in oklab, var(--rango-c) 58%, black); }
 /* MEDIDAS: fichas, la cinta métrica, el recorrido y el calendario picado. */
-.medida-fichas { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 4px; scroll-snap-type: x proximity; scrollbar-width: none; }
-.medida-fichas::-webkit-scrollbar { display: none; }
-.medida-ficha {
-  flex: none; width: 96px; scroll-snap-align: start; display: grid; gap: 1px; padding: 10px 12px 9px; border-radius: 20px; text-align: left;
-  background: var(--surface-2); color: var(--text-faint); transition: background-color .3s, transform .25s var(--resorte);
-}
-.medida-ficha:active { transform: scale(.96); }
-.medida-ficha.activa { background: var(--surface-3); color: var(--text-strong); }
-.light-mode .medida-ficha.activa { color: var(--text-strong); }
-.medida-ficha-nombre { font-size: 12px; font-weight: 650; color: var(--text-muted); }
-.medida-ficha.activa .medida-ficha-nombre { color: inherit; }
-.medida-ficha-valor { display: flex; align-items: baseline; gap: 2px; }
-.medida-ficha-valor b { font-size: 1.15rem; font-weight: 750; color: var(--text-strong); }
-.medida-ficha-valor small { font-size: 11px; color: var(--text-muted); }
-.medida-ficha-raya { display: block; height: 12px; margin-top: 4px; background: linear-gradient(90deg, var(--hairline) 55%, transparent 0) 0 50% / 7px 2px repeat-x; }
-.medida-anotar { display: flex; gap: 8px; }
-.medida-anotar input {
-  flex: 1; min-width: 0; height: 46px; padding: 0 18px; border-radius: 999px; font-size: 15px;
-  background: var(--panel-sunken); color: var(--text-strong); border: 1.5px solid transparent; transition: border-color .2s;
-}
-.medida-anotar input::placeholder { color: var(--text-faint); }
-.medida-anotar input:focus { outline: none; border-color: var(--velo-fuerte); }
-.medida-nota { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
-.medida-nota b { color: var(--text-strong); }
-.medida-hoy { display: grid; gap: 10px; padding-top: 6px; }
 /* EL PLANIFICADOR: en el tono de la pestaña, con la escalera del ciclo para
    elegir la semana y la progresión de cada ejercicio en escalones con su
    número. Los campos, grandes y con su unidad debajo. */
@@ -7045,18 +7004,6 @@ label.ajuste-rotulo { display: block; }
 .sesion-dia-dato b.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 78%, white); }
 .light-mode .sesion-dia-dato b.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 70%, black); }
 .sesion-dia-dato span { font-size: 0.75rem; color: var(--text-muted); }
-.medida-elegir { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px 4px 14px; border-radius: 16px; font-size: 0.8125rem; line-height: 1.35; color: var(--text-muted); background: var(--surface-2); }
-.medida-elegir b { color: var(--text-strong); }
-.medida-dia-completo { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); }
-.medida-dia-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.medida-dia-dato { display: grid; gap: 4px; padding: 12px 14px; border-radius: 18px; background: var(--surface-2); }
-.medida-dia-dato span { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
-.medida-dia-dato b { font-size: 1.5rem; font-weight: 700; line-height: 1; color: var(--text-strong); }
-.medida-dia-dato small { margin-left: 4px; font-size: 0.75rem; color: var(--text-muted); }
-.medida-dia-foto { width: 84px; height: 84px; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--hairline); transition: transform .2s var(--resorte); }
-.medida-dia-foto:active { transform: scale(.95); }
-.medida-comparar-foto { aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: var(--surface-2); }
-.medida-comparar-fecha { font-size: 0.8125rem; font-weight: 650; text-align: center; color: var(--text-strong); }
 .balanza-nota { margin-left: 8px; font-size: 12px; font-weight: 550; color: var(--text-faint); white-space: nowrap; }
 .balanza-valor:has(.balanza-nota) { flex-wrap: wrap; row-gap: 2px; }
 .cinta {
@@ -7074,16 +7021,11 @@ label.ajuste-rotulo { display: block; }
 .cinta-marca.fantasma { width: 0; background: none; box-shadow: none; border-left: 2px dashed rgba(20,20,22,0.6); top: -2px; bottom: -2px; }
 .balanza-leyenda i.cinta-fantasma { width: 0; background: none; border: 0; border-left: 2px dashed var(--text-muted); border-radius: 0; }
 .balanza-leyenda i.cinta-hoy { width: 3px; background: var(--text-strong); border-radius: 2px; }
-.medida-recorrido { position: relative; --medida-linea: color-mix(in oklab, var(--c, var(--tono)) 76%, white); }
-.light-mode .medida-recorrido { --medida-linea: var(--text-strong); }
 .perforada-fila.sin-total { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .hueco-dia.comparable { outline: 2px solid rgba(251,113,133,0.7); outline-offset: 2px; animation: hueco-latido 1.6s ease-in-out infinite; }
 @keyframes hueco-latido { 50% { opacity: .55; } }
 .hueco-dia.apagado { opacity: .3; }
 .hueco-estrella { position: absolute; top: -3px; right: -3px; color: #fbbf24; fill: #fbbf24; }
-.medida-leyenda { display: flex; justify-content: center; gap: 16px; margin-top: 12px; font-size: 12px; color: var(--text-muted); }
-.medida-leyenda i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 999px; background: color-mix(in oklab, var(--dia) 82%, white); }
-.light-mode .medida-leyenda i { background: var(--dia); }
 @media (prefers-reduced-motion: reduce) { .cinta-marca { transition: none; } .hueco-dia.comparable { animation: none; } }
 /* EL DESAFÍO DE LA SEMANA: la barra del grupo, un disco por sesión. */
 /* LA PIZARRA DEL GRUPO: el récord de cada ejercicio, renglón por renglón
@@ -8110,19 +8052,8 @@ label.ajuste-rotulo { display: block; }
 .tarjeta-perforada.carton .hueco-estrella { position: absolute; top: 3px; right: 3px; color: #b0892d; }
 .tarjeta-perforada.carton .perforada-total { font-size: 24px; font-weight: 700; line-height: 1; color: #2f5d8f; font-stretch: normal; }
 .tarjeta-perforada.carton .perforada-total.cero { opacity: .35; color: #6b6252; }
-.tarjeta-perforada.carton .medida-leyenda { color: #5c5546; }
-.tarjeta-perforada.carton .medida-leyenda i { background: color-mix(in oklab, var(--dia) 62%, #8a8c92) !important; }
 
 /* Medidas: anotá lo de hoy con el visor de la serie. */
-.medida-visor { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; border-radius: 24px; background: var(--panel-sunken); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
-.medida-visor-campo { flex: 1; min-width: 0; display: grid; gap: 0; }
-.medida-visor-campo input { width: 100%; min-width: 0; background: transparent; border: 0; outline: none; font-size: 44px; line-height: 1.05; font-weight: 800; font-stretch: 75%; color: var(--text-strong); }
-.medida-visor-campo input::placeholder { color: var(--text-faint); }
-.medida-visor-rotulo { font-size: 13px; font-weight: 600; color: var(--text-faint); }
-.medida-visor-guardar:disabled { opacity: .4; }
-.medida-foto { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 999px; font-size: 15px; font-weight: 650; color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); }
-.medida-foto svg { color: var(--text-muted); }
-.medida-foto:active { transform: scale(.97); }
 
 /* ── PLANIFICAR CON IA, POR PASOS (04/11) ── */
 .plan-pasos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 20px 10px; }
@@ -8276,34 +8207,7 @@ label.ajuste-rotulo { display: block; }
 .light-mode .foco-hoy { color: color-mix(in oklab, var(--c, var(--tono)) 75%, black); }
 
 /* ── EL RESUMEN DEL CICLO (12/11) ── */
-.ciclo-resumen-titular { display: grid; gap: 0; padding: 4px 2px 6px; }
-.ciclo-resumen-numero { display: flex; align-items: baseline; gap: 8px; }
-.ciclo-resumen-numero b { font-size: 44px; line-height: 1; font-weight: 850; color: var(--record); }
-.ciclo-resumen-numero span { font-size: 17px; font-weight: 700; color: var(--text-strong); }
-.ciclo-resumen-de { font-size: 13px; color: var(--text-faint); }
-.ciclo-resumen-cabeza, .ciclo-fila { display: grid; grid-template-columns: minmax(0, 1fr) 4.6em 6em; column-gap: 10px; align-items: baseline; }
-.ciclo-resumen-cabeza { padding: 8px 12px 4px; font-size: 12px; font-weight: 650; color: var(--text-faint); }
-.ciclo-resumen-cabeza span:nth-child(n+2), .ciclo-fila-antes, .ciclo-fila-ahora, .ciclo-fila-cambio { text-align: right; }
-.ciclo-resumen-lista { display: grid; border-radius: 20px; background: var(--surface-2); box-shadow: var(--placa-canto); overflow: hidden; }
-.ciclo-fila { padding: 10px 12px 9px; row-gap: 5px; }
-.ciclo-fila + .ciclo-fila { border-top: 1px solid var(--hairline); }
-.ciclo-fila-nombre { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--text-strong); }
-.ciclo-fila-nombre svg { flex: none; color: var(--record); }
-.ciclo-fila-antes { font-size: 15px; font-weight: 600; color: var(--text-faint); white-space: nowrap; }
-.ciclo-fila-ahora { font-size: 17px; font-weight: 800; color: var(--text-strong); white-space: nowrap; }
-.ciclo-fila-ahora small { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
-.ciclo-fila.record .ciclo-fila-ahora { color: var(--record); }
-.ciclo-fila-nombre { grid-column: 1 / -1; }
-.ciclo-fila-barras { grid-column: 1; grid-row: 2; display: grid; gap: 3px; align-self: center; }
-.ciclo-fila-cambio { grid-column: 1 / -1; }
-.ciclo-fila-barras span { display: block; height: 5px; border-radius: 999px; width: calc(var(--f) * 100%); background: var(--hairline-fuerte); transform-origin: left; animation: barraCiclo .5s var(--sale, ease-out) backwards; }
-.ciclo-fila-barras .ahora { background: color-mix(in oklab, var(--tono) 55%, #8a8c92); animation-delay: .12s; }
-.ciclo-fila.record .ciclo-fila-barras .ahora { background: var(--record); }
-.ciclo-fila-cambio { font-size: 12px; font-weight: 650; color: var(--text-faint); white-space: nowrap; }
-.ciclo-fila-cambio.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 78%, white); }
-.light-mode .ciclo-fila-cambio.sube { color: oklch(45% 0.12 150); }
 @keyframes barraCiclo { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: reduce) { .ciclo-fila-barras span { animation: none; } }
 
 /* ── CADA RESUMEN CON LO SUYO (12/11) ── */
 /* La semana: la tarjeta de fichar, de cartón (papel claro también en oscuro). */
@@ -8351,9 +8255,6 @@ label.ajuste-rotulo { display: block; }
 .anuario-progreso-marcas b { font-weight: 700; color: var(--text-muted); }
 .anuario-progreso-marcas i { font-style: normal; opacity: .7; }
 /* El ciclo: sus cajones en la pizarra, arriba de las marcas. */
-.ciclo-resumen-pizarra { display: grid; gap: 4px; margin-bottom: 6px; }
-.ciclo-resumen-pizarra .cajones-pizarra { border-radius: 18px; }
-.ciclo-resumen-tiza { text-align: center; font-size: 19px; line-height: 1.1; color: var(--text-muted); }
 
 /* ── SIN EL CÍRCULO (13/11, pedido: "deshacete de esa marquita que le ponés a
    los días del resumen semanal y del historial, el círculo ese"): el día que
@@ -8573,16 +8474,8 @@ label.ajuste-rotulo { display: block; }
 .rango-ayuda { text-align: center; font-size: 12px; color: var(--text-faint); }
 
 /* ══ EVOLUCIÓN, con menos texto (15/11): el récord en un renglón con sus datos. */
-.evo-ritmo b { font-weight: 700; }
 
 /* ══ MEDIDAS, pulida (15/11): la lectura y su recorrido en un panel hundido. */
-.medida-panel { margin-top: 18px !important; display: grid; gap: 14px; padding: 16px 14px 12px; border-radius: 22px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-.light-mode .medida-panel { box-shadow: inset 0 1px 2px rgba(20,24,34,.06); }
-.medida-panel .balanza-cabeza { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
-.medida-panel .balanza-valor { flex-wrap: wrap; }
-.medida-panel .balanza-delta { margin: 0 0 4px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.medida-panel .balanza-delta b { font-size: 14px; font-weight: 800; color: var(--text-strong); }
-.medida-panel .balanza-leyenda { font-size: 12px; color: var(--text-faint); }
 
 /* ══ EL DESCANSO ENTRE LADOS (15/11): el renglón de los ejercicios unilaterales. */
 .entre-lados { display: grid; gap: 8px; margin-top: 8px; }
@@ -18588,7 +18481,7 @@ function ResumenDeCicloModal({ numero, logs, cycleStart, settings, nombres = {},
   const fechaCortaDe = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
   const hastaIncl = localDateStr(new Date(new Date(`${fechas.hasta}T12:00:00`).getTime() - 86400000));
   return createPortal(
-    <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 modal-bg-in modal-overlay" onClick={onClose}>
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 modal-bg-in modal-overlay`} onClick={onClose}>
       <div className="modal-rutina modal-pop-in ciclo-hoja" role="dialog" aria-modal="true" aria-label={`Resumen del ciclo ${fechas.numero}`} onClick={(e) => e.stopPropagation()}>
         <div className="modal-rutina-cabeza">
           <div className="min-w-0">
@@ -21242,26 +21135,33 @@ function GraficaTiempo({ puntos, color = "var(--tono)", alto = 200, formato = (v
 // lo de última sesión"): el número grande sigue al dedo por la gráfica, con
 // cuánto cambió desde el principio del período; debajo, la serie de ese día
 // sólo mientras tocás. Tiene su propio estado (GraficaTiempo le avisa por
-// `oyente`), así arrastrar el dedo no redibuja todo Progreso. El lector de
-// pantalla la anuncia al soltar, no en cada punto.
+// `registrar`), así arrastrar el dedo no redibuja todo Progreso. El lector de
+// pantalla dice el punto cuando te quedás quieto en él, no cada uno que pasás.
 function LecturaEvo({ registrar, visibles, met, decimales, esPuntaje, esCardio, sinPeso, uLabel, marcas }) {
   const [activo, setActivo] = useState(null);
   useEffect(() => registrar(setActivo), [registrar]);
   const primeroV = visibles[0], ultimoV = visibles[visibles.length - 1];
   const pt = activo != null && visibles[activo] ? visibles[activo] : ultimoV;
-  const tocando = activo != null;
+  const [dicho, setDicho] = useState("");
   const dif = visibles.length > 1 ? met.v(pt) - met.v(primeroV) : null;
   const esRec = esPuntaje && pt.esRecord;
   const lunes = localDateStr(lunesDe(new Date(`${pt.fecha}T12:00:00`)));
-  const serie = esCardio ? `${pt.minutos} min${pt.km ? ` · ${numeroAR(pt.km)} km` : ""}` : sinPeso ? `${pt.reps} reps` : `${pt.reps} × ${numeroAR(pt.kg)} ${uLabel}`;
+  const serie = esCardio ? `${pt.minutos} min${pt.km ? ` · ${numeroAR(pt.km)} km` : ""}` : sinPeso || !pt.kg ? `${pt.reps} reps` : `${pt.reps} × ${numeroAR(pt.kg)} ${uLabel}`;
+  const dia = activo == null ? "" : `${pt.fechaCorta} · ${serie}${pt.deload ? " · descarga" : ""}${pt.adapt ? " · adaptación" : ""}${marcas[lunes] ? ` · ${marcas[lunes]}` : ""}`;
+  const lectura = dia && `${numeroAR(met.v(pt), decimales)} ${met.u}${esRec ? ", récord" : ""}, ${dia}`;
+  useEffect(() => { const t = setTimeout(() => setDicho(lectura), 500); return () => clearTimeout(t); }, [lectura]);
+  // Con una semana marcada, el renglón puede ocupar dos: el lugar queda
+  // reservado, así la gráfica no se corre debajo del dedo.
+  const conMarca = visibles.some((d) => marcas[localDateStr(lunesDe(new Date(`${d.fecha}T12:00:00`)))]);
   return (
-    <div className="evo-lectura" aria-live={tocando ? "off" : "polite"}>
+    <div className="evo-lectura">
+      <span className="sr-only" aria-live="polite">{dicho}</span>
       <div className="evo-lectura-fila">
         <p className="evo-lectura-valor"><b className="num-display">{numeroAR(met.v(pt), decimales)}</b><small>{met.u}</small></p>
         {esRec ? <span className="evo-lectura-cambio record">récord</span>
           : dif != null && pt !== primeroV ? <span className={`evo-lectura-cambio ${dif > 0 ? "sube" : ""}`} aria-label={`${conSigno(dif, decimales)} ${met.u} desde el ${primeroV.fechaCorta}`}>{Math.abs(dif) < 0.05 ? "=" : `${conSigno(dif, decimales)} ${met.u}`}</span> : null}
       </div>
-      <p className="evo-lectura-dia">{tocando ? `${pt.fechaCorta} · ${serie}${pt.deload ? " · descarga" : ""}${pt.adapt ? " · adaptación" : ""}${marcas[lunes] ? ` · ${marcas[lunes]}` : ""}` : ""}</p>
+      <p className={`evo-lectura-dia ${conMarca ? "dos" : ""}`}>{dia}</p>
     </div>
   );
 }
@@ -23335,7 +23235,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
         {activeSection === "rank" && <MuscleRankView logs={logs} settings={settings} onUpdateSettings={onUpdateSettings} onGoToProfile={onGoToProfile} onGoToRoutines={onGoToRoutines} sex={sex} age={age} />}
 
         {activeSection === "medidas" && (
-          <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} capa={capaDeVentanas} />
+          <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} />
         )}
 
         {activeSection === "historial" && (
@@ -37321,7 +37221,7 @@ export default function App() {
       const patch = { measurements };
       if (type === "weight") {
         const ultimo = [...measurements.weight].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-        if (ultimo) patch.settings = { ...getProfileSettings(p), bodyWeightKg: ultimo.value };
+        patch.settings = { ...getProfileSettings(p), bodyWeightKg: ultimo?.value ?? 0 };
       }
       const np = { ...prev, [activeProfile]: { ...p, ...patch } };
       saveProfiles(np);

@@ -163,6 +163,14 @@ describe("resumenDeCiclo", () => {
     expect(r.records).toBe(1);
     expect(r.filas[0].id).toBe("press");
   });
+  it("no mezcla kilos con reps a peso corporal", () => {
+    const uno = (l) => resumenDeCiclo({ dominadas_0: l }, "2026-09-14", "2026-11-02").filas[0];
+    const antes = { date: "2026-08-01", kg: 0, reps: 10 };
+    // Sumó lastre: no hay con qué comparar, no "bajó un 50 %".
+    expect(uno([antes, { date: "2026-09-20", kg: 5, reps: 5 }])).toMatchObject({ nuevo: true, cambio: null, corporal: false });
+    // Hizo de las dos: se compara lo que tiene en los dos lados.
+    expect(uno([antes, { date: "2026-09-20", kg: 5, reps: 5 }, { date: "2026-09-21", kg: 0, reps: 12 }])).toMatchObject({ corporal: true, cambio: 20, esRecord: true });
+  });
 });
 
 describe("esDelDia", () => {
