@@ -16985,12 +16985,12 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // de la rutina (que contradecía al plan).
     if (isPlannedMode && plannedTarget.kg != null && !isNaN(r)) {
       const metaKg = kgToDisplay(plannedTarget.kg, unit), hechoKg = kgToDisplay(yaRegistradaHoy.kg, unit);
-      if (hechoKg + 0.001 >= metaKg && r >= plannedTarget.reps) {
+      if (cumpleMeta({ kg: yaRegistradaHoy.kg, reps: r }, plannedTarget)) {
         return r > plannedTarget.reps || hechoKg > metaKg
-          ? { icon: "📈", title: "Superaste la meta", body: `La meta era ${plannedTarget.reps}×${metaKg}${u}. Si se repite, subile a la meta de la semana que viene.`, color: "#34D399" }
-          : { icon: "🎯", title: "Meta cumplida", body: `Clavaste ${plannedTarget.reps}×${metaKg}${u}, justo lo que pedía el plan.`, color: accent };
+          ? { icon: "📈", title: "Superaste la meta", body: `La meta era ${textoDeMeta(plannedTarget, unit)}. Si se repite, subile a la meta de la semana que viene.`, color: "#34D399" }
+          : { icon: "🎯", title: "Meta cumplida", body: `Clavaste ${textoDeMeta(plannedTarget, unit)}, justo lo que pedía el plan.`, color: accent };
       }
-      return { icon: "📉", title: "Te faltó para la meta", body: `La meta era ${plannedTarget.reps}×${metaKg}${u}. Si vuelve a pasar, replanificá esta semana más abajo.`, color: "#FBBF24" };
+      return { icon: "📉", title: "Te faltó para la meta", body: `La meta era ${textoDeMeta(plannedTarget, unit)}. Si vuelve a pasar, replanificá esta semana más abajo.`, color: "#FBBF24" };
     }
     const rr = String(setDef?.repRange || "");
     const m = rr.match(/(\d+)\s*[-–a]\s*(\d+)/);
@@ -17018,7 +17018,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // A la derecha de una serie que falta, el número contra el que vas: la
     // meta, tu récord o lo de la vez pasada (en ese orden).
     const referencia = !hechaHoy && (isPlannedMode && plannedTarget.kg != null
-      ? { icono: null, texto: `${plannedTarget.reps}×${conComa(kgToDisplay(plannedTarget.kg, unit))}` }
+      ? { icono: null, texto: plannedTarget.kg > 0 ? `${plannedTarget.reps}×${conComa(kgToDisplay(plannedTarget.kg, unit))}` : `${plannedTarget.reps} reps` }
       : currentPR
         ? { icono: <Trophy size={13} />, texto: textoDeMarca(currentPR, (k) => kgToDisplay(k, unit)) }
         : lastSession
@@ -20285,7 +20285,7 @@ function HojaCuaderno({ session, exerciseNotes = {}, rpeDisplayMode = "rpe", uni
               const record = !!it.recordDelEjercicio;
               const texto = it.minutes != null
                 ? `${conComa(it.minutes)} min${it.km ? `, ${conComa(it.km)} km` : ""}`
-                : `${it.reps}×${conComa(kgToDisplay(it.kg, unit))}`;
+                : it.kg > 0 ? `${it.reps}×${conComa(kgToDisplay(it.kg, unit))}` : `${it.reps} reps`;
               return (
                 <span key={i} className={`cuaderno-serie ${record ? "record" : ""}`}>
                   {texto}
