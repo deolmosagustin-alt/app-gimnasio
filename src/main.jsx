@@ -94,6 +94,15 @@ if (demo) {
     })
     .catch((e) => console.error("[demo]", e.message))
     .finally(arrancar)
+} else if (/-git-/.test(window.location.hostname) && !localStorage.getItem("gym_profiles_v2")) {
+  // PROPUESTA 22/12 (sólo en la rama previa-progreso): en la vista previa, sin
+  // ningún perfil guardado, entra con uno de muestra corrido a esta semana.
+  fetch("/muestra-perfil.json").then((r) => r.json()).then((datos) => {
+    const fechas = JSON.stringify(Object.values(JSON.parse(datos.gym_profiles_v2))[0].trainingSessions).match(/"date":"[\d-]+"/g).map((f) => f.slice(8, 18)).sort()
+    const semanas = Math.floor((Date.now() - Date.parse(fechas[fechas.length - 1])) / 604800000)
+    const correr = (t) => t.replace(/20\d\d-\d\d-\d\d/g, (f) => new Date(Date.parse(f) + semanas * 604800000).toISOString().slice(0, 10))
+    for (const [clave, valor] of Object.entries(datos)) localStorage.setItem(clave, correr(valor))
+  }).catch((e) => console.warn("[muestra]", e?.message || e)).finally(arrancar)
 } else {
   arrancar()
 }

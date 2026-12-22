@@ -16,14 +16,14 @@ import { resumenDeCiclo } from "./entrenamiento.js";
 import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida } from "./progreso.js";
 import { capaDeVentanas, useAndroidBack } from "./App.jsx";
 
-const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : numeroEsAR(n, d, 0));
-const signo = (n, d = 1) => (n > 0 ? `+${coma(n, d)}` : n < 0 ? `−${coma(Math.abs(n), d)}` : "0");
+export const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : numeroEsAR(n, d, 0));
+export const signo = (n, d = 1) => (n > 0 ? `+${coma(n, d)}` : n < 0 ? `−${coma(Math.abs(n), d)}` : "0");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const corta = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
+export const corta = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
 // Con el año sólo si no es éste.
-const larga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === todayStr().slice(0, 4) ? "" : ` de ${iso.slice(0, 4)}`}`;
+export const larga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === todayStr().slice(0, 4) ? "" : ` de ${iso.slice(0, 4)}`}`;
 
-function useAncho(ref) {
+export function useAncho(ref) {
   const [w, setW] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -140,14 +140,14 @@ function Abanico({ lineas, elegida, onElegir }) {
 /* ============================================================================
    EL CHEQUEO
    ========================================================================== */
-const TIPOS = [
+export const TIPOS = [
   { k: "weight", l: "Peso", paso: 0.1 },
   { k: "waist", l: "Cintura", paso: 0.5 },
   { k: "chest", l: "Pecho", paso: 0.5 },
   { k: "arm", l: "Brazo", paso: 0.5 },
   { k: "leg", l: "Pierna", paso: 0.5 },
 ];
-const DE_FABRICA = { weight: 70, waist: 80, chest: 95, arm: 32, leg: 55 };
+export const DE_FABRICA = { weight: 70, waist: 80, chest: 95, arm: 32, leg: 55 };
 
 export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", onAddMeasurement, onDeleteMeasurement, onAddPhoto, onDeletePhoto }) {
   const hoy = todayStr();
@@ -321,7 +321,7 @@ function Tilde() {
 }
 
 // El número con su − y su +, como el visor de la serie. Se puede escribir.
-function Anotar({ tipo, unidad, inicial, onGuardar, valida }) {
+export function Anotar({ tipo, unidad, inicial, onGuardar, valida }) {
   const { l, paso } = TIPOS.find((t) => t.k === tipo);
   const [texto, setTexto] = useState(() => coma(inicial));
   const valor = Math.round(parseFloat(texto.replace(",", ".")) * 10) / 10;
@@ -340,7 +340,7 @@ function Anotar({ tipo, unidad, inicial, onGuardar, valida }) {
   );
 }
 
-function VisorFoto({ foto, onCerrar, onBorrar }) {
+export function VisorFoto({ foto, onCerrar, onBorrar }) {
   useAndroidBack(onCerrar);
   useEffect(() => { const f = (e) => e.key === "Escape" && onCerrar(); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [onCerrar]);
   const [seguro, setSeguro] = useState(false);

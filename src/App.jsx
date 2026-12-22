@@ -81,6 +81,8 @@ import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
+import { HistorialPropuesta, MedidasPropuesta } from "./propuesta-historial-medidas.jsx";
+import { CSS_PROPUESTA } from "./propuesta-css.js";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
@@ -9301,6 +9303,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
 @media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
+${CSS_PROPUESTA}
 `);
 
 // La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
@@ -20540,6 +20543,24 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
   );
 }
 
+// PROPUESTA 22/12 (sólo en la rama previa-progreso): el historial de siempre
+// adentro del selector de la vista previa.
+function SessionHistoryPropuesta(props) {
+  const { logs, trainingSessions, weekSchedule, exerciseNotes, rpeDisplayMode, onDeleteDay } = props;
+  const unit = useWeightUnit();
+  const sesiones = useMemo(() => buildSessionsIndex(logs, trainingSessions), [logs, trainingSessions]);
+  const [fecha, setFecha] = useState(null);
+  const cuaderno = (lista, f, onFecha, onBorrar) => <CuadernoDelDia sesiones={lista} fecha={f} onFecha={onFecha} onClose={() => onFecha(null)} onBorrar={onBorrar} exerciseNotes={exerciseNotes || {}} rpeDisplayMode={rpeDisplayMode} />;
+  return (
+    <div className="space-y-3">
+      <HistorialPropuesta sesiones={sesiones} cronograma={weekSchedule} rutina={ROUTINE} unidad={unit} onAbrir={setFecha} renderCuaderno={cuaderno}>
+        <SessionHistoryView {...props} />
+      </HistorialPropuesta>
+      {fecha && cuaderno(sesiones, fecha, setFecha, (d) => { onDeleteDay?.(d); setFecha(null); })}
+    </div>
+  );
+}
+
 /* El cronómetro del cardio en la semana de descarga (ver SeriesDescarga). */
 // Cronómetro/cuenta regresiva compacto para los ejercicios de cardio en la
 // semana de descarga — misma funcionalidad que en la rutina normal: modo
@@ -23170,12 +23191,14 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
         {activeSection === "rank" && <MuscleRankView logs={logs} settings={settings} onUpdateSettings={onUpdateSettings} onGoToProfile={onGoToProfile} onGoToRoutines={onGoToRoutines} sex={sex} age={age} />}
 
         {activeSection === "medidas" && (
-          <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} />
+          <MedidasPropuesta measurements={measurements} onAddMeasurement={onAddMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} sexo={sex}>
+            <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} />
+          </MedidasPropuesta>
         )}
 
         {activeSection === "historial" && (
           <div className="tarjeta-tonal p-4" style={{ "--c": "#06B6D4" }}>
-            <SessionHistoryView logs={logs} onDeleteDay={onDeleteDay} trainingSessions={sessions} weekSchedule={weekSchedule} exerciseNotes={settings.exerciseNotes} rpeDisplayMode={settings.rpeDisplayMode} settings={settings} />
+            <SessionHistoryPropuesta logs={logs} onDeleteDay={onDeleteDay} trainingSessions={sessions} weekSchedule={weekSchedule} exerciseNotes={settings.exerciseNotes} rpeDisplayMode={settings.rpeDisplayMode} settings={settings} />
           </div>
         )}
       </div>
