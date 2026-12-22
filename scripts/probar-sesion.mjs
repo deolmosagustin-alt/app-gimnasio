@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { demoEnFecha } from "./demo-en-fecha.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SALIDA = join(RAIZ, ".taste-skill", "pruebas");
@@ -40,6 +41,7 @@ async function probar({ fecha, nombre, boton }) {
   console.log(nombre);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
   const page = await context.newPage();
+  await demoEnFecha(page, join(RAIZ, ".taste-skill", "demo-storage.json"), fecha);
   await page.clock.install({ time: new Date(`${fecha}T18:30:00-03:00`) });
   page.on("pageerror", (e) => errores.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource|\[demo\]/.test(m.text())) errores.push(m.text().slice(0, 300)); });
@@ -73,10 +75,6 @@ async function probar({ fecha, nombre, boton }) {
   ok("está el ✓ de la serie", await guardar.count());
   if (!(await guardar.count())) { await page.screenshot({ path: join(SALIDA, `sesion-${fecha}-sin-serie.png`) }); await context.close(); return; }
   await guardar.scrollIntoViewIfNeeded();
-  // El perfil de muestra puede ser de después de `fecha`: sin una vez pasada,
-  // la serie viene vacía y se completa a mano.
-  const campos = page.locator(".foco-visor").first().locator("input");
-  for (let i = 0; i < await campos.count(); i++) if (!(await campos.nth(i).inputValue())) await campos.nth(i).fill(i ? "60" : "5");
   await guardar.click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: /^Finalizar/ }).first().click();
