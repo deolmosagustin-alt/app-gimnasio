@@ -1,3 +1,4 @@
+import { diaMesAR } from "./formato.js";
 // Helpers puros y sin dependencias de estado de la app — primer paso de
 // separar App.jsx (que concentraba todo el código de la app en un único
 // archivo) en módulos más chicos. Estas funciones no usan React ni tocan
@@ -164,5 +165,5 @@ export function edadDe(p) {
 // "12 de marzo": el cumpleaños como se dice.
 export function cumpleanosEscrito(f) {
   if (typeof f !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return null;
-  return new Date(`${f}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "long" });
+  return diaMesAR(`${f}T12:00:00`);
 }

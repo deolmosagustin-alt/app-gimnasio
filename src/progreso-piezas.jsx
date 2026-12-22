@@ -11,10 +11,11 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { kgToDisplay, displayToKg, todayStr } from "./utils";
+import { numeroEsAR } from "./formato.js";
 import { resumenDeCiclo } from "./entrenamiento.js";
 import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, valorDelChequeo, medidaValida } from "./progreso.js";
 
-const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : Number(n).toLocaleString("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: d }));
+const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : numeroEsAR(n, d, 0));
 const signo = (n, d = 1) => (n > 0 ? `+${coma(n, d)}` : n < 0 ? `−${coma(Math.abs(n), d)}` : "0");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const corta = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;

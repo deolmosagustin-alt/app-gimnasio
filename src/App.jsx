@@ -77,6 +77,7 @@ import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
+import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
@@ -932,7 +933,7 @@ const mensajeSinCupoIA = () => `Llegaste a los ${cupoDeHoy()} pedidos de IA de h
 // `enVivo`). Se va pasando el texto acumulado a `alTexto` para dibujarlo; al
 // final devuelve lo mismo que la respuesta de siempre ({ text, sources, modelo }).
 const mensajeSinCupoGlobal = (vuelve) => {
-  const hora = vuelve ? new Date(vuelve).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
+  const hora = vuelve ? horaAR(vuelve) : null;
   return `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
 };
 async function leerRespuestaEnVivo(response, alTexto) {
@@ -995,7 +996,7 @@ async function fetchIA(payload, { gratis = false, ...opts } = {}) {
     const datos = await res.clone().json().catch(() => null);
     if (datos?.sinCupoGlobal) {
       devolverCupoIA();
-      const hora = datos.vuelve ? new Date(datos.vuelve).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : null;
+      const hora = datos.vuelve ? horaAR(datos.vuelve) : null;
       const error = `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
       return new Response(JSON.stringify({ ...datos, error }), { status: 503, headers: { "Content-Type": "application/json" } });
     }
@@ -12387,7 +12388,7 @@ function detalleDelDescanso(v, duracion) {
   const lineas = [];
   if (v?.serie && v?.series) lineas.push(`Serie ${v.serie} de ${v.series}`);
   if (duracion > 0) lineas.push(`Descanso de ${mmss(duracion)}`);
-  if (v?.endTime) lineas.push(`Termina a las ${new Date(v.endTime).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })}`);
+  if (v?.endTime) lineas.push(`Termina a las ${horaAR(v.endTime)}`);
   if (v?.siguiente && v?.ejercicio && v.siguiente !== v.ejercicio) lineas.push(`Venís de ${v.ejercicio}`);
   return { detalle: lineas.join("\n"), detalleFin: duracion > 0 ? `Descansaste ${mmss(duracion)}` : "" };
 }
@@ -13268,7 +13269,7 @@ function MolineteDibujo({ quieto = false }) {
   );
 }
 function SessionStartOverlay({ onDone, salida = false }) {
-  const [hora] = useState(() => new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }));
+  const [hora] = useState(() => horaAR(new Date()));
   // onDone llega nuevo en cada render de App (el reloj de la sesión lo
   // redibuja): con él de dependencia, la cuenta volvía a empezar.
   const alTerminar = useRef(onDone);
@@ -13302,7 +13303,7 @@ function codigoDeBarras(semilla, n = 44) {
   return Array.from({ length: n }, () => { h = (h * 1103515245 + 12345) >>> 0; return 1 + ((h >>> 16) % 3); });
 }
 const conComa = (v) => String(v).replace(".", ",");
-const miles = (v) => Math.round(v).toLocaleString("es-AR");
+const miles = (v) => numeroEsAR(Math.round(v));
 
 // ── EL SALTO DE PESO Y LA PROGRESIÓN DE UN ENTRENADOR ──────────────────────
 // De a cuánto sube cada ejercicio: el disco chico (2,5 kg o 5 lb) o lo que
@@ -13443,10 +13444,10 @@ function textoDuracion(min) {
 }
 function diaDelTicket(iso) {
   if (!iso) return "";
-  const dia = new Date(iso).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const dia = fechaLargaAR(iso);
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}`;
 }
-const horaDelTicket = (iso) => (iso ? new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+const horaDelTicket = (iso) => (iso ? horaAR(iso) : "");
 function fechaDelTicket(iso) {
   if (!iso) return "";
   return `${diaDelTicket(iso)}, ${horaDelTicket(iso)}`;
@@ -14372,7 +14373,7 @@ const RECAP_ESTILOS = {
 function usePremium() {
   return useSyncExternalStore(suscribirPremium, estadoPremium, estadoPremium);
 }
-const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "long" }) : "");
+const fechaCorta = (iso) => (iso ? diaMesAR(iso) : "");
 // `claro`: va por un portal, fuera del contenedor que lleva el tema (como la
 // barra de escribir del chat), así que el modo claro se lo pasa App.
 // Perfil: no ser medido (src/medicion.js). Se guarda en el teléfono y corta
@@ -20198,7 +20199,7 @@ function nombreDeSesion(s) {
 // `etiqueta` y `color`: el día y su color cuando no salen de tu rutina (la
 // hoja de muestra de la guía).
 function HojaCuaderno({ session, exerciseNotes = {}, rpeDisplayMode = "rpe", unit = "kg", etiqueta = null, color = null }) {
-  const fecha = capitalizar(new Date(`${session.date}T12:00:00`).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }));
+  const fecha = capitalizar(fechaLargaAR(`${session.date}T12:00:00`));
   // Las series de cada ejercicio juntas, en el orden en que se hicieron, con
   // las notas que les pusiste al registrar (sin repetir).
   const grupos = [];
@@ -20277,7 +20278,7 @@ function CuadernoDelDia({ sesiones, fecha, onFecha, onClose, onVerTicket = null,
     onFecha(s.date);
     haptic(8);
   };
-  const corto = (s) => new Date(`${s.date}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "numeric" });
+  const corto = (s) => diaMesNumAR(`${s.date}T12:00:00`);
   return createPortal(
     <div className="fixed inset-0 z-[140] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
       <div className="cuaderno" role="dialog" aria-modal="true" aria-label="Tu cuaderno de entrenamiento" onClick={(e) => e.stopPropagation()}>
@@ -20332,7 +20333,7 @@ function IndiceCuaderno({ sesiones, onAbrir }) {
     <ul className="indice" aria-label="Tus días entrenados">
       {sesiones.map((s, i) => {
         const d = new Date(`${s.date}T12:00:00`);
-        const dia = capitalizar(d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }));
+        const dia = capitalizar(fechaLargaAR(d));
         const duracion = textoDuracion(s.durationMin);
         const records = s.items.filter((it) => it.recordDelEjercicio).length;
         return (
@@ -20480,7 +20481,7 @@ function ShareSummaryCard({ logs, trainingSessions = [] }) {
               <button key={opt.k} onClick={() => setPeriod(opt.k)} aria-pressed={period === opt.k} className={period === opt.k ? "activo" : ""}>{opt.l}</button>
             ))}
           </div>
-          <p className="text-[11px] text-slate-500">{periodStats.daysTrained} día{periodStats.daysTrained === 1 ? "" : "s"} entrenado{periodStats.daysTrained === 1 ? "" : "s"} · {Math.round(kgToDisplay(periodStats.totalVol, unit)).toLocaleString("es-AR")} {weightLabel(unit)}×reps en este período.</p>
+          <p className="text-[11px] text-slate-500">{periodStats.daysTrained} día{periodStats.daysTrained === 1 ? "" : "s"} entrenado{periodStats.daysTrained === 1 ? "" : "s"} · {numeroEsAR(Math.round(kgToDisplay(periodStats.totalVol, unit)))} {weightLabel(unit)}×reps en este período.</p>
           <div className="flex gap-2">
             <button onClick={() => setMode(null)} className="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-400 text-xs font-semibold">Atrás</button>
             <button onClick={() => setShowImage(true)} disabled={!periodStats.daysTrained} className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all active:scale-[0.98] ${periodStats.daysTrained ? "text-[color:var(--accion-tinta)]" : "bg-slate-800 text-slate-600"}`} style={periodStats.daysTrained ? { background: "var(--accion-fondo)" } : {}}>Generar imagen</button>
@@ -20896,7 +20897,7 @@ function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActua
 const DIA_MS = 864e5;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const fechaMs = (iso) => new Date(`${iso}T12:00:00`).getTime();
-const numeroAR = (v, dec = 1) => Number(v).toLocaleString("es-AR", { maximumFractionDigits: dec });
+const numeroAR = (v, dec = 1) => numeroEsAR(v, dec);
 // Con signo de verdad: +2,5 / −1 (el menos tipográfico, no el guion).
 const conSigno = (v, dec = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${numeroAR(Math.abs(v), dec)}`;
 // Marcas redondas (pasos de 1, 2, 2,5 o 5 por una potencia de 10) y la más
@@ -23354,7 +23355,7 @@ function groupExportRowsByDate(rows) {
     const rpeVals = g.rows.filter((r) => r.rpe != null).map((r) => r.rpe);
     return {
       ...g,
-      dateLabel: new Date(g.date + "T00:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }),
+      dateLabel: fechaLargaAR(g.date + "T00:00:00"),
       avgRpe: rpeVals.length ? Math.round((rpeVals.reduce((a, b) => a + b, 0) / rpeVals.length) * 10) / 10 : null,
       totalVol: Math.round(g.rows.reduce((acc, r) => acc + vol(r.kg, r.reps), 0)),
     };
@@ -24513,7 +24514,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
   const [googleLinkError, setGoogleLinkError] = useState("");
   const [syncStatus, setSyncStatus] = useState(null); // null | "syncing" | "ok" | "error"
   // El mes de alta alcanza: "desde octubre de 2026" entra en una línea.
-  const mesDeAlta = profile?.joinedAt ? new Date(profile.joinedAt).toLocaleDateString("es-AR", { month: "long", year: "numeric" }) : null;
+  const mesDeAlta = profile?.joinedAt ? mesAnioAR(profile.joinedAt) : null;
   // Para el carnet de socio: tu racha (la cadena) y tu semana (los agujeros).
   const rachaPerfil = useMemo(() => {
     const def = resolveRoutineDef(profile?.routines?.[profile?.activeRoutineId], profile?.activeRoutineId);
@@ -24853,7 +24854,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         subtitle={weekInfo ? `Semana ${weekInfo.weekInCycle} de ${weekInfo.cycleWeeks}` : "Elegí cuándo empezó para saber en qué semana estás"}>
         {weekInfo && <div className="ciclo-perfil"><CajonesCiclo semanas={semanasDelCiclo(weekInfo)} trainWeeks={weekInfo.trainWeeks} alto={78} /></div>}
         <div className="ciclo-inicio">
-          <p className="min-w-0 flex-1">{cycleStart ? <>Ciclo {weekInfo?.cycleNumber || 1}, desde el <b>{new Date(cycleStart).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" })}</b></> : "Todavía no elegiste cuándo empezó tu ciclo."}</p>
+          <p className="min-w-0 flex-1">{cycleStart ? <>Ciclo {weekInfo?.cycleNumber || 1}, desde el <b>{fechaLargaAR(cycleStart)}</b></> : "Todavía no elegiste cuándo empezó tu ciclo."}</p>
           {!showCycleSetup && <button onClick={() => setShowCycleSetup(true)} className="boton-tonal shrink-0 !min-h-10 !text-[13px]">{cycleStart ? "Cambiar" : "Elegir"}</button>}
         </div>
         {showCycleSetup && (
@@ -26639,7 +26640,7 @@ function FriendSessionHistory({ trainingSessions = [], activeRoutineSnapshot }) 
           <div className="flex-1 min-w-0">
             <p className="text-[14px] font-bold text-[color:var(--text-strong)]">{model?.days?.[selected.dayKey]?.label || selected.dayKey || "Entrenamiento"}</p>
             <p className="text-[13px] text-slate-400">
-              {(() => { const t = new Date(selected.date + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }); return t.charAt(0).toUpperCase() + t.slice(1); })()}
+              {(() => { const t = fechaLargaAR(selected.date + "T12:00:00"); return t.charAt(0).toUpperCase() + t.slice(1); })()}
               {selected.startedAt && selected.endedAt ? `, ${Math.max(1, Math.round((new Date(selected.endedAt) - new Date(selected.startedAt)) / 60000))} min` : ""}
             </p>
           </div>
@@ -27718,7 +27719,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   // Desde cuándo entrena: su primera sesión.
   const desde = useMemo(() => {
     const fechas = (full?.trainingSessions || []).map((x) => x.date).filter(Boolean).sort();
-    return fechas.length ? new Date(`${fechas[0]}T12:00:00`).toLocaleDateString("es-AR", { month: "long", year: "numeric" }) : null;
+    return fechas.length ? mesAnioAR(`${fechas[0]}T12:00:00`) : null;
   }, [full]);
   const suSemana = dosSemanas[1].map((d) => d.color);
   const nombre = basic?.name || (esYo ? "Vos" : "Usuario");
@@ -28051,7 +28052,7 @@ function giroDeFirma(texto = "") {
 function PlanillaAsistencia({ filas, enviados = {}, enviando = null, onAplaudir, onVer }) {
   const hoy = new Date();
   const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
-  const fecha = (d) => d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  const fecha = (d) => fechaLargaAR(d);
   const porLlegada = (a, b) => ((a.inicio || "~") < (b.inicio || "~") ? -1 : (a.inicio || "~") > (b.inicio || "~") ? 1 : 0);
   const grupos = [
     { k: "hoy", titulo: `Hoy, ${fecha(hoy)}`, filas: filas.filter((f) => f.daysAgo <= 0).sort(porLlegada) },
@@ -32451,7 +32452,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
     return { tema, puntos: ultimos, pedidos: deUsuario.length };
   })();
   const primerNombre = String(profileName || "").trim().split(/\s+/)[0] || "";
-  const fechaReceta = capitalizar(new Date().toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }));
+  const fechaReceta = capitalizar(fechaLargaAR(new Date()));
   return (
     // BUG FIX (encontrado verificando las acciones a fondo): con una
     // conversación corta (pocos mensajes), el botón de confirmar/descartar
@@ -32918,7 +32919,7 @@ function AIConversationSidebar({ conversations, activeConversationId, onSelect, 
             const isActive = c.id === activeConversationId;
             const confirming = confirmDeleteId === c.id;
             const renaming = renamingId === c.id;
-            const dateLabel = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString("es-AR", { day: "numeric", month: "short" }) : "";
+            const dateLabel = c.updatedAt ? diaMesCortoAR(c.updatedAt) : "";
             const lastMsg = (c.messages || []).slice(-1)[0]?.text?.replace(/\s+/g, " ").trim() || "";
             if (renaming) {
               return (
@@ -35249,7 +35250,7 @@ function useAvisoAmigoEntrena(uid, activo) {
           ya.add(id);
           const nombre = String((await getPublicBasic(otro))?.name || "Un amigo").split(" ")[0];
           const dia = enCurso.dayKey && full?.activeRoutineSnapshot?.days?.[enCurso.dayKey]?.label;
-          const hora = new Date(enCurso.startedAt).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
+          const hora = horaAR(enCurso.startedAt);
           nuevas.push({ id, title: `${nombre} empezó a entrenar`, body: `${dia ? `${dia}, ` : ""}entró a las ${hora}. Mandale un aplauso en la planilla.` });
         }
         if (nuevas.length) {
@@ -35407,8 +35408,6 @@ function ponerTonoDeRutina(color) {
 // Armada a mano (18/12): toLocaleDateString con opciones arma un formateador de
 // fechas, y el primero de la app carga los datos del idioma (252 ms al abrir,
 // con el procesador 4 veces más lento). Da lo mismo: "Jueves, 22 de octubre".
-const DIAS_LARGOS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 function fechaDeHoyLarga() {
   const d = new Date();
   const t = `${DIAS_LARGOS[d.getDay()]}, ${d.getDate()} de ${MESES_LARGOS[d.getMonth()]}`;
