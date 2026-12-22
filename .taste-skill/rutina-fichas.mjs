@@ -49,6 +49,7 @@ const CASOS = {
     const f = await visibles(e.locator(".ficha-ej"));
     ok(k, "todas las fichas", f.length >= 5 && f.some((x) => x.t === "A un lado"), f.map((x) => x.t).join(" · "));
     { const p = await parejas(e); ok(k, "cinco fichas parejas, sin huecos ni cortes", p.n === 5 && p.bien, p.filas); }
+    ok(k, "el sello dorado no tapa los números", await e.evaluate((x) => { const s = x.querySelector(".foco-record-sello")?.getBoundingClientRect(); if (!s) return true; return [...x.querySelectorAll(".giro-frente .foco-input")].every((n) => { const b = n.getBoundingClientRect(), f = parseFloat(getComputedStyle(n).fontSize); return s.bottom <= b.top + b.height / 2 - f * 0.36 || s.right <= b.left || s.left >= b.right; }); }));
     { const v = await e.innerText(); ok(k, "el rango va sin reps", !/\d–\d+\s*reps/.test(v)); ok(k, "calentamiento sin la cuenta", !/de movilidad/.test(await c.page.locator("body").innerText())); }
     ok(k, "las aproximaciones, arriba de las series", await e.evaluate((x) => x.querySelector(".aproximaciones-abrir").getBoundingClientRect().bottom <= x.querySelector(".serie-foco").getBoundingClientRect().top + 1));
     ok(k, "44 px y adentro de la pantalla", f.every((x) => x.h >= 44 && x.r <= ancho - 8));
