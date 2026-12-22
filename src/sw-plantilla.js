@@ -133,6 +133,9 @@ async function archivo(evento) {
   try {
     const res = await fetch(evento.request);
     if (res.ok && res.type === "basic") guardar(CACHE_ARCHIVOS, evento.request, res.clone());
+    // Un archivo de la versión anterior, ya borrado del servidor, da 404 y no
+    // un error: también se busca en los otros cachés (análisis 2.16).
+    if (!res.ok) { const viejo = await buscarEnTodos(evento.request); if (viejo) return viejo; }
     return res;
   } catch (err) {
     // Un archivo de una versión anterior que quedó en otro caché.

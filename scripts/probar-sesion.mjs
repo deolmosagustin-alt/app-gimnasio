@@ -73,6 +73,10 @@ async function probar({ fecha, nombre, boton }) {
   ok("está el ✓ de la serie", await guardar.count());
   if (!(await guardar.count())) { await page.screenshot({ path: join(SALIDA, `sesion-${fecha}-sin-serie.png`) }); await context.close(); return; }
   await guardar.scrollIntoViewIfNeeded();
+  // El perfil de muestra puede ser de después de `fecha`: sin una vez pasada,
+  // la serie viene vacía y se completa a mano.
+  const campos = page.locator(".foco-visor").first().locator("input");
+  for (let i = 0; i < await campos.count(); i++) if (!(await campos.nth(i).inputValue())) await campos.nth(i).fill(i ? "60" : "5");
   await guardar.click();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: /^Finalizar/ }).first().click();

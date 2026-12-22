@@ -75,7 +75,8 @@ import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
-import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
+import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
+import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal , mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
@@ -539,21 +540,25 @@ function tamanoEnNube(cuerpo) { return new Blob([cuerpo]).size; }
 // salían todas juntas al volver. Ahora, mientras una está en camino, las
 // siguientes se juntan en una sola, con lo último.
 const SUBIENDO = new Map(); // uid → { siguiente: perfil | null }
-// AL ABRIR, ANTES DE LA PRIMERA SUBIDA (13/11; 18/12, análisis 2.2): la
-// subida es un setDoc del perfil del teléfono, que pisa la nube entera. La
-// primera de cada apertura lee antes la nube DEL SERVIDOR (no la copia que
-// Firestore guarda sin señal) y sube el perfil unido con ella
-// (unirAntesDeSubir, en nube.js): el historial de los dos lados y, si otro
-// dispositivo subió después que este teléfono, sus ajustes y rutinas. Lo
-// unido también queda en el teléfono. Si no se puede leer la nube, no se sube:
-// antes subía igual y, con otro dispositivo, se perdían sus series.
-const REVISADO_AL_ABRIR = new Set();
+// ANTES DE SUBIR, MIRAR LA NUBE (13/11; 18/12, análisis 2.2; 22/12): la subida
+// es un setDoc del perfil del teléfono, que pisa la nube entera. Por eso se lee
+// antes la nube DEL SERVIDOR (no la copia que Firestore guarda sin señal) y, si
+// lo último lo subió otro dispositivo, se sube la unión (unirAntesDeSubir, en
+// nube.js), que también queda en el teléfono. Si no se puede leer, no se sube.
+// Se mira al abrir, al volver después de un rato y cada tanto (REVISION_VALE_MS):
+// en Android la app queda abierta días, y con mirar sólo al abrir, un teléfono
+// en segundo plano pisaba lo que otro había subido mientras tanto.
+const REVISION_VALE_MS = 15 * 60000;
+const REVISADO = new Map(); // uid → cuándo se miró la nube
+let OCULTA_DESDE = 0;
+const hayQueRevisar = (uid) => { const t = REVISADO.get(uid); return !t || Math.abs(Date.now() - t) > REVISION_VALE_MS; };
 let alUnirConNube = null;
 function registrarUnionConNube(fn) { alUnirConNube = fn; }
-// El _syncedAt de la última subida de este teléfono, por cuenta.
+// Los _syncedAt de las últimas subidas de este teléfono, por cuenta: con eso se
+// sabe si lo que hay en la nube es suyo (nubeEsPropia), sin comparar horas.
 const claveSubido = (uid) => `modusfit_subido_${uid}`;
-function leerSubido(uid) { try { return localStorage.getItem(claveSubido(uid)); } catch { return null; } }
-function anotarSubido(uid, iso) { try { localStorage.setItem(claveSubido(uid), iso); } catch { /* ignorado a propósito */ } }
+function leerSubido(uid) { try { return leerMarcas(localStorage.getItem(claveSubido(uid))); } catch { return []; } }
+function anotarSubido(uid, iso) { try { localStorage.setItem(claveSubido(uid), sumarMarca(localStorage.getItem(claveSubido(uid)), iso)); } catch { /* ignorado a propósito */ } }
 // Lo que no va a la nube ni se compara (lo agrega quien llama).
 const SOLO_PARA_SUBIR = ["name", "cycleStart"];
 // Cuentas que se están borrando (2.4): ninguna subida pendiente (el debounce
@@ -586,7 +591,13 @@ async function subirPerfil(uid, profile, requireAuth) {
       if (requireAuth) throw new Error("NO_AUTH");
       return; // sync automático: fallar silenciosamente, reintentar después
     }
-    if (!REVISADO_AL_ABRIR.has(uid)) {
+    // Sin señal no se encola: al volver la red saldría a ciegas, encima de lo
+    // que haya subido otro. Se sube al volver la señal (ver "online" en App).
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      if (requireAuth) throw new Error("SIN_SENAL");
+      return;
+    }
+    if (hayQueRevisar(uid)) {
       let snap;
       try { snap = await getDocFromServer(doc(db, "users", uid)); }
       catch (e) {
@@ -594,7 +605,9 @@ async function subirPerfil(uid, profile, requireAuth) {
         if (requireAuth) throw e;
         return; // el próximo cambio lo vuelve a intentar
       }
-      REVISADO_AL_ABRIR.add(uid);
+      REVISADO.set(uid, Date.now());
+      // Lo que hay no lo subió este teléfono: se sube aunque acá no haya cambiado nada.
+      if (!snap.exists() || !nubeEsPropia(leerSubido(uid), snap.data())) ULTIMA_SUBIDA.delete(uid);
       if (snap.exists()) {
         const unido = unirAntesDeSubir(profile, snap.data(), leerSubido(uid), cleanObsoleteOverrides);
         if (JSON.stringify(profileToCloud(unido)) !== JSON.stringify(profileToCloud(profile))) {
@@ -663,7 +676,7 @@ function uniqueProfileName(base, profiles) {
   return `${base} (${i})`;
 }
 
-function mergeProfiles(local, cloud) { return unirPerfiles(local, cloud, cleanObsoleteOverrides); }
+function unirConLaNube(uid, local, nube) { return unirAlEntrar(local, nube, leerSubido(uid), cleanObsoleteOverrides); }
 
 // Convierte una definición de rutina (preset o creada por el usuario) en el
 // modelo "resuelto" que usa el resto de la app: cada ejercicio ya trae su
@@ -1223,12 +1236,22 @@ let GUARDADO_PENDIENTE = null;
 const GUARDADO_EN_KEY = "modusfit_guardado_en";
 const EVENTO_SIN_ESPACIO = "modusfit-sin-espacio";
 let SIN_ESPACIO = false;
+let ULTIMO_GUARDADO = null;
 function saveProfiles(p) {
   if (GUARDADO_PENDIENTE) { clearTimeout(GUARDADO_PENDIENTE.t); GUARDADO_PENDIENTE = null; }
-  const ahora = new Date().toISOString();
+  const ahora = horaDeGuardado(ULTIMO_GUARDADO);
+  ULTIMO_GUARDADO = ahora;
   try {
-    localStorage.setItem(PROFILES_KEY, JSON.stringify(p));
-    localStorage.setItem(GUARDADO_EN_KEY, ahora);
+    try { localStorage.setItem(PROFILES_KEY, JSON.stringify(p)); }
+    catch (e) {
+      // Lleno: se prueba de nuevo sin las charlas viejas de Kettle (MAX_CHARLAS).
+      const menos = perfilesConCharlasTopadas(p);
+      if (!menos) throw e;
+      localStorage.setItem(PROFILES_KEY, JSON.stringify(menos));
+    }
+    // Hasta comparar con el respaldo, sin hora: si la app se cierra antes, al
+    // abrir de nuevo el respaldo tiene que seguir siendo el más nuevo.
+    if (!REVISANDO_RESPALDO) localStorage.setItem(GUARDADO_EN_KEY, ahora);
     SIN_ESPACIO = false;
   } catch (e) {
     console.warn("[guardado] localStorage no aceptó el perfil:", e?.name || e);
@@ -1241,6 +1264,7 @@ function saveProfiles(p) {
 // guardado: un guardado temprano ponía hora nueva a las dos y la copia vieja
 // le ganaba al respaldo.
 let REVISANDO_RESPALDO = typeof window !== "undefined";
+function idsDelDia(dayKey) { return (ROUTINE[dayKey]?.exercises || []).map((e) => e.id); }
 function saveProfilesPronto(p) {
   if (GUARDADO_PENDIENTE) clearTimeout(GUARDADO_PENDIENTE.t);
   GUARDADO_PENDIENTE = { p, t: setTimeout(() => { const x = GUARDADO_PENDIENTE; GUARDADO_PENDIENTE = null; if (x) saveProfiles(x.p); }, 700) };
@@ -1375,8 +1399,15 @@ async function idbGetConFecha(key) {
 const GUARDADO_EN_AL_ABRIR = (() => { try { return localStorage.getItem(GUARDADO_EN_KEY); } catch { return null; } })();
 const RESPALDO_AL_ABRIR = typeof window === "undefined" ? Promise.resolve(null) : idbGetConFecha("profiles").catch(() => null);
 
+RESPALDO_AL_ABRIR.then((r) => { ULTIMO_GUARDADO = [ULTIMO_GUARDADO, GUARDADO_EN_AL_ABRIR, r?.savedAt].filter(Boolean).sort().pop() || null; });
+
 // Used once on boot if localStorage looks empty — recupera el último snapshot bueno.
 async function tryRestoreFromIDB() {
+  // Vacío a propósito (se eliminó el último perfil y la app se cerró antes de
+  // vaciar el respaldo): no se revive.
+  try {
+    if (localStorage.getItem(PROFILES_KEY) === "{}" && GUARDADO_EN_AL_ABRIR && copiaMasNueva(GUARDADO_EN_AL_ABRIR, (await RESPALDO_AL_ABRIR)?.savedAt) === "local") return null;
+  } catch { /* sin localStorage: se intenta igual */ }
   const snap = await idbGetAll();
   if (!snap || !snap.profiles || !Object.keys(snap.profiles).length) return null;
   try { localStorage.setItem(PROFILES_KEY, JSON.stringify(snap.profiles)); } catch { /* ignorado a propósito */ }
@@ -1836,7 +1867,8 @@ function GeneralWarmupCard({ exercises, warmupKeys, accent }) {
 function getWeekInfo(cycleStart, settings = DEFAULT_SETTINGS) {
   if (!cycleStart) return null;
   const { trainWeeks = TRAIN_WEEKS, deloadWeeks = DELOAD_WEEKS, deloadEnabled = true } = settings;
-  const diffDays = Math.floor((new Date() - cycleStart) / 86400000);
+  // Un inicio en el futuro cuenta como hoy (daba "Semana 0", 2.19).
+  const diffDays = Math.max(0, Math.floor((new Date() - cycleStart) / 86400000));
   const totalWeek = Math.floor(diffDays / 7);
   // Con la descarga apagada, el ciclo es continuo: cada "vuelta" dura
   // trainWeeks nomás, nunca hay semana de descarga.
@@ -11344,7 +11376,7 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
         // nombre, es de otro contexto (no lo vinculamos a esta cuenta):
         // se usa un nombre libre en vez de pisarlo.
         const [matchName, localProfile] = matchEntry || [uniqueProfileName(cloudProfile?.name || name, profiles), null];
-        const merged = mergeProfiles(localProfile, cloudProfile);
+        const merged = unirConLaNube(uid, localProfile, cloudProfile);
         const finalProfile = { ...merged, archived: false, googleUid: uid, email };
         const updated = { ...profiles, [matchName]: finalProfile };
         saveProfiles(updated); setProfilesState(updated);
@@ -24635,9 +24667,10 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
       // merge, así que un perfil local casi vacío podía borrar de un saque
       // todo el historial que ya estaba sincronizado desde otro dispositivo.
       const cloudProfile = await fetchProfileFromCloud(uid);
-      const merged = cloudProfile ? mergeProfiles(profile, cloudProfile) : profile;
-      const updatedFields = { ...merged, googleUid: uid, email };
-      onUpdateProfile(updatedFields);
+      const updatedFields = { ...unirConLaNube(uid, profile, cloudProfile), googleUid: uid, email };
+      // Sobre el perfil de ahora: una serie guardada mientras se leía la nube
+      // no se pierde.
+      onUpdateProfile((actual) => ({ ...unirConLaNube(uid, actual, cloudProfile), googleUid: uid, email }));
       await syncProfileToCloud(uid, { ...updatedFields, name: profileName });
     } catch (err) {
       console.error("Error al vincular con Google:", err);
@@ -36346,6 +36379,9 @@ export default function App() {
 
   useEffect(() => {
     if (!activeProfile) return;
+    // Al abrir, todavía sin comparar con el respaldo, esta copia puede ser la
+    // vieja: la sube el debounce de abajo, ya con la buena.
+    if (REVISANDO_RESPALDO) return;
     const p = profiles[activeProfile];
     if (p?.googleUid) syncProfileToCloud(p.googleUid, { ...p, name: activeProfile, cycleStart: cycleStart?.toISOString() ?? null }).catch(() => {});
   }, [activeProfile]);
@@ -36356,6 +36392,23 @@ export default function App() {
   }, 4000), []);
   useEffect(() => {
     if (activeProfile && profiles[activeProfile]) debouncedSync(profiles, activeProfile, cycleStart);
+  }, [profiles, activeProfile, cycleStart]);
+  // Al irte de la app se sube lo que estaba esperando los 4 s (cerrarla justo
+  // después de finalizar dejaba la sesión sólo en el teléfono, análisis 2.11);
+  // al volver la señal, lo que no se pudo; y al volver a la app después de un
+  // rato, la próxima subida mira antes qué hay en la nube.
+  useEffect(() => {
+    const uid = profiles[activeProfile]?.googleUid;
+    if (!uid) return undefined;
+    const subir = () => { if (!REVISANDO_RESPALDO) syncProfileToCloud(uid, { ...profiles[activeProfile], name: activeProfile, cycleStart: cycleStart?.toISOString() ?? null }).catch(() => {}); };
+    const alVolverLaSenal = () => { REVISADO.delete(uid); subir(); };
+    const alCambiar = () => {
+      if (document.visibilityState === "hidden") { OCULTA_DESDE = Date.now(); subir(); }
+      else if (OCULTA_DESDE && Math.abs(Date.now() - OCULTA_DESDE) > 5 * 60000) REVISADO.delete(uid);
+    };
+    window.addEventListener("online", alVolverLaSenal);
+    document.addEventListener("visibilitychange", alCambiar);
+    return () => { window.removeEventListener("online", alVolverLaSenal); document.removeEventListener("visibilitychange", alCambiar); };
   }, [profiles, activeProfile, cycleStart]);
   // perfil — antes, con un solo perfil sin PIN en el dispositivo, tocar ese
   // botón no parecía hacer nada porque te re-logueaba al instante. En una
@@ -36410,7 +36463,9 @@ export default function App() {
           const np = { ...prev };
           Object.entries(r).forEach(([name, p]) => {
             const nuevo = migrateProfile(p);
-            np[name] = prev[name] ? { ...nuevo, logs: mergeLogsApp(prev[name].logs, nuevo.logs), trainingSessions: mergeSessionsApp(nuevo.trainingSessions, prev[name].trainingSessions) } : nuevo;
+            // Lo que tocaste mientras se leía se conserva; si no tocaste nada,
+            // el respaldo tal cual (unirlo con la copia vieja reviviría lo borrado).
+            np[name] = prev[name] && prev[name] !== profiles[name] ? aplicarUnion(profiles[name] || {}, nuevo, prev[name], Object.keys({ ...profiles[name], ...nuevo })) : nuevo;
           });
           saveProfiles(np);
           return np;
@@ -37286,6 +37341,7 @@ export default function App() {
       BORRADOS.add(uid);
       SUBIENDO.delete(uid);
       ULTIMA_SUBIDA.delete(uid);
+      REVISADO.delete(uid);
       try {
         // Sin señal, Firestore deja el borrado en cola y no contesta: a los
         // 15 s se dice, y el borrado queda pendiente para cuando haya red.
@@ -37334,7 +37390,7 @@ export default function App() {
         // Sólo lo que cambió la nube y no tocaste mientras se leía; el
         // historial, sumado.
         const campos = CLOUD_PROFILE_FIELDS.filter((k) => !SOLO_PARA_SUBIR.includes(k));
-        const np = { ...prev, [nombre]: { ...cur, ...cambiosDeLaNube(antes, unido, cur, campos), logs: mergeLogsApp(cur.logs, unido.logs), trainingSessions: mergeSessionsApp(cur.trainingSessions, unido.trainingSessions) } };
+        const np = { ...prev, [nombre]: aplicarUnion(antes, unido, cur, campos) };
         saveProfiles(np);
         return np;
       });
@@ -37355,7 +37411,8 @@ export default function App() {
       if (shifted) { setCycleStartState(shifted); saveCycleStart(shifted); }
     }
     setProfiles((prev) => {
-      const np = { ...prev, [activeProfile]: { ...prev[activeProfile], ...updates } };
+      const cambios = typeof updates === "function" ? updates(prev[activeProfile]) : updates;
+      const np = { ...prev, [activeProfile]: { ...prev[activeProfile], ...cambios } };
       saveProfiles(np);
       return np;
     });
@@ -37559,10 +37616,7 @@ export default function App() {
       const isSwitchingRoutine = routineId !== p.activeRoutineId;
       let updatedTrainingSessions = p.trainingSessions;
       if (p.activeSession && isSwitchingRoutine) {
-        const finished = { date: todayStr(), dayKey: p.activeSession.dayKey, startedAt: p.activeSession.startedAt, endedAt: new Date().toISOString() };
-        if (p.activeRoutineId) finished.routineId = p.activeRoutineId;
-        const dayDefNow = ROUTINE[p.activeSession.dayKey];
-        if (dayDefNow?.exercises?.length) finished.dayExerciseIds = dayDefNow.exercises.map((e) => e.id);
+        const finished = sesionTerminada(p.activeSession, { logs: p.logs, exerciseIds: idsDelDia(p.activeSession.dayKey), routineId: p.activeRoutineId });
         updatedTrainingSessions = [...(p.trainingSessions || []), finished];
       }
       const updatedProfile = { ...p, routines: newRoutines, activeRoutineId: routineId, activeSession: isSwitchingRoutine ? null : p.activeSession, trainingSessions: updatedTrainingSessions, ...(wasFirstTime && p.tutorialSeen === false ? { tutorialSeen: true } : {}) };
@@ -37634,8 +37688,15 @@ export default function App() {
         return c;
       });
     });
-    const np = { ...profiles, [activeProfile]: { ...cur, ...(logsDelDia ? { logs: logsDelDia } : {}), activeSession } };
-    setProfiles(np); saveProfiles(np);
+    // Con otra sesión en curso (iniciaste Push y ahora Pull), la de antes se
+    // guarda como si la finalizaras: se borraba sin dejar registro (2.12).
+    setProfiles((prev) => {
+      const p = prev[activeProfile] || {};
+      const cerrada = sesionQueSeCierra(p.activeSession, { logs: p.logs, exerciseIds: idsDelDia(p.activeSession?.dayKey), routineId: p.activeRoutineId });
+      const np = { ...prev, [activeProfile]: { ...p, ...(logsDelDia ? { logs: logsDelDia } : {}), ...(cerrada ? { trainingSessions: [...(p.trainingSessions || []), cerrada] } : {}), activeSession } };
+      saveProfiles(np);
+      return np;
+    });
     // Una sesión se puede arrancar desde el chat ("arrancá mi entrenamiento")
     // o desde la propuesta de un entrenador, sin estar en Rutina. Antes la
     // sesión quedaba corriendo en una pestaña que no estás mirando; ahora la
@@ -37654,7 +37715,7 @@ export default function App() {
   // Arma el resumen del entrenamiento de hoy: volumen (con factor de
   // mancuernas), series, ejercicios y los récords superados. Se calcula ANTES
   // de cerrar la sesión, con los logs que ya están guardados.
-  const armarResumenSesion = () => armarTicket({ logs, profile, cycleStart, fecha: todayStr(), dayKey: profile?.activeSession?.dayKey, inicio: profile?.activeSession?.startedAt, conMetas: true });
+  const armarResumenSesion = () => armarTicket({ logs, profile, cycleStart, fecha: fechaDeSesion(profile?.activeSession?.startedAt, logs, idsDelDia(profile?.activeSession?.dayKey)), dayKey: profile?.activeSession?.dayKey, inicio: profile?.activeSession?.startedAt, conMetas: true });
 
   // Resumen semanal: dispara SOLO si hoy es domingo (fin de semana lun-dom)
   // y el ajuste está activo. Se llama DESPUÉS de guardar la sesión de hoy,
@@ -37679,24 +37740,19 @@ export default function App() {
     // El resumen se arma ANTES de cerrar (después ya no existe activeSession
     // para calcular la duración). Solo se muestra si registraste algo.
     const resumen = armarResumenSesion();
-    let updatedTrainingSessions = null;
-    setProfiles((prev) => {
+    // El registro se arma acá y no adentro de setProfiles (2.18): con una
+    // actualización pendiente React lo corría después, y el resumen del
+    // domingo no salía.
+    // Lleva CON QUÉ RUTINA se hizo ("24 sesiones · usada hace 3 meses") y una
+    // foto de los ejercicios del día: el % completado de una sesión vieja no
+    // cambia si después editás la rutina (ver buildSessionsIndex).
+    const activa = profile?.activeSession;
+    const finished = activa ? sesionTerminada(activa, { logs, exerciseIds: idsDelDia(activa.dayKey), routineId: profile.activeRoutineId }) : null;
+    const updatedTrainingSessions = finished ? [...(profile.trainingSessions || []), finished] : null;
+    if (finished) setProfiles((prev) => {
       const p = prev[activeProfile];
       if (!p?.activeSession) return prev;
-      // Guardamos CON QUÉ RUTINA se hizo: es lo que permite mostrar después
-      // "24 sesiones · usada hace 3 meses" en cada rutina.
-      const finished = { date: todayStr(), dayKey: p.activeSession.dayKey, startedAt: p.activeSession.startedAt, endedAt: new Date().toISOString() };
-      if (p.activeRoutineId) finished.routineId = p.activeRoutineId;
-      // BUG FIX: el % completado se calculaba SIEMPRE contra la rutina
-      // ACTUAL (ROUTINE[dayKey] en vivo) — si después agregabas o sacabas
-      // ejercicios de ese día, el % de sesiones VIEJAS cambiaba solo, sin
-      // que hayas tocado nada de esa sesión. Ahora guardamos una foto de
-      // qué ejercicios tenía el día en ESE momento, así el % queda fijo
-      // para siempre (ver buildSessionsIndex, que la usa si existe).
-      const dayDefNow = ROUTINE[p.activeSession.dayKey];
-      if (dayDefNow?.exercises?.length) finished.dayExerciseIds = dayDefNow.exercises.map((e) => e.id);
-      updatedTrainingSessions = [...(p.trainingSessions || []), finished];
-      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, trainingSessions: updatedTrainingSessions, drafts: {} } };
+      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, trainingSessions: [...(p.trainingSessions || []), finished], drafts: {} } };
       saveProfiles(np);
       return np;
     });
@@ -37731,29 +37787,20 @@ export default function App() {
   };
   const handleFinishDeloadSession = (dayKey) => {
     detenerCronometrosDeSesion();
-    const resumen = armarTicket({ logs, profile, cycleStart, fecha: todayStr(), dayKey, inicio: profile?.activeSession?.deload ? profile.activeSession.startedAt : null, descarga: true });
-    let updatedTrainingSessions = null;
+    const inicio = profile?.activeSession?.deload ? profile.activeSession.startedAt : null;
+    const finished = sesionTerminada({ dayKey, startedAt: inicio || new Date().toISOString(), deload: true }, { logs, exerciseIds: idsDelDia(dayKey), routineId: profile?.activeRoutineId });
+    const resumen = armarTicket({ logs, profile, cycleStart, fecha: finished.date, dayKey, inicio, descarga: true });
+    // Evita duplicar el registro si se toca "Finalizar" dos veces seguidas
+    // (doble tap, doble evento táctil en WebView) antes de que el botón
+    // desaparezca del todo: ya hay una sesión de descarga de este día.
+    const yaEsta = (lista) => (lista || []).some((s) => s.date === finished.date && s.dayKey === dayKey && s.deload);
+    const updatedTrainingSessions = yaEsta(profile?.trainingSessions) ? null : [...(profile?.trainingSessions || []), finished];
     setProfiles((prev) => {
       const p = prev[activeProfile];
       if (!p) return prev;
-      const today = todayStr();
-      // Evita duplicar el registro si se toca "Finalizar" dos veces seguidas
-      // (doble tap, doble evento táctil en WebView) antes de que el botón
-      // desaparezca del todo — ya hay una sesión de descarga de este día hoy.
-      const alreadyFinished = (p.trainingSessions || []).some((s) => s.date === today && s.dayKey === dayKey && s.deload);
-      if (alreadyFinished) {
-        if (!p.activeSession) return prev;
-        const np = { ...prev, [activeProfile]: { ...p, activeSession: null } };
-        saveProfiles(np);
-        return np;
-      }
-      const startedAt = p.activeSession?.deload ? p.activeSession.startedAt : new Date().toISOString();
-      const finished = { date: today, dayKey, startedAt, endedAt: new Date().toISOString(), deload: true };
-      if (p.activeRoutineId) finished.routineId = p.activeRoutineId;
-      const dayDefNow = ROUTINE[dayKey];
-      if (dayDefNow?.exercises?.length) finished.dayExerciseIds = dayDefNow.exercises.map((e) => e.id);
-      updatedTrainingSessions = [...(p.trainingSessions || []), finished];
-      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, trainingSessions: updatedTrainingSessions } };
+      const repetida = yaEsta(p.trainingSessions);
+      if (repetida && !p.activeSession) return prev;
+      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, ...(repetida ? {} : { trainingSessions: [...(p.trainingSessions || []), finished] }) } };
       saveProfiles(np);
       return np;
     });
@@ -38170,8 +38217,8 @@ function AvisoSesionPerdida({ googleUid, profile, nombre, cycleStart, onUpdatePr
         return;
       }
       const nube = await fetchProfileFromCloud(googleUid);
-      const unido = nube ? mergeProfiles(profile, nube) : profile;
-      onUpdateProfile({ ...unido, googleUid });
+      const unido = unirConLaNube(googleUid, profile, nube);
+      onUpdateProfile((actual) => ({ ...unirConLaNube(googleUid, actual, nube), googleUid }));
       await syncProfileToCloud(googleUid, { ...unido, googleUid, name: nombre, cycleStart: cycleStart?.toISOString?.() ?? null }, true);
       window.dispatchEvent(new Event(EVENTO_SESION_GOOGLE));
       setEstado(null);
