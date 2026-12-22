@@ -1,93 +1,198 @@
 import { describe, it, expect } from "vitest";
-import { cambiosDeLaNube, nubeEsMasNueva, unirAntesDeSubir, unirPerfiles, copiaMasNueva, topeCharlas, MAX_CHARLAS } from "./nube.js";
+import { aplicarUnion, cambiosDeLaNube, copiaMasNueva, horaDeGuardado, leerMarcas, mergeLogs, mergeSessions, nubeEsPropia, perfilesConCharlasTopadas, sumarMarca, topeCharlas, unirAlEntrar, unirAntesDeSubir, unirMedidas, unirPerfiles, MAX_CHARLAS } from "./nube.js";
 
-const serie = (date, kg, reps) => ({ date, kg, reps });
+const serie = (date, kg, reps, extra = {}) => ({ date, kg, reps, ...extra });
+const T1 = "2026-12-10T20:00:00.000Z", T2 = "2026-12-15T10:00:00.000Z";
 
-describe("nubeEsMasNueva", () => {
-  it("sin hora en la nube, no", () => expect(nubeEsMasNueva("2026-12-01T00:00:00Z", {})).toBe(false));
-  it("sin subida anotada, sí", () => expect(nubeEsMasNueva(null, { _syncedAt: "2026-12-01T00:00:00Z" })).toBe(true));
-  it("compara las horas", () => {
-    expect(nubeEsMasNueva("2026-12-01T10:00:00Z", { _syncedAt: "2026-12-01T11:00:00Z" })).toBe(true);
-    expect(nubeEsMasNueva("2026-12-01T11:00:00Z", { _syncedAt: "2026-12-01T11:00:00Z" })).toBe(false);
+describe("de quién es lo que hay en la nube", () => {
+  it("lee el formato viejo (una hora) y el nuevo (la lista)", () => {
+    expect(leerMarcas(null)).toEqual([]);
+    expect(leerMarcas(T1)).toEqual([T1]);
+    expect(leerMarcas(sumarMarca(T1, T2))).toEqual([T1, T2]);
+    expect(leerMarcas("[roto")).toEqual([]);
+  });
+  it("guarda sólo las últimas", () => {
+    let m = null;
+    for (let i = 0; i < 30; i++) m = sumarMarca(m, `x${i}`);
+    expect(leerMarcas(m)).toHaveLength(12);
+    expect(leerMarcas(m).at(-1)).toBe("x29");
+  });
+  it("es propia sólo si la marca es una de las de acá", () => {
+    expect(nubeEsPropia([T1], { _syncedAt: T1 })).toBe(true);
+    expect(nubeEsPropia([T1], { _syncedAt: T2 })).toBe(false);
+    expect(nubeEsPropia([T1], {})).toBe(false);
   });
 });
 
-describe("unirAntesDeSubir (2.2)", () => {
+describe("unirAntesDeSubir", () => {
   const telefono = { settings: { unidad: "kg" }, logs: { press_0: [serie("2026-12-10", 80, 8)] }, trainingSessions: [{ date: "2026-12-10", dayKey: "a", startedAt: "1", endedAt: "2" }] };
-  const nube = { _syncedAt: "2026-12-15T10:00:00Z", settings: { unidad: "lbs" }, logs: { press_0: [serie("2026-12-14", 82.5, 8)], sentadilla_0: [serie("2026-12-14", 100, 5)] }, trainingSessions: [{ date: "2026-12-14", dayKey: "b", startedAt: "3", endedAt: "4" }] };
+  const nube = { _syncedAt: T2, settings: { unidad: "lbs" }, logs: { press_0: [serie("2026-12-14", 82.5, 8)], sentadilla_0: [serie("2026-12-14", 100, 5)] }, trainingSessions: [{ date: "2026-12-14", dayKey: "b", startedAt: "3", endedAt: "4" }] };
 
-  it("con la nube más nueva, suma las series de otro dispositivo y toma sus ajustes", () => {
-    const u = unirAntesDeSubir(telefono, nube, "2026-12-10T20:00:00Z");
-    expect(u.logs.press_0).toHaveLength(2);
+  it("si la subió otro, suma su historial y toma sus ajustes", () => {
+    const u = unirAntesDeSubir(telefono, nube, [T1]);
+    expect(u.logs.press_0.map((e) => e.date)).toEqual(["2026-12-10", "2026-12-14"]);
     expect(u.logs.sentadilla_0).toHaveLength(1);
     expect(u.trainingSessions).toHaveLength(2);
     expect(u.settings.unidad).toBe("lbs");
     expect(u._syncedAt).toBeUndefined();
   });
-  it("con la nube vieja, sube lo del teléfono: no revive lo que borraste acá", () => {
-    const u = unirAntesDeSubir(telefono, nube, "2026-12-16T00:00:00Z");
-    expect(u).toBe(telefono);
-    expect(u.logs.sentadilla_0).toBeUndefined();
+  it("con la hora de este teléfono adelantada, igual ve que la subió otro", () => {
+    expect(unirAntesDeSubir(telefono, nube, ["2027-05-01T00:00:00.000Z"]).logs.sentadilla_0).toHaveLength(1);
   });
-  it("con la nube vieja, igual queda la sesión más larga del mismo día", () => {
+  it("una subida anotada que nunca llegó no tapa la de otro", () => {
+    expect(unirAntesDeSubir(telefono, nube, [T1, "2026-12-16T00:00:00.000Z"]).logs.sentadilla_0).toHaveLength(1);
+  });
+  it("si la subió este teléfono, no revive lo que borraste acá", () => {
+    expect(unirAntesDeSubir(telefono, nube, [T2])).toBe(telefono);
+  });
+  it("si la subió este teléfono, igual queda la sesión más larga del día", () => {
     const corta = { date: "2026-12-10", dayKey: "a", startedAt: "2026-12-10T18:00:00Z", endedAt: "2026-12-10T18:01:00Z" };
     const larga = { date: "2026-12-10", dayKey: "a", startedAt: "2026-12-10T09:00:00Z", endedAt: "2026-12-10T09:44:00Z" };
-    const u = unirAntesDeSubir({ trainingSessions: [corta] }, { _syncedAt: "2026-12-01T00:00:00Z", trainingSessions: [larga] }, "2026-12-16T00:00:00Z");
-    expect(u.trainingSessions).toEqual([larga]);
+    expect(unirAntesDeSubir({ trainingSessions: [corta] }, { _syncedAt: T1, trainingSessions: [larga] }, [T1]).trainingSessions).toEqual([larga]);
   });
-  it("sin subida anotada, une el historial pero quedan los ajustes del teléfono", () => {
-    const u = unirAntesDeSubir(telefono, nube, null);
+  it("sin marcas, suma el historial con los ajustes del teléfono y no pierde lo que sólo tiene la nube", () => {
+    const u = unirAntesDeSubir(telefono, { ...nube, premiumRegalo: { codigo: "X" } }, []);
     expect(u.logs.sentadilla_0).toHaveLength(1);
     expect(u.settings.unidad).toBe("kg");
+    expect(u.premiumRegalo).toEqual({ codigo: "X" });
   });
-  it("un perfil vacío del teléfono no borra la nube", () => {
-    const u = unirAntesDeSubir({ logs: {} }, nube, null);
+  it("un perfil vacío no borra la nube", () => {
+    const u = unirAntesDeSubir({ logs: {} }, nube, []);
     expect(u.logs.sentadilla_0).toHaveLength(1);
     expect(u.trainingSessions).toHaveLength(1);
   });
-  it("sin nube devuelve el perfil", () => expect(unirAntesDeSubir(telefono, null, null)).toBe(telefono));
-  it("no duplica una serie que está en los dos lados", () => {
-    const u = unirAntesDeSubir({ logs: { press_0: [serie("2026-12-14", 82.5, 8)] } }, nube, null);
-    expect(u.logs.press_0).toHaveLength(1);
+  it("sin nube devuelve el perfil", () => expect(unirAntesDeSubir(telefono, null, [])).toBe(telefono));
+});
+
+describe("dos teléfonos, hasta quedar iguales", () => {
+  // Cada uno: su copia, sus marcas y su reloj (el de B, un día adelantado).
+  const nuevo = (n, corrida) => ({ n, corrida, marcas: null, p: { logs: {}, trainingSessions: [], measurements: {}, settings: {} } });
+  const subir = (t, estado, hora) => {
+    const u = unirAntesDeSubir(t.p, estado.nube, leerMarcas(t.marcas));
+    const _syncedAt = new Date(hora + t.corrida).toISOString();
+    t.p = u; t.marcas = sumarMarca(t.marcas, _syncedAt);
+    estado.nube = JSON.parse(JSON.stringify({ ...u, _syncedAt }));
+  };
+  it("nadie pierde series, sesiones ni medidas", () => {
+    const a = nuevo("a", 0), b = nuevo("b", 86400000), e = { nube: null };
+    let hora = Date.parse("2026-12-01T10:00:00Z");
+    for (let i = 0; i < 6; i++) {
+      const t = i % 2 ? b : a, date = `2026-12-${String(i + 1).padStart(2, "0")}`;
+      t.p = { ...t.p, logs: { ...t.p.logs, press_0: [...(t.p.logs.press_0 || []), serie(date, 80 + i, 8)] }, trainingSessions: [...t.p.trainingSessions, { date, dayKey: "x", startedAt: date }], measurements: { weight: [...(t.p.measurements.weight || []), { date, value: 80 - i }] } };
+      subir(t, e, hora += 3600000);
+    }
+    subir(a, e, hora += 3600000); subir(b, e, hora += 3600000);
+    [a.p, b.p, e.nube].forEach((p) => {
+      expect(p.logs.press_0).toHaveLength(6);
+      expect(p.trainingSessions).toHaveLength(6);
+      expect(p.measurements.weight).toHaveLength(6);
+      expect(p.settings.bodyWeightKg).toBe(75);
+    });
   });
 });
 
-describe("unirPerfiles", () => {
+describe("las series", () => {
+  it("la misma serie en los dos lados no se duplica", () => {
+    expect(mergeLogs({ p_0: [serie("2026-12-14", 80, 8)] }, { p_0: [serie("2026-12-14", 80, 8, { rpe: 8 })] }).p_0).toHaveLength(1);
+  });
+  it("un ejercicio en dos días de la rutina: las dos, aunque sean iguales", () => {
+    const u = mergeLogs({ b_0: [serie("2026-12-14", 40, 8, { dia: "p1" })] }, { b_0: [serie("2026-12-14", 40, 8, { dia: "p2" }), serie("2026-12-14", 40, 8, { dia: "p1" })] });
+    expect(u.b_0.map((e) => e.dia).sort()).toEqual(["p1", "p2"]);
+  });
+  it("si un lado no tiene el día, es la misma y lo gana", () => {
+    expect(mergeLogs({ b_0: [serie("2026-12-14", 40, 8)] }, { b_0: [serie("2026-12-14", 40, 8, { dia: "p1" })] }).b_0).toEqual([serie("2026-12-14", 40, 8, { dia: "p1" })]);
+  });
+  it("una corrección no deja el error al lado", () => {
+    expect(mergeLogs({ p_0: [serie("2026-12-14", 80, 8)] }, { p_0: [serie("2026-12-14", 800, 8)] }).p_0).toEqual([serie("2026-12-14", 80, 8)]);
+  });
+  it("la descarga y la normal del mismo día son dos", () => {
+    expect(mergeLogs({ p_0: [serie("2026-12-14", 80, 8)] }, { p_0: [serie("2026-12-14", 70, 5, { deload: true })] }).p_0).toHaveLength(2);
+  });
+  it("el récord a mano: manda el corregido en la base; el de cardio, el más largo", () => {
+    expect(mergeLogs({ p_0_pr_override: { kg: 100, reps: 5, manual: true } }, { p_0_pr_override: { kg: 200, reps: 5, manual: true } }).p_0_pr_override.kg).toBe(100);
+    expect(mergeLogs({ c_0_pr_override: { minutes: 40 } }, { c_0_pr_override: { minutes: 20 } }).c_0_pr_override.minutes).toBe(40);
+  });
+});
+
+describe("las sesiones, las medidas y los ajustes", () => {
   it("la sesión más larga del mismo día gana", () => {
     const corta = { date: "2026-12-10", dayKey: "a", startedAt: "2026-12-10T18:00:00Z", endedAt: "2026-12-10T18:01:00Z" };
     const larga = { date: "2026-12-10", dayKey: "a", startedAt: "2026-12-10T09:00:00Z", endedAt: "2026-12-10T09:44:00Z" };
-    const u = unirPerfiles({ trainingSessions: [corta] }, { trainingSessions: [larga] });
-    expect(u.trainingSessions).toEqual([larga]);
+    expect(mergeSessions([corta], [larga])).toEqual([larga]);
+  });
+  it("los chequeos de los dos lados, en orden, y en la misma fecha manda la base", () => {
+    expect(unirMedidas({ weight: [{ date: "2026-12-20", value: 79 }, { date: "2026-12-01", value: 81 }] }, { weight: [{ date: "2026-12-10", value: 80 }, { date: "2026-12-20", value: 99 }], waist: [{ date: "2026-12-10", value: 85 }] }))
+      .toEqual({ weight: [{ date: "2026-12-01", value: 81 }, { date: "2026-12-10", value: 80 }, { date: "2026-12-20", value: 79 }], waist: [{ date: "2026-12-10", value: 85 }] });
+  });
+  it("no se pierde un ajuste nuevo, una nota ni una rutina de un solo lado", () => {
+    const u = unirPerfiles({ settings: { a: 1, exerciseNotes: { x: "n1" } }, routines: { r1: { n: "nube" } } }, { settings: { a: 2, novedadesVistas: "v1", exerciseNotes: { x: "vieja", y: "n2" } }, routines: { r1: { n: "tel" }, r2: {} } });
+    expect(u.settings).toEqual({ a: 1, novedadesVistas: "v1", exerciseNotes: { x: "n1", y: "n2" } });
+    expect(u.routines).toEqual({ r1: { n: "nube" }, r2: {} });
+  });
+  it("el PIN que sacaste no vuelve", () => expect(unirPerfiles({ pin: null }, { pin: "1234" }).pin).toBe(null));
+});
+
+describe("unirAlEntrar (con Google, vincular, Volver a entrar)", () => {
+  const nube = { _syncedAt: T1, settings: { u: "nube" }, logs: { p_0: [serie("2026-11-22", 80, 8)] } };
+  const tel = { settings: { u: "tel" }, logs: { p_0: [serie("2026-12-14", 85, 8)] } };
+  it("la sesión perdida: la nube es de este teléfono y vieja, mandan los ajustes de acá", () => {
+    expect(unirAlEntrar(tel, nube, [T1]).settings.u).toBe("tel");
+    expect(unirAlEntrar(tel, nube, []).settings.u).toBe("tel");
+    expect(unirAlEntrar(tel, nube, []).logs.p_0).toHaveLength(2);
+  });
+  it("un perfil recién creado toma lo de la nube", () => expect(unirAlEntrar({ logs: {}, settings: { u: "tel" } }, nube, []).settings.u).toBe("nube"));
+  it("si la subió otro, manda la nube", () => expect(unirAlEntrar(tel, nube, [T2]).settings.u).toBe("nube"));
+  it("con un solo lado, ése", () => { expect(unirAlEntrar(null, nube)).toBe(nube); expect(unirAlEntrar(tel, null)).toBe(tel); });
+});
+
+describe("lo que se aplica al teléfono", () => {
+  const campos = ["settings", "routines", "logs", "measurements", "trainingSessions", "pin"];
+  it("aplica lo que cambió la nube y no pisa lo que cambiaste mientras tanto", () => {
+    expect(cambiosDeLaNube({ pin: 1 }, { pin: 2 }, { pin: 1 }, campos)).toEqual({ pin: 2 });
+    expect(cambiosDeLaNube({ pin: 1 }, { pin: 2 }, { pin: 3 }, campos)).toEqual({});
+  });
+  it("suma la serie que guardaste mientras se leía, y respeta la que borraste", () => {
+    const antes = { logs: { p_0: [serie("2026-12-10", 80, 8)], q_0: [serie("2026-12-10", 50, 8)] }, trainingSessions: [{ date: "2026-12-10", dayKey: "a" }], settings: { a: 1, b: 1 } };
+    const unido = { logs: { p_0: [serie("2026-12-10", 80, 8), serie("2026-12-12", 82, 8)], q_0: antes.logs.q_0, r_0: [serie("2026-12-12", 20, 8)] }, trainingSessions: [...antes.trainingSessions, { date: "2026-12-12", dayKey: "b" }], settings: { a: 2, b: 2 } };
+    const ahora = { drafts: { x: 1 }, logs: { p_0: [...antes.logs.p_0, serie("2026-12-22", 85, 8)] }, trainingSessions: [{ date: "2026-12-22", dayKey: "c" }], settings: { a: 1, b: 9 } };
+    const r = aplicarUnion(antes, unido, ahora, campos);
+    expect(r.logs.p_0.map((e) => e.date)).toEqual(["2026-12-10", "2026-12-12", "2026-12-22"]);
+    expect(r.logs.q_0).toBeUndefined();
+    expect(r.logs.r_0).toHaveLength(1);
+    expect(r.trainingSessions.map((x) => x.dayKey)).toEqual(["b", "c"]);
+    expect(r.settings).toEqual({ a: 2, b: 9 });
+    expect(r.drafts).toEqual({ x: 1 });
+  });
+  it("una corrección de la nube llega al teléfono", () => {
+    const antes = { logs: { p_0: [serie("2026-12-10", 800, 8)] } };
+    expect(aplicarUnion(antes, { logs: { p_0: [serie("2026-12-10", 80, 8)] } }, antes, campos).logs.p_0).toEqual([serie("2026-12-10", 80, 8)]);
   });
 });
 
-describe("copiaMasNueva (2.3)", () => {
-  it("usa IndexedDB si es más nueva", () => expect(copiaMasNueva("2026-12-10T10:00:00Z", "2026-12-10T10:05:00Z")).toBe("idb"));
-  it("con un segundo de diferencia o menos, localStorage", () => expect(copiaMasNueva("2026-12-10T10:00:00.000Z", "2026-12-10T10:00:00.800Z")).toBe("local"));
-  it("sin hora en localStorage (de antes), queda localStorage", () => expect(copiaMasNueva(null, "2026-12-10T10:00:00Z")).toBe("local"));
-  it("sin hora en ninguno, localStorage", () => expect(copiaMasNueva(null, null)).toBe("local"));
+describe("las dos copias del teléfono (2.3)", () => {
+  it("usa IndexedDB sólo si es más nueva", () => {
+    expect(copiaMasNueva("2026-12-10T10:00:00.000Z", "2026-12-10T10:00:00.001Z")).toBe("idb");
+    expect(copiaMasNueva("2026-12-10T10:00:00.000Z", "2026-12-10T10:00:00.000Z")).toBe("local");
+    expect(copiaMasNueva(null, "2026-12-10T10:00:00Z")).toBe("local");
+  });
+  it("con la hora atrasada, un guardado sigue siendo posterior al anterior", () => {
+    const antes = "2026-12-22T10:00:00.000Z";
+    expect(copiaMasNueva(antes, horaDeGuardado(antes, Date.parse("2020-01-01T00:00:00Z")))).toBe("idb");
+  });
 });
 
-describe("topeCharlas (2.3)", () => {
-  const charlas = Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, updatedAt: `2026-12-${String(1 + (i % 28)).padStart(2, "0")}T${String(i % 24).padStart(2, "0")}:00:00Z` }));
+describe("las charlas (2.3)", () => {
+  const charlas = Array.from({ length: 40 }, (_, i) => ({ id: `c${i}`, updatedAt: `2026-12-01T${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}:00Z` }));
   it("deja a lo sumo MAX_CHARLAS y la activa", () => {
-    const vieja = [...charlas].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0].id;
-    const out = topeCharlas(charlas, vieja);
-    expect(out.length).toBe(MAX_CHARLAS + 1);
-    expect(out.some((c) => c.id === vieja)).toBe(true);
+    const out = topeCharlas(charlas, "c0");
+    expect(out).toHaveLength(MAX_CHARLAS + 1);
+    expect(out.some((c) => c.id === "c0")).toBe(true);
+    expect(topeCharlas(charlas.slice(0, 3))).toHaveLength(3);
   });
-  it("con pocas no toca nada", () => expect(topeCharlas(charlas.slice(0, 3))).toHaveLength(3));
-});
-
-describe("cambiosDeLaNube (lo que se aplica al teléfono)", () => {
-  const campos = ["settings", "routines", "logs"];
-  it("aplica lo que cambió la nube", () => {
-    expect(cambiosDeLaNube({ settings: 1 }, { settings: 2 }, { settings: 1 }, campos)).toEqual({ settings: 2 });
-  });
-  it("no pisa lo que cambiaste mientras se leía la nube", () => {
-    expect(cambiosDeLaNube({ settings: 1 }, { settings: 2 }, { settings: 3 }, campos)).toEqual({});
-  });
-  it("el historial no va por acá", () => {
-    expect(cambiosDeLaNube({ logs: {} }, { logs: { a: [] } }, { logs: {} }, campos)).toEqual({});
+  it("sin espacio, los perfiles sin las viejas; null si no hay qué sacar", () => {
+    const r = perfilesConCharlasTopadas({ a: { logs: { p_0: [1] }, aiConversations: charlas }, b: {} });
+    expect(r.a.aiConversations).toHaveLength(MAX_CHARLAS);
+    expect(r.a.logs).toEqual({ p_0: [1] });
+    expect(perfilesConCharlasTopadas({ b: {} })).toBe(null);
   });
 });

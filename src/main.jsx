@@ -35,11 +35,14 @@ if (typeof window !== "undefined") {
   const RECARGA_YA_INTENTADA = "modusfit_recarga_por_chunk";
   const recargarPorChunkViejo = (motivo) => {
     try {
-      if (sessionStorage.getItem(RECARGA_YA_INTENTADA)) {
+      // Una vez por versión: en Android la sesión dura días y, con una sola en
+      // total, a la segunda publicación ya no se recargaba (análisis 2.16).
+      const version = document.querySelector('script[type="module"][src]')?.getAttribute("src") || "1";
+      if (sessionStorage.getItem(RECARGA_YA_INTENTADA) === version) {
         console.error("[chunk] falló de nuevo tras recargar, no insisto:", motivo);
         return;
       }
-      sessionStorage.setItem(RECARGA_YA_INTENTADA, "1");
+      sessionStorage.setItem(RECARGA_YA_INTENTADA, version);
     } catch { /* sin sessionStorage, mejor no recargar: no hay cómo frenar el bucle */ return; }
     console.error("[chunk] no se pudo cargar una parte de la app, recargando:", motivo);
     window.location.reload();

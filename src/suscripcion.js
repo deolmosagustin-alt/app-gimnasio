@@ -33,6 +33,7 @@
 ============================================================================ */
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { config } from "./medicion.js";
+import { todayStr } from "./utils.js";
 
 export const COBRO_ACTIVO = import.meta.env.VITE_COBRO_ACTIVO === "1";
 // Los anuncios (AdMob), todavía sin hacer: se prenden junto con el cobro
@@ -116,7 +117,7 @@ const OYENTES = new Set();
 // mientras esté vigente, cuenta como Premium aunque la tienda diga que no.
 let REGALO = null;
 let ULTIMO = {};
-const regaloVigente = () => !!REGALO && (!REGALO.hasta || REGALO.hasta >= new Date().toISOString().slice(0, 10));
+const regaloVigente = () => !!REGALO && (!REGALO.hasta || REGALO.hasta >= todayStr());
 function publicar(e) {
   ULTIMO = e || {};
   const conRegalo = !ULTIMO.activo && regaloVigente() ? { activo: true, plan: "regalo", vence: REGALO.hasta || null, regalo: true, codigo: REGALO.codigo || null } : {};

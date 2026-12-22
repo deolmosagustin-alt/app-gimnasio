@@ -25,6 +25,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { demoEnFecha } from "./demo-en-fecha.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SALIDA = join(RAIZ, ".taste-skill", "pruebas");
@@ -54,6 +55,7 @@ const CICLO = "2026-09-14T15:00:00.000Z";
 async function abrir(pestana, { fecha = "2026-11-05", ancho = 390, alto = 844, antes = null, extra = "", ciclo = CICLO } = {}) {
   const context = await browser.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
   const page = await context.newPage();
+  await demoEnFecha(page, join(RAIZ, ".taste-skill", "demo-storage.json"), fecha);
   await page.clock.setFixedTime(new Date(`${fecha}T18:30:00-03:00`));
   page.on("pageerror", (e) => errores.push(`[${pestana}] ${e.message}`));
   page.on("console", (m) => {

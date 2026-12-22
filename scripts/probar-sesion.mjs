@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { demoEnFecha } from "./demo-en-fecha.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SALIDA = join(RAIZ, ".taste-skill", "pruebas");
@@ -40,6 +41,7 @@ async function probar({ fecha, nombre, boton }) {
   console.log(nombre);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
   const page = await context.newPage();
+  await demoEnFecha(page, join(RAIZ, ".taste-skill", "demo-storage.json"), fecha);
   await page.clock.install({ time: new Date(`${fecha}T18:30:00-03:00`) });
   page.on("pageerror", (e) => errores.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/favicon|Failed to load resource|\[demo\]/.test(m.text())) errores.push(m.text().slice(0, 300)); });
