@@ -22985,7 +22985,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           botón prenda/apague su propio fondo de golpe. */}
       <div className="pestanas-internas" role="tablist" aria-label="Secciones de Progreso">
         {PROGRESS_SECTIONS.map((s) => (
-          <button key={s.k} role="tab" aria-selected={activeSection === s.k} onClick={() => setActiveSection(s.k)} className="pestana-interna">
+          <button key={s.k} data-seccion={s.k} role="tab" aria-selected={activeSection === s.k} onClick={() => setActiveSection(s.k)} className="pestana-interna">
             {s.icon}<span>{s.l}</span>
           </button>
         ))}
@@ -35648,33 +35648,48 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
 // guía (Recorrido). A lo sumo cuatro pasos: los recorridos de más de cuatro
 // pierden a la mitad de la gente (Chameleon, Benchmark Report de product
 // tours, chameleon.io/patterns/tours).
+// Un paso con `toca` abre primero su pieza (un ejercicio, una sección de
+// Progreso). `hace` dice a quién le sale: en la semana de descarga la serie
+// no tiene fichas ni campana, y lo de la tanda anterior (el sello, las pesas)
+// va sólo a quien no la vio, así nadie recibe dos cartas seguidas.
+const TANDA_ANTERIOR = "2026-12-21";
+const conDescargas = (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0;
+const PRIMER_EJERCICIO = ".ejercicio:not(.completo) > .ejercicio-cabecera";
 const NOVEDADES = {
-  id: "2026-12-21",
+  id: "2026-12-22",
   titulo: "Hay cosas nuevas",
   pasos: [
-    { tab: "rutina", sel: ".sello-semana", hace: (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello. Queda guardado y el ciclo sigue igual.", accion: "Tocá el sello para cambiar de semana." },
-    { tab: "rutinas", sel: ".rack-kb", titulo: "Tu semana, en las pesas", texto: "Cada pesa lleva grabado lo que toca ese día. Tocá una y vas a entrenar." },
-    { tab: "rutinas", sel: ".rack-acciones", titulo: "Balance y cronograma", texto: "Se abren debajo del rack, sin tapar la escena." },
-    { tab: "entrenador_ia", sel: ".ia-inicio", titulo: "Cuatro pedidos a un toque", texto: "Lo que más me pedís, a mano. Lo demás, en Más pedidos." },
+    { tab: "rutina", sel: ".ejercicio.abierto .fichas-ej", toca: PRIMER_EJERCICIO, hace: (st, c) => !c.descarga, titulo: "Cada lado, por separado", texto: "Tocá «A un lado» al pie del ejercicio y anotás izquierda y derecha." },
+    { tab: "rutina", sel: ".ejercicio.abierto .foco-visor", toca: PRIMER_EJERCICIO, hace: (st, c) => !c.descarga, titulo: "Una campana por serie", texto: "Aparece cuando superás tu récord de esa serie." },
+    { tab: "rutina", sel: ".sello-semana", hace: (st, c) => !c.vioAnterior && conDescargas(st), titulo: "Saltear la descarga", texto: "Si te toca y preferís entrenar normal, tocá el sello. El ciclo sigue igual." },
+    { tab: "progreso", sel: ".grafica-tiempo", toca: '[data-seccion="chart"]', hace: (st, c) => c.vioAnterior, titulo: "Tu evolución, con el dedo", texto: "Deslizalo por la gráfica y arriba leés cada día." },
+    { tab: "progreso", sel: ".chequeo-cabeza", toca: '[data-seccion="medidas"]', titulo: "Un chequeo cada 4 semanas", texto: "Peso, cintura y una foto. Acá ves cuándo te toca y qué cambió." },
+    { tab: "rutinas", sel: ".rack-kb", hace: (st, c) => !c.vioAnterior && !conDescargas(st), titulo: "Tu semana, en las pesas", texto: "Cada una dice lo que toca ese día. Tocala y vas a entrenar." },
   ],
 };
 const CLAVE_NOVEDADES = "modusfit_novedades_vistas";
 // Lo que mira la carta, puesto por App: las sesiones, el perfil y la marca
 // guardada en sus ajustes (viaja a la nube: quien entra con Google en otro
 // teléfono no las vuelve a ver).
-const PARA_NOVEDADES = { sesiones: 0, perfil: "", vistas: null };
+// Con la sesión de hoy ya hecha espera a otro día: los ejercicios están
+// completos y no hay serie que mostrar.
+const PARA_NOVEDADES = { sesiones: 0, perfil: "", vistas: null, ultima: "" };
 function novedadesPendientes() {
   try {
-    const { sesiones, perfil, vistas } = PARA_NOVEDADES;
+    const { sesiones, perfil, vistas, ultima } = PARA_NOVEDADES;
     const forzar = (import.meta.env.DEV || /previa/.test(window.location.hostname)) && new URLSearchParams(window.location.search).get("novedades") === "1";
     if (forzar) return true;
-    if (navigator.webdriver || sesiones < 3 || !perfil) return false;
+    if (navigator.webdriver || sesiones < 3 || !perfil || ultima === todayStr()) return false;
     return vistas !== NOVEDADES.id && localStorage.getItem(`${CLAVE_NOVEDADES}_${perfil}`) !== NOVEDADES.id;
   } catch { return false; }
 }
-// Sólo los pasos que esta persona va a ver: el sello sale si tiene las
-// descargas prendidas. Así la carta no promete cuatro y muestra tres.
-function pasosDeNovedades(settings = {}) { return NOVEDADES.pasos.filter((p) => !p.hace || p.hace(settings)); }
+// Sólo los pasos que esta persona va a ver, así la carta no promete cuatro y
+// muestra tres.
+function pasosDeNovedades(settings = {}, descarga = false) {
+  let vioAnterior = settings.novedadesVistas === TANDA_ANTERIOR;
+  try { vioAnterior ||= localStorage.getItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`) === TANDA_ANTERIOR; } catch { /* sin almacenamiento */ }
+  return NOVEDADES.pasos.filter((p) => !p.hace || p.hace(settings, { descarga, vioAnterior }));
+}
 function marcarNovedadesVistas() { try { localStorage.setItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`, NOVEDADES.id); } catch { /* sin almacenamiento */ } }
 function NovedadesKettle({ pasos, onVer, onCerrar }) {
   useAndroidBack(onCerrar);
@@ -35690,7 +35705,7 @@ function NovedadesKettle({ pasos, onVer, onCerrar }) {
         </ol>
         <div className="recorrido-bienvenida-pie">
           <button onClick={onCerrar} className="recorrido-saltar">Después</button>
-          <button onClick={onVer} className="boton-pildora !min-h-11 !px-5">Mostrámelas <ChevronRight size={17} /></button>
+          <button onClick={() => onVer(pasos)} className="boton-pildora !min-h-11 !px-5">Mostrámelas <ChevronRight size={17} /></button>
         </div>
       </div>
     </div>,
@@ -35703,19 +35718,22 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   // cada pieza.
   useAndroidBackHandler(onTerminar);
   // Los pasos cuya pieza está en la pantalla, al empezar.
-  const [visibles, setVisibles] = useState(() => pasos.filter((ps) => buscarVisible(ps.sel)));
+  // Uno con `toca` cuenta si está lo que la abre.
+  const aLaVista = () => pasos.filter((ps) => buscarVisible(ps.sel) || (ps.toca && buscarVisible(ps.toca)));
+  const [visibles, setVisibles] = useState(aLaVista);
   const [i, setI] = useState(0);
   // Si ninguna pieza de esta pestaña está a la vista, prueba tres veces más
   // (la pestaña puede estar terminando de mostrarse, o la lista de
   // ejercicios armándose) y recién ahí sigue con la próxima o termina, en
   // vez de quedar colgado.
   useEffect(() => {
-    if (visibles.length) return;
+    const falta = (hay) => !hay.length || pasos.some((ps) => ps.toca && !hay.includes(ps));
+    if (!falta(visibles)) return;
     let n = 0, t = 0;
     const mirar = () => {
-      const hay = pasos.filter((ps) => buscarVisible(ps.sel));
+      const hay = aLaVista();
+      if (falta(hay) && n++ < 3) { t = setTimeout(mirar, 200); return; }
       if (hay.length) { setVisibles(hay); return; }
-      if (n++ < 3) { t = setTimeout(mirar, 200); return; }
       if (siguiente && onSeguir) onSeguir(siguiente); else onTerminar();
     };
     t = setTimeout(mirar, 0);
@@ -35724,10 +35742,21 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   }, []);
   const [caja, setCaja] = useState(null);
   const tarjetaRef = useRef(null);
-  const paso = visibles[i] || null;
+  const paso = visibles[Math.min(i, visibles.length - 1)] || null;
+  // El paso cuya pieza ya se abrió (ver `toca`): recién ahí se mide.
+  const [abierto, setAbierto] = useState(null);
   useEffect(() => {
     if (!paso) return;
     const el = buscarVisible(paso.sel);
+    if (!el && paso.toca && abierto !== paso) {
+      buscarVisible(paso.toca)?.click();
+      const t = setTimeout(() => {
+        // Se abrió y la pieza no está: el paso se saltea.
+        if (!buscarVisible(paso.sel)) setVisibles((v) => (v.length > 1 ? v.filter((x) => x !== paso) : v));
+        setAbierto(paso);
+      }, 480);
+      return () => clearTimeout(t);
+    }
     if (!el) return;
     const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     // Una pieza alta (la placa del día, el muñeco) va con su principio arriba
@@ -35777,7 +35806,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
     window.addEventListener("scroll", alMover, { passive: true });
     window.addEventListener("resize", alMover);
     return () => { clearTimeout(t); cancelAnimationFrame(cuadro); observador?.disconnect(); window.removeEventListener("scroll", alMover); window.removeEventListener("resize", alMover); };
-  }, [paso]);
+  }, [paso, abierto]);
   // Mientras dura el recorrido, la página se aliviana (ver .en-recorrido):
   // todos los bloques dibujados (sus altos no cambian a mitad de un paso) y
   // sin el desenfoque de las barras fijas, que debajo del velo no se ve y
@@ -35787,7 +35816,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
     raiz.classList.add("en-recorrido");
     return () => raiz.classList.remove("en-recorrido");
   }, []);
-  const ultimo = i === visibles.length - 1;
+  const ultimo = i >= visibles.length - 1;
   // El alto de la tarjeta, para ponerla arriba de la pieza sin adivinar.
   const [altoTarjeta, setAltoTarjeta] = useState(220);
   useLayoutEffect(() => {
@@ -36578,6 +36607,8 @@ export default function App() {
     PARA_NOVEDADES.sesiones = profile?.trainingSessions?.length || 0;
     PARA_NOVEDADES.perfil = activeProfile || "";
     PARA_NOVEDADES.vistas = profile?.settings?.novedadesVistas || null;
+    PARA_NOVEDADES.ultima = (profile?.trainingSessions || []).reduce((m, x) => (x?.date > m ? x.date : m), "");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.trainingSessions?.length, activeProfile, profile?.settings?.novedadesVistas]);
   // TU AÑO (ver TuAnio): sale solo una vez, desde la fecha del Wrapped de
   // Spotify (fechaDelAnio) hasta fin de enero, si entrenaste al menos 5 días.
@@ -38071,16 +38102,18 @@ export default function App() {
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />
       )}
       {showWelcome && <WelcomeIntro onClose={() => setShowWelcome(false)} onOpenTutorial={() => { setHelpStartTab(null); setShowHelp(true); }} onUpdateSettings={handleUpdateSettings} settings={profile ? getProfileSettings(profile) : null} />}
-      {novedades === "carta" && <NovedadesKettle pasos={pasosDeNovedades(getProfileSettings(profile))} onCerrar={() => { marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id }); setNovedades(null); }} onVer={() => {
+      {novedades === "carta" && <NovedadesKettle pasos={pasosDeNovedades(getProfileSettings(profile), enDescarga)} onCerrar={() => { marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id }); setNovedades(null); }} onVer={(pasos) => {
+        // Los pasos quedan fijos acá: al marcarla vista, la cuenta de quién vio
+        // la tanda anterior ya no daría lo mismo.
         marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id });
-        const orden = [...new Set(pasosDeNovedades(getProfileSettings(profile)).map((p) => p.tab))];
+        const orden = [...new Set(pasos.map((p) => p.tab))], ruta = { pasos, orden, i: 0 };
         // Si la carta salió en otra pestaña, primero se muestra la del primer
         // paso y después arranca (si no, la pieza todavía estaba oculta y el
         // recorrido salteaba el paso).
-        if (tab === orden[0]) { setNovedades({ orden, i: 0 }); return; }
-        setNovedades(null); setTab(orden[0]); setTimeout(() => setNovedades({ orden, i: 0 }), 450);
+        if (tab === orden[0]) { setNovedades(ruta); return; }
+        setNovedades(null); setTab(orden[0]); setTimeout(() => setNovedades(ruta), 450);
       }} />}
-      {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={pasosDeNovedades(getProfileSettings(profile)).filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
+      {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={novedades.pasos.filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
       {showHelp && <HelpModal startTab={helpStartTab} onClose={() => setShowHelp(false)} onRecorrido={(t) => { setShowHelp(false); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
       {bienvenidaRecorrido && bienvenidaRecorrido === tab && <BienvenidaRecorrido tab={bienvenidaRecorrido} onCerrar={() => setBienvenidaRecorrido(null)} onEmpezar={() => { setRecorrido(bienvenidaRecorrido); setBienvenidaRecorrido(null); }} onGuia={() => { setBienvenidaRecorrido(null); setHelpStartTab(tab); setShowHelp(true); }} />}
       {recorrido && recorrido === tab && RECORRIDOS[recorrido] && <Recorrido key={recorrido} pasos={RECORRIDOS[recorrido]} onTerminar={() => setRecorrido(null)} siguiente={siguienteRecorrido(recorrido)} onSeguir={(t) => { setRecorrido(null); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
