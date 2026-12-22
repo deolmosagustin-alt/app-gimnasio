@@ -11,17 +11,17 @@ const url = server.resolvedUrls.local[0].replace(/\/$/, "");
 const browser = await chromium.launch();
 let mal = 0;
 const ok = (caso, n, c, d = "") => { if (!c) mal++; console.log(`${c ? "✓" : "✗"} [${caso}] ${n}${d !== "" ? ` (${d})` : ""}`); };
-const abrir = async (caso, { ancho = 390, letra = 0.9, claro = false, fecha = "2026-10-22", ajustes = {}, sesion = true } = {}) => {
+const abrir = async (caso, { ancho = 390, letra = 0.9, claro = false, fecha = "2026-10-22", ajustes = {}, sesion = true, mover = null } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: ancho, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
-  const page = await ctx.newPage(); page.setDefaultTimeout(5000);
+  const page = await ctx.newPage(); page.setDefaultTimeout(5000); page.setDefaultNavigationTimeout(40000);
   page.on("pageerror", (e) => ok(caso, "sin errores de la página", false, e.message));
   await page.clock.install({ time: new Date(`${fecha}T18:30:00-03:00`) });
   await page.goto(`${url}/?demo=rutina`); await page.waitForTimeout(1500);
-  await page.evaluate(({ letra, claro, ajustes }) => {
+  await page.evaluate(({ letra, claro, ajustes, mover }) => {
     const t = JSON.parse(localStorage.getItem("gym_profiles_v2"));
-    Object.values(t).forEach((p) => { p.cycleStart = "2026-09-14T15:00:00.000Z"; p.settings = { ...(p.settings || {}), textScale: letra, autoStartRestTimer: true, showRpe: true, showPersonalNote: true, show1RMPercent: true, showWarmup: true, theme: claro ? "light" : "dark", ...ajustes }; });
+    Object.values(t).forEach((p) => { p.cycleStart = "2026-09-14T15:00:00.000Z"; p.settings = { ...(p.settings || {}), textScale: letra, autoStartRestTimer: true, showRpe: true, showPersonalNote: true, show1RMPercent: true, showWarmup: true, theme: claro ? "light" : "dark", ...ajustes }; if (mover) new Function("p", `(${mover})(p)`)(p); });
     localStorage.setItem("gym_profiles_v2", JSON.stringify(t));
-  }, { letra, claro, ajustes });
+  }, { letra, claro, ajustes, mover: mover && String(mover) });
   await page.goto(`${url}/?pestana=rutina`); await page.waitForTimeout(2500);
   const cerrar = async () => { for (let i = 0; i < 3; i++) { if (!(await page.evaluate(() => [...document.querySelectorAll('[role="dialog"], #capa-ventanas > *')].some((e) => e.checkVisibility() && e.getBoundingClientRect().height > 40)))) return; await page.keyboard.press("Escape"); await page.waitForTimeout(300); } };
   await cerrar();
@@ -52,10 +52,10 @@ const CASOS = {
     ok(k, "se abre el esfuerzo", await e.locator(".extra-abierto").count() === 1); await c.foto("2-esfuerzo");
     await e.getByRole("button", { name: "Aproximaciones" }).click(); await c.page.waitForTimeout(300);
     ok(k, "una ficha por vez", await e.locator(".extra-abierto").count() === 0 && await e.locator(".aproximaciones-placa").count() === 1); await c.foto("3-aprox");
-    await e.getByRole("button", { name: "Anotar cada lado por separado" }).click(); await c.page.waitForTimeout(400); await c.foto("4-lado");
+    await e.getByRole("button", { name: /anotar cada lado por separado/ }).click(); await c.page.waitForTimeout(400); await c.foto("4-lado");
     ok(k, "a un lado con un toque", await e.locator(".giro-frente .lado-pestanas").count() === 1);
   }])),
-  equilibrado: async () => { const k = "equilibrado", c = await abrir(k, { ajustes: { showRpe: false, showPersonalNote: false, show1RMPercent: false } }); const e = await c.abrirEj(0); const f = await visibles(e.locator(".ficha-ej")); ok(k, "de fábrica, tres fichas en una fila", f.length === 3 && new Set(await e.locator(".ficha-ej").evaluateAll((x) => x.map((y) => Math.round(y.getBoundingClientRect().top)))).size === 1, f.map((x) => x.t).join(" · ")); await c.foto("1"); console.log("anchos", await e.locator(".ficha-ej, .fichas-ej").evaluateAll((x) => x.map((y) => +y.getBoundingClientRect().width.toFixed(1)))); },
+  equilibrado: async () => { const k = "equilibrado", c = await abrir(k, { ajustes: { showRpe: false, showPersonalNote: false, show1RMPercent: false } }); const e = await c.abrirEj(0); const f = await visibles(e.locator(".ficha-ej")); ok(k, "de fábrica, tres fichas en una fila", f.length === 3 && new Set(await e.locator(".ficha-ej").evaluateAll((x) => x.map((y) => Math.round(y.getBoundingClientRect().top)))).size === 1, f.map((x) => x.t).join(" · ")); await c.foto("1"); },
   // Anotar: el esfuerzo sigue abierto y se guarda, corregir no lo pierde ni toca el descanso.
   anotar: async () => {
     const k = "anotar", c = await abrir(k, { ajustes: { alertType: "vibration" } }); const e = await c.abrirEj(0);
@@ -89,7 +89,7 @@ const CASOS = {
   // A un lado, de punta a punta.
   lados: async () => {
     const k = "lados", c = await abrir(k, { ancho: 320 }); const e = await c.abrirEj(1);
-    await e.getByRole("button", { name: "Anotar cada lado por separado" }).click(); await c.page.waitForTimeout(400);
+    await e.getByRole("button", { name: /anotar cada lado por separado/ }).click(); await c.page.waitForTimeout(400);
     await reps(e, 8); await kilos(e, 20); await e.getByRole("button", { name: /Listo el lado izquierdo/ }).click(); await c.page.waitForTimeout(700);
     const der = e.locator('input[aria-label="Repeticiones del lado derecho"]');
     await der.fill(""); await e.getByRole("button", { name: /los dos lados/ }).click(); await c.page.waitForTimeout(500);
@@ -100,8 +100,35 @@ const CASOS = {
     ok(k, "el descanso corre", await c.page.locator(".dock-una-fila .descanso-dial, .dock-una-fila [class*=descanso]").count() > 0);
     await e.getByRole("button", { name: /Listo el lado izquierdo/ }).click(); await c.page.waitForTimeout(700);
     ok(k, "el ✓ del izquierdo termina el descanso entre series", await c.page.locator(".dock-una-fila [class*=descanso]").count() === 0); await c.foto("2-derecho");
-    await e.getByRole("button", { name: "Anotar cada lado por separado" }).click(); await c.page.waitForTimeout(500);
+    await e.getByRole("button", { name: /anotar cada lado por separado/ }).click(); await c.page.waitForTimeout(500);
     ok(k, "apagarlo vuelve al visor de siempre", await e.locator(".giro-lado.girado").count() === 0 && await e.locator(".lado-pestanas").count() === 0);
+  },
+  // Lo del pesimista: la nota con otra ficha en el medio, el 1RM en un ejercicio nuevo, el descanso entre lados que vuelve.
+  pesimista: async () => {
+    const k = "pesimista", c = await abrir(k); const e = await c.abrirEj(0);
+    await e.getByRole("button", { name: "Nota", exact: true }).click(); await e.locator("textarea").fill("pausa abajo"); await e.getByRole("button", { name: "Esfuerzo", exact: true }).click(); await e.getByRole("button", { name: "Guardar serie" }).click(); await c.page.waitForTimeout(900);
+    ok(k, "la nota se guarda aunque abras otra ficha", Object.values((await c.perfil()).settings.exerciseNotes || {}).includes("pausa abajo"));
+    await e.getByRole("button", { name: /1RM/ }).click(); await c.page.waitForTimeout(300); ok(k, "el 1RM abre sus botones", await e.locator(".foco-1rm-botones button").count() === 6); await c.foto("1rm");
+    const lado = e.getByRole("button", { name: /anotar cada lado por separado/ }); await lado.click(); await e.getByRole("button", { name: /Entre lados/ }).click(); await e.getByRole("button", { name: "0:45" }).click(); await c.page.waitForTimeout(300);
+    await lado.click(); await c.page.waitForTimeout(300); await lado.click(); await c.page.waitForTimeout(300);
+    ok(k, "vuelve con su descanso", /0:45/.test(await e.locator(".entre-lados").innerText()));
+  },
+  // Un ejercicio en dos días, la primera vez en éste: al corregir, el récord del ejercicio sigue a la vista.
+  dosdias: async () => {
+    const k = "dosdias", c = await abrir(k, { mover: (p) => { const r = p.routines[p.activeRoutineId]; const otro = r.dayOrder.find((d) => d !== "push"); r.days[otro].exercises.push(JSON.parse(JSON.stringify(r.days.push.exercises[0]))); Object.entries(p.logs).forEach(([x, v]) => { if (/^press_banca_\d+$/.test(x)) v.forEach((h) => { h.dia = otro; }); }); } });
+    const e = await c.abrirEj(0); const marca = () => e.locator(".serie-foco").first().locator(".foco-refs").innerText().catch(() => "nada"); const antes = await marca();
+    await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500);
+    await kilos(e, 60); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(700); const fin = (await e.locator(".serie-hecha").first().innerText()).replace(/\s+/g, " ");
+    ok(k, "corregir se compara contra el récord del ejercicio", /×/.test(antes) && /−\d+ %/.test(fin) && !/Primera marca/.test(fin), `${antes} / ${fin.slice(0, 60)}`);
+  },
+  // Un ejercicio sin historia: sin 1RM no hay ficha muerta.
+  nuevo: async () => {
+    const k = "nuevo", c = await abrir(k, { mover: (p) => { p.logs = {}; } }); const e = await c.abrirEj(0);
+    await reps(e, 8); await kilos(e, 40); await e.getByRole("button", { name: "Guardar serie" }).click(); await c.page.waitForTimeout(900);
+    ok(k, "sin 1RM no hay ficha de 1RM", !(await visibles(e.locator(".ficha-ej"))).some((x) => x.t === "1RM"));
+    { const b = c.page.getByRole("button", { name: "Seguir entrenando" }); if (await b.count()) await b.click(); await c.page.waitForTimeout(500); }
+    await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500); await kilos(e, 30); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(700);
+    ok(k, "corregir la primera sigue siendo la primera marca", /Primera marca/.test(await e.locator(".serie-hecha").first().innerText()));
   },
   // La semana de descarga y con todo hecho.
   descarga: async () => { for (const [n, o] of [["descarga", { fecha: "2026-11-05" }], ["descarga320", { fecha: "2026-11-05", ancho: 320, letra: 1.3 }]]) {

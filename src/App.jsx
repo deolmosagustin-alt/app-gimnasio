@@ -16136,7 +16136,7 @@ function describePlannedOutcome(target, hecho, esRecord, unit) {
   return { type: "down", msg: `Te faltó para la meta: ${target.reps} × ${conComa(kgToDisplay(target.kg, unit))} ${weightLabel(unit)}.` };
 }
 
-function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null, ficha = null, onFicha = null }) {
+function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null, ficha = null, onFicha = null, rmEjercicio = 0 }) {
   // Modo "rutina planificada" (ver DEFAULT_SETTINGS.trainingMode): si hay
   // una meta cargada para ESTA semana, se muestra "Marca a alcanzar" en
   // vez de "Récord" — pensado para quien sigue un plan con cargas ya
@@ -16191,8 +16191,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // Al corregir una serie mal anotada (625 por 62,5) el récord era el error, y
   // lo corregido se comparaba contra eso ("−90 %") (22/12).
   const historiaPR = useMemo(() => {
-    const h = history.length ? history : (historiaGeneral || history);
-    return cardio ? h : h.filter((x) => x?.date !== today);
+    const deAntes = (h) => (cardio ? h : (h || []).filter((x) => x?.date !== today));
+    const propia = deAntes(history);
+    return propia.length ? propia : (deAntes(historiaGeneral) || propia);
   }, [history, historiaGeneral, cardio, today]);
   const computedPR = useMemo(() => {
     if (cardio) { let best = null; historiaPR.forEach((h) => { if (!h?.deload && (!best || (h.minutes || 0) > (best.minutes || 0))) best = { minutes: h.minutes, km: h.km }; }); return best; }
@@ -16243,6 +16244,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // la cara del derecho; las pestañas Izq. y Der. lo dan vuelta cuando quieras.
   // Se guardan las dos (lados: { i, d }) y, para la progresión y los récords,
   // cuenta el lado que hizo menos.
+  // Corrigiendo una serie ya hecha hoy (un borrador de otro día no cuenta).
+  const corrigiendo = !!(drafts[key]?.editing && yaRegistradaHoy);
   const ladoId = activa ? relojDeLado(restTimerId) : null;
   const lado = useRelojDescanso(ladoId || "__sin__");
   // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
@@ -16263,7 +16266,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pasarALado = (l) => {
     haptic(8);
     // Corrigiendo una serie ya hecha no arranca ningún descanso.
-    if (l === "d" && ladoVisible !== "d" && ladoId && !draft.editing) {
+    if (l === "d" && ladoVisible !== "d" && ladoId && !corrigiendo) {
       const seg = Number(fieldSettings?.entreLados?.[exerciseId]) || 0;
       if (seg > 0 && lado.estado !== "running" && lado.estado !== "paused") {
         Object.keys(ACTIVE_REST_TIMERS).forEach((id) => { if (!id.startsWith("lado:") && !id.startsWith("cardio_")) terminarDescanso(id); });
@@ -16398,7 +16401,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     setFeedback(null);
     // Ya hiciste un lado: el descanso entre series terminó, también sin
     // descanso entre lados (si no, sonaba en medio del derecho).
-    if (restTimerId && !draft.editing) terminarDescanso(restTimerId);
+    if (restTimerId && !corrigiendo) terminarDescanso(restTimerId);
     pasarALado("d");
   };
   // El esfuerzo, la nota y el % del 1RM se abren desde las fichas del pie de
@@ -16580,7 +16583,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     setLadoVisible("i");
     // Una nota a medio escribir se guarda con la serie: no se pierde ni queda
     // el teclado abierto en la que sigue.
-    if (editingNote) { if (noteDraft.trim() !== setNote) guardarNota(); else onFicha?.(null); }
+    // (También si en el medio abriste otra ficha.)
+    if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null);
     const k = displayToKg(kDisplay, unit); // convierte lbs→kg si corresponde
     // Si no había ninguna marca previa, esto es la PRIMERA vez que se
     // registra esta serie — no es un "récord" todavía (no hay nada que
@@ -16647,7 +16651,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     }
     setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
     // Corregir una serie ya hecha no toca el descanso que corre.
-    if (!draft.editing) autoStartRestTimer();
+    if (!corrigiendo) autoStartRestTimer();
     setVivo(null);
     // Limpiar el draft al guardar → la serie queda lockeada (se muestra el
     // bloque "guardado hoy" con botón Editar), en vez de quedar en modo input.
@@ -16951,7 +16955,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const rNum = parseFloat(reps), kNum = parseFloat(kg);
   const u = weightLabel(unit);
   const hechaHoy = !!yaRegistradaHoy;
-  const enFoco = !guardadaHoy && (activa || !!draft.editing);
+  const enFoco = !guardadaHoy && (activa || !!draft.editing && hechaHoy);
   // En vivo, antes de guardar: si lo que escribiste ya supera tu marca, el
   // tablero se enciende en verde (sabés que va a ser récord). A peso
   // corporal (0kg) el 1RM estimado da 0, así que ahí se compara por reps.
@@ -17258,8 +17262,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       )}
 
       {/* % del 1RM (opción, desde su ficha): un toque te carga el peso. */}
-      {ficha === "1rm" && currentPR && (() => {
-        const pr1RM = estimate1RM(currentPR.kg, currentPR.reps);
+      {ficha === "1rm" && (() => {
+        const pr1RM = (currentPR && estimate1RM(currentPR.kg, currentPR.reps)) || rmEjercicio;
+        if (!(pr1RM > 0)) return null;
         const currentPct = (kg && !isNaN(parseFloat(kg)) && pr1RM > 0)
           ? Math.round((estimate1RM(displayToKg(parseFloat(kg), unit), parseFloat(reps) || 1) / pr1RM) * 100)
           : null;
@@ -18118,7 +18123,9 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   const [open, setOpen] = useState(false);
   // La ficha abierta al pie de la tarjeta (una por vez, ver FichasEjercicio).
   // Al pasar de serie sigue abierta: quien anota el esfuerzo lo anota en todas.
-  const [ficha, setFicha] = useState(null);
+  // `serie`: la de una nota que tocaste; sin ella, la serie abierta.
+  const [ficha, setFicha] = useState(null); // { id, serie? }
+  const [ultimoEntreLados, setUltimoEntreLados] = useState(0);
   // Pedido: "que no se abran más automáticamente los ejercicios, sí que se
   // cierren cuando los completaste". La apertura automática (y el scroll que
   // la acompañaba) se fueron: deciden ellos qué mirás y a dónde salta la
@@ -18189,7 +18196,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   const foco = focoElegido != null && !seriesHechas[focoElegido] ? focoElegido : primeraPendiente;
   // Las fichas hablan de la serie que tenés abierta: la que estás corrigiendo
   // o, si no, la que toca. Con todo hecho no hay ninguna (-1).
-  const enCorreccion = setsToShow.findIndex((_, i) => drafts[`${exercise.id}_${i}`]?.editing);
+  const enCorreccion = setsToShow.findIndex((_, i) => seriesHechas[i] && drafts[`${exercise.id}_${i}`]?.editing);
   const serieAbierta = enCorreccion >= 0 ? enCorreccion : foco;
   // Los disquitos de la cabecera usan los mismos colores que la barra
   // cargada, en el mismo orden en que se cargan.
@@ -18231,18 +18238,21 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   // Las fichas del pie: cada una sólo si sirve ahora (en la descarga y con todo
   // hecho no hay serie que tocar: quedan la técnica y quitarlo de hoy).
   const conSerie = !descarga && serieAbierta >= 0;
+  const rmEjercicio = useMemo(() => (exercise.cardio ? 0 : mejorDelEjercicio(diaPropio ? logsTodos : logs, exercise.id, -1, hoyStr).rm), [exercise.cardio, exercise.id, diaPropio, logsTodos, logs, hoyStr]);
   const conAprox = conSerie && !exercise.cardio && bestWorkingKg != null && settings.showWarmup !== false;
-  const abrirFicha = (id) => ({ id, abre: ficha === id, onClick: () => { haptic(8); setFicha(ficha === id ? null : id); } });
+  const abrirFicha = (id) => ({ id, abre: ficha?.id === id, onClick: () => { haptic(8); setFicha(ficha?.id === id ? null : { id }); } });
   const aUnLado = typeof settings.entreLados?.[exercise.id] === "number";
   const esfuerzo = conSerie ? formatEffort(drafts[`${exercise.id}_${serieAbierta}`]?.rpe ?? null, settings.rpeDisplayMode) : null;
   const fichas = [
     conAprox && { ...abrirFicha("aprox"), texto: "Aproximaciones" },
-    conSerie && !exercise.cardio && onUpdateSettings && { id: "lado", texto: "A un lado", dicho: "Anotar cada lado por separado", prendida: aUnLado, onClick: () => {
+    conSerie && !exercise.cardio && onUpdateSettings && { id: "lado", texto: "A un lado", dicho: "A un lado: anotar cada lado por separado", prendida: aUnLado, onClick: () => {
       const todos = { ...(settings.entreLados || {}) };
-      if (aUnLado) delete todos[exercise.id]; else todos[exercise.id] = 0;
+      // Al volver a prenderlo, con el descanso que tenía.
+      if (aUnLado) { setUltimoEntreLados(todos[exercise.id]); delete todos[exercise.id]; terminarDescanso(relojDeLado(restTimerId)); }
+      else todos[exercise.id] = ultimoEntreLados;
       onUpdateSettings({ entreLados: todos }); haptic(10);
     } },
-    conSerie && !exercise.cardio && bestWorkingKg > 0 && settings.show1RMPercent !== false && { ...abrirFicha("1rm"), texto: "% 1RM" },
+    conSerie && !exercise.cardio && rmEjercicio > 0 && settings.show1RMPercent !== false && { ...abrirFicha("1rm"), texto: "1RM", dicho: "1RM: cargar el peso por porcentaje" },
     conSerie && settings.showRpe !== false && { ...abrirFicha("rpe"), texto: esfuerzo || "Esfuerzo", valor: !!esfuerzo, dicho: esfuerzo ? `Esfuerzo: ${esfuerzo}` : undefined },
     conSerie && settings.showPersonalNote !== false && onUpdateSettings && { ...abrirFicha("nota"), texto: "Nota" },
     exercise.video && { id: "tecnica", texto: "Técnica", href: exercise.video },
@@ -18387,7 +18397,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
           )}
           {setsToShow.map((s, i) => <React.Fragment key={`${exercise.id}:frag:${i}`}>
             <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}>
-            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => { setFocoElegido(i); if (ficha === "nota") setFicha(null); }} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} ficha={i === (exercise.cardio ? Math.max(0, serieAbierta) : serieAbierta) ? ficha : null} onFicha={setFicha} />
+            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => { setFocoElegido(i); if (ficha?.id === "nota") setFicha(null); }} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} ficha={i === (ficha?.serie ?? serieAbierta) ? ficha?.id ?? null : null} onFicha={(id) => setFicha(id ? { id, serie: i } : null)} rmEjercicio={rmEjercicio} />
             {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={restTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
             </m.div>
             {timerSlot === i + 1 && settings.autoStartRestTimer !== true && (
@@ -18398,7 +18408,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
         {/* LAS APROXIMACIONES: las series de entrada al 50, 70 y 85 % de tu
             mejor serie, redondeadas a lo que se puede cargar (2,5 kg o 5 lb).
             Se abren arriba de las fichas, donde tocaste. */}
-        {ficha === "aprox" && conAprox && (
+        {ficha?.id === "aprox" && conAprox && (
           <div className="aproximaciones-placa bounce-in">
             {WARMUP_STEPS.map((w, i) => {
               // Al salto del ejercicio, y con las reps parejas al redondeo
@@ -36006,7 +36016,7 @@ function FichaEjemplo({ s }) {
               <div className="fichas-ej">
                 {on("showWarmup") && <span className="ficha-ej bounce-in"><Flame size={14} /> Aproximaciones</span>}
                 <span className="ficha-ej"><ArrowLeftRight size={14} /> A un lado</span>
-                {on("show1RMPercent") && <span className="ficha-ej bounce-in"><Percent size={14} /> % 1RM</span>}
+                {on("show1RMPercent") && <span className="ficha-ej bounce-in"><Percent size={14} /> 1RM</span>}
                 {on("showRpe") && <span className="ficha-ej bounce-in"><Activity size={14} /> Esfuerzo</span>}
                 {on("showPersonalNote") && <span className="ficha-ej bounce-in"><StickyNote size={14} /> Nota</span>}
               </div>
