@@ -15,10 +15,10 @@ const codigo = [
   tomar("function cumpleMeta(", "// Lo que dice la serie cuando la meta se corrigió."),
   tomar("function planesParaSeguir(", "// Aplica una o varias propuestas"),
   tomar("function applyProgressionToRoutine(", "/* ===="),
-  "return { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan };",
+  "return { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan, applyWeeklyPlanToRoutine };",
 ].join("\n");
 const deps = { siguientePaso, redondearConReps, estimate1RM, todayStr, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, displayToKg, kgToDisplay };
-const { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan } = new Function(...Object.keys(deps), codigo)(...Object.values(deps));
+const { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan, applyWeeklyPlanToRoutine } = new Function(...Object.keys(deps), codigo)(...Object.values(deps));
 
 const plan = { repRange: "8-10", plannedAt: 1, plannedProgression: [{ week: 1, kg: 60, reps: 8 }, { week: 2, kg: 60, reps: 9 }] };
 const h = (date, kg, reps, meta, paso) => ({ date, kg, reps, meta, paso, planDe: 1 });
@@ -160,5 +160,25 @@ describe("un ejercicio en dos días", () => {
       ["a", [{ week: 1, kg: 30, reps: 9 }, { week: 2, kg: 30, reps: 10 }]],
       ["b", [{ week: 1, kg: 0, reps: 13 }, { week: 2, kg: 0, reps: 14 }]],
     ]);
+  });
+});
+
+describe("la semana de Kettle, por día (22/12)", () => {
+  const ejer = (n) => ({ id: "bulgara", name: "Búlgara", sets: Array.from({ length: n }, () => ({ repRange: "8-10" })) });
+  const rutina = () => ({ source: "preset", dayOrder: ["a", "b"], days: { a: { label: "A", exercises: [ejer(2)] }, b: { label: "B", exercises: [ejer(2)] } } });
+  const metas = (r, d) => r.days[d].exercises[0].sets.map((x) => x.plannedProgression || null);
+  it("con `dia` toca sólo ese día y conserva las otras semanas", () => {
+    let r = applyWeeklyPlanToRoutine(rutina(), [{ exerciseId: "bulgara", setIndex: 0, week: 2, kg: 30, reps: 9, dia: "a" }]);
+    r = applyWeeklyPlanToRoutine(r, [{ exerciseId: "bulgara", setIndex: 0, week: 3, kg: 30, reps: 10, dia: "a" }]);
+    expect(metas(r, "a")).toEqual([[{ week: 2, kg: 30, reps: 9 }, { week: 3, kg: 30, reps: 10 }], null]);
+    expect(metas(r, "b")).toEqual([null, null]);
+    expect(r.source).toBe("custom");
+  });
+  it("sin `dia`, o si el día ya no lo tiene, a todas las copias", () => {
+    const uno = { exerciseId: "bulgara", setIndex: 1, week: 1, kg: 20, reps: 8 };
+    [applyWeeklyPlanToRoutine(rutina(), [uno]), applyWeeklyPlanToRoutine(rutina(), [{ ...uno, dia: "z" }])].forEach((r) => {
+      expect(metas(r, "a")[1]).toHaveLength(1);
+      expect(metas(r, "b")[1]).toHaveLength(1);
+    });
   });
 });
