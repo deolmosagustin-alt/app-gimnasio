@@ -149,10 +149,11 @@ try {
     ok("ofrece terminar la descarga de hoy", (await page.getByRole("button", { name: /Terminar la descarga de hoy/ }).count()) === 1);
     // Pasar a entrenamiento normal y volver: con el sello de la semana.
     await page.locator(".sello-semana").click();
+    await page.getByRole("button", { name: "Empezar el ciclo" }).click(); // pregunta antes (22/12)
     await page.waitForTimeout(900);
     ok("se pasa a entrenamiento normal en el lugar", (await page.locator(".dia-seccion.en-descarga").count()) === 0 && (await page.locator(".dia-seccion .barra-cargada .disco-lugar.afuera").count()) === 0);
     console.log(`    ${await captura(page, "descarga-normal")}`);
-    await page.locator(".sello-semana").click();
+    await page.getByRole("button", { name: "Deshacer" }).click();
     await page.waitForTimeout(900);
     ok("y se vuelve a la descarga", (await page.locator(".dia-seccion.en-descarga").count()) === 1);
     await context.close();
