@@ -76,6 +76,7 @@ import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca } from "./entrenamiento.js";
+import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
@@ -9388,6 +9389,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .guia-chat .propia { border-radius: 2px 2px 12px 2px; color: #2b2a24; background: #ebe4bc; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
 @media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
+${CSS_PROGRESO}
 `);
 
 // La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
@@ -17314,88 +17316,6 @@ function MarcasTiza({ dias = 0, max = 10, alto = 16, decorativa = false, classNa
   );
 }
 
-// La balanza de cursor. `inicio` es tu primer registro, `actual` el último;
-// el tramo sombreado de la viga es entre tu mínimo y tu máximo.
-function BalanzaCursor({ inicio, actual, min, max, unidad, nota = null }) {
-  // La pesa llega balanceándose a tu peso de hoy, la primera vez del día (A4).
-  const llega = usePrimeraVezHoy("balanza");
-  const bajo = Math.floor(Math.min(min, inicio, actual) - 1);
-  const alto = Math.ceil(Math.max(max, inicio, actual) + 1);
-  const rango = Math.max(1, alto - bajo);
-  const pos = (v) => `${((v - bajo) / rango) * 100}%`;
-  const paso = rango > 14 ? 2 : rango > 7 ? 1 : 0.5;
-  const marcas = [];
-  for (let v = bajo; v <= alto + 1e-6; v += paso) marcas.push(Math.round(v * 10) / 10);
-  return (
-    <div className="balanza" role="img" aria-label={`Hoy ${actual} ${unidad}; empezaste en ${inicio} ${unidad}`}>
-      <LecturaCabeza actual={actual} inicio={inicio} unidad={unidad} nota={nota} />
-      <div className="balanza-viga" aria-hidden="true">
-        <span className="balanza-rango" style={{ left: pos(min), width: `calc(${pos(max)} - ${pos(min)})` }} />
-        {marcas.map((v) => <i key={v} className={Number.isInteger(v) ? "mayor" : ""} style={{ left: pos(v) }} />)}
-        <span className="balanza-pesa fantasma" style={{ left: pos(inicio) }} />
-        <span className={`balanza-pesa ${llega ? "llega" : ""}`} style={{ left: pos(actual) }} />
-      </div>
-      <div className="balanza-escala" aria-hidden="true"><span>{bajo}</span><span>{alto}</span></div>
-      <div className="balanza-leyenda" aria-hidden="true">
-        <span><i className="fantasma" /> Inicio {numeroAR(inicio)}</span>
-        <span><i /> Hoy</span>
-      </div>
-    </div>
-  );
-}
-
-// La cabeza de una lectura (balanza o cinta): el valor de hoy, grande;
-// cuándo lo anotaste, y cuánto te moviste desde el primer registro.
-function LecturaCabeza({ actual, inicio, unidad, nota }) {
-  const delta = Math.round((actual - inicio) * 10) / 10;
-  return (
-    <div className="balanza-cabeza">
-      <p className="balanza-valor"><b className="num-display">{numeroAR(actual)}</b><small>{unidad}</small>{nota && <span className="balanza-nota">{nota}</span>}</p>
-      {delta !== 0 && <span className="balanza-delta" aria-label={`${delta > 0 ? "más" : "menos"} ${numeroAR(Math.abs(delta))} ${unidad} desde que empezaste`}><b className="num-display">{delta > 0 ? "+" : "−"}{numeroAR(Math.abs(delta))}</b> {unidad} desde el inicio</span>}
-    </div>
-  );
-}
-
-// LA CINTA MÉTRICA (cintura, pecho, brazo, pierna): la amarilla de costura,
-// con sus rayitas y sus números. La línea roja es hoy; la punteada, dónde
-// empezaste, y la franja oscura del borde va de tu mínimo a tu máximo.
-// Dice lo mismo que la balanza del peso, con el objeto con el que de verdad
-// se mide una cintura.
-function CintaMetrica({ inicio, actual, min, max, unidad, nota = null }) {
-  // La cinta sale del carrete hasta tu medida, la primera vez del día (A4).
-  const sale = usePrimeraVezHoy("cinta");
-  const bajo = Math.floor(Math.min(min, inicio, actual) - 1);
-  const alto = Math.ceil(Math.max(max, inicio, actual) + 1);
-  const rango = Math.max(2, alto - bajo);
-  // 12px de aire en cada punta, para que los números de los bordes entren.
-  const fraccion = (v) => ((v - bajo) / rango).toFixed(4);
-  const pos = (v) => `calc(12px + ${fraccion(v)} * (100% - 24px))`;
-  const cadaNumero = rango <= 10 ? 1 : rango <= 18 ? 2 : rango <= 45 ? 5 : 10;
-  const conMedios = rango <= 12;
-  const rayas = [];
-  for (let v = bajo; v <= alto + 1e-6; v += conMedios ? 0.5 : 1) {
-    const r = Math.round(v * 10) / 10;
-    rayas.push({ v: r, tipo: !Number.isInteger(r) ? "medio" : r % cadaNumero === 0 ? "numero" : "" });
-  }
-  return (
-    <div className="balanza" role="img" aria-label={`Hoy ${actual} ${unidad}; empezaste en ${inicio} ${unidad}`}>
-      <LecturaCabeza actual={actual} inicio={inicio} unidad={unidad} nota={nota} />
-      <div className={`cinta ${sale ? "se-desenrolla" : ""}`} aria-hidden="true">
-        <span className="cinta-rango" style={{ left: pos(min), width: `calc(${((max - min) / rango).toFixed(4)} * (100% - 24px))` }} />
-        {rayas.map((r) => <i key={r.v} className={r.tipo} style={{ left: pos(r.v) }} />)}
-        {rayas.filter((r) => r.tipo === "numero").map((r) => <b key={r.v} style={{ left: pos(r.v) }}>{r.v}</b>)}
-        <span className="cinta-marca fantasma" style={{ left: pos(inicio) }} />
-        <span className="cinta-marca" style={{ left: pos(actual) }} />
-      </div>
-      <div className="balanza-leyenda" aria-hidden="true">
-        <span><i className="cinta-fantasma" /> Inicio {numeroAR(inicio)}</span>
-        <span><i className="cinta-hoy" /> Hoy</span>
-      </div>
-    </div>
-  );
-}
-
-// Qué grupos empujan y cuáles tiran (para la barra en equilibrio).
 const GRUPOS_EMPUJE = new Set(["pectoral_medio", "pectoral_superior", "deltoide_anterior", "deltoide_lateral", "triceps"]);
 const GRUPOS_TRACCION = new Set(["dorsales", "trapecio", "deltoide_posterior", "biceps", "antebrazos", "espalda_baja"]);
 const GRUPOS_PIERNA = new Set(["cuadriceps", "femoral", "gluteo", "aductores", "pantorrillas", "tibial_anterior"]);
@@ -18610,90 +18530,31 @@ function fechasDeCiclo(cycleStart, settings, numero) {
   const hasta = new Date(desde); hasta.setDate(hasta.getDate() + info.cycleWeeks * 7);
   return { numero: n, desde: localDateStr(desde), hasta: localDateStr(hasta), enCurso: n === info.cycleNumber && !info.isDeload, semanas: info.trainWeeks };
 }
+// EL RESUMEN DEL CICLO es EL ABANICO (21/12, elegido de la propuesta:
+// "vamos con esa… más limpio, tiene muchas letras"): cada ejercicio sale de
+// tu mejor marca de antes del ciclo y termina en cuánto cambió (ver
+// CicloAbanico en progreso-piezas.jsx). Antes eran los cajones, el número
+// de récords y una lista con dos barritas y un párrafo.
 function ResumenDeCicloModal({ numero, logs, cycleStart, settings, nombres = {}, onClose }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
-  const u = weightLabel(unit);
-  const [soloRecords, setSoloRecords] = useState(false);
   const fechas = useMemo(() => fechasDeCiclo(cycleStart, settings, numero), [cycleStart, settings, numero]);
-  const datos = useMemo(() => (fechas ? resumenDeCiclo(logs, fechas.desde, fechas.hasta) : { filas: [], records: 0, nuevos: 0 }), [logs, fechas]);
   if (typeof document === "undefined" || !fechas) return null;
   const nombreDe = (id) => nombres[id] || EXERCISE_LIBRARY_BY_ID[id]?.name || null;
-  const filas = datos.filas.map((f) => ({ ...f, nombre: nombreDe(f.id) })).filter((f) => f.nombre);
-  const visibles = soloRecords ? filas.filter((f) => f.esRecord) : filas;
-  const records = filas.filter((f) => f.esRecord).length;
   const fechaCortaDe = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
-  // Los cajones del ciclo, con las veces que fuiste cada semana en tiza.
-  const semanasDelCiclo = (() => {
-    const fechasConSeries = new Set();
-    Object.values(logs || {}).forEach((h) => { if (Array.isArray(h)) h.forEach((x) => { if (x?.date) fechasConSeries.add(String(x.date).slice(0, 10)); }); });
-    const info = getWeekInfo(cycleStart, settings);
-    const total = info?.cycleWeeks || fechas.semanas;
-    const hoy = todayStr();
-    return Array.from({ length: total }, (_, wi) => {
-      const d0 = new Date(`${fechas.desde}T12:00:00`); d0.setDate(d0.getDate() + wi * 7);
-      let sesiones = 0;
-      for (let k = 0; k < 7; k++) { const d = new Date(d0); d.setDate(d.getDate() + k); if (fechasConSeries.has(localDateStr(d))) sesiones++; }
-      const fin = new Date(d0); fin.setDate(fin.getDate() + 6);
-      const estado = localDateStr(fin) < hoy ? "pasada" : localDateStr(d0) <= hoy ? "actual" : "futura";
-      return { n: wi + 1, sesiones: estado === "futura" ? null : sesiones, descarga: wi + 1 > fechas.semanas, estado };
-    });
-  })();
-  const sesionesDelCiclo = semanasDelCiclo.reduce((t, x) => t + (x.sesiones || 0), 0);
-  const marca = (m, corporal) => (corporal ? `${m.reps} reps` : `${m.reps} × ${conComa(kgToDisplay(m.kg, unit))}`);
+  const hastaIncl = localDateStr(new Date(new Date(`${fechas.hasta}T12:00:00`).getTime() - 86400000));
   return createPortal(
-    <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
-      <div className="modal-rutina modal-pop-in ciclo-resumen" role="dialog" aria-modal="true" aria-label={`Resumen del ciclo ${fechas.numero}`} onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 modal-bg-in modal-overlay" onClick={onClose}>
+      <div className="modal-rutina modal-pop-in ciclo-hoja" role="dialog" aria-modal="true" aria-label={`Resumen del ciclo ${fechas.numero}`} onClick={(e) => e.stopPropagation()}>
         <div className="modal-rutina-cabeza">
           <div className="min-w-0">
-            <h3 className="ficha-titulo">Ciclo {fechas.numero}{fechas.enCurso ? ", hasta hoy" : ""}</h3>
-            <p className="ficha-bajada">Del {fechaCortaDe(fechas.desde)} al {fechaCortaDe(localDateStr(new Date(new Date(`${fechas.hasta}T12:00:00`).getTime() - 86400000)))}: tu mejor serie de antes contra la mejor del ciclo.</p>
+            <h3 className="ficha-titulo">Ciclo {fechas.numero}</h3>
+            <p className="ficha-bajada">{fechaCortaDe(fechas.desde)} al {fechaCortaDe(hastaIncl)}{fechas.enCurso ? ", en curso" : ""}</p>
           </div>
           <button onClick={onClose} aria-label="Cerrar" className="boton-redondo shrink-0"><X size={17} /></button>
         </div>
         <div className="modal-rutina-cuerpo">
-          {filas.length === 0 ? (
-            <p className="armado-nota">Todavía no hay series anotadas en este ciclo.</p>
-          ) : (
-            <>
-              <div className="ciclo-resumen-pizarra" aria-hidden="true">
-                <CajonesCiclo semanas={semanasDelCiclo} trainWeeks={fechas.semanas} alto={88} />
-                <p className="ciclo-resumen-tiza a-mano">{sesionesDelCiclo} {sesionesDelCiclo === 1 ? "sesión" : "sesiones"} en {semanasDelCiclo.filter((x) => x.estado !== "futura").length} semanas</p>
-              </div>
-              {/* El titular: cuántos récords, de cuántos ejercicios. */}
-              <div className="ciclo-resumen-titular">
-                <p className="ciclo-resumen-numero"><b className="num-display">{records}</b><span>{records === 1 ? "récord nuevo" : "récords nuevos"}</span></p>
-                <p className="ciclo-resumen-de">en {filas.length} {filas.length === 1 ? "ejercicio" : "ejercicios"}{datos.nuevos ? `, ${datos.nuevos} ${datos.nuevos === 1 ? "nuevo" : "nuevos"}` : ""}</p>
-              </div>
-              {records > 0 && records < filas.length && (
-                <div className="segmentado chico" role="tablist" aria-label="Qué ejercicios ver">
-                  <button role="tab" aria-selected={!soloRecords} onClick={() => setSoloRecords(false)} className={!soloRecords ? "activo" : ""}>Todos</button>
-                  <button role="tab" aria-selected={soloRecords} onClick={() => setSoloRecords(true)} className={soloRecords ? "activo" : ""}>Sólo los récords</button>
-                </div>
-              )}
-              <div className="ciclo-resumen-cabeza" aria-hidden="true"><span>Ejercicio</span><span>Antes</span><span>Este ciclo</span></div>
-              <ul className="ciclo-resumen-lista">
-                {visibles.map((f, i) => {
-                  const razon = f.antes && f.ahora.rm && f.antes.rm ? Math.max(0.08, Math.min(1, f.antes.rm / Math.max(f.antes.rm, f.ahora.rm))) : f.antes ? Math.min(1, f.antes.reps / Math.max(f.antes.reps, f.ahora.reps)) : 0;
-                  const razonAhora = f.antes && f.ahora.rm && f.antes.rm ? Math.max(0.08, Math.min(1, f.ahora.rm / Math.max(f.antes.rm, f.ahora.rm))) : f.antes ? Math.min(1, f.ahora.reps / Math.max(f.antes.reps, f.ahora.reps)) : 1;
-                  return (
-                    <li key={f.id} className={`ciclo-fila ${f.esRecord ? "record" : ""} stagger-item`} style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-                      aria-label={`${f.nombre}: ${f.antes ? `antes ${marca(f.antes, f.corporal)}${f.corporal ? "" : ` ${u}`}` : "sin marcas antes"}, este ciclo ${marca(f.ahora, f.corporal)}${f.corporal ? "" : ` ${u}`}${f.esRecord ? ", récord nuevo" : ""}`}>
-                      <p className="ciclo-fila-nombre" aria-hidden="true">{f.esRecord && <Trophy size={13} />}{f.nombre}</p>
-                      <p className="ciclo-fila-antes num-display" aria-hidden="true">{f.antes ? marca(f.antes, f.corporal) : "–"}</p>
-                      <p className="ciclo-fila-ahora num-display" aria-hidden="true">{marca(f.ahora, f.corporal)}{!f.corporal && <small>{u}</small>}</p>
-                      <div className="ciclo-fila-barras" aria-hidden="true">
-                        <span className="antes" style={{ "--f": razon }} />
-                        <span className="ahora" style={{ "--f": razonAhora }} />
-                      </div>
-                      <p className={`ciclo-fila-cambio ${f.esRecord ? "sube" : ""}`} aria-hidden="true">{f.nuevo ? "nuevo" : f.cambio == null ? "" : f.cambio > 0 ? `+${conComa(f.cambio)} %` : f.cambio === 0 ? "igual" : `${conComa(f.cambio)} %`}</p>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="armado-nota">Se compara el 1RM estimado de cada serie; a peso corporal, las repeticiones. Las series de descarga no cuentan.</p>
-            </>
-          )}
+          <CicloAbanico logs={logs} fechas={fechas} unidad={unit} nombreDe={nombreDe} />
         </div>
         <div className="modal-rutina-pie">
           <button onClick={onClose} className="boton-pildora w-full">{fechas.enCurso ? "Seguir entrenando" : "A por el próximo ciclo"}</button>
@@ -21155,7 +21016,7 @@ function MarcaSemanaModal({ marcas = {}, lunesInicial, onGuardar, onClose }) {
 // récord), con su rótulo donde la línea no pasa. `globo(punto)`: lo que dice
 // el globo de la sesión tocada. Para que se olvide de la sesión tocada al
 // cambiar de ejercicio o de métrica, quien la usa le cambia la `key`.
-function GraficaTiempo({ puntos, color = "var(--tono)", alto = 200, formato = (v) => numeroAR(v), referencia = null, globo = null, etiqueta = "", semanas = [] }) {
+function GraficaTiempo({ puntos, color = "var(--tono)", alto = 200, formato = (v) => numeroAR(v), referencia = null, globo = null, etiqueta = "", semanas = [], onActivo = null }) {
   const cajaRef = useRef(null);
   const svgRef = useRef(null);
   const [ancho, setAncho] = useState(0);
@@ -21167,6 +21028,11 @@ function GraficaTiempo({ puntos, color = "var(--tono)", alto = 200, formato = (v
     return () => ro.disconnect();
   }, []);
   const [activo, setActivo] = useState(null);
+  // Quien la usa puede seguir el punto tocado (Evolución pone el número
+  // grande de arriba en ese punto, 21/12).
+  const avisarActivo = useRef(onActivo);
+  useEffect(() => { avisarActivo.current = onActivo; });
+  useEffect(() => { avisarActivo.current?.(activo); }, [activo]);
   const arrastre = useRef(null);
   const uid = `gt${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const n = puntos.length;
@@ -21311,6 +21177,34 @@ function GraficaTiempo({ puntos, color = "var(--tono)", alto = 200, formato = (v
           {globo(pa.p)}
         </div>
       )}
+    </div>
+  );
+}
+
+// LA LECTURA de Evolución (21/12, elegida: "el concepto A, más limpio, sin
+// lo de última sesión"): el número grande sigue al dedo por la gráfica, con
+// cuánto cambió desde el principio del período; debajo, la serie de ese día
+// sólo mientras tocás. Tiene su propio estado (GraficaTiempo le avisa por
+// `oyente`), así arrastrar el dedo no redibuja todo Progreso. El lector de
+// pantalla la anuncia al soltar, no en cada punto.
+function LecturaEvo({ registrar, visibles, met, decimales, esPuntaje, esCardio, sinPeso, uLabel, marcas }) {
+  const [activo, setActivo] = useState(null);
+  useEffect(() => registrar(setActivo), [registrar]);
+  const primeroV = visibles[0], ultimoV = visibles[visibles.length - 1];
+  const pt = activo != null && visibles[activo] ? visibles[activo] : ultimoV;
+  const tocando = activo != null;
+  const dif = visibles.length > 1 ? met.v(pt) - met.v(primeroV) : null;
+  const esRec = esPuntaje && pt.esRecord;
+  const lunes = localDateStr(lunesDe(new Date(`${pt.fecha}T12:00:00`)));
+  const serie = esCardio ? `${pt.minutos} min${pt.km ? ` · ${numeroAR(pt.km)} km` : ""}` : sinPeso ? `${pt.reps} reps` : `${pt.reps} × ${numeroAR(pt.kg)} ${uLabel}`;
+  return (
+    <div className="evo-lectura" aria-live={tocando ? "off" : "polite"}>
+      <div className="evo-lectura-fila">
+        <p className="evo-lectura-valor"><b className="num-display">{numeroAR(met.v(pt), decimales)}</b><small>{met.u}</small></p>
+        {esRec ? <span className="evo-lectura-cambio record">récord</span>
+          : dif != null && pt !== primeroV ? <span className={`evo-lectura-cambio ${dif > 0 ? "sube" : ""}`} aria-label={`${conSigno(dif, decimales)} ${met.u} desde el ${primeroV.fechaCorta}`}>{Math.abs(dif) < 0.05 ? "=" : `${conSigno(dif, decimales)} ${met.u}`}</span> : null}
+      </div>
+      <p className="evo-lectura-dia">{tocando ? `${pt.fechaCorta} · ${serie}${pt.deload ? " · descarga" : ""}${pt.adapt ? " · adaptación" : ""}${marcas[lunes] ? ` · ${marcas[lunes]}` : ""}` : ""}</p>
     </div>
   );
 }
@@ -23046,433 +22940,6 @@ function daysSince(dateStr) {
   return Math.floor((new Date() - new Date(dateStr + "T00:00:00")) / 86400000);
 }
 
-// Visor de foto a pantalla completa — se abre al tocar una miniatura en el
-// detalle del día. Mismo lenguaje visual que el resto de los modales de
-// la app (fondo oscuro, tarjeta redondeada), sin nada de canvas porque acá
-// sólo se muestra la imagen tal cual quedó guardada.
-function PhotoViewerModal({ photo, onClose, onDelete }) {
-  const [confirmDel, setConfirmDel] = useState(false);
-  // BUG FIX (encontrado auditando): antes el botón atrás siempre cerraba
-  // TODO el modal, incluso con la confirmación de borrado abierta — debería
-  // solo cancelar esa confirmación, como tocar "No", no cerrar la foto
-  // entera de un tirón.
-  useAndroidBack(confirmDel ? () => setConfirmDel(false) : onClose);
-  const dateLabel = new Date(photo.date + "T00:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
-  return (
-    <div className="fixed inset-0 z-[140] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
-      <div className="max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-2 px-1">
-          <p className="text-sm font-bold text-white capitalize">{dateLabel}</p>
-          <button onClick={onClose} aria-label="Cerrar" className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition"><X size={18} /></button>
-        </div>
-        <img src={photo.dataUrl} alt={photo.date} className="w-full rounded-2xl border border-slate-700/50" />
-        {!confirmDel ? (
-          <button onClick={() => setConfirmDel(true)} className="w-full flex items-center justify-center gap-1.5 mt-3 py-2.5 rounded-xl border border-rose-500/30 text-rose-400 text-xs font-bold"><Trash2 size={12} /> Borrar esta foto</button>
-        ) : (
-          <div className="flex gap-2 items-center mt-3 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5">
-            <p className="text-[11px] text-slate-400 flex-1">¿Borrar esta foto?</p>
-            <button onClick={() => setConfirmDel(false)} className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 text-xs">No</button>
-            <button onClick={() => { onDelete(photo.id); onClose(); }} className="px-2.5 py-1.5 rounded-lg bg-rose-500 !text-white text-xs font-bold">Sí, borrar</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Sparkline: la silueta de una serie corta de números, sin ejes ni
-// etiquetas. Va dentro de las píldoras de Medidas, donde no hay lugar para
-// un gráfico de verdad pero sí para la forma de la tendencia. Se normaliza
-// contra su propio mínimo y máximo, así una variación de 300 gramos en el
-// peso se ve igual de clara que una de 5 kg.
-function Sparkline({ valores, color = "#50555a", ancho = 78, alto = 14 }) {
-  if (!valores || valores.length < 2) return null;
-  const min = Math.min(...valores);
-  const max = Math.max(...valores);
-  const rango = max - min || 1;
-  const paso = ancho / (valores.length - 1);
-  const puntos = valores.map((v, i) => `${(i * paso).toFixed(1)},${(alto - ((v - min) / rango) * alto).toFixed(1)}`);
-  return (
-    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} className="mt-1 block" aria-hidden="true">
-      <polyline points={puntos.join(" ")} fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={(ancho).toFixed(1)} cy={puntos[puntos.length - 1].split(",")[1]} r="2" fill={color} />
-    </svg>
-  );
-}
-
-function MeasurementsView({ measurements = {}, onAddMeasurement, photos = [], photosLoading, onAddPhoto, onDeletePhoto }) {
-  // El peso corporal se GUARDA siempre en kg (alimenta settings.bodyWeightKg,
-  // que es con lo que se calculan los rangos "según tu contexto") y se
-  // muestra en la unidad de quien mira. La conversión se hace una sola vez,
-  // acá arriba: de ahí para abajo todo el componente — tarjetas, gráfico,
-  // resumen, comparación de fotos — trabaja con números ya listos para
-  // mostrar. Las demás medidas son cm y no cambian nunca.
-  const unit = useWeightUnit();
-  const unidadDe = (tipo) => (tipo === "weight" ? weightLabel(unit) : MEASUREMENT_TYPES.find((t) => t.k === tipo)?.unit || "cm");
-  const [selType, setSelType] = useState("weight");
-  const [inputVal, setInputVal] = useState("");
-  const [addingPhoto, setAddingPhoto] = useState(false);
-  const [photoError, setPhotoError] = useState(false);
-  const now = new Date();
-  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [viewingPhoto, setViewingPhoto] = useState(null);
-  // Modo comparación de fotos: compareBase es el día de partida; con él
-  // activo, el calendario espera que elijas OTRO día con foto y abre el
-  // modal de comparación lado a lado.
-  const [compareBase, setCompareBase] = useState(null);
-  const [comparePair, setComparePair] = useState(null);
-  const selMeta = MEASUREMENT_TYPES.find((t) => t.k === selType);
-  const selHistory = useMemo(
-    () => (measurements[selType] || []).map((h) => (selType === "weight" ? { ...h, value: kgToDisplay(h.value, unit) } : h)),
-    [measurements, selType, unit],
-  );
-  const selUnidad = unidadDe(selType);
-  const chartData = useMemo(() => selHistory.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).map((h) => ({
-    date: h.date,
-    fecha: `${h.date.slice(8, 10)}/${h.date.slice(5, 7)}`,
-    fechaLarga: new Date(h.date + "T00:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "long" }),
-    val: h.value,
-  })), [selHistory]);
-  // El último registro es el último del recorrido, que ya viene ordenado.
-  const latest = chartData.length ? { date: chartData[chartData.length - 1].date, value: chartData[chartData.length - 1].val } : null;
-  const days = latest ? daysSince(latest.date) : null;
-  const anotado = latest ? `anotado ${haceCuanto(days)}` : null;
-  const valoresSel = chartData.map((x) => x.val);
-  const lectura = valoresSel.length >= 2
-    ? { inicio: valoresSel[0], actual: valoresSel[valoresSel.length - 1], min: Math.min(...valoresSel), max: Math.max(...valoresSel), unidad: selUnidad, nota: anotado }
-    : null;
-  // Una tarjeta por medida (en vez de un simple chip de texto): último valor
-  // y el cambio contra el registro anterior, de un vistazo, sin tener que
-  // entrar a cada una para saber si subió o bajó desde la última vez.
-  const statCards = useMemo(() => MEASUREMENT_TYPES.map((t) => {
-    const hist = (measurements[t.k] || []).map((h) => (t.k === "weight" ? { ...h, value: kgToDisplay(h.value, unit) } : h)).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-    const latestVal = hist[0] || null;
-    const delta = hist[0] && hist[1] ? Math.round((hist[0].value - hist[1].value) * 10) / 10 : null;
-    // Los últimos 8 registros en orden cronológico, para el sparkline de
-    // la píldora: el último valor solo no dice si venís subiendo o bajando,
-    // y esa es justo la pregunta de una medida corporal.
-    const serie = hist.slice(0, 8).reverse().map((h) => h.value);
-    return { ...t, unit: t.k === "weight" ? weightLabel(unit) : t.unit, latest: latestVal, delta, serie };
-  }), [measurements, unit]);
-
-  const handleAdd = () => {
-    const v = parseFloat(inputVal);
-    if (!v || isNaN(v) || v <= 0) return;
-    onAddMeasurement(selType, selType === "weight" ? displayToKg(v, unit) : v);
-    setInputVal("");
-  };
-
-  const handlePhotoChange = async (file) => {
-    if (!file) return;
-    setAddingPhoto(true);
-    setPhotoError(false);
-    try { await onAddPhoto(file); } catch { setPhotoError(true); } finally { setAddingPhoto(false); }
-  };
-
-  // Un solo calendario para las tres cosas — igual que el de Historial,
-  // pero acá cada día junta lo que hayas cargado: foto, peso, y/o el
-  // resto de las medidas (cintura, pecho, brazo, pierna). Se arma una
-  // sola vez por fecha, recorriendo measurements y photos juntos.
-  const dailyIndex = useMemo(() => {
-    const map = {};
-    Object.entries(measurements).forEach(([type, entries]) => {
-      (entries || []).forEach((e) => {
-        if (!map[e.date]) map[e.date] = { weight: null, measures: {}, photos: [] };
-        if (type === "weight") map[e.date].weight = kgToDisplay(e.value, unit);
-        else map[e.date].measures[type] = e.value;
-      });
-    });
-    photos.forEach((p) => {
-      if (!map[p.date]) map[p.date] = { weight: null, measures: {}, photos: [] };
-      map[p.date].photos.push(p);
-    });
-    return map;
-  }, [measurements, photos, unit]);
-
-  const weeks = useMemo(() => getMonthMatrix(cursor.y, cursor.m), [cursor]);
-  const hasAnyData = Object.keys(dailyIndex).length > 0;
-  const selectedEntry = selectedDate ? dailyIndex[selectedDate] : null;
-  const selectedDateLabel = selectedDate ? new Date(selectedDate + "T00:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }) : null;
-  const measureTypesNoWeight = MEASUREMENT_TYPES.filter((t) => t.k !== "weight");
-
-  return (
-    <div className="tarjeta-tonal medidas relative overflow-hidden p-4 space-y-4" style={{ "--c": "#A855F7" }}>
-      <div className="flex items-center gap-2.5">
-        <span className="galleta icono-galleta" aria-hidden="true"><Ruler size={17} /></span>
-        <p className="text-[15px] font-bold text-white">Tus medidas</p>
-      </div>
-
-      {/* Una ficha por medida: el último valor y la forma de sus últimos
-          registros. El cambio ya no va acá: lo cuenta la lectura de abajo,
-          contra tu primer registro, que es la pregunta de verdad. */}
-      <div className="medida-fichas" role="tablist" aria-label="Qué medida ver">
-        {statCards.map((t) => {
-          const active = t.k === selType;
-          return (
-            <button key={t.k} role="tab" aria-selected={active} onClick={() => { setSelType(t.k); setInputVal(""); }} className={`medida-ficha ${active ? "activa" : ""}`}>
-              <span className="medida-ficha-nombre">{t.l}</span>
-              <span className="medida-ficha-valor"><b className="num-display">{t.latest ? numeroAR(t.latest.value) : "—"}</b><small>{t.unit}</small></span>
-              {t.serie?.length > 1 ? <Sparkline valores={t.serie} color="currentColor" ancho={70} alto={12} /> : <span className="medida-ficha-raya" aria-hidden="true" />}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* LA LECTURA. El peso, en la balanza de cursor del consultorio; la
-          cintura, el pecho, el brazo y la pierna, en la cinta métrica. Las
-          dos cuentan lo mismo sin hacer la cuenta: dónde estás hoy, dónde
-          empezaste y entre qué valores te moviste. */}
-      <div className={lectura ? "medida-panel" : "contents"}>
-      {lectura ? (
-        selType === "weight" ? <BalanzaCursor {...lectura} /> : <CintaMetrica {...lectura} />
-      ) : !latest && (
-        <p className="medida-nota">Todavía no anotaste {selMeta.l.toLowerCase()}. Con dos registros vas a ver cuánto cambiaste.</p>
-      )}
-
-      {/* EL RECORRIDO: cada registro en su fecha, con su escala a la
-          izquierda. Se lee tocando o deslizando el dedo. Con dos registros
-          no hace falta: lo dice la lectura. */}
-      {lectura && valoresSel.length >= 3 && (
-        <div className="medida-recorrido">
-          <GraficaTiempo
-            key={selType}
-            puntos={chartData.map((d) => ({ fecha: d.date, v: d.val, d }))}
-            color="var(--medida-linea)"
-            alto={156}
-            formato={(v) => numeroAR(v)}
-            etiqueta={`Recorrido: de ${numeroAR(lectura.inicio)} a ${numeroAR(lectura.actual)} ${selUnidad} en ${valoresSel.length} registros`}
-            globo={(p) => (
-              <>
-                <p className="grafica-globo-fecha">{p.d.fechaLarga}</p>
-                <p className="grafica-globo-serie num-display">{numeroAR(p.d.val)} {selUnidad}</p>
-              </>
-            )}
-          />
-        </div>
-      )}
-      </div>
-
-      <div className="pt-1 space-y-3">
-        <p className="seccion-titulo">Tu calendario</p>
-
-        {photosLoading ? (
-          // Skeletons: formas que laten mientras llegan los datos. Se siente
-          // más rápido que un "Cargando..." aunque tarde exactamente lo mismo,
-          // porque ya ves la forma de lo que viene.
-          <div className="space-y-2 py-2">
-            <div className="skeleton h-16 w-full" />
-            <div className="skeleton h-16 w-full" style={{ animationDelay: "0.15s" }} />
-            <div className="skeleton h-16 w-3/4" style={{ animationDelay: "0.3s" }} />
-          </div>
-        ) : !hasAnyData ? (
-          <p className="medida-nota text-center py-3">Tu calendario arranca con tu primera medida o tu primera foto.</p>
-        ) : (
-          <>
-            {compareBase && (
-              <div className="medida-elegir bounce-in">
-                <Camera size={15} className="shrink-0" aria-hidden="true" />
-                <p className="flex-1">Elegí <b>otro día con foto</b> para comparar</p>
-                <button onClick={() => setCompareBase(null)} className="enlace-suave !h-8">Cancelar</button>
-              </div>
-            )}
-            {/* La misma tarjeta perforada de Historial: cada día que anotaste
-                algo queda picado con el color de lo que anotaste (foto, peso,
-                medidas; con las tres, una estrellita). */}
-            <div className="tarjeta-perforada carton">
-              <p className="carton-rotulo" aria-hidden="true">Control de medidas</p>
-              <div className="flex items-center justify-between mb-3">
-                <button onClick={() => setCursor((c) => { const m = c.m === 0 ? 11 : c.m - 1; const y = c.m === 0 ? c.y - 1 : c.y; return { y, m }; })} aria-label="Mes anterior" className="boton-redondo !w-9 !h-9"><ChevronLeft size={17} /></button>
-                <p className="carton-mes">{MONTH_LABELS[cursor.m]} {cursor.y}</p>
-                <button onClick={() => setCursor((c) => { const m = c.m === 11 ? 0 : c.m + 1; const y = c.m === 11 ? c.y + 1 : c.y; return { y, m }; })} aria-label="Mes siguiente" className="boton-redondo !w-9 !h-9"><ChevronRight size={17} /></button>
-              </div>
-              <div className="perforada">
-                <div className="perforada-fila sin-total perforada-cabeza" aria-hidden="true">
-                  {WEEKDAY_LABELS.map((l, i) => <span key={i}>{l}</span>)}
-                </div>
-                {weeks.map((semana, wi) => (
-                  <div key={wi} className="perforada-fila sin-total">
-                    {semana.map((d, i) => {
-                      if (!d) return <span key={i} />;
-                      const entry = dailyIndex[d];
-                      const isToday = d === todayStr();
-                      const isSelected = d === selectedDate;
-                      const dayNum = parseInt(d.slice(8, 10), 10);
-                      const hasPhoto = entry?.photos?.length > 0;
-                      const hasWeight = entry?.weight != null;
-                      const hasMeasures = entry && Object.keys(entry.measures).length > 0;
-                      const complete = hasPhoto && hasWeight && hasMeasures;
-                      const colores = [hasPhoto && "#FB7185", hasWeight && "#A855F7", hasMeasures && "#3B82F6"].filter(Boolean);
-                      const isCompareBase = compareBase && d === compareBase.date;
-                      const compareSelectable = compareBase && hasPhoto && !isCompareBase;
-                      return (
-                        <button key={i}
-                          onClick={() => {
-                            if (compareBase) {
-                              // Modo comparación: sólo días con foto (distintos del base)
-                              if (compareSelectable) {
-                                setComparePair([compareBase, { date: d, entry }]);
-                                setCompareBase(null);
-                              }
-                              return;
-                            }
-                            if (entry) setSelectedDate(isSelected ? null : d);
-                          }}
-                          disabled={compareBase ? !compareSelectable && !isCompareBase : !entry}
-                          aria-label={entry ? `${dayNum}: ${[hasPhoto && "foto", hasWeight && "peso", hasMeasures && "medidas"].filter(Boolean).join(", ")}` : String(dayNum)}
-                          className={`hueco-dia relative ${entry ? "picado" : ""} ${isToday ? "hoy" : ""} ${(isSelected && !compareBase) || isCompareBase ? "elegido" : ""} ${compareSelectable ? "comparable" : ""} ${compareBase && !compareSelectable && !isCompareBase ? "apagado" : ""}`}
-                          style={entry ? { "--dia": colores[0], ...(colores[1] ? { "--dia2": colores[1] } : null) } : undefined}>
-                          {dayNum}
-                          {complete && <Star size={10} className="hueco-estrella" aria-hidden="true" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-              <div className="medida-leyenda" aria-hidden="true">
-                <span><i style={{ "--dia": "#FB7185" }} />Foto</span>
-                <span><i style={{ "--dia": "#A855F7" }} />Peso</span>
-                <span><i style={{ "--dia": "#3B82F6" }} />Medidas</span>
-              </div>
-            </div>
-
-
-            {/* Detalle del día como MODAL centrado — mismo tratamiento que
-                el historial de entrenamientos */}
-            {selectedEntry && (
-              <div className="fixed inset-0 z-[140] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={() => setSelectedDate(null)}>
-                <div className="modal-rutina modal-pop-in" role="dialog" aria-modal="true" aria-label={selectedDateLabel} onClick={(e) => e.stopPropagation()}>
-                  <div className="modal-rutina-cabeza">
-                    <div className="min-w-0">
-                      <h3 className="ficha-titulo">{selectedDateLabel.charAt(0).toUpperCase() + selectedDateLabel.slice(1)}</h3>
-                      {selectedEntry.photos.length > 0 && selectedEntry.weight != null && Object.keys(selectedEntry.measures).length > 0 && (
-                        <p className="medida-dia-completo"><Star size={13} /> Día completo: foto, peso y medidas</p>
-                      )}
-                    </div>
-                    <button onClick={() => setSelectedDate(null)} aria-label="Cerrar" className="boton-redondo shrink-0"><X size={17} /></button>
-                  </div>
-                  <div className="modal-rutina-cuerpo">
-                    {(selectedEntry.weight != null || Object.keys(selectedEntry.measures).length > 0) && (
-                      <div className="medida-dia-datos">
-                        {selectedEntry.weight != null && (
-                          <div className="medida-dia-dato"><span>Peso</span><p><b className="num-display">{conComa(selectedEntry.weight)}</b><small>{weightLabel(unit)}</small></p></div>
-                        )}
-                        {measureTypesNoWeight.filter((t) => selectedEntry.measures[t.k] != null).map((t) => (
-                          <div key={t.k} className="medida-dia-dato"><span>{t.l}</span><p><b className="num-display">{conComa(selectedEntry.measures[t.k])}</b><small>{t.unit}</small></p></div>
-                        ))}
-                      </div>
-                    )}
-                    {selectedEntry.photos.length > 0 && (
-                      <div>
-                        <p className="ficha-grupo-titulo">{selectedEntry.photos.length > 1 ? `${selectedEntry.photos.length} fotos` : "La foto"}</p>
-                        <div className="flex gap-2 flex-wrap">
-                          {selectedEntry.photos.map((p) => (
-                            <button key={p.id} onClick={() => setViewingPhoto(p)} aria-label="Ver la foto" className="medida-dia-foto">
-                              <img src={p.dataUrl} alt={`Foto del ${p.date}`} className="w-full h-full object-cover" />
-                            </button>
-                          ))}
-                        </div>
-                        {/* Comparar: cierra este modal y el calendario espera
-                            el segundo día con foto. */}
-                        <button onClick={() => { setCompareBase({ date: selectedDate, entry: selectedEntry }); setSelectedDate(null); }} className="boton-tonal w-full mt-3" style={{ "--c": "#FB7185" }}>
-                          <Camera size={15} /> Comparar con otro día
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Modal de comparación: las dos fotos lado a lado con fecha y peso */}
-            {comparePair && (() => {
-              const [a, b] = comparePair[0].date <= comparePair[1].date ? comparePair : [comparePair[1], comparePair[0]];
-              const fmt = (ds) => new Date(ds + "T00:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
-              const diffDays = Math.round((new Date(b.date) - new Date(a.date)) / 86400000);
-              const weightDiff = (a.entry.weight != null && b.entry.weight != null) ? Math.round((b.entry.weight - a.entry.weight) * 10) / 10 : null;
-              return (
-                <div className="fixed inset-0 z-[150] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={() => setComparePair(null)}>
-                  <div className="modal-rutina modal-pop-in !max-w-lg" role="dialog" aria-modal="true" aria-label="Tu comparación" onClick={(e) => e.stopPropagation()}>
-                    <div className="modal-rutina-cabeza">
-                      <div className="min-w-0">
-                        <h3 className="ficha-titulo">Tu comparación</h3>
-                        <p className="ficha-bajada">
-                          {diffDays} {diffDays === 1 ? "día" : "días"} de diferencia{weightDiff != null && weightDiff !== 0 ? `, ${weightDiff > 0 ? "+" : "−"}${conComa(Math.abs(weightDiff))} ${weightLabel(unit)}` : ""}
-                        </p>
-                      </div>
-                      <button onClick={() => setComparePair(null)} aria-label="Cerrar" className="boton-redondo shrink-0"><X size={17} /></button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 px-4 pb-5">
-                      {[a, b].map((side, idx) => (
-                        <div key={idx} className="space-y-1.5">
-                          <div className="medida-comparar-foto">
-                            <img src={side.entry.photos[0]?.dataUrl} alt={`Foto del ${fmt(side.date)}`} className="w-full h-full object-cover" />
-                          </div>
-                          <p className="medida-comparar-fecha">{fmt(side.date)}</p>
-                          {side.entry.weight != null && <p className="medida-nota text-center">{conComa(side.entry.weight)} {weightLabel(unit)}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </>
-        )}
-      </div>
-
-      {/* ANOTÁ LO DE HOY, abajo del calendario (pedido: primero lo que ya
-          anotaste, después lo que tenés que poner). El selector es el mismo
-          de arriba: elegir una medida acá también cambia la lectura. */}
-      <section className="medida-hoy" aria-label="Anotá lo de hoy">
-        <p className="seccion-titulo">Anotá lo de hoy</p>
-        <div className="buscador-regiones envuelve chicas" role="radiogroup" aria-label="Qué medida anotar">
-          {MEASUREMENT_TYPES.map((t) => (
-            <button key={t.k} role="radio" aria-checked={selType === t.k} onClick={() => { setSelType(t.k); setInputVal(""); }} className="buscador-region">{t.l}</button>
-          ))}
-        </div>
-        {/* El visor (04/11): el número grande y angosto, como el de la serie,
-            con la unidad al lado y el ✓ para guardarlo. */}
-        <div className="medida-visor">
-          <label className="medida-visor-campo">
-            <input type="number" inputMode="decimal" min="0" value={inputVal} onChange={(e) => setInputVal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAdd(); }}
-              placeholder="–" aria-label={`Anotar ${selMeta.l.toLowerCase()} de hoy, en ${selUnidad}`} />
-            <span className="medida-visor-rotulo">{selMeta.l} · {selUnidad}</span>
-          </label>
-          <button onClick={handleAdd} disabled={!inputVal.trim()} className="foco-guardar medida-visor-guardar" aria-label={`Guardar ${selMeta.l.toLowerCase()}`}><Check size={24} strokeWidth={2.6} /></button>
-        </div>
-        <label className={`medida-foto ${addingPhoto ? "opacity-50" : "cursor-pointer"}`}>
-          <Camera size={18} aria-hidden="true" /> {addingPhoto ? "Guardando la foto…" : "Sacar la foto de hoy"}
-          <input type="file" accept="image/*" capture="environment" className="hidden" disabled={addingPhoto} onChange={(e) => { handlePhotoChange(e.target.files?.[0]); e.target.value = ""; }} />
-        </label>
-        {photoError && <p className="medida-nota" role="alert">No se pudo guardar la foto. Probá de nuevo.</p>}
-        <p className="medida-nota">Las fotos quedan guardadas en este dispositivo: no se suben a ningún lado.</p>
-      </section>
-
-      {viewingPhoto && (
-        <PhotoViewerModal photo={viewingPhoto} onClose={() => setViewingPhoto(null)} onDelete={onDeletePhoto} />
-      )}
-    </div>
-  );
-}
-
-// Selector de ejercicio de "Evolución por ejercicio" (ver ProgressView) —
-// reemplaza la fila de chips horizontal. Lista agrupada por día (cada
-// sección con el color de ese día), así elegir entre 15-20 ejercicios es
-// escanear categorías en vez de deslizar a ciegas buscando uno.
-// BUG FIX ("quedó bugueado, se sigue pudiendo tocar el fondo"): esto vive
-// adentro de DOS wrappers con animación de transición (el de la pestaña
-// Rutina/Progreso/etc. Y el de Rango/Historial/Ejercicios/Medidas adentro de
-// Progreso) — mientras esa animación corre, cualquier "fixed" de ADENTRO
-// deja de posicionarse contra la pantalla real y pasa a hacerlo contra ese
-// ancestro (es CSS: un ancestro con transform activo se vuelve el
-// contenedor de referencia de todo lo fixed adentro suyo). El resultado:
-// el modal aparecía recortado y corrido, y como el fondo oscuro tampoco
-// cubría la pantalla entera, se seguía pudiendo tocar lo de atrás. Mismo
-// problema y misma solución que ya tiene el input fijo del chat (ver el
-// createPortal ahí): sacarlo del árbol normal con un portal a document.body,
-// así queda afuera de cualquier ancestro animado.
 function ExercisePickerModal({ groups, selId, onSelect, onClose }) {
   useAndroidBack(onClose);
   if (typeof document === "undefined") return null;
@@ -23510,7 +22977,7 @@ function ExercisePickerModal({ groups, selId, onSelect, onClose }) {
   );
 }
 
-function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS, onResetAll, onDeleteDay, onUpdateSettings, onGoToProfile, onGoToRoutines, weekSchedule = null, sex, age, onGoToDeload, measurements, onAddMeasurement, photos, photosLoading, onAddPhoto, onDeletePhoto }) {
+function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS, onResetAll, onDeleteDay, onUpdateSettings, onGoToProfile, onGoToRoutines, weekSchedule = null, sex, age, onGoToDeload, measurements, onAddMeasurement, onDeleteMeasurement, photos, onAddPhoto, onDeletePhoto }) {
   // Los logs se guardan en kg. chartData es lo único que lee la sección de
   // evolución (lista, gráfico, tooltip y los tres KPI de abajo), así que
   // la conversión se hace ahí y una sola vez. Los porcentajes no se tocan:
@@ -23566,6 +23033,9 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
   // Qué dibuja la gráfica (el 1RM, el peso o el volumen; en cardio, los
   // minutos), de qué período y si se ve la lista de sesiones.
   const [metrica, setMetrica] = useState("e1rm");
+  // La lectura de Evolución escucha el punto tocado sin redibujar Progreso.
+  const lecturaRef = useRef(null);
+  const registrarLectura = useCallback((fn) => { lecturaRef.current = fn; return () => { if (lecturaRef.current === fn) lecturaRef.current = null; }; }, []);
   const [rango, setRango] = useState("todo");
   // La semana que se está marcando (ver MarcaSemanaModal), o null.
   const [marcando, setMarcando] = useState(null);
@@ -23685,26 +23155,6 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           const rangoSel = RANGOS.find((r) => r.k === rango) || null;
           const visibles = rangoSel ? escalera.filter((d) => fechaMs(d.fecha) >= ultimaMs - rangoSel.dias * DIA_MS) : escalera;
           const primeroV = visibles[0], ultimoV = visibles[visibles.length - 1];
-          const cambio = (m) => {
-            if (visibles.length < 2) return null;
-            const a = m.v(primeroV), b = m.v(ultimoV);
-            return a ? Math.round(((b - a) / a) * 1000) / 10 : null;
-          };
-          // EL RITMO: la pendiente de la recta que mejor pasa por las
-          // sesiones del período, por semana. Con menos de tres sesiones o de
-          // dos semanas no dice nada, y no se muestra.
-          const ritmo = (() => {
-            if (visibles.length < 3) return null;
-            const xs = visibles.map((d) => fechaMs(d.fecha) / (7 * DIA_MS));
-            const ys = visibles.map((d) => met.v(d));
-            if (xs[xs.length - 1] - xs[0] < 2) return null;
-            const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
-            let num = 0, den = 0;
-            xs.forEach((x, i) => { num += (x - mx) * (ys[i] - my); den += (x - mx) ** 2; });
-            if (!den) return null;
-            const pendiente = num / den;
-            return { pendiente, estable: Math.abs(pendiente) < Math.max(0.05, Math.abs(my) * 0.004) };
-          })();
           const decimales = met.k === "vol" || met.k === "repsDia" ? 0 : 1;
           // LAS MARCAS DE LA SEMANA (16/11, pedido: "poder agregar marcadores
           // como el de la descarga, o personalizables: si tuve una semana de
@@ -23756,18 +23206,14 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                 </div>
               ) : (
                 <>
-                  <div className="evo-metricas" role="tablist" aria-label="Qué ver en la gráfica" style={{ "--n": metricas.length }}>
-                    {metricas.map((m) => {
-                      const c = cambio(m);
-                      return (
-                        <button key={m.k} role="tab" aria-selected={m === met} onClick={() => setMetrica(m.k)} className="evo-metrica">
-                          <span className="evo-metrica-nombre">{m.l}</span>
-                          <span className="evo-metrica-valor"><b className="num-display">{numeroAR(m.v(ultimoV), m.k === "vol" || m.k === "repsDia" ? 0 : 1)}</b><small>{m.u}</small></span>
-                          <span className={`evo-metrica-cambio ${c > 0 ? "sube" : ""}`} aria-label={c == null ? undefined : `${conSigno(c)} por ciento desde el ${primeroV.fechaCorta}`}>{c == null ? "1 sesión" : <>{conSigno(c)} %</>}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {/* LA LECTURA (21/12, elegida de la propuesta: "más limpio,
+                      tiene mucha cosa; el concepto A sin lo de última sesión"):
+                      un número grande que sigue al dedo por la gráfica, con
+                      cuánto cambió desde el principio del período; abajo, la
+                      serie de ese día sólo mientras tocás. Las métricas y el
+                      período van en rieles debajo. Antes: tres cajas con
+                      número y cambio, un globo sobre la gráfica y el ritmo. */}
+                  <LecturaEvo key={`${selId}-${met.k}-${rangoSel?.k || "todo"}`} registrar={registrarLectura} visibles={visibles} met={met} decimales={decimales} esPuntaje={esPuntaje} esCardio={esCardio} sinPeso={sinPeso} uLabel={uLabel} marcas={marcas} />
 
                   <GraficaTiempo
                     key={`${selId}-${met.k}-${rangoSel?.k || "todo"}`}
@@ -23778,31 +23224,24 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                     formato={(v) => numeroAR(v, decimales)}
                     referencia={esPuntaje && n > 1 ? { v: puntaje(mejor), etiqueta: `récord ${numeroAR(Math.round(puntaje(mejor) * 10) / 10)}` } : null}
                     etiqueta={`${met.l} de ${selEx?.name || "este ejercicio"}: de ${numeroAR(met.v(primeroV), decimales)} a ${numeroAR(met.v(ultimoV), decimales)} ${met.u} en ${visibles.length} ${visibles.length === 1 ? "sesión" : "sesiones"}`}
-                    globo={(p) => (
-                      <>
-                        <p className="grafica-globo-fecha">{p.d.fechaCorta}{p.d.deload ? " · descarga" : ""}{p.d.adapt ? " · adaptación" : ""}{p.d.esRecord ? " · récord" : ""}</p>
-                        <p className="grafica-globo-serie num-display">{esCardio ? `${p.d.minutos} min${p.d.km ? ` · ${numeroAR(p.d.km)} km` : ""}` : sinPeso ? `${p.d.reps} reps` : `${p.d.reps} × ${numeroAR(p.d.kg)} ${uLabel}`}</p>
-                        <p className="grafica-globo-dato">{met.l}: {numeroAR(p.v, decimales)} {met.u}{p.d.rpe != null ? ` · ${formatEffort(p.d.rpe, settings.rpeDisplayMode)}` : ""}</p>
-                        {marcas[lunesIso(p.d.fecha)] && <p className="grafica-globo-marca">{marcas[lunesIso(p.d.fecha)]}</p>}
-                      </>
-                    )}
+                    onActivo={(i) => lecturaRef.current?.(i)}
                   />
 
-                  {(RANGOS.length > 0 || ritmo) && (
-                    <div className="evo-pie">
-                      {ritmo ? (
-                        <p className="evo-ritmo" aria-label={ritmo.estable ? "Ritmo estable" : `Ritmo: ${conSigno(ritmo.pendiente, decimales)} ${met.u} por semana`}>{ritmo.estable ? <b>Estable</b> : <><b>{conSigno(ritmo.pendiente, decimales)} {met.u}</b> por semana</>}</p>
-                      ) : <span />}
-                      {RANGOS.length > 0 && (
-                        <div className="segmentado chico" role="tablist" aria-label="Período">
-                          {[...RANGOS, { k: "todo", l: "Todo" }].map((r) => {
-                            const elegido = (rangoSel?.k || "todo") === r.k;
-                            return <button key={r.k} role="tab" aria-selected={elegido} onClick={() => setRango(r.k)} className={elegido ? "activo" : ""}>{r.l}</button>;
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <div className="evo-rieles">
+                    {metricas.length > 1 && (
+                      <div className="segmentado chico" role="tablist" aria-label="Qué ver en la gráfica">
+                        {metricas.map((m) => <button key={m.k} role="tab" aria-selected={m === met} onClick={() => setMetrica(m.k)} className={m === met ? "activo" : ""}>{m.l}</button>)}
+                      </div>
+                    )}
+                    {RANGOS.length > 0 && (
+                      <div className="segmentado chico" role="tablist" aria-label="Período">
+                        {[...RANGOS, { k: "todo", l: "Todo" }].map((r) => {
+                          const elegido = (rangoSel?.k || "todo") === r.k;
+                          return <button key={r.k} role="tab" aria-selected={elegido} onClick={() => setRango(r.k)} className={elegido ? "activo" : ""}>{r.l}</button>;
+                        })}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Qué quiere decir cada marca de la gráfica, sólo las que hay. */}
                   {(hayD || hayA || semanasMarcadas.length > 0) && (
@@ -23839,7 +23278,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
         {activeSection === "rank" && <MuscleRankView logs={logs} settings={settings} onUpdateSettings={onUpdateSettings} onGoToProfile={onGoToProfile} onGoToRoutines={onGoToRoutines} sex={sex} age={age} />}
 
         {activeSection === "medidas" && (
-          <MeasurementsView measurements={measurements} onAddMeasurement={onAddMeasurement} photos={photos} photosLoading={photosLoading} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} />
+          <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} capa={capaDeVentanas} />
         )}
 
         {activeSection === "historial" && (
@@ -37751,6 +37190,25 @@ export default function App() {
     });
   }, [activeProfile]);
 
+  // Borrar una medida mal anotada (21/12, el chequeo de Medidas): sale del
+  // historial y, si era el peso, el peso del perfil vuelve al último que quede.
+  const handleDeleteMeasurement = useCallback((type, date) => {
+    setProfiles((prev) => {
+      const p = prev[activeProfile];
+      if (!p) return prev;
+      const measurements = { ...(p.measurements || {}) };
+      measurements[type] = (measurements[type] || []).filter((h) => h.date !== date);
+      const patch = { measurements };
+      if (type === "weight") {
+        const ultimo = [...measurements.weight].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        if (ultimo) patch.settings = { ...getProfileSettings(p), bodyWeightKg: ultimo.value };
+      }
+      const np = { ...prev, [activeProfile]: { ...p, ...patch } };
+      saveProfiles(np);
+      return np;
+    });
+  }, [activeProfile]);
+
   // Fotos de progreso — viven en IndexedDB, no en localStorage (ver el
   // comentario de idbGet más arriba en el archivo): localStorage tiene un
   // techo de unos 5MB en total para TODO lo que guarda la app, y unas
@@ -38453,7 +37911,7 @@ export default function App() {
               if (infoSemana) { handleUpdateSettings({ descargaSalteada: on ? null : infoSemana.cycleNumber }); setDeloadDismissed(false); return; }
               setDeloadDismissed(!on);
             }} descargaSalteada={descargaSalteada} descargaAPedidoDia={descargaAPedido} onSaltearDescarga={infoSemana ? (si) => { handleUpdateSettings({ descargaSalteada: si ? infoSemana.cycleNumber : null }); setDeloadDismissed(false); if (si) setDescargaPrevia(false); } : null} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
-            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
+            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
             {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} /></PestanaGuardada>}
             {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={handleSetCycleStart} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
             {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialView onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
