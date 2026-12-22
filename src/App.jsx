@@ -2048,6 +2048,8 @@ function planTerminado(setDef, cicloActual = CICLO_ACTUAL) {
   return cicloActual != null && setDef?.plannedCycle != null && setDef.plannedCycle !== cicloActual
     && Array.isArray(setDef?.plannedProgression) && setDef.plannedProgression.length > 0;
 }
+// Un 10 % menos de reps, al menos una menos y nunca menos de una.
+const menosRepsCorporal = (reps) => Math.max(1, Math.min(reps - 1, Math.floor(reps * 0.9)));
 function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy = todayStr(), cicloActual = CICLO_ACTUAL, saltoKg = 2.5 } = {}) {
   if (planTerminado(setDef, cicloActual)) return null;
   const base = getPlannedTargetForWeek(setDef, weekInCycle, trainingMode);
@@ -2078,6 +2080,10 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
     const salto = saltoKg > 0 ? saltoKg : 2.5;
     const r = redondearConReps(ultima.meta.kg * 0.9, ultima.meta.reps, salto, { hacia: "abajo" });
     return { week: pasoUltima, kg: roundKg(Math.max(salto, r.kg)), reps: r.reps, paso: pasoUltima, ajuste: "vuelta" };
+  }
+  // A peso corporal (22/12) no hay kilos que bajar: bajan las reps.
+  if (diasSinEntrenar > 42 && ultima.meta.minutes == null && !(ultima.meta.kg > 0) && ultima.meta.reps > 0) {
+    return { week: pasoUltima, kg: 0, reps: menosRepsCorporal(ultima.meta.reps), paso: pasoUltima, ajuste: "vuelta" };
   }
   if (diasSinEntrenar > 21) return { ...ultima.meta, week: pasoUltima, paso: pasoUltima, ajuste: "vuelta" };
   // DESPUÉS DE LA ÚLTIMA SEMANA DEL PLAN (21/12, auditoría de la
@@ -2115,7 +2121,9 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
     // Hacia abajo, para que de verdad sea más liviana (con un salto de 5 kg,
     // 20 × 0,9 = 18 redondeaba otra vez a 20), y si el salto la baja de más,
     // las reps compensan hasta el mismo esfuerzo que el −10 % exacto.
-    if (!(m.kg > 0)) return { week: pasoUltima, kg: 0, reps: m.reps, paso: pasoUltima, ajuste: "baja" };
+    // A peso corporal, un 10 % menos de reps (al menos una): antes repetía las
+    // mismas y la serie decía "−10 %" sin bajar nada.
+    if (!(m.kg > 0)) return { week: pasoUltima, kg: 0, reps: menosRepsCorporal(m.reps), paso: pasoUltima, ajuste: "baja" };
     const r = redondearConReps(m.kg * 0.9, m.reps, salto, { hacia: "abajo" });
     return { week: pasoUltima, kg: roundKg(Math.max(salto, r.kg)), reps: r.reps, paso: pasoUltima, ajuste: "baja" };
   }
@@ -2147,12 +2155,19 @@ function planesParaSeguir(routineDef, logs, settings, cicloActual = CICLO_ACTUAL
   const semanas = Math.max(1, settings?.trainWeeks || TRAIN_WEEKS);
   const desde = semanaActual >= 1 && semanaActual <= semanas ? Math.floor(semanaActual) : 1;
   const planes = [];
-  Object.values(model?.exerciseById || {}).forEach((ex) => {
+  // Día por día (22/12): un ejercicio que está en dos días sigue cada plan
+  // con las marcas de su día.
+  const cuenta = {};
+  (model?.dayOrder || []).forEach((dk) => new Set((model.days?.[dk]?.exercises || []).map((e) => e.id)).forEach((id) => { cuenta[id] = (cuenta[id] || 0) + 1; }));
+  const copias = [];
+  (model?.dayOrder || []).forEach((dk) => (model.days?.[dk]?.exercises || []).forEach((ex) => copias.push({ ex, dk })));
+  copias.forEach(({ ex, dk }) => {
+    const dia = cuenta[ex.id] > 1 ? dk : null;
     (ex.sets || []).forEach((st, si) => {
       if (!planTerminado(st, cicloActual)) return;
       const plan = [...st.plannedProgression].sort((a, b) => a.week - b.week);
       const primera = plan[0], ultimaMeta = plan[plan.length - 1];
-      const historia = (logs?.[`${ex.id}_${si}`] || []).filter((h) => h?.date && !h.deload);
+      const historia = (logs?.[`${ex.id}_${si}`] || []).filter((h) => h?.date && !h.deload && (!dia || esDelDia(h, dia, null)));
       const ultimaVez = historia.reduce((a, b) => (!a || b.date > a.date ? b : a), null);
       const cumplioLaUltima = historia.some((h) => h.meta && (h.planDe ?? null) === (st.plannedAt ?? null) && (h.paso || 0) >= ultimaMeta.week && cumpleMeta(h, h.meta))
         || (!!ultimaVez && cumpleMeta(ultimaVez, ultimaMeta));
@@ -2161,7 +2176,7 @@ function planesParaSeguir(routineDef, logs, settings, cicloActual = CICLO_ACTUAL
       const corrida = (e) => ({ ...e, week: e.week - primera.week + desde });
       if (primera.minutes != null) {
         const sube = cumplioLaUltima ? Math.max(1, Math.round(((ultimaMeta.minutes || 0) - (primera.minutes || 0)) / 2)) : 0;
-        planes.push({ exerciseId: ex.id, exerciseName: ex.name, setIndex: si, entries: plan.map((e) => corrida({ ...e, minutes: (e.minutes || 0) + sube })).filter((e) => e.week <= semanas) });
+        planes.push({ exerciseId: ex.id, exerciseName: ex.name, setIndex: si, ...(dia ? { dia } : {}), entries: plan.map((e) => corrida({ ...e, minutes: (e.minutes || 0) + sube })).filter((e) => e.week <= semanas) });
         return;
       }
       const salto = displayToKg(saltoDe(settings, ex.id, unidad), unidad) || 2.5;
@@ -2178,7 +2193,7 @@ function planesParaSeguir(routineDef, logs, settings, cicloActual = CICLO_ACTUAL
         if (!paso) break;
         nuevas.push({ week: ult.week + 1, kg: roundKg(paso.kg), reps: paso.reps });
       }
-      planes.push({ exerciseId: ex.id, exerciseName: ex.name, setIndex: si, entries: nuevas });
+      planes.push({ exerciseId: ex.id, exerciseName: ex.name, setIndex: si, ...(dia ? { dia } : {}), entries: nuevas });
     });
   });
   return planes;
@@ -2199,6 +2214,10 @@ function applyProgressionToRoutine(routineDef, planOrPlans) {
   const ahora = Date.now();
   plans.forEach((plan) => {
     clone.dayOrder.forEach((dk) => {
+      // Un plan con `dia` es de ese día solo (22/12): un ejercicio que está en
+      // dos días se planifica por día, como sus marcas. Sin `dia` (la IA,
+      // Kettle, pausar o quitar), todas las copias.
+      if (plan.dia && plan.dia !== dk) return;
       // BUG FIX: routineDef acá es el RAW routineEntry (resolveRoutineDef, no
       // buildRoutineModel) — un ejercicio de catálogo referencia a la
       // biblioteca por `libId`, no tiene un `.id` plano todavía (eso sólo lo
@@ -2337,20 +2356,26 @@ function removeExercisePlan(routineDef, exerciseId) {
 // `settings`: para la meta de hoy con el salto de cada ejercicio (21/12: sin
 // él, la hoja de Tu plan usaba 2,5 kg y la serie el salto real, y el mismo
 // ejercicio mostraba dos metas distintas pasado el plan).
-function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloActual = CICLO_ACTUAL, settings = null } = {}) {
-  const todos = Object.values(model?.exerciseById || {}).map((ex) => {
+function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloActual = CICLO_ACTUAL, settings = null, fechasPorDia = null } = {}) {
+  // Los ejercicios que están en más de un día: cada día tiene su copia, su
+  // plan y sus marcas (22/12, ver `porDia`).
+  const cuenta = {};
+  (model?.dayOrder || []).forEach((dk) => new Set((model.days?.[dk]?.exercises || []).map((e) => e.id)).forEach((id) => { cuenta[id] = (cuenta[id] || 0) + 1; }));
+  const filaDe = (ex, dk) => {
     const sets = ex.sets || [];
     const conPlan = sets.filter((s) => Array.isArray(s.plannedProgression) && s.plannedProgression.length > 0);
     const iPlan = sets.findIndex((s) => Array.isArray(s.plannedProgression) && s.plannedProgression.length > 0);
     const terminado = iPlan >= 0 && planTerminado(sets[iPlan], cicloActual);
     const semanas = new Set();
     conPlan.forEach((s) => s.plannedProgression.forEach((e) => semanas.add(e.week)));
+    const historia = logs ? (logs[`${ex.id}_${iPlan}`] || []) : null;
+    const historiaDelDia = historia && cuenta[ex.id] > 1 ? historia.filter((h) => esDelDia(h, dk, fechasPorDia)) : historia;
     return {
       id: ex.id,
       nombre: ex.name,
       muscle: ex.muscle,
-      dia: model.days?.[ex.dayKey]?.label || ex.dayKey,
-      dayKey: ex.dayKey,
+      dia: model.days?.[dk]?.label || dk,
+      dayKey: dk,
       cardio: !!ex.cardio,
       sets: sets.length,
       setsConPlan: conPlan.length,
@@ -2361,13 +2386,20 @@ function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloAct
       // metaDeHoy); sin ellos, lo cargado para esta semana.
       meta: iPlan >= 0 && weekInCycle != null && !terminado
         ? (logs
-          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, logs[`${ex.id}_${iPlan}`], weekInCycle, "planned", { cicloActual, saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
+          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDelDia, weekInCycle, "planned", { cicloActual, saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
           : getPlannedTargetForWeek({ ...sets[iPlan], plannedPaused: false }, weekInCycle))
         : null,
     };
-  });
+  };
+  const todos = Object.values(model?.exerciseById || {}).map((ex) => filaDe(ex, ex.dayKey));
+  // UNA FILA POR DÍA (22/12, auditoría del planificador): un ejercicio que
+  // está en dos días aparecía sólo en el primero, con el plan de esa copia.
+  // `porDia` tiene cada copia con su plan y su meta, para la hoja de Tu plan.
+  const porDia = [];
+  (model?.dayOrder || []).forEach((dk) => (model.days?.[dk]?.exercises || []).forEach((ex) => porDia.push(filaDe(ex, dk))));
   return {
     todos,
+    porDia,
     planificados: todos.filter((e) => e.setsConPlan > 0 && !e.pausado && !e.terminado),
     pausados: todos.filter((e) => e.setsConPlan > 0 && e.pausado && !e.terminado),
     terminados: todos.filter((e) => e.setsConPlan > 0 && e.terminado),
