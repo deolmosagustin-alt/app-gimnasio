@@ -30643,6 +30643,14 @@ function avisosDeRecord(antes, despues, ejs, settings) {
   });
 }
 const numeroO = (v) => (v == null || v === "" ? null : numero(v));
+// En libras, el peso que dijo es el de una marca o una meta que se lee igual: es
+// ése y no su conversión de vuelta (ver kgDeLoEscrito, la misma de la serie).
+function kgExacto(profile, exId, kg, settings) {
+  const u = settings?.weightUnit || "kg";
+  if (!(kg > 0) || u === "kg") return kg;
+  const metas = (modeloActivo(profile) ? copiasDeRutina(modeloActivo(profile).model) : []).filter((c) => c.id === exId).flatMap((c) => c.sets.flatMap((s) => s.plannedProgression || []));
+  return kgDeLoEscrito(kgToDisplay(kg, u), u, [...metas, ...filasDe(profile?.logs, exId).map((f) => f.h)]);
+}
 
 function planDeMarcas(action, ctx) {
   const { profile, settings, onLogSet, onUpdateProfile } = ctx;
@@ -30706,7 +30714,7 @@ function planDeMarcas(action, ctx) {
       ...filas.map((f) => `${cabeza(f)}${marcaTexto(f.h, settings)}`),
     ], despues, otro && otro.id !== ej.id ? [ej, otro] : [ej], filas.length > 1 ? "Pasarlas" : "Pasarla", pasar);
   }
-  const cambio = { kg: numeroO(action.kg), reps: numeroO(action.reps), repsIzq: numeroO(action.repsIzq), repsDer: numeroO(action.repsDer), rpe: numeroO(action.rpe), minutes: numeroO(action.minutes) };
+  const cambio = { kg: kgExacto(profile, ej.id, numeroO(action.kg), settings), reps: numeroO(action.reps), repsIzq: numeroO(action.repsIzq), repsDer: numeroO(action.repsDer), rpe: numeroO(action.rpe), minutes: numeroO(action.minutes) };
   if (Object.values(cambio).every((x) => x == null)) return noSePudo("¿Cómo era?", [`${ej.name}, ${fechaTexto(fecha)}: hoy dice ${marcaTexto(filas[0].h, settings)}.`, "Decime las reps o el peso correctos."]);
   const nuevas = filas.map((f) => serieCorregida(f.h, cambio));
   if (nuevas.some((x) => !x)) return noSePudo("Ese número no cierra", [`${ej.name}, ${fechaTexto(fecha)}: hoy dice ${marcaTexto(filas[0].h, settings)}. Revisá las reps y el peso.`]);
@@ -30733,7 +30741,7 @@ function planDeAnotar(action, ctx) {
     if (!ej) { afuera.push(`${String(nombre || "un ejercicio").slice(0, 40)} (no lo encontré)`); return; }
     const minutes = numeroO(s.minutes), i = numeroO(s.repsIzq), d = numeroO(s.repsDer);
     const reps = i > 0 && d > 0 ? Math.min(i, d) : numeroO(s.reps);
-    let kg = numeroO(s.kg);
+    let kg = kgExacto(profile, ej.id, numeroO(s.kg), settings);
     const suyas = filasDe(logs, ej.id);
     if (kg == null && !ej.cardio && (suyas.length ? suyas.every((f) => !(f.h.kg > 0)) : suenaAPesoCorporal(ej.name))) kg = 0;
     const base = { exId: ej.id, nombre: ej.name, musculo: ej.muscle, set: indiceDeSerie(s.setIndex), rpe: numeroO(s.rpe) >= 1 && numeroO(s.rpe) <= 10 ? numeroO(s.rpe) : null, dia: diaDeUnaMarca(profile, ej.id, fecha, action.day) };
@@ -30780,7 +30788,7 @@ function planDeRecord(action, ctx) {
     return { kind: "list", title: "Sacar el récord cargado a mano", items: [`${ej.name}: ${marcaTexto(origen.h, settings)} → se borra`, ...avisosDeRecord(logs, sacar(origen.key)(logs), [ej], settings)], confirmLabel: "Sacar", confirm: () => onLogSet(sacar(origen.key)) };
   }
   const reps = numeroO(action.reps) ?? (origen?.h.reps || null);
-  const kg = numeroO(action.kg) ?? (origen ? origen.h.kg ?? null : suenaAPesoCorporal(ej.name) ? 0 : null);
+  const kg = kgExacto(profile, ej.id, numeroO(action.kg), settings) ?? (origen ? origen.h.kg ?? null : suenaAPesoCorporal(ej.name) ? 0 : null);
   if (ej.cardio || !(reps > 0) || kg == null || !serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
   const nuevo = prScore(kg, reps);
   if (origen && !origen.manual && nuevo < origen.puntos) {
@@ -31152,7 +31160,7 @@ function buildActionPlan(action, ctx) {
     const reps = numero(action.reps);
     // Sin peso sólo vale a peso corporal (lo dicen sus marcas o su nombre).
     const deAntes = lib ? Object.entries(profile?.logs || {}).filter(([k, v]) => Array.isArray(v) && parseLogKey(k).exerciseId === lib.id).flatMap(([, v]) => v) : [];
-    const kg = action.kg != null ? numero(action.kg) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
+    const kg = action.kg != null ? kgExacto(profile, lib?.id, numero(action.kg), settings) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
     if (!lib || lib.cardio || !(reps > 0) || kg == null || kg < 0) return null;
     // Un ejercicio que está en dos días anota en el día que dijo o en el de hoy.
     const activa = modeloActivo(profile);

@@ -261,22 +261,25 @@ export function anotarSeries(logs, fecha, nuevas) {
 
 /* --------------------------------- el récord --------------------------------- */
 // Tu mejor marca de un ejercicio (sin las descargas) y de dónde sale: la serie
-// o el récord cargado a mano. { fila } | { manual, key } | null.
+// o el récord cargado a mano. { fila } | { manual, key } | null. Con la misma
+// regla que la copa de la serie (recordDeSerie, entrenamiento.js): en su serie,
+// el cargado a mano manda siempre; y el del cardio que la app guardaba sola
+// vale sólo si no hay historia.
 export function origenDelRecord(logs, exId, set = null) {
-  let mejor = null, p = 0;
+  const porSerie = new Map(), a = (s, x) => { const v = porSerie.get(s); if (!v || x.puntos > v.puntos) porSerie.set(s, x); };
   filasDe(logs, exId).forEach((f) => {
     if (f.h.deload || (set != null && f.set !== set)) return;
-    const v = f.h.minutes != null && !(f.h.reps > 0) ? f.h.minutes : prScore(f.h.kg, f.h.reps);
-    if (v > p) { p = v; mejor = { fila: f, h: f.h, puntos: v }; }
+    a(f.set, { fila: f, h: f.h, puntos: f.h.minutes != null && !(f.h.reps > 0) ? f.h.minutes : prScore(f.h.kg, f.h.reps) });
   });
   Object.entries(logs || {}).forEach(([k, ov]) => {
     if (!esOverride(k) || !ov) return;
     const { id, set: s } = partir(k.slice(0, -"_pr_override".length));
     if (id !== exId || (set != null && s !== set)) return;
-    const v = ov.minutes ?? prScore(ov.kg, ov.reps);
-    if (v > p) { p = v; mejor = { manual: true, key: k, set: s, h: ov, puntos: v }; }
+    const x = { manual: true, key: k, set: s, h: ov, puntos: ov.minutes ?? prScore(ov.kg, ov.reps) };
+    if (ov.manual) porSerie.set(s, x);
+    else if (ov.minutes == null || !porSerie.has(s)) a(s, x);
   });
-  return mejor;
+  return [...porSerie.values()].reduce((m, x) => (x.puntos > (m?.puntos || 0) ? x : m), null);
 }
 
 /* ------------------------------- las medidas ------------------------------- */

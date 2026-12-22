@@ -110,7 +110,7 @@ export function planeadoContraHecho({ logs, sesiones = [], modelo = null, cronog
     const pct = ((ahora - antes) / antes) * 100;
     const mejor = xs.reduce((m, x) => (x.v > m.v ? x : m), xs[0]);
     const enTexto = (v) => (fin.conPeso ? `${coma(peso(v))} ${u}` : `${r1(v)} reps`);
-    const fila = { id: c.id, n: ex.name, dayKey: c.dayKey, dia: modelo.days[c.dayKey].label, pct: r1(pct), antes: enTexto(antes), ahora: enTexto(ahora), semanas: Math.floor(diasEntre(mejor.fecha, hoy) / 7), ultima: fin, ex, repetido: c.repetido };
+    const fila = { id: c.id, n: ex.name, dayKey: c.dayKey, dia: modelo.days[c.dayKey].label, pct: r1(pct), antes: enTexto(antes), ahora: enTexto(ahora), semanas: Math.floor(diasEntre(mejor.fecha, hoy) / 7), ultima: fin, mejor: mejor.h, ex, repetido: c.repetido };
     if (pct > 2) out.sube.push(fila);
     else if (pct < -5) out.bajan.push(fila);
     else if (fila.semanas >= 3) out.quietos.push(fila);
@@ -132,7 +132,8 @@ export function planeadoContraHecho({ logs, sesiones = [], modelo = null, cronog
   if (!cansancio) {
     out.bajan.slice(0, 2).forEach((b) => {
       // En dos días, el de cada uno es otro peso: no se adivina.
-      if (!(b.ultima.h.kg > 0) || b.repetido) return;
+      // Y con metas cargadas, el plan ya decide cuándo baja.
+      if (!(b.ultima.h.kg > 0) || b.repetido || conPlan.has(b.id)) return;
       const salto = saltoKg(b.id) || 2.5, kg = Math.max(salto, Math.floor((b.ultima.h.kg * 0.9 + 1e-6) / salto) * salto);
       if (kg >= b.ultima.h.kg) return;
       b.paso = paso(`${b.n}: esta semana ${b.ultima.h.reps} × ${coma(peso(kg))} ${u}, un 10 % menos, y volver a subir`, { type: "planificar_semana", sets: [{ exercise: b.n, kg: Math.round(kg * 1000) / 1000, reps: b.ultima.h.reps }] });
@@ -157,13 +158,13 @@ export function planeadoContraHecho({ logs, sesiones = [], modelo = null, cronog
 // Lo mismo, en pocas líneas para la IA. Sólo lo que hay; null si no hay nada.
 export function balanceEnTexto(b, max = 4) {
   if (!b) return null;
-  const con = (x) => (x.paso ? ` [${x.paso}]` : "");
+  const con = (x) => (x.paso ? ` [${x.paso}]` : ""), est = (x) => (x.ultima.conPeso ? "1RM estimado " : "");
   const out = {
     diasQueFaltaron: b.dias.slice(0, max).map((d) => `${d.dia}: faltó ${d.faltan} de ${d.tocaba} en dos semanas${d.dias != null ? `, última ${hace(d.dias)}` : ", nunca la hizo"}${con(d)}`),
     ejerciciosSalteados: b.saltados.slice(0, max).map((s) => `${s.n} (${s.dia}): sin hacer ${s.sin} de las últimas ${s.de}${s.dias != null ? `, último ${hace(s.dias)}` : ", nunca"}${con(s)}`),
-    sube: b.sube.slice(0, max).map((s) => `${s.n} +${coma(s.pct)} % (${s.antes} → ${s.ahora})`),
-    quieto: b.quietos.slice(0, max).map((q) => `${q.n}: ${q.semanas} semanas en ${q.ahora}${con(q)}`),
-    baja: b.bajan.slice(0, max).map((x) => `${x.n} ${coma(x.pct)} % (${x.antes} → ${x.ahora})${con(x)}`),
+    sube: b.sube.slice(0, max).map((s) => `${s.n} +${coma(s.pct)} % (${est(s)}${s.antes} → ${s.ahora})`),
+    quieto: b.quietos.slice(0, max).map((q) => `${q.n}: ${q.semanas} semanas en ${est(q)}${q.ahora}${con(q)}`),
+    baja: b.bajan.slice(0, max).map((x) => `${x.n} ${coma(x.pct)} % (${est(x)}${x.antes} → ${x.ahora})${con(x)}`),
     pasos: Object.fromEntries(b.pasos.map((p) => [p.id, p.texto])),
   };
   Object.keys(out).forEach((k) => { if (!Object.keys(out[k]).length) delete out[k]; });
@@ -219,16 +220,16 @@ export function sugerenciaDeKettle({ pantalla, hoy, logs, sesiones = [], modelo 
   else if (!enDescarga) {
     if (b.descarga) decir(["rutina", "progreso"], { id: `descarga:${fechas[fechas.length - 1].slice(0, 7)}:${b.bajan.length}`, texto: `Bajan ${b.bajan.length} ejercicios a la vez: ${b.bajan.slice(0, 2).map((x) => x.n).join(" y ")}, entre otros. Parece cansancio.`, etiqueta: "Hacer descarga esta semana", accion: accionDe(b.descarga).accion, prioridad: 80 });
     const d = b.dias[0];
-    if (d && sinIr > 0) decir(["rutina"], { id: `dia:${d.dayKey}:${d.dias}`, texto: d.dias != null ? `${d.dia} no la hacés hace ${d.dias} días.` : `${d.dia} todavía no la hiciste.`, etiqueta: `Hacer ${d.dia} hoy`, accion: accionDe(d.paso)?.accion || null, prioridad: 70 });
+    if (d && sinIr > 0) decir(["rutina"], { id: `dia:${d.dayKey}:${d.dias}`, texto: d.dias != null ? `Hace ${d.dias} días que no hacés ${d.dia}.` : `${d.dia} todavía no la hiciste.`, etiqueta: `Hacer ${d.dia} hoy`, accion: accionDe(d.paso)?.accion || null, prioridad: 70 });
     const s = b.saltados[0];
     if (s?.paso) decir(["rutina", "rutinas"], { id: `salteado:${s.id}:${s.dayKey}:${s.sin}`, texto: `${s.n} quedó sin hacer ${s.sin} de las últimas ${veces(s.de)} de ${s.dia}.`, etiqueta: accionDe(s.paso).accion.op === "mover" ? "Pasarlo al principio" : "Sumarlo hoy", accion: accionDe(s.paso).accion, prioridad: 60 });
     const x = !b.descarga && b.bajan.find((y) => y.paso);
-    if (x) decir(["progreso"], { id: `baja:${x.id}:${x.ultima.fecha}`, texto: `${x.n} bajó ${coma(-x.pct)} %: de ${x.antes} a ${x.ahora} de ${x.ultima.conPeso ? "1RM" : "tope"}.`, etiqueta: "Bajar 10 % y volver a subir", accion: accionDe(x.paso).accion, prioridad: 75 });
+    if (x) decir(["progreso"], { id: `baja:${x.id}:${x.ultima.fecha}`, texto: `${x.n} bajó ${coma(-x.pct)} %: ${x.ultima.conPeso ? "tu 1RM estimado pasó de" : "de"} ${x.antes} a ${x.ahora}.`, etiqueta: "Bajar 10 % y volver a subir", accion: accionDe(x.paso).accion, prioridad: 75 });
     const q = b.quietos.find((y) => y.paso);
-    if (q) decir(["progreso", "rutinas"], { id: `quieto:${q.id}:${q.semanas}`, texto: `${q.n} lleva ${q.semanas} semanas en ${q.ahora}.`, etiqueta: accionDe(q.paso).accion.setsCount ? "Sumarle una serie" : "Cambiarle el rango", accion: accionDe(q.paso).accion, prioridad: 65 });
+    if (q) decir(["progreso", "rutinas"], { id: `quieto:${q.id}:${q.semanas}`, texto: `${q.n} lleva ${q.semanas} semanas sin superar ${escribir(q.mejor)}.`, etiqueta: accionDe(q.paso).accion.setsCount ? "Sumarle una serie" : "Cambiarle el rango", accion: accionDe(q.paso).accion, prioridad: 65 });
     if (!recordatorio && b.dias.reduce((n, y) => n + y.faltan, 0) >= 2) decir(["perfil"], { id: "recordatorio", texto: `En dos semanas faltaron ${b.dias.reduce((n, y) => n + y.faltan, 0)} días de los que tocaban. Te aviso los días que entrenás.`, etiqueta: "Prender el recordatorio", accion: { type: "config_notificaciones", reminderEnabled: true }, prioridad: 50 });
   }
   const mejor = b.sube[0];
-  if (mejor && sinIr < 10) decir(["progreso"], { id: `sube:${mejor.id}:${mejor.ultima.fecha}`, texto: `${mejor.n} viene subiendo: +${coma(mejor.pct)} %, de ${mejor.antes} a ${mejor.ahora}.`, etiqueta: null, prioridad: 30 });
+  if (mejor && sinIr < 10) decir(["progreso"], { id: `sube:${mejor.id}:${mejor.ultima.fecha}`, texto: `${mejor.n} viene subiendo ${coma(mejor.pct)} %: ${mejor.ultima.conPeso ? "tu 1RM estimado pasó de" : "de"} ${mejor.antes} a ${mejor.ahora}.`, etiqueta: null, prioridad: 30 });
   return xs.sort((a, c) => c.prioridad - a.prioridad)[0] || null;
 }
