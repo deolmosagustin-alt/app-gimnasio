@@ -263,6 +263,17 @@ export function fechasDeSesiones(sesiones) {
   (Array.isArray(sesiones) ? sesiones : []).forEach((x) => { if (x?.dayKey && x?.date) (m[x.dayKey] || (m[x.dayKey] = new Set())).add(String(x.date).slice(0, 10)); });
   return m;
 }
+// Los registros como los ve un día de la rutina: sólo sus marcas en ese
+// ejercicio. Sin `dia` (está en un solo día), los de siempre.
+export function logsDelDia(logs, id, series, dia, fechasPorDia) {
+  if (!dia || !id) return logs;
+  const v = { ...logs };
+  for (let i = 0; i < series; i++) {
+    const k = `${id}_${i}`;
+    if (Array.isArray(logs?.[k])) v[k] = logs[k].filter((h) => esDelDia(h, dia, fechasPorDia));
+  }
+  return v;
+}
 // La historia de una serie para esa copia: la de su día si está en dos.
 export function historiaDeCopia(logs, copia, i, fechasPorDia) {
   const h = logs?.[`${copia.id}_${i}`];
@@ -290,21 +301,59 @@ export function ultimaVezDe(historia, hoy) {
   }
   return mejor;
 }
-// Con qué se escribe la serie y qué dice "antes": lo de ESTE día en esta serie;
-// si este día no la tiene (el ejercicio está en dos días y es la primera vez
-// en éste), lo del ejercicio entero (`logsGenerales`); y si la serie es nueva
-// (sumaste una cuarta), lo de la serie anterior más cercana, marcado con
-// `deSerie`. Antes, en esos dos casos, la serie salía vacía y decía "primera
-// vez" aunque el ejercicio tuviera meses de historia.
-export function marcasDeLaSerie(logs, logsGenerales, id, i, hoy) {
-  const de = (fuente, j) => ultimaVezDe(fuente?.[`${id}_${j}`], hoy);
-  const propia = de(logs, i) || de(logsGenerales, i);
-  if (propia) return propia;
-  for (let j = i - 1; j >= 0; j--) {
-    const otra = de(logs, j) || de(logsGenerales, j);
-    if (otra) return { ...otra, deSerie: j + 1 };
-  }
+// De dónde salen las marcas de una serie: las de ESTE día; si este día no la
+// tiene (el ejercicio está en dos días y es la primera vez en éste), las del
+// ejercicio entero (`logsGenerales`). Antes de hoy y sin descargas: un día con
+// sólo descargas también toma las del ejercicio entero (22/12).
+export function historiaDeSerie(logs, logsGenerales, id, i, hoy) {
+  const util = (fuente) => {
+    const h = fuente?.[`${id}_${i}`];
+    return Array.isArray(h) ? h.filter((x) => x?.date && x.date < hoy && !x.deload && (x.reps > 0 || x.minutes > 0)) : [];
+  };
+  const propia = util(logs);
+  return propia.length || !logsGenerales ? propia : util(logsGenerales);
+}
+// Una serie nueva (sumaste una cuarta) o que siempre salteaste: la más cercana
+// que tenga algo, primero las de arriba y después las de abajo.
+const MAX_SERIES = 20;
+function deLaMasCercana(i, buscar) {
+  for (let j = i - 1; j >= 0; j--) { const m = buscar(j); if (m) return { ...m, deSerie: j + 1 }; }
+  for (let j = i + 1; j < MAX_SERIES; j++) { const m = buscar(j); if (m) return { ...m, deSerie: j + 1 }; }
   return null;
+}
+// Con qué se escribe la serie y qué dice "antes": la última vez (ver
+// historiaDeSerie) y, si esta serie no tiene ninguna, la de la más cercana,
+// marcada con `deSerie`. Antes, en esos casos, la serie salía vacía y decía
+// "primera vez" aunque el ejercicio tuviera meses de historia.
+export function marcasDeLaSerie(logs, logsGenerales, id, i, hoy) {
+  const de = (j) => ultimaVezDe(historiaDeSerie(logs, logsGenerales, id, j, hoy), hoy);
+  return de(i) || deLaMasCercana(i, de);
+}
+// EL RÉCORD DE UNA SERIE, en un solo lugar (22/12): lo leen la copa de la serie
+// y el aviso del descanso. Uno corregido a mano manda siempre; si no, el mejor
+// por 1RM estimado entre la historia, el de fábrica (`pr`) y uno viejo guardado
+// aparte. En cardio, la sesión más larga.
+export function recordDeSerie(logs, logsGenerales, id, i, hoy, pr = null) {
+  const aparte = logs?.[`${id}_${i}_pr_override`];
+  if (aparte?.manual) return aparte;
+  const valor = (m) => (m?.minutes > 0 ? m.minutes : prScore(m?.kg, m?.reps));
+  const historia = historiaDeSerie(logs, logsGenerales, id, i, hoy);
+  // En cardio lo guardado aparte lo escribía la app sola y quedaba pegado al
+  // corregir una sesión mal anotada: vale sólo si no hay historia.
+  const candidatos = [pr, ...historia, aparte?.minutes != null && historia.length ? null : aparte].filter((m) => valor(m) > 0);
+  return candidatos.reduce((a, b) => (!a || valor(b) > valor(a) ? b : a), null);
+}
+// El récord para mostrar en una serie sin historia: el de la más cercana. No
+// cuenta para la campana ni se corrige desde acá: es de otra serie.
+export const recordPrestado = (logs, logsGenerales, id, i, hoy) => deLaMasCercana(i, (j) => recordDeSerie(logs, logsGenerales, id, j, hoy));
+// LO ESCRITO, EN KILOS (22/12): en libras se muestra a 0,25 lb, así que un peso
+// guardado en kilos no vuelve igual (57,5 kg se lee 126,75 lb y volvía como
+// 57,493): hacer exactamente la meta no la cumplía en 35 de 73 pesos, y repetir
+// una marca sonaba como récord en 26. Si lo escrito es lo que se lee de una
+// marca o de la meta, es ese peso.
+export function kgDeLoEscrito(valor, unit, marcas = []) {
+  const iguales = marcas.filter((m) => m?.kg > 0 && kgToDisplay(m.kg, unit) === valor).map((m) => m.kg);
+  return iguales.length ? Math.max(...iguales) : displayToKg(valor, unit);
 }
 // Una marca escrita corta: "8 × 80", "7/5 × 22,5" a un lado, "12 reps" a peso
 // corporal, "25 min" en cardio. `peso` convierte los kilos a la unidad de la app.

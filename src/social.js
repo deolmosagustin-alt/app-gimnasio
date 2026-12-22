@@ -615,16 +615,30 @@ export async function borrarReto(id) {
 // de la app para este tipo de limpieza).
 export async function cleanupSocialData(uid, usernameLower, phoneHash = null) {
   ULTIMO_ESPEJO.delete(`${uid}/basic`); ULTIMO_ESPEJO.delete(`${uid}/full`); ULTIMO_ESPEJO.delete(`${uid}/buscador`);
+  // Cada cosa por su lado, con un segundo intento: antes un solo error (un
+  // corte al borrar la ficha pública) dejaba las amistades y los retos.
+  const intentar = async (que, f) => {
+    for (let i = 0; i < 2; i++) {
+      try { return await f(); }
+      catch (err) { if (i) console.warn(`[social] No se pudo borrar ${que}:`, err?.message || err); }
+    }
+    return null;
+  };
   try {
-    if (usernameLower) await releaseUsername(usernameLower);
-    await deleteDoc(doc(db, "buscador", uid)).catch(() => {});
-    if (phoneHash) await clearDiscoverablePhone(phoneHash);
-    await deleteDoc(doc(db, "users", uid, "public", "basic"));
-    await deleteDoc(doc(db, "users", uid, "public", "full"));
+    if (usernameLower) await intentar("el usuario", () => releaseUsername(usernameLower));
+    await intentar("el buscador", () => deleteDoc(doc(db, "buscador", uid)));
+    if (phoneHash) await intentar("el teléfono", () => clearDiscoverablePhone(phoneHash));
+    await intentar("la ficha", () => deleteDoc(doc(db, "users", uid, "public", "basic")));
+    await intentar("el perfil público", () => deleteDoc(doc(db, "users", uid, "public", "full")));
+    const lista = async (que, f) => (await intentar(que, f)) || [];
+    // Las propuestas que mandaste como entrenador y siguen pendientes (las
+    // contestadas no las deja borrar la regla).
+    const propuestas = await lista("las propuestas", () => getDocs(query(collection(db, "routineProposals"), where("trainerUid", "==", uid))).then((s) => s.docs));
+    await Promise.all(propuestas.filter((d) => d.data().status === "pending").map((d) => deleteDoc(d.ref).catch(() => {})));
     const [asFriendA, asTrainer, asStudent, retosMios, retosParaMi] = await Promise.all([
-      listMyFriendships(uid),
-      listTrainerLinksAsTrainer(uid),
-      listTrainerLinksAsStudent(uid),
+      lista("las amistades", () => listMyFriendships(uid)),
+      lista("tus alumnos", () => listTrainerLinksAsTrainer(uid)),
+      lista("tu entrenador", () => listTrainerLinksAsStudent(uid)),
       getDocs(query(collection(db, "retos"), where("fromUid", "==", uid))).catch(() => null),
       getDocs(query(collection(db, "retos"), where("toUid", "==", uid))).catch(() => null),
     ]);

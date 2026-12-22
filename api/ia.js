@@ -271,10 +271,10 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alText
     const groundingChunks = [];
     for (;;) {
       const { done, value } = await Promise.race([reader.read(), corte]);
-      if (done) break;
-      recibioAlgo = true;
-      clearTimeout(ttfbTimer);
-      buffer += decoder.decode(value, { stream: true });
+      // El último evento puede venir sin salto de línea al final.
+      if (done && !buffer) break;
+      if (!done) { recibioAlgo = true; clearTimeout(ttfbTimer); }
+      buffer += done ? "\n" : decoder.decode(value, { stream: true });
       // SSE: eventos separados por línea en blanco, cada uno con "data: {...}"
       let nl;
       while ((nl = buffer.indexOf("\n")) !== -1) {
@@ -296,7 +296,12 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alText
         if (cand?.finishReason) finishReason = cand.finishReason;
         (cand?.groundingMetadata?.groundingChunks || []).forEach((c) => groundingChunks.push(c));
       }
+      if (done) break;
     }
+    // Se cortó la conexión a mitad (análisis 2.7): Gemini siempre cierra con
+    // finishReason. Darla por buena dejaba a Kettle contestando a medias y sin
+    // el bloque de la acción; así prueba con el modelo siguiente.
+    if (texto && !finishReason) return { ok: false, status: 500, detail: "respuesta cortada a mitad" };
     return { ok: true, data: { candidates: [{ content: { parts: [{ text: texto }] }, finishReason, groundingMetadata: { groundingChunks } }] } };
   } catch (err) {
     const e = new Error(motivoCorte ? `abortado (${motivoCorte})` : String(err?.message || err));

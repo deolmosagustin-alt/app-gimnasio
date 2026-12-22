@@ -1,95 +1,140 @@
 // La unión del teléfono con la nube, sin React ni Firebase, para poder
 // probarla (nube.test.js). Antes vivía en App.jsx.
 //
-// Merge inteligente al entrar desde un dispositivo nuevo: toma lo más
-// reciente entre el local y el de la nube, campo por campo, usando
-// _syncedAt como criterio. Si alguno de los dos no tiene _syncedAt
-// (perfil viejo), gana el de la nube.
-// Une los logs de dos perfiles clave por clave y entrada por entrada.
-// Cada entrada se identifica por fecha (+kg+reps para desempatar): así
-// entrenamientos hechos sin señal en un dispositivo no se pierden cuando
-// otro dispositivo ya subió los suyos a la nube.
-export function mergeLogs(a = {}, b = {}) {
-  const out = { ...(a || {}) };
-  Object.entries(b || {}).forEach(([key, val]) => {
-    if (key.endsWith("_pr_override")) {
-      // Overrides: gana el de mayor 1RM estimado
-      const prev = out[key];
-      if (!prev || !prev.kg) { out[key] = val; return; }
-      const prevRM = (prev.kg || 0) * (1 + (prev.reps || 0) / 30);
-      const newRM = (val?.kg || 0) * (1 + (val?.reps || 0) / 30);
-      if (newRM > prevRM) out[key] = val;
-      return;
-    }
+// En todas las uniones hay una BASE (el lado más nuevo) y OTRO: el historial
+// (series, sesiones, medidas) se suma, y donde los dos dicen algo distinto de
+// lo mismo manda la base.
+
+const porFecha = (x, y) => (x?.date < y?.date ? -1 : x?.date > y?.date ? 1 : 0);
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const esMapa = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+
+// Una serie se guarda una vez por fecha, por día de la rutina (`dia`, sólo en
+// los ejercicios que están en más de un día) y aparte si es de descarga.
+const lugarDeSerie = (e) => `${e.date}|${e.dia ?? ""}|${e.deload ? "d" : ""}`;
+const marcaDeSerie = (e) => `${e.date}|${e.kg ?? ""}|${e.reps ?? ""}|${e.minutes ?? ""}|${e.deload ? "d" : ""}`;
+
+function unirSeries(base, otro) {
+  const out = base.filter(Boolean);
+  const lugares = new Set(out.map(lugarDeSerie));
+  otro.filter(Boolean).forEach((e) => {
+    // La misma serie. `dia` distinto son dos series (el mismo ejercicio en dos
+    // días de la rutina); si un lado no lo tiene, es la misma y se conserva.
+    const i = out.findIndex((x) => marcaDeSerie(x) === marcaDeSerie(e) && (x.dia == null || e.dia == null || x.dia === e.dia));
+    if (i >= 0) { if (out[i].dia == null && e.dia != null) out[i] = { ...out[i], dia: e.dia }; return; }
+    // El mismo lugar con otros números es una corrección (800 por 80): queda
+    // la de la base. Sumar las dos dejaba el error como récord.
+    if (lugares.has(lugarDeSerie(e))) return;
+    out.push(e);
+  });
+  return out.sort(porFecha);
+}
+
+function unirRecordAMano(base, otro) {
+  if (!base) return otro;
+  if (!otro || (base.manual && otro.manual)) return base;
+  if (base.minutes != null || otro.minutes != null) return (otro.minutes || 0) > (base.minutes || 0) ? otro : base;
+  const rm = (o) => (o.kg || 0) * (1 + (o.reps || 0) / 30);
+  return rm(otro) > rm(base) ? otro : base;
+}
+
+// Une los logs de dos perfiles, clave por clave (ejercicio_serie).
+export function mergeLogs(base = {}, otro = {}) {
+  const out = { ...(base || {}) };
+  Object.entries(otro || {}).forEach(([key, val]) => {
+    if (key.endsWith("_pr_override")) { out[key] = unirRecordAMano(out[key], val); return; }
     if (!Array.isArray(val)) { if (out[key] === undefined) out[key] = val; return; }
-    const prev = Array.isArray(out[key]) ? out[key] : [];
-    const seen = new Set(prev.map((e) => `${e.date}|${e.kg ?? ""}|${e.reps ?? ""}|${e.minutes ?? ""}`));
-    const mergedArr = [...prev];
-    val.forEach((e) => {
-      const sig = `${e.date}|${e.kg ?? ""}|${e.reps ?? ""}|${e.minutes ?? ""}`;
-      if (!seen.has(sig)) { seen.add(sig); mergedArr.push(e); }
-    });
-    mergedArr.sort((x, y) => (x.date < y.date ? -1 : 1));
-    out[key] = mergedArr;
+    out[key] = unirSeries(Array.isArray(out[key]) ? out[key] : [], val);
   });
   return out;
 }
+
+const firmaSesion = (x) => `${x.date}|${x.dayKey ?? x.day ?? ""}`;
+const duraSesion = (x) => (x?.startedAt && x?.endedAt ? Math.max(0, new Date(x.endedAt) - new Date(x.startedAt)) : 0);
 
 // Une las sesiones de entrenamiento por fecha+día sin duplicados. Si la
 // misma sesión (fecha y día) está en los dos lados con horas distintas, queda
 // la más larga (13/11: una sesión de prueba de un minuto le ganaba a la de la
 // mañana de 44 minutos sólo por estar en el teléfono).
 export function mergeSessions(a = [], b = []) {
-  const firma = (x) => `${x.date}|${x.dayKey ?? x.day ?? ""}`;
-  const dura = (x) => (x?.startedAt && x?.endedAt ? Math.max(0, new Date(x.endedAt) - new Date(x.startedAt)) : 0);
-  const out = [...(a || [])];
-  (b || []).forEach((x) => {
-    const iguales = out.map((y, i) => (firma(y) === firma(x) ? i : -1)).filter((i) => i >= 0);
+  const out = (a || []).filter(Boolean);
+  (b || []).filter(Boolean).forEach((x) => {
+    const iguales = out.map((y, i) => (firmaSesion(y) === firmaSesion(x) ? i : -1)).filter((i) => i >= 0);
     if (!iguales.length) { out.push(x); return; }
     if (iguales.some((i) => out[i].startedAt === x.startedAt)) return;
-    const masCorta = iguales.reduce((m, i) => (dura(out[i]) < dura(out[m]) ? i : m), iguales[0]);
-    if (dura(x) > dura(out[masCorta])) out[masCorta] = x;
+    const masCorta = iguales.reduce((m, i) => (duraSesion(out[i]) < duraSesion(out[m]) ? i : m), iguales[0]);
+    if (duraSesion(x) > duraSesion(out[masCorta])) out[masCorta] = x;
   });
-  out.sort((x, y) => (x.date < y.date ? -1 : 1));
+  return out.sort(porFecha);
+}
+
+// Las medidas son una lista por tipo ({ weight: [{ date, value }], … }), con
+// una por fecha. Antes se tomaba la lista entera de un lado y se perdía lo
+// anotado en el otro.
+export function unirMedidas(base, otro) {
+  if (!base && !otro) return base;
+  const out = { ...(otro || {}), ...(base || {}) };
+  Object.entries(otro || {}).forEach(([tipo, lista]) => {
+    if (!Array.isArray(lista) || !Array.isArray(base?.[tipo])) return;
+    const fechas = new Set(base[tipo].map((x) => x?.date));
+    out[tipo] = [...base[tipo], ...lista.filter((x) => x && !fechas.has(x.date))].sort(porFecha);
+  });
+  return out;
+}
+
+// De los ajustes manda la base; lo que sólo está en el otro lado (un ajuste
+// que la base no conoce, una nota de un ejercicio, una semana marcada) queda.
+function unirAjustes(base, otro) {
+  if (!esMapa(base)) return otro;
+  if (!esMapa(otro)) return base;
+  const out = { ...otro, ...base };
+  ["exerciseNotes", "marcasSemana"].forEach((k) => {
+    if (esMapa(base[k]) && esMapa(otro[k])) out[k] = { ...otro[k], ...base[k] };
+  });
   return out;
 }
 
 // `limpiar` saca los récords cargados a mano que el historial ya superó
 // (cleanObsoleteOverrides, en App.jsx).
-export function unirPerfiles(local, cloud, limpiar = (logs) => ({ logs })) {
-  if (!cloud) return local;
-  if (!local) return cloud;
-  const localTime = local._syncedAt ? new Date(local._syncedAt).getTime() : 0;
-  const cloudTime = cloud._syncedAt ? new Date(cloud._syncedAt).getTime() : Infinity;
-  // Base: el perfil más reciente (ajustes, rutinas). Historial: SIEMPRE la
-  // unión de los dos.
-  const base = cloudTime >= localTime ? cloud : local;
-  const { logs: mergedCleanLogs } = limpiar(mergeLogs(local.logs, cloud.logs));
-  // Lo que vive sólo en el teléfono se conserva, y de las marcas de "ya
-  // visto", la más adelantada.
+export function unirPerfiles(base, otro, limpiar = (logs) => ({ logs })) {
+  if (!otro) return base;
+  if (!base) return otro;
   const masAdelante = (a, b) => (a && b ? (a > b ? a : b) : a || b);
-  return {
-    ...local,
-    ...base,
-    lastSeenMonthRecap: masAdelante(local.lastSeenMonthRecap, cloud.lastSeenMonthRecap),
-    lastSeenYearRecap: masAdelante(local.lastSeenYearRecap, cloud.lastSeenYearRecap),
-    logs: mergedCleanLogs,
-    trainingSessions: mergeSessions(local.trainingSessions, cloud.trainingSessions),
-    measurements: { ...(cloudTime >= localTime ? local.measurements : cloud.measurements), ...(cloudTime >= localTime ? cloud.measurements : local.measurements) },
-  };
+  // Lo que la base no tiene se conserva del otro (lo que vive sólo en el
+  // teléfono, o un dato que sólo llegó a la nube).
+  const out = { ...otro };
+  Object.entries(base).forEach(([k, v]) => { if (v !== undefined) out[k] = v; });
+  delete out._syncedAt;
+  out.lastSeenMonthRecap = masAdelante(base.lastSeenMonthRecap, otro.lastSeenMonthRecap);
+  out.lastSeenYearRecap = masAdelante(base.lastSeenYearRecap, otro.lastSeenYearRecap);
+  out.logs = limpiar(mergeLogs(base.logs, otro.logs)).logs;
+  out.trainingSessions = mergeSessions(base.trainingSessions, otro.trainingSessions);
+  out.measurements = unirMedidas(base.measurements, otro.measurements) || {};
+  out.settings = unirAjustes(base.settings, otro.settings);
+  // Una rutina armada en un solo lado no se pierde.
+  if (esMapa(base.routines) && esMapa(otro.routines)) out.routines = { ...otro.routines, ...base.routines };
+  // El peso del perfil es el último que quedó anotado, si lo trajo el otro.
+  const ultimo = (m) => (Array.isArray(m?.weight) ? m.weight[m.weight.length - 1] : null);
+  const peso = ultimo(out.measurements);
+  const pesoBase = [...(base.measurements?.weight || [])].sort(porFecha).pop();
+  if (out.settings && Number.isFinite(peso?.value) && peso.date > (pesoBase?.date || "")) out.settings = { ...out.settings, bodyWeightKg: peso.value };
+  return out;
 }
 
-// LA PRIMERA SUBIDA DE CADA APERTURA (18/12, análisis de calidad 2.2): la
-// subida es un setDoc que reemplaza la nube entera. Si otro dispositivo (o la
-// web) subió después de la última subida de este teléfono, la nube es más
-// nueva: se une antes de subir, así no se pierden sus series.
-// `subidoAntes` es el _syncedAt de la última subida de este teléfono (ISO o
-// null si nunca subió o es de antes de este cambio).
-export function nubeEsMasNueva(subidoAntes, nube) {
-  if (!nube?._syncedAt) return false;
-  if (!subidoAntes) return true;
-  return new Date(nube._syncedAt).getTime() > new Date(subidoAntes).getTime();
+// ¿QUIÉN SUBIÓ LO QUE HAY EN LA NUBE? (22/12). Cada subida lleva su `_syncedAt`
+// y el teléfono guarda los suyos (`marcas`). Si el de la nube es uno de ésos,
+// nadie más subió después. Hasta el 22/12 se comparaban las horas: con la hora
+// de un teléfono adelantada, o una subida anotada que nunca llegó (la app
+// cerrada a mitad), lo de otro dispositivo parecía viejo y se pisaba.
+export function leerMarcas(crudo) {
+  if (!crudo) return [];
+  if (crudo[0] !== "[") return [crudo]; // el formato del 18/12: una sola hora
+  try { return JSON.parse(crudo).filter((x) => typeof x === "string"); } catch { return []; }
 }
+export function sumarMarca(crudo, iso) {
+  return JSON.stringify([...leerMarcas(crudo).filter((x) => x !== iso), iso].slice(-12));
+}
+export const nubeEsPropia = (marcas, nube) => !!nube?._syncedAt && marcas.includes(nube._syncedAt);
 
 // Si en la nube hay una sesión del mismo día y la misma fecha pero más larga
 // que la del teléfono (13/11: una de prueba de un minuto le había ganado a la
@@ -97,39 +142,88 @@ export function nubeEsMasNueva(subidoAntes, nube) {
 // están en los dos lados: no agrega ni revive nada borrado. null si no cambia.
 export function sesionesMasLargas(local = [], nube = []) {
   if (!Array.isArray(local) || !Array.isArray(nube)) return null;
-  const firma = (x) => `${x.date}|${x.dayKey ?? x.day ?? ""}`;
-  const dura = (x) => (x?.startedAt && x?.endedAt ? Math.max(0, new Date(x.endedAt) - new Date(x.startedAt)) : 0);
   let cambio = false;
   const out = local.map((x) => {
-    if (local.filter((y) => firma(y) === firma(x)).length !== 1) return x;
-    const mejor = nube.filter((y) => y && firma(y) === firma(x) && y.startedAt !== x.startedAt).sort((a, b) => dura(b) - dura(a))[0];
-    if (mejor && dura(mejor) > dura(x)) { cambio = true; return mejor; }
+    if (local.filter((y) => firmaSesion(y) === firmaSesion(x)).length !== 1) return x;
+    const mejor = nube.filter((y) => y && firmaSesion(y) === firmaSesion(x) && y.startedAt !== x.startedAt).sort((a, b) => duraSesion(b) - duraSesion(a))[0];
+    if (mejor && duraSesion(mejor) > duraSesion(x)) { cambio = true; return mejor; }
     return x;
   });
   return cambio ? out : null;
 }
 
-// Qué subir en la primera subida de la apertura:
-// - si otro dispositivo subió después que este teléfono (la nube es más
-//   nueva), el perfil unido: el historial de los dos lados y los ajustes y
-//   rutinas de la nube. Así no se pierden sus series.
-// - si no, el del teléfono, sólo con la sesión más larga de la nube
-//   (sesionesMasLargas): unir siempre reviviría lo que borraste acá desde la
-//   última subida.
-// Devuelve el perfil (sin _syncedAt).
-// Sin `subidoAntes` (la primera apertura después de este cambio, o
-// localStorage borrado) no se sabe quién subió último: se une el historial
-// (sumar no pierde nada) pero los ajustes y rutinas quedan los del teléfono.
-export function unirAntesDeSubir(perfil, nube, subidoAntes, limpiar) {
+// Qué subir cuando se acaba de leer la nube:
+// - si lo último lo subió este teléfono, lo del teléfono (con la sesión más
+//   larga): unir reviviría lo que borraste acá desde entonces;
+// - si lo subió otro, la unión, con los ajustes y rutinas de la nube;
+// - sin marcas (localStorage borrado) no se sabe quién fue: la unión, con los
+//   ajustes del teléfono.
+export function unirAntesDeSubir(perfil, nube, marcas = [], limpiar) {
   if (!nube) return perfil;
-  if (subidoAntes && !nubeEsMasNueva(subidoAntes, nube)) {
+  if (nubeEsPropia(marcas, nube)) {
     const corregidas = sesionesMasLargas(perfil.trainingSessions, nube.trainingSessions);
     return corregidas ? { ...perfil, trainingSessions: corregidas } : perfil;
   }
-  const local = { ...perfil };
-  local._syncedAt = subidoAntes || "9999-12-31T00:00:00.000Z";
-  const out = { ...unirPerfiles(local, nube, limpiar) };
-  delete out._syncedAt;
+  return marcas.length ? unirPerfiles(nube, perfil, limpiar) : unirPerfiles(perfil, nube, limpiar);
+}
+
+// El último día con algo anotado.
+function ultimaActividad(p) {
+  let max = "";
+  const ver = (x) => { if (typeof x?.date === "string" && x.date > max) max = x.date; };
+  Object.values(p?.logs || {}).forEach((v) => { if (Array.isArray(v)) v.forEach(ver); });
+  (p?.trainingSessions || []).forEach(ver);
+  Object.values(p?.measurements || {}).forEach((v) => { if (Array.isArray(v)) v.forEach(ver); });
+  return max;
+}
+
+// Al entrar con Google, vincular o "Volver a entrar": siempre la unión (el
+// perfil del teléfono puede estar vacío). La base es el teléfono si la nube la
+// subió él, o si no se sabe y acá entrenaste después; si no, la nube. Antes
+// era siempre la nube: con la sesión perdida, volver a entrar devolvía las
+// rutinas y los ajustes de semanas atrás.
+export function unirAlEntrar(local, nube, marcas = [], limpiar) {
+  if (!nube) return local;
+  if (!local) return nube;
+  const mandaElTelefono = marcas.length ? nubeEsPropia(marcas, nube) : ultimaActividad(local) > ultimaActividad(nube);
+  return mandaElTelefono ? unirPerfiles(local, nube, limpiar) : unirPerfiles(nube, local, limpiar);
+}
+
+// Lo que salió de la unión, aplicado al teléfono. `antes` es el perfil que se
+// mandó a unir, `unido` lo que salió y `ahora` el del teléfono al volver de la
+// red: lo que cambiaste mientras tanto no se pisa.
+export function cambiosDeLaNube(antes, unido, ahora, campos) {
+  const out = {};
+  campos.forEach((k) => {
+    if (igual(antes?.[k], unido?.[k])) return; // la nube no lo cambió
+    if (!igual(antes?.[k], ahora?.[k])) return; // lo cambiaste vos mientras tanto
+    out[k] = unido[k];
+  });
+  return out;
+}
+// Clave por clave de un mapa; las que tocaste acá, unidas con `unir`.
+function mapaUnido(antes, unido, ahora, unir) {
+  const out = { ...(ahora || {}) };
+  new Set([...Object.keys(unido || {}), ...Object.keys(ahora || {})]).forEach((k) => {
+    if (igual(antes?.[k], ahora?.[k])) {
+      if (unido?.[k] === undefined) delete out[k]; else out[k] = unido[k];
+    } else if (ahora?.[k] !== undefined && unido?.[k] !== undefined && unir) out[k] = unir(ahora[k], unido[k], k);
+  });
+  return out;
+}
+const MAPAS = ["logs", "measurements", "settings", "routines"];
+export function aplicarUnion(antes, unido, ahora, campos) {
+  const out = { ...ahora, ...cambiosDeLaNube(antes, unido, ahora, campos.filter((k) => !MAPAS.includes(k) && k !== "trainingSessions")) };
+  out.logs = mapaUnido(antes.logs, unido.logs, ahora.logs, (a, b, k) => mergeLogs({ [k]: a }, { [k]: b })[k]);
+  out.measurements = mapaUnido(antes.measurements, unido.measurements, ahora.measurements, (a, b) => unirMedidas({ x: a }, { x: b }).x);
+  out.settings = mapaUnido(antes.settings, unido.settings, ahora.settings);
+  if (unido.routines || ahora.routines) out.routines = mapaUnido(antes.routines, unido.routines, ahora.routines);
+  if (igual(antes.trainingSessions, ahora.trainingSessions)) out.trainingSessions = unido.trainingSessions;
+  else {
+    const quedan = new Set((ahora.trainingSessions || []).map((x) => JSON.stringify(x)));
+    const borradas = new Set((antes.trainingSessions || []).map((x) => JSON.stringify(x)).filter((x) => !quedan.has(x)));
+    out.trainingSessions = mergeSessions(ahora.trainingSessions, (unido.trainingSessions || []).filter((x) => !borradas.has(JSON.stringify(x))));
+  }
   return out;
 }
 
@@ -141,7 +235,13 @@ export function copiaMasNueva(fechaLocal, fechaIdb) {
   // Sin hora en localStorage (de antes de este cambio) no se sabe cuál es
   // más nueva: queda localStorage, como siempre.
   if (!fechaLocal) return "local";
-  return t(fechaIdb) > t(fechaLocal) + 1000 ? "idb" : "local";
+  return t(fechaIdb) > t(fechaLocal) ? "idb" : "local";
+}
+// La hora de un guardado, siempre después de la del anterior: con la hora del
+// teléfono atrasada, el respaldo más nuevo parecía el más viejo.
+export function horaDeGuardado(anterior, ahora = Date.now()) {
+  const t = anterior ? new Date(anterior).getTime() || 0 : 0;
+  return new Date(Math.max(ahora, t + 1)).toISOString();
 }
 
 // Las charlas con Kettle guardadas: las más nuevas, a lo sumo MAX_CHARLAS.
@@ -154,19 +254,14 @@ export function topeCharlas(charlas, activa) {
   if (activa) quedan.add(activa);
   return charlas.filter((c) => quedan.has(c?.id));
 }
-
-// Lo que la unión cambió y el teléfono no tocó mientras se leía la nube: lo
-// que se aplica al teléfono. `antes` es el perfil que se mandó a unir, `unido`
-// lo que salió y `ahora` el perfil del teléfono al volver. El historial (logs,
-// sesiones) se trata aparte: se suma.
-export function cambiosDeLaNube(antes, unido, ahora, campos) {
-  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Sin espacio: los mismos perfiles con las charlas topadas, para probar de
+// nuevo; null si no había nada que sacar.
+export function perfilesConCharlasTopadas(perfiles) {
+  let cambio = false;
   const out = {};
-  campos.forEach((k) => {
-    if (k === "logs" || k === "trainingSessions") return;
-    if (igual(antes?.[k], unido?.[k])) return; // la nube no lo cambió
-    if (!igual(antes?.[k], ahora?.[k])) return; // lo cambiaste vos mientras tanto
-    out[k] = unido[k];
+  Object.entries(perfiles || {}).forEach(([n, p]) => {
+    const charlas = topeCharlas(p?.aiConversations, p?.activeAiConversationId);
+    if (charlas !== p?.aiConversations) { cambio = true; out[n] = { ...p, aiConversations: charlas }; } else out[n] = p;
   });
-  return out;
+  return cambio ? out : null;
 }

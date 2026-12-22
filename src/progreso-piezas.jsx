@@ -219,7 +219,7 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
         <li>
           <button className={`chequeo-paso ${fotoActual ? "hecho" : ""}`} onClick={() => inputFoto.current?.click()} disabled={subiendo}>
             <span className="chequeo-paso-n" aria-hidden="true">{fotoActual ? <Tilde /> : 3}</span>
-            <span className="chequeo-paso-nombre">{subiendo ? "Guardando la foto…" : "Foto de frente"}{fotoActual && <span className="sr-only">, agregada en este chequeo</span>}</span>
+            <span className="chequeo-paso-nombre">{subiendo ? "Guardando la foto…" : "Foto de frente"}{fotoActual && <span className="sr-only">, agregada en este chequeo</span>}<span className="chequeo-privada">Sólo en tu teléfono. No se sube a ningún lado.</span></span>
             {fotoActual && <img src={fotoActual.dataUrl} alt="" className="chequeo-miniatura" />}
           </button>
           <input ref={inputFoto} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { elegirFoto(e.target.files?.[0]); e.target.value = ""; }} />
@@ -424,6 +424,7 @@ export const CSS_PROGRESO = `
 .chequeo-paso.suave .chequeo-paso-nombre { color: var(--text-muted); font-weight: 500; }
 .chequeo-paso-valor { font-size: 15px; color: var(--text-muted); white-space: nowrap; }
 .chequeo-miniatura { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
+.chequeo-privada { display: block; font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--text-faint); }
 .chequeo-error { font-size: 13px; color: var(--text-muted); padding: 0 14px 12px 54px; }
 .chequeo-anotar { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px; border-radius: 16px; background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); }
 .chequeo-anotar-valor { flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 4px; }
