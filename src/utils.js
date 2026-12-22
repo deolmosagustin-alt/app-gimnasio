@@ -137,6 +137,8 @@ function apagar(hex) {
   const r = mezcla((n >> 16) & 255, gris[0]), v = mezcla((n >> 8) & 255, gris[1]), a = mezcla(n & 255, gris[2]);
   return `#${((1 << 24) | (r << 16) | (v << 8) | a).toString(16).slice(1)}`;
 }
+// ¿Está en modo claro? Para lo que sale por un portal, afuera de .light-mode.
+export const temaClaro = () => !!IS_LIGHT_THEME;
 
 export function tint(hex, alphaHex) {
   if (typeof hex !== "string" || !hex.startsWith("#") || (hex.length !== 7 && hex.length !== 4)) return hex + alphaHex;

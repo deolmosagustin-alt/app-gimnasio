@@ -27,6 +27,16 @@ export function rangoDeReps(repRange) {
 //    pueden hacer una o dos repeticiones más que las buscadas"; con un salto
 //    grande, ir al piso del rango era casi imposible y la progresión se
 //    trababa.
+// A qué se redondea un peso al sumar saltos (22/12): a 0,25 kg si el salto es
+// de discos en kilos; si viene de libras (5 lb son 2,268 kg), a gramos. A
+// 0,25, el paso siguiente a 100 lb quedaba en 105,25: no se puede cargar.
+export function redondearAlSalto(kg, salto) {
+  const enCuartos = !(salto > 0) || Math.abs(salto * 4 - Math.round(salto * 4)) < 1e-6;
+  return enCuartos ? Math.round(kg * 4) / 4 : Math.round(kg * 1000) / 1000;
+}
+// El rango con el que progresa una serie: el suyo o, si no tiene, uno corto y
+// fijo desde las reps de partida.
+export const rangoParaProgresar = (repRange, reps) => (rangoDeReps(repRange) ? repRange : `${Math.max(1, reps || 8)}-${Math.max(1, reps || 8) + 2}`);
 export function siguientePaso(kg, reps, repRange, salto, { rpe = null } = {}) {
   const r = rangoDeReps(repRange);
   if (!r || !(reps > 0)) return null;
@@ -34,8 +44,11 @@ export function siguientePaso(kg, reps, repRange, salto, { rpe = null } = {}) {
   if (rpe != null && rpe >= 9.5 && reps <= tope) return { kg, reps, motivo: "fallo" };
   if (!(kg > 0)) return { kg: 0, reps: reps + 1, motivo: "rep" };
   if (reps >= tope) {
+    // Sin salto (el objetivo "Mantener"), al tope se queda: volver al piso con
+    // el mismo peso hacía un serrucho (10, 11, 12, 8, 9…).
+    if (!(salto > 0)) return { kg, reps, motivo: "tope" };
     if (salto / kg > 0.1 && reps < tope + 2) return { kg, reps: reps + 1, motivo: "rep" };
-    return { kg: Math.round((kg + salto) * 4) / 4, reps: piso, motivo: "peso" };
+    return { kg: redondearAlSalto(kg + salto, salto), reps: piso, motivo: "peso" };
   }
   return { kg, reps: reps + 1, motivo: "rep" };
 }
@@ -132,7 +145,7 @@ export function planDeEntrenador(base, { repRange, salto = 2.5, desde = 1, seman
   // Sin rango en la serie, uno corto alrededor de la base, FIJO (21/12): se
   // recalculaba cada semana desde las reps de esa semana, así que las reps
   // subían para siempre y el peso nunca.
-  const rango = rangoDeReps(repRange) ? repRange : `${base.reps}-${base.reps + 2}`;
+  const rango = rangoParaProgresar(repRange, base.reps);
   for (let k = 0; k < Math.max(1, semanas); k++) {
     if (patron[k % patron.length]) {
       const p = siguientePaso(actual.kg, actual.reps, rango, salto);
@@ -169,8 +182,10 @@ export function redondearConReps(kg, reps, salto = 2.5, { hacia = "cerca", soloB
   if (!(kg > 0) || !(salto > 0)) return { kg, reps };
   // El margen va hacia el lado contrario al redondeo: con el mismo margen
   // para todos, un múltiplo justo (45 kg de a 2,5) bajaba otro salto.
+  // Y de 0,005 saltos (22/12): en libras los kilos guardados traen gramos de
+  // más o de menos, y el 90 % de 100 lb bajaba a 85 en vez de 90.
   const x = kg / salto;
-  let r = (hacia === "abajo" ? Math.floor(x + 1e-9) : hacia === "arriba" ? Math.ceil(x - 1e-9) : Math.round(x - 1e-9)) * salto;
+  let r = (hacia === "abajo" ? Math.floor(x + 0.005) : hacia === "arriba" ? Math.ceil(x - 0.005) : Math.round(x - 1e-9)) * salto;
   if (r <= 0) r = salto;
   r = Math.round(r * 100) / 100;
   return { kg: r, reps: equilibrarReps(kg, r, reps, { soloBajar }) };
@@ -222,6 +237,43 @@ export function esDelDia(h, dia, fechasPorDia) {
   for (const k in fechasPorDia || {}) if (k !== dia && fechasPorDia[k].has(h.date)) return false;
   return true;
 }
+// UN EJERCICIO, CADA DÍA QUE ESTÁ (22/12): la rutina resuelta tiene una copia
+// por día, con sus series y su plan. `repetido` dice si está en más de uno: ahí
+// se planifica y se mide por día, como las marcas. `pk` la identifica (el
+// mismo ejercicio dos veces en un día es una sola: comparte marcas y plan).
+export function copiasDeRutina(model) {
+  const copias = [], veces = {}, vistas = new Set();
+  (model?.dayOrder || []).forEach((dayKey) => (model.days?.[dayKey]?.exercises || []).forEach((ex) => {
+    const pk = `${dayKey}|${ex.id}`;
+    if (vistas.has(pk)) return;
+    vistas.add(pk);
+    veces[ex.id] = (veces[ex.id] || 0) + 1;
+    copias.push({ ...ex, dayKey, pk });
+  }));
+  return copias.map((c) => ({ ...c, repetido: veces[c.id] > 1 }));
+}
+// Qué fechas entrenaste cada día de la rutina (para esDelDia).
+export function fechasDeSesiones(sesiones) {
+  const m = {};
+  (Array.isArray(sesiones) ? sesiones : []).forEach((x) => { if (x?.dayKey && x?.date) (m[x.dayKey] || (m[x.dayKey] = new Set())).add(String(x.date).slice(0, 10)); });
+  return m;
+}
+// La historia de una serie para esa copia: la de su día si está en dos.
+export function historiaDeCopia(logs, copia, i, fechasPorDia) {
+  const h = logs?.[`${copia.id}_${i}`];
+  if (!Array.isArray(h)) return [];
+  return copia.repetido ? h.filter((x) => esDelDia(x, copia.dayKey, fechasPorDia)) : h;
+}
+// Lo último de esa serie (sin descargas ni cardio): lo de su día o, si ese día
+// todavía no la hizo, lo del ejercicio entero (como marcasDeLaSerie).
+export function ultimaDeCopia(logs, copia, i, fechasPorDia) {
+  const ultima = (lista) => lista.filter((h) => h?.date && !h.deload && h.reps > 0 && h.kg != null).reduce((a, b) => (!a || b.date > a.date ? b : a), null);
+  return ultima(historiaDeCopia(logs, copia, i, fechasPorDia)) || ultima(Array.isArray(logs?.[`${copia.id}_${i}`]) ? logs[`${copia.id}_${i}`] : []);
+}
+// Los del catálogo que se hacen a peso corporal: sólo para cuando todavía no
+// hay marcas (con marcas, manda lo que anotaste: 0 kg es a peso corporal).
+export const suenaAPesoCorporal = (nombre) => /^(flexiones|dominadas|fondos|abdominales|plancha|crunch|supermans|remo invertido|rueda abdominal|dragon flag|burpees|elevación de (piernas|rodillas)|curl femoral nórdico|sentadilla (sissy|pistol))/i.test(nombre || "")
+  && !/lastre|máquina|polea|mancuerna|barra|disco|asistid|con remo/i.test(nombre);
 // LA VEZ PASADA DE UNA SERIE (21/12, "las marcas son sagradas"): lo último
 // anotado antes de hoy, sin las series de descarga (livianas a propósito).
 export function ultimaVezDe(historia, hoy) {
