@@ -96,6 +96,7 @@
 - **Borrar el perfil o la cuenta, y borrar todo el historial.** No tiene vuelta: se hace a mano.
 - **Pagos y códigos de regalo.**
 - **Mandar algo a otras personas** (compartir, invitar, aplaudir, retar, proponer una rutina) **y tocar datos de amigos.**
+- **Qué ven tus amigos (la privacidad de Social).** Se decide mirándolo, no por chat.
 - **El nombre y la foto, el PIN, vincular Google, "Medir el uso de la app" y los permisos del teléfono.** Son de la identidad o la privacidad de la persona.
 - **Marcar una semana como enfermedad o lesión.** Sería un dato de salud, que no está declarado en Play.
 
