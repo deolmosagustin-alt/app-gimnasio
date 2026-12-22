@@ -5,6 +5,8 @@
 // (series, sesiones, medidas) se suma, y donde los dos dicen algo distinto de
 // lo mismo manda la base.
 
+import { conPrivacidadDe } from "./privacidad.js";
+
 const porFecha = (x, y) => (x?.date < y?.date ? -1 : x?.date > y?.date ? 1 : 0);
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const esMapa = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -91,7 +93,16 @@ function unirAjustes(base, otro) {
   ["exerciseNotes", "marcasSemana"].forEach((k) => {
     if (esMapa(base[k]) && esMapa(otro[k])) out[k] = { ...otro[k], ...base[k] };
   });
-  return out;
+  // La privacidad va entera y manda la última vez que se tocó, no el lado más
+  // nuevo: otro teléfono que subió después sin enterarse no la desarma.
+  // (Sin fecha en ninguno, son los dos interruptores de antes: lo apagado en un
+  // lado no se prende.)
+  if (!base.privacidadEn && !otro.privacidadEn) {
+    ["shareStatsWithFriends", "shareRoutineWithFriends"].forEach((k) => { if (base[k] === false || otro[k] === false) out[k] = false; });
+    return out;
+  }
+  const manda = (otro.privacidadEn || "") > (base.privacidadEn || "") ? otro : base;
+  return conPrivacidadDe({ ...out, privacidadEn: "" }, manda);
 }
 
 // `limpiar` saca los récords cargados a mano que el historial ya superó

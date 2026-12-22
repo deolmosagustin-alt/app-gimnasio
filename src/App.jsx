@@ -17,7 +17,7 @@ import {
   Share2, Download, Link2, Copy, BellOff, Send, Mic, Ruler, Camera, Link, Footprints, Star, SquarePlay, Upload, RefreshCw, Timer, Percent, Users, User,
   MessageCircle, Search, UserPlus, UserCheck, UserMinus, AtSign, GraduationCap, ClipboardCheck, Swords, Medal, QrCode, ArrowUpDown,
   Minus, Ellipsis, Undo2, ArrowLeftRight, ReceiptText, ClipboardList, Minimize2, BellRing,
-  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2,
+  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2, Lock,
 } from "lucide-react";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser } from "firebase/auth";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -51,7 +51,7 @@ import {
 // de esto vive en social.js, App.jsx solo llama y dibuja el resultado.
 import {
   isValidUsername, normalizeUsername, lookupUserByUsername, buscarPorNombre, crearUsuarioAutomatico, canjearCodigo,
-  syncPublicProfile, getPublicBasic, getPublicFull,
+  syncPublicProfile, olvidarEspejo, sacarMisRetos, getPublicBasic, getPublicFull,
   sendFriendRequest, respondToFriendRequest, removeFriend, listMyFriendships,
   sendTrainerLinkRequest, respondToTrainerLink, removeTrainerLink, listTrainerLinksAsTrainer, listTrainerLinksAsStudent,
   createRoutineProposal, createProgressionProposal, respondToRoutineProposal, listRoutineProposalsForStudent, listRoutineProposalsByTrainer,
@@ -73,10 +73,12 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
+import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
+import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
@@ -324,6 +326,7 @@ function perfilPublicoSeguro(full) {
       ? { startedAt: full.enCurso.startedAt, dayKey: typeof full.enCurso.dayKey === "string" ? full.enCurso.dayKey.slice(0, 120) : null }
       : null,
     updatedAt: typeof full.updatedAt === "string" ? full.updatedAt : null,
+    comparte: comparteDe(full),
   };
 }
 alLeerPerfilPublico(perfilPublicoSeguro);
@@ -554,7 +557,14 @@ const SUBIENDO = new Map(); // uid → { siguiente: perfil | null }
 const REVISION_VALE_MS = 15 * 60000;
 const REVISADO = new Map(); // uid → cuándo se miró la nube
 let OCULTA_DESDE = 0;
-const hayQueRevisar = (uid) => { const t = REVISADO.get(uid); return !t || Math.abs(Date.now() - t) > REVISION_VALE_MS; };
+// Con otro dispositivo en uso (subió algo en el último mes), cada minuto: si
+// allá ocultás algo en Privacidad, éste no lo puede volver a publicar.
+const claveOtro = (uid) => `modusfit_otro_dispositivo_${uid}`;
+const hayOtro = (uid) => { try { return Date.now() - Number(localStorage.getItem(claveOtro(uid)) || 0) < 30 * 86400000; } catch { return false; } };
+const hayQueRevisar = (uid) => { const t = REVISADO.get(uid); return !t || Math.abs(Date.now() - t) > (hayOtro(uid) ? 60000 : REVISION_VALE_MS); };
+// Los ajustes de ahora, por cuenta: una subida que salió antes de tocar
+// Privacidad escribe el perfil público con lo elegido después.
+const AJUSTES_AHORA = new Map();
 let alUnirConNube = null;
 function registrarUnionConNube(fn) { alUnirConNube = fn; }
 // Los _syncedAt de las últimas subidas de este teléfono, por cuenta: con eso se
@@ -610,7 +620,11 @@ async function subirPerfil(uid, profile, requireAuth) {
       }
       REVISADO.set(uid, Date.now());
       // Lo que hay no lo subió este teléfono: se sube aunque acá no haya cambiado nada.
-      if (!snap.exists() || !nubeEsPropia(leerSubido(uid), snap.data())) ULTIMA_SUBIDA.delete(uid);
+      if (!snap.exists() || !nubeEsPropia(leerSubido(uid), snap.data())) {
+        ULTIMA_SUBIDA.delete(uid);
+        olvidarEspejo(uid);
+        if (snap.exists() && leerSubido(uid).length) { try { localStorage.setItem(claveOtro(uid), String(Date.now())); } catch { /* sin lugar */ } }
+      }
       if (snap.exists()) {
         const unido = unirAntesDeSubir(profile, snap.data(), leerSubido(uid), cleanObsoleteOverrides);
         if (JSON.stringify(profileToCloud(unido)) !== JSON.stringify(profileToCloud(profile))) {
@@ -628,7 +642,7 @@ async function subirPerfil(uid, profile, requireAuth) {
     // El espejo público lleva además la sesión en curso (la planilla de
     // asistencia de tus amigos), que no va en el perfil de la nube: aunque el
     // perfil no haya cambiado, el espejo se revisa (escribe sólo si cambió).
-    const espejo = () => syncPublicProfile(uid, profile, resolveRoutineDef(profile.routines?.[profile.activeRoutineId], profile.activeRoutineId), computeTopRank(profile));
+    const espejo = () => syncPublicProfile(uid, { ...profile, settings: conPrivacidadDe(profile.settings, AJUSTES_AHORA.get(uid)) }, resolveRoutineDef(profile.routines?.[profile.activeRoutineId], profile.activeRoutineId), computeTopRank(profile));
     if (BORRADOS.has(uid)) return;
     if (!requireAuth && ULTIMA_SUBIDA.get(uid) === cuerpo) { await espejo(); return; }
     const bytes = tamanoEnNube(cuerpo);
@@ -743,8 +757,6 @@ applyRoutineModel(CLASSIC_PRESET);
 
 const REST_LONG = 300;
 const REST_SHORT = 180;
-const TRAIN_WEEKS = 7;
-const DELOAD_WEEKS = 1;
 const STAGNATION_DAYS = 21;
 
 // Mensaje inicial del Entrenador IA — mismo texto para la conversación
@@ -1866,43 +1878,6 @@ function GeneralWarmupCard({ exercises, warmupKeys, accent }) {
   );
 }
 
-function getWeekInfo(cycleStart, settings = DEFAULT_SETTINGS) {
-  if (!cycleStart) return null;
-  const { trainWeeks = TRAIN_WEEKS, deloadWeeks = DELOAD_WEEKS, deloadEnabled = true } = settings;
-  // Un inicio en el futuro cuenta como hoy (daba "Semana 0", 2.19).
-  const diffDays = Math.max(0, Math.floor((new Date() - cycleStart) / 86400000));
-  const totalWeek = Math.floor(diffDays / 7);
-  // Con la descarga apagada, el ciclo es continuo: cada "vuelta" dura
-  // trainWeeks nomás, nunca hay semana de descarga.
-  if (deloadEnabled === false) {
-    const weekInCycle = (totalWeek % trainWeeks) + 1;
-    return { totalWeek: totalWeek + 1, weekInCycle, isDeload: false, cycleNumber: Math.floor(totalWeek / trainWeeks) + 1, cycleWeeks: trainWeeks, trainWeeks, deloadWeeks };
-  }
-  const cycleWeeks = trainWeeks + deloadWeeks;
-  const weekInCycle = (totalWeek % cycleWeeks) + 1;
-  const isDeload = weekInCycle > trainWeeks;
-  return { totalWeek: totalWeek + 1, weekInCycle, isDeload, cycleNumber: Math.floor(totalWeek / cycleWeeks) + 1, cycleWeeks, trainWeeks, deloadWeeks };
-}
-
-// LA SEMANA DE ADAPTACIÓN (16/11, pedido: "hacé una semana de rampa al
-// volver": los pesos normales con el 70-80 % de las series, a 2 del fallo, y
-// recién la semana siguiente todo). Es la primera semana del ciclo, si en las
-// dos semanas anteriores marcaste series de descarga (quien se la salteó no
-// la necesita). Se apaga en Perfil › Tu ciclo. Rutina recibe el día con las
-// series recortadas (diaDeAdaptacion), así la barra, el dock y las tarjetas
-// cuentan lo mismo; las series guardadas llevan `adapt: true`, que es la A
-// de la gráfica de Evolución.
-function esSemanaDeAdaptacion(cycleStart, settings, logs) {
-  if (settings?.deloadEnabled === false || settings?.adaptacionTrasDescarga === false) return false;
-  const info = getWeekInfo(cycleStart, settings);
-  if (!info || info.isDeload || info.weekInCycle !== 1) return false;
-  const desde = localDateStr(new Date(Date.now() - 14 * 86400000));
-  for (const k in logs || {}) {
-    const h = logs[k];
-    if (Array.isArray(h) && h.some((e) => e?.deload && e.date >= desde)) return true;
-  }
-  return false;
-}
 function diaDeAdaptacion(dia) {
   if (!dia) return dia;
   return {
@@ -5969,6 +5944,21 @@ button.carrera-carril:active { background: var(--velo); }
 .marca-modal > * { min-width: 0; }
 .marca-modal-titulo { font-size: 16px; font-weight: 750; color: var(--text-strong); }
 .marca-modal-bajada { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+/* Privacidad (Social y Perfil). */
+.privacidad fieldset { display: grid; gap: 6px; min-width: 0; border: 0; padding: 0; margin: 0; transition: opacity .2s ease; }
+.privacidad fieldset.apagado { opacity: .5; }
+.privacidad-fila { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px 8px 16px; border-radius: 20px; text-align: left; color: var(--text-muted); background: var(--surface-1); box-shadow: var(--placa-canto); }
+.privacidad-fila svg { flex: none; }
+.privacidad-fila-nombre { flex: none; font-size: 14px; font-weight: 650; color: var(--text-strong); }
+.privacidad-fila-estado { flex: 1; min-width: 0; font-size: 13px; line-height: 1.25; text-align: right; color: var(--text-muted); }
+.no-comparte { display: grid; border-radius: 22px; background: var(--surface-1); box-shadow: var(--placa-canto); }
+.no-comparte li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 12px 16px; font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.no-comparte li + li { border-top: 1px solid var(--hairline); }
+.no-comparte svg { flex: none; color: var(--text-faint); }
+.no-comparte span { flex: 1; min-width: 0; }
+.no-comparte small { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+.quienes-no { padding: 0 4px; font-size: 13px; line-height: 1.4; color: var(--text-muted); text-wrap: pretty; }
+.quienes-no svg { display: inline; vertical-align: -2px; margin-right: 2px; color: var(--text-faint); }
 .marca-rotulo { font-size: 13px; font-weight: 650; color: var(--text-muted); margin-bottom: 8px; }
 .marca-semanas { display: flex; gap: 6px; overflow-x: auto; margin: 0 -18px; padding: 0 18px 2px; scrollbar-width: none; }
 .marca-semanas::-webkit-scrollbar { display: none; }
@@ -7779,8 +7769,6 @@ label.ajuste-rotulo { display: block; }
 .light-mode .sello-semana { --sello: #b23c40; }
 .light-mode .sello-semana.entrenamiento { --sello: color-mix(in oklab, var(--c, #14B8A6) 75%, #0d3b35); }
 .sello-semana:active { transform: scale(.94); }
-.sello-saltear { display: block; min-height: 44px; margin: 0 0 -10px 34%; padding: 0 2px; background: none; font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left; }
-.sello-saltear u { text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--text-strong); }
 @keyframes selloEstampa { 0% { transform: scale(1.7); opacity: 0; } 55% { transform: scale(.94); opacity: 1; } 75% { transform: scale(1.03); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sello-semana { animation: none; } }
 
@@ -14907,7 +14895,7 @@ function useAmigosDelPeriodo(prefijo, yo) {
         const filas = await Promise.all(otros.map(async (o) => {
           const [basico, full] = await Promise.all([getPublicBasic(o), getPublicFull(o)]);
           if (!full) return null;
-          return { uid: o, nombre: String(basico?.name || "Un amigo").split(" ")[0], color: basico?.topRank?.color || null, ...delPeriodo(full, prefijo) };
+          return { uid: o, nombre: String(basico?.name || "Un amigo").split(" ")[0], color: basico?.topRank?.color || null, ...delPeriodo(full, prefijo), ...(full.comparte.entrenos ? {} : { dias: null, volumen: null }), ...(full.comparte.marcas ? {} : { volumen: null }) };
         }));
         if (vivo) setAmigos(filas.filter((f) => f && (f.dias > 0 || f.volumen > 0)));
       } catch { if (vivo) setAmigos([]); }
@@ -14921,7 +14909,7 @@ function useAmigosDelPeriodo(prefijo, yo) {
 // al aparecer la franja y se cambia entre días y toneladas.
 function CarreraAmigos({ gente, unit }) {
   const [por, setPor] = useState("dias");
-  const orden = [...gente].sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
+  const orden = gente.filter((x) => x[por] != null).sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
   const max = Math.max(1, ...orden.map((x) => x[por]));
   const puesto = orden.findIndex((x) => x.yo) + 1;
   const valor = (x) => (por === "dias" ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : `${numeroAR(kgToDisplay(x.volumen, unit) / 1000, 1)} ${unit === "lbs" ? "mil lb" : "t"}`);
@@ -15763,7 +15751,7 @@ function capitulosGuia() {
       pasos: [
         {
           titulo: "Tu casillero",
-          texto: "Arriba de todo está la puerta de tu casillero, con las calcomanías de tu rango, tu racha (un palito de tiza por cada día seguido que entrenás, de a cinco, como en la pizarra) y tus aplausos. Tocala y se abre como la ven tus amigos.",
+          texto: "Arriba de todo está la puerta de tu casillero, con las calcomanías de tu rango, tu racha (un palito de tiza por cada día seguido que entrenás, de a cinco, como en la pizarra) y tus aplausos. Tocala y se abre como la ven tus amigos. En Privacidad, abajo, elegís qué ven.",
           dibujo: <div className="guia-ancho" style={{ "--tono": "#8B5CF6" }}><CasilleroChico semilla="guia" nombre="Vos" rango={{ tier: "Esmeralda", sub: "II", color: "#2FB866" }} racha={7} aplausos={3} /></div>,
         },
         {
@@ -18386,15 +18374,6 @@ const EVENTO_CICLO = "modusfit:ciclo";
 function pedirResumenDeCiclo(numero = null) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(EVENTO_CICLO, { detail: { numero } }));
 }
-// Las fechas del ciclo n (1 es el primero): desde su lunes hasta el inicio del siguiente.
-function fechasDeCiclo(cycleStart, settings, numero) {
-  const info = getWeekInfo(cycleStart, settings);
-  if (!info) return null;
-  const n = Math.max(1, Math.min(numero || info.cycleNumber, info.cycleNumber));
-  const desde = new Date(cycleStart); desde.setDate(desde.getDate() + (n - 1) * info.cycleWeeks * 7);
-  const hasta = new Date(desde); hasta.setDate(hasta.getDate() + info.cycleWeeks * 7);
-  return { numero: n, desde: localDateStr(desde), hasta: localDateStr(hasta), enCurso: n === info.cycleNumber && !info.isDeload, semanas: info.trainWeeks };
-}
 // EL RESUMEN DEL CICLO es EL ABANICO (21/12, elegido de la propuesta:
 // "vamos con esa… más limpio, tiene muchas letras"): cada ejercicio sale de
 // tu mejor marca de antes del ciclo y termina en cuánto cambió (ver
@@ -18430,6 +18409,36 @@ function ResumenDeCicloModal({ numero, logs, cycleStart, settings, nombres = {},
   );
 }
 
+// TOCAR EL SELLO PREGUNTA (22/12, pedido: "que haya una confirmación; sería
+// como para pasar al otro ciclo"). El sello nuevo se estampa recién al
+// confirmar. Saltear la descarga del ciclo es empezar el que sigue; hacerla
+// esta semana, o volver de una a pedido, no corre el ciclo.
+function ConfirmarSello({ caso, settings, semana = 1, onSi, onNo }) {
+  useAndroidBack(onNo);
+  const parte = { 2: "La mitad", 3: "Un tercio", 4: "Un cuarto" }[settings?.deloadSetDivisor || 2] || "Menos";
+  const { titulo, texto, si, no } = {
+    saltear: { titulo: "¿Saltear la descarga?", texto: "Empezás el próximo ciclo: esta semana pasa a ser la 1.", si: "Empezar el ciclo", no: "Hacer la descarga" },
+    hacer: { titulo: "¿Hacer la descarga esta semana?", texto: `${parte} de las series, con el ${Math.round((settings?.deloadPct || 0.9) * 100)} % del peso. El ciclo no se corre.`, si: "Hacer la descarga", no: "Seguir entrenando" },
+    volver: { titulo: "¿Volver a entrenar esta semana?", texto: `Seguís en la semana ${semana} del ciclo.`, si: "Volver a entrenar", no: "Seguir con la descarga" },
+  }[caso];
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] bg-black/70 flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onNo}>
+      <div className="modal-rutina modal-pop-in !max-w-sm confirmar-sello" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-sello-titulo" aria-describedby="confirmar-sello-texto" onKeyDown={(e) => { if (e.key === "Escape") onNo(); }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-rutina-cabeza">
+          <div className="min-w-0">
+            <h3 id="confirmar-sello-titulo" className="ficha-titulo">{titulo}</h3>
+            <p id="confirmar-sello-texto" className="ficha-bajada">{texto}</p>
+          </div>
+        </div>
+        <div className="modal-rutina-pie !border-t-0">
+          <button autoFocus onClick={() => { haptic([0, 18, 40, 12]); onSi(); }} className="boton-pildora w-full">{si}</button>
+          <button onClick={onNo} className="boton-tonal w-full">{no}</button>
+        </div>
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
 function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS, onGoToDeload, metaSemanal = null }) {
   const weekInfo = getWeekInfo(cycleStart, settings);
   // BUG ARREGLADO: este useMemo estaba DESPUÉS del `return null` de abajo.
@@ -18443,8 +18452,10 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
   useEffect(() => { const t = setTimeout(() => setYaAnimado(true), 900); return () => clearTimeout(t); }, []);
   if (!cycleStart || !weekInfo) return null;
   const { cycleWeeks, trainWeeks } = weekInfo;
+  // Las del ciclo en curso (22/12: contaba siempre desde el primero, y en el
+  // segundo los cajones mostraban las sesiones de hace meses).
   const semanas = Array.from({ length: cycleWeeks }, (_, wi) => {
-    const ws = new Date(cycleStart); ws.setDate(ws.getDate() + wi * 7);
+    const ws = inicioDeSemana(cycleStart, weekInfo, wi + 1);
     const dias = Array.from({ length: 7 }, (_, di) => { const d = new Date(ws); d.setDate(d.getDate() + di); return localDateStr(d); });
     const n = wi + 1;
     return { n, sesiones: dias.filter((d) => trainedDays.has(d)).length, descarga: n > trainWeeks, estado: n < weekInfo.weekInCycle ? "pasada" : n === weekInfo.weekInCycle ? "actual" : "futura" };
@@ -19295,7 +19306,7 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
 let LISTA_DE_EJERCICIOS_ARMADA = false;
-function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onSaltearDescarga = null, descargaSalteada = false, descargaAPedidoDia = false, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
+function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
   // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
   // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
   // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
@@ -19479,6 +19490,8 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
   const esSemanaDescarga = hayDescarga && (semanaDescarga || !!isDeload);
   // El sello sale todas las semanas (ver LA DESCARGA A PEDIDO en App).
   const conSello = hayDescarga && !!onModoDescarga;
+  // Tocar el sello pregunta antes (22/12): "saltear", "hacer" o "volver".
+  const [preguntaSello, setPreguntaSello] = useState(null);
   const previa = hayDescarga && descargaPrevia && !esSemanaDescarga;
   const pideDescarga = previa || (esSemanaDescarga && !descargaApagada);
   const [transformada, setTransformada] = useState(() => !pideDescarga || descargaYaVistaHoy() || (typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
@@ -19660,6 +19673,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
               día quemado. Los músculos van escritos en un pedazo de cinta y
               hay magnesio donde se agarra la barra. */}
           <div className="escena-placa">
+          {preguntaSello && <ConfirmarSello caso={preguntaSello} settings={settings} semana={weekInCycle || 1} onNo={() => setPreguntaSello(null)} onSi={() => { setPreguntaSello(null); onModoDescarga(preguntaSello === "hacer"); }} />}
           {(() => { const { larga, total } = etiquetaDeDia(day.label); return <h2 className="dia-titulo barra-protagonista-titulo" style={{ "--largo": larga, "--total": total }}>{day.label}</h2>; })()}
           {/* En la semana de descarga el sello ya dice qué semana es. */}
           {modoDescarga && (previa || !conSello) ? (
@@ -19675,29 +19689,16 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
                   esta semana, como si el profe te la hubiera marcado; tocarlo
                   estampa el otro encima. */}
               {conSello && !previa && (
-                <>
                 <button
                   key={pideDescarga ? "descarga" : "entrenamiento"}
-                  onClick={() => { haptic([0, 18, 40, 12]); onModoDescarga(!pideDescarga); }}
+                  onClick={() => { haptic(10); setPreguntaSello(!pideDescarga ? "hacer" : isDeload ? "saltear" : "volver"); }}
+                  aria-haspopup="dialog"
                   className={`sello-semana ${pideDescarga ? "descarga" : "entrenamiento"}`}
                   aria-pressed={pideDescarga}
                   aria-label={pideDescarga ? "Esta semana, descarga. Tocá para entrenar normal" : "Esta semana, entrenamiento normal. Tocá para hacer la descarga"}
                 >
                   <span>{pideDescarga ? "Descarga" : "Entrenamiento"}</span>
                 </button>
-                {/* SALTEAR LA DESCARGA (21/12, pedido): en la semana de
-                    descarga del ciclo o en la anterior, una línea chica debajo
-                    del sello. Se guarda por ciclo (descargaSalteada), así no
-                    vuelve al abrir la app; antes elegir "Entrenamiento" en la
-                    semana de descarga vivía en memoria nomás. */}
-                {onSaltearDescarga && weekInfo && (weekInfo.isDeload || (weekInfo.weekInCycle === weekInfo.trainWeeks && !descargaAPedidoDia)) && (
-                  <button type="button" className="sello-saltear" onClick={() => { haptic(10); onSaltearDescarga(!descargaSalteada); }} aria-pressed={!!descargaSalteada}>
-                    {descargaSalteada
-                      ? <>{weekInfo.isDeload ? "Descarga salteada" : "Sin la próxima descarga"} · <u>Deshacer</u></>
-                      : <u>{weekInfo.isDeload ? "Saltear esta descarga" : "Saltear la próxima descarga"}</u>}
-                  </button>
-                )}
-                </>
               )}
             </div>
           )}
@@ -22104,7 +22105,8 @@ function CaraMano({ foto, inicial, nombre, rango }) {
 // directos de cada músculo.
 // Reemplaza a la "Batalla de marcas", que contaba lo mismo con un marcador
 // ámbar, coronas, manchas borrosas y letras chiquitas en mayúsculas.
-function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre, susRangos, theirSex = null, comparacion = [], miSemana = [], suSemana = [], myLogs = null, theirLogs = null, miRacha = 0, suRacha = 0, retos = null }) {
+const TODO_COMPARTIDO = comparteDe(null);
+function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre, susRangos, theirSex = null, comparacion = [], miSemana = [], suSemana = [], myLogs = null, theirLogs = null, miRacha = 0, suRacha = 0, retos = null, comparte = TODO_COMPARTIDO, suRangoDeFicha = null }) {
   const unit = useWeightUnit();
   const [vista, setVista] = useState("front");
   const [abierto, setAbierto] = useState(null);
@@ -22114,7 +22116,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
   const pierdo = comparacion.filter((r) => (r.theirs?.levelIdx ?? -1) > (r.mine?.levelIdx ?? -1)).length;
   const empates = comparacion.length - gano - pierdo;
   const miRango = useMemo(() => computeTopRankFromRanks(misRangos), [misRangos]);
-  const suRango = useMemo(() => computeTopRankFromRanks(susRangos), [susRangos]);
+  const suRango = useMemo(() => (comparte.marcas ? computeTopRankFromRanks(susRangos) : suRangoDeFicha), [susRangos, comparte.marcas, suRangoDeFicha]);
   const paraGanarle = useMemo(() => loQueFaltaParaGanar(comparacion), [comparacion]);
   // Los dos muñecos pintan lo mismo que la lista: sólo los ejercicios
   // directos de cada músculo (el rango de arriba de cada cara es el de
@@ -22182,10 +22184,11 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
             <button onClick={() => setCompartir(true)} className="boton-tonal mano-compartir" style={{ "--c": colorYo }}><Share2 size={15} /> Compartir el mano a mano</button>
           </>
         ) : (
-          <p className="text-[13px] text-slate-400 text-center px-2 pb-1">Cuando los dos tengan marcas en un mismo músculo, acá se ve quién gana.</p>
+          <p className="text-[13px] text-slate-400 text-center px-2 pb-1">{comparte.marcas ? "Cuando los dos tengan marcas en un mismo músculo, acá se ve quién gana." : `${nombre} no comparte sus marcas.`}</p>
         )}
       </section>
 
+      {comparte.entrenos ? (
       <section className="space-y-2" aria-label="Esta semana">
         <div className="flex items-baseline justify-between gap-3 px-1">
           <h3 className="seccion-titulo">Esta semana</h3>
@@ -22198,6 +22201,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
           <div><small>La de {nombre}</small><span><b className="num-display">{suRacha}</b><MarcasTiza dias={suRacha} max={5} alto={15} decorativa /></span></div>
         </div>
       </section>
+      ) : <NoComparte cosas={["entrenos"]} />}
 
       {caraACara.length > 0 && (
         <section className="space-y-2" aria-label="Cara a cara">
@@ -22294,6 +22298,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
         </section>
       )}
 
+      {comparte.marcas && (
       <section className="tarjeta-tonal p-4 space-y-3" aria-label="Los dos muñecos">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="seccion-titulo">Los dos, de cuerpo entero</h3>
@@ -22307,6 +22312,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
           <MiniBodyView ranks={cuerpos.suyos} sex={theirSex} label={nombre} view={vista} />
         </div>
       </section>
+      )}
 
       {compartir && (
         <ShareImageModal
@@ -23941,7 +23947,6 @@ function useSocialSummary(uid) {
 // resumen con contador de amigos y solicitudes pendientes).
 function SocialPreviewCard({ profile, uid, onGoToSocial, onUpdateProfile }) {
   const { friendCount, pendingCount } = useSocialSummary(profile?.username ? uid : null);
-  const [showSettings, setShowSettings] = useState(false);
   // "Que te encuentren por tu teléfono" se sacó: la búsqueda por contactos
   // que lo usaba ya no existe, así que guardaba tu número sin hacer nada con
   // él (y Google Play pide declarar ese dato). A quien lo había cargado se le
@@ -23978,44 +23983,8 @@ function SocialPreviewCard({ profile, uid, onGoToSocial, onUpdateProfile }) {
         {pendingCount > 0 && (
           <span className="w-5 h-5 rounded-full bg-rose-500 text-white text-[11px] font-black flex items-center justify-center shrink-0">{pendingCount}</span>
         )}
-        <button onClick={() => setShowSettings((v) => !v)} aria-label="Qué ven tus amigos" className="p-1.5 rounded-lg text-slate-600 hover:text-slate-300 transition shrink-0"><Edit3 size={13} /></button>
         <button onClick={onGoToSocial} className="text-slate-600 shrink-0"><ChevronRight size={16} /></button>
       </div>
-      {showSettings && (
-        <div className="px-4 pb-4 pt-1 border-t border-slate-800/50 space-y-3">
-          {/* Pedido: "que en el perfil vos puedas decidir si mostrar tus
-              marcas y/o rutina a amigos, pero que por default esté en que
-              sí" — !== false en vez de === true: quien nunca tocó esto
-              sigue compartiendo igual que compartía antes de que este
-              toggle existiera (ver profileToPublicFull en social.js). */}
-          <div className="pt-2 border-t border-slate-800/50 space-y-2.5">
-            {/* BUG FIX (encontrado auditando): el mismo documento público que
-                leen los amigos también lo lee tu entrenador/alumno vinculado
-                (ver firestore.rules) — el título decía "tus amigos" nada
-                más, así que apagar "Tu rutina activa" pensando solo en
-                amigos también le apagaba a tu entrenador la posibilidad de
-                planificarte la semana, sin ningún aviso de que pasaba eso. */}
-            <p className="ajuste-rotulo">Qué ven tus amigos y tu entrenador/alumno</p>
-            {[
-              { key: "shareStatsWithFriends", label: "Tus marcas y racha" },
-              { key: "shareRoutineWithFriends", label: "Tu rutina activa", hint: "Si tenés un entrenador vinculado, apagar esto también le impide planificarte la semana." },
-            ].map(({ key, label, hint }) => {
-              const enabled = profile.settings?.[key] !== false;
-              return (
-                <div key={key} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-slate-300">{label}</span>
-                    <button onClick={() => onUpdateProfile({ settings: { ...profile.settings, [key]: !enabled } })} className={`shrink-0 w-10 h-6 rounded-full transition-colors relative ${enabled ? "bg-teal-500" : "bg-slate-700"}`} aria-label={`${label}: ${enabled ? "activado" : "desactivado"}`}>
-                      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${enabled ? "left-[18px]" : "left-0.5"}`} />
-                    </button>
-                  </div>
-                  {hint && !enabled && <p className="text-[11px] text-amber-400/80">{hint}</p>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -24476,6 +24445,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSectionSignal]);
+  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const [borrando, setBorrando] = useState(false); const [errorBorrar, setErrorBorrar] = useState("");
   const borrar = async () => {
     if (borrando) return;
@@ -24744,6 +24714,14 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         </button>
       )}
       {profile?.googleUid && <SocialPreviewCard profile={profile} uid={profile?.googleUid} onGoToSocial={onGoToSocial} onUpdateProfile={onUpdateProfile} />}
+      {profile?.googleUid && (
+        <button onClick={() => setVerPrivacidad(true)} className="ajuste-renglon boton">
+          <span className="icono-suelto"><Lock size={15} /></span>
+          <span className="ajuste-renglon-nombre">Privacidad<small>{resumenDePrivacidad(profile.settings)}</small></span>
+          <ChevronRight size={16} className="ajuste-renglon-flecha" />
+        </button>
+      )}
+      {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
         </div>
         {googleLinkError && <p className="text-rose-400 text-xs text-center pt-2">{googleLinkError}</p>}
       </section>
@@ -25086,7 +25064,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
             {[
               { t: "1. Datos que recopilamos", b: "Datos de entrenamiento (series, pesos, récords), datos de perfil (nombre, email, sexo, fecha de nacimiento, altura), medidas corporales, tu foto de perfil si elegís una, fotos de progreso (sólo en tu dispositivo) y datos de cuenta Google si iniciás sesión con Google. El micrófono y la cámara, sólo cuando los usás: el micrófono para dictarle al Entrenador IA (el reconocimiento de voz de tu teléfono pasa el audio a texto y no lo guardamos) y la cámara para leer el QR de un amigo o sacarle una foto a una rutina." },
               { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar recomendaciones del Chatbot (el texto se envía a la API de Google Gemini y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
-              { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — podés dejar de compartirlos en cualquier momento desde Perfil, en Amigos y entrenador. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
+              { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — en Privacidad (en Social y en Perfil) elegís qué se comparte: cuándo entrenás, tus marcas (con tu sexo y tu edad), tus medidas y tu rutina, cada cosa por separado. Con el perfil privado sólo se ven tu nombre, tu foto y tu rango, y no aparecés en la búsqueda por nombre. Lo que ocultás se borra de lo compartido. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
               { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos) y la API de Google Gemini (IA): lo que le escribís al Entrenador IA, junto con tu sexo, tu edad y un resumen de tu entrenamiento y tus rutinas (no tu nombre ni tu mail), y las fotos o archivos de una rutina que importes se envían a Google para generar la respuesta o leer la rutina. Hoy usamos el plan gratuito de la API: según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas al Entrenador IA nada que no quieras compartir. Cuando Gemini no puede contestar, el mismo texto (sin fotos) va a Groq, que no lo usa para entrenar sus modelos. Cada uno tiene su propia política de privacidad." },
               { t: "5. Medición del uso", b: "Para saber si la app sirve (cuánta gente vuelve, qué se usa), medimos de forma anónima algunas acciones con Google Analytics para Firebase: que abriste la app, qué pestaña miraste, que empezaste o terminaste un entrenamiento (con su duración redondeada y cuántas series, nunca los kilos ni tus medidas), que le consultaste al Entrenador IA (no lo que le escribís), que invitaste a un amigo o compartiste algo. Va con un identificador al azar de esta instalación, sin tu nombre, tu mail ni tu cuenta, y no se usa para anuncios. Firebase Remote Config usa el mismo identificador para mandarle a la app ajustes sin publicar una versión nueva. Google estima la región por la IP y anota datos técnicos del teléfono. En Europa no medimos nada hasta pedirte permiso. Podés apagarlo en Perfil › Medir el uso de la app." },
               { t: "6. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
@@ -25193,8 +25171,10 @@ function useUserStreaks(uids) {
       if (!full) return [u, null];
       const weekSchedule = full.activeRoutineSnapshot ? getRoutineWeekSchedule(full.activeRoutineSnapshot) : null;
       const dateSet = new Set((full.trainingSessions || []).map((s) => s.date));
-      const streak = computeSmartStreak(dateSet, weekSchedule);
-      const sessionsThisWeek = getSessionsForPeriod(full.trainingSessions || [], "week").length;
+      // Lo que no comparte va en null, nunca en cero (ver privacidad.js).
+      const { entrenos, marcas } = full.comparte;
+      const streak = entrenos ? computeSmartStreak(dateSet, weekSchedule) : null;
+      const sessionsThisWeek = entrenos ? getSessionsForPeriod(full.trainingSessions || [], "week").length : null;
       // Pedido: "kudos/aplausos rápidos" — la sesión más reciente, con el
       // nombre/color del día (si su rutina activa lo tiene), para poder
       // destacar "de qué entrenó" sin pedirle nada más a Firestore: ya
@@ -25218,7 +25198,7 @@ function useUserStreaks(uids) {
       });
       if (latest) {
         const dayDef = model?.days?.[latest.dayKey];
-        latestSession = { date: latest.date, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: seriesUltima, inicio: latest.startedAt || null };
+        latestSession = { date: latest.date, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: marcas ? seriesUltima : null, inicio: latest.startedAt || null };
       }
       // Entrenando ahora: la sesión abierta de hoy (de menos de seis horas) va
       // primero, con las series que lleva.
@@ -25228,11 +25208,11 @@ function useUserStreaks(uids) {
         let seriesHoy = 0;
         Object.entries(full.logs || {}).forEach(([k, arr]) => { if (!k.endsWith("_pr_override") && Array.isArray(arr)) arr.forEach((h) => { if (h?.date === hoyStr && !h.deload) seriesHoy++; }); });
         const dayDef = model?.days?.[full.enCurso.dayKey] || (full.activeRoutineSnapshot ? buildRoutineModel(full.activeRoutineSnapshot).days?.[full.enCurso.dayKey] : null);
-        latestSession = { date: hoyStr, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: seriesHoy, inicio: full.enCurso.startedAt, enCurso: true };
+        latestSession = { date: hoyStr, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: marcas ? seriesHoy : null, inicio: full.enCurso.startedAt, enCurso: true };
       }
-      const semana = semanaDeSesiones(sessions, (sesion) => model?.days?.[sesion.dayKey]?.color || null);
+      const semana = entrenos ? semanaDeSesiones(sessions, (sesion) => model?.days?.[sesion.dayKey]?.color || null) : null;
       // Sus marcas: para la pizarra de récords y para avisar si te pasó en un músculo.
-      return [u, { streak, sessionsThisWeek, latestSession, semana, seriesSemana, logs: full.logs || {}, mejores: mejoresPorEjercicio(full.logs) }];
+      return [u, { comparte: full.comparte, streak, sessionsThisWeek, latestSession, semana, seriesSemana, logs: marcas ? full.logs || {} : null, mejores: marcas ? mejoresPorEjercicio(full.logs) : null }];
     }))).then((pairs) => {
       if (!cancelled) setActivity(Object.fromEntries(pairs));
     });
@@ -26347,7 +26327,7 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
     const others = friendAccepted.map((f) => {
       const other = f.users.find((u) => u !== uid);
       const a = activity?.[other];
-      if (!a) return null; // todavía no llegó public/full (o sin permiso)
+      if (!a || a.streak == null) return null; // todavía no llegó public/full, sin permiso o no la comparte
       const b = basics[other];
       return { uid: other, name: b?.name, username: b?.username, avatarData: b?.avatarData, streakDays: a.streak || 0, isMe: false };
     }).filter(Boolean);
@@ -26381,6 +26361,8 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
       .slice(0, 8);
   }, [uid, profile, friendAccepted, activity, basics]);
 
+  const sinCompartir = (cosa) => quienesNo(friendAccepted, uid, activity, basics, cosa);
+
   const list = scope === "amigos" ? friendsRanking : scope === "semana" ? streakRanking : scope === "global" ? (globalList || []) : [];
 
   return (
@@ -26403,7 +26385,7 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
           )}
         </div>
       )}
-      {scope === "semana" && streakRanking.length <= 1 && (
+      {scope === "semana" && streakRanking.length <= 1 && !sinCompartir("entrenos").length && (
         <p className="text-center text-slate-600 text-sm py-8 px-4">Todavía no hay datos de tus amigos esta semana. Puede tardar un momento en cargar.</p>
       )}
       {scope === "records" && (pizarra.length === 0 ? (
@@ -26485,6 +26467,8 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
             apenas esa fila entra en el array. */}
         {list.map((entry, i) => (list.length >= 3 && i < 3) ? null : <LeaderboardRow key={entry.uid || (entry.isMe ? "me" : i)} position={i + 1} {...entry} onClick={onViewPerson ? () => onViewPerson(entry.uid, entry.isMe) : null} />)}
       </div>
+      {scope === "semana" && <QuienesNoComparten nombres={sinCompartir("entrenos")} que="cuándo entrenan" uno="cuándo entrena" />}
+      {scope === "records" && <QuienesNoComparten nombres={sinCompartir("marcas")} que="sus marcas" />}
     </div>
   );
 }
@@ -27544,6 +27528,99 @@ function CasilleroChico({ semilla = "", nombre, foto = null, rango = null, aplau
   );
 }
 
+// Quitar a alguien vive en su perfil, abajo de todo y con confirmación (antes
+// era un ícono en cada fila de la lista, a un toque de abrir el perfil).
+function QuitarAmigo({ nombre, onQuitar = null }) {
+  const [confirmando, setConfirmando] = useState(false);
+  if (!onQuitar) return null;
+  return (
+    <div className="atleta-quitar">
+      {confirmando ? (
+        <>
+          <p>¿Quitar a {nombre} de tus amigos?</p>
+          <div className="flex gap-2 w-full">
+            <button onClick={() => setConfirmando(false)} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 42 }}>No</button>
+            <button onClick={onQuitar} className="boton-tonal flex-1" style={{ "--c": "#F43F5E", minHeight: 42 }}>Sí, quitar</button>
+          </div>
+        </>
+      ) : (
+        <button onClick={() => setConfirmando(true)} className="enlace-suave"><UserMinus size={15} /> Quitar de mis amigos</button>
+      )}
+    </div>
+  );
+}
+
+// LO QUE NO SE COMPARTE (ver privacidad.js): un renglón por cosa. Nunca un cero.
+function NoComparte({ cosas = [], esYo = false }) {
+  if (!cosas.length) return null;
+  return (
+    <ul className="no-comparte">
+      {cosas.map((c) => <li key={c}><Lock size={15} aria-hidden="true" /><span>{(esYo ? NOMBRE_PROPIO : NOMBRE_DE_COSA)[c]}</span><small>{esYo ? "No lo compartís" : "No lo comparte"}</small></li>)}
+    </ul>
+  );
+}
+// Los amigos que no comparten algo, para decirlo donde faltan (la semana, la racha, los récords).
+function quienesNo(amistades, uid, actividad, basics, cosa) {
+  return amistades.map((f) => f.users.find((u) => u !== uid)).filter((u) => actividad?.[u]?.comparte?.[cosa] === false)
+    .map((u) => String(basics[u]?.name || "Un amigo").trim().split(/\s+/)[0]);
+}
+function QuienesNoComparten({ nombres = [], que, uno = que }) {
+  if (!nombres.length) return null;
+  const lista = nombres.length > 3 ? `${nombres.length} amigos` : nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+  return <p className="quienes-no"><Lock size={13} aria-hidden="true" /> {lista} no {nombres.length === 1 ? `comparte ${uno}` : `comparten ${que}`}.</p>;
+}
+
+// PRIVACIDAD (22/12, pedido: "poder poner tu información privada… que sea una
+// opción que esté no escondida y que por default esté apagada"): la misma
+// pantalla desde Social (abajo de tu casillero) y desde Perfil › Tu cuenta.
+// Todo viene compartido. Qué se sube en cada caso, en privacidad.js; se aplica
+// en el momento (ver el efecto de EVENTO_PRIVACIDAD en App).
+const EVENTO_PRIVACIDAD = "modusfit-privacidad";
+const clavePrivacidadPendiente = (uid) => `modusfit_privacidad_pendiente_${uid}`;
+const PRIVACIDAD_FILAS = [
+  { cosa: "entrenos", icono: Calendar, desc: "Tus sesiones, tu racha y si estás entrenando" },
+  { cosa: "marcas", icono: Dumbbell, desc: "Kilos, récords, rango por músculo, sexo y edad" },
+  { cosa: "medidas", icono: Ruler, desc: "Tu peso y tus contornos" },
+  { cosa: "rutina", icono: ClipboardList, desc: "Tus días y tus ejercicios" },
+];
+function PrivacidadModal({ profile, onUpdateProfile, onClose }) {
+  useAndroidBack(onClose);
+  const p = leerPrivacidad(profile?.settings);
+  const uid = profile?.googleUid;
+  const [sinAplicar, setSinAplicar] = useState(() => { try { return !!localStorage.getItem(clavePrivacidadPendiente(uid)); } catch { return false; } });
+  useEffect(() => {
+    const alAplicar = (e) => setSinAplicar(!e.detail?.bien);
+    window.addEventListener(EVENTO_PRIVACIDAD, alAplicar);
+    return () => window.removeEventListener(EVENTO_PRIVACIDAD, alAplicar);
+  }, []);
+  const cambiar = (cambios) => {
+    haptic(10);
+    if (uid) { try { localStorage.setItem(clavePrivacidadPendiente(uid), "1"); } catch { /* sin almacenamiento: lo aplica la subida de siempre */ } }
+    onUpdateProfile((actual) => ({ settings: { ...actual?.settings, ...ajustesDePrivacidad(actual?.settings, cambios) } }));
+  };
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onClose}>
+      <div className="marca-modal privacidad modal-pop-in" role="dialog" aria-modal="true" aria-label="Privacidad" onClick={(e) => e.stopPropagation()}>
+        <p className="marca-modal-titulo">Privacidad</p>
+        <ToggleRow icon={<Lock size={18} />} label="Perfil privado" desc="Tus amigos ven sólo tu nombre, tu foto y tu rango. No aparecés si te buscan por nombre." on={p.privado} onToggle={() => cambiar({ privado: !p.privado })} />
+        <div className="privacidad-cosas" role="group" aria-labelledby="privacidad-que-ven">
+          <p className="marca-rotulo" id="privacidad-que-ven">Qué ven tus amigos</p>
+          <fieldset disabled={p.privado} className={p.privado ? "apagado" : ""}>
+            {PRIVACIDAD_FILAS.map((f) => {
+              const Icono = f.icono;
+              return <ToggleRow key={f.cosa} icon={<Icono size={18} />} label={NOMBRE_PROPIO[f.cosa]} desc={f.desc} on={p[f.cosa] && !p.privado} onToggle={() => cambiar({ [f.cosa]: !p[f.cosa] })} />;
+            })}
+          </fieldset>
+        </div>
+        {(p.privado || !p.rutina) && <p className="ficha-aviso"><Info size={15} />Si tenés un entrenador, tampoco ve tu rutina: no puede planificarte la semana.</p>}
+        {sinAplicar && <p className="ficha-aviso" role="status"><AlertTriangle size={15} />Sin conexión: se aplica cuando vuelva la señal.</p>}
+        <button onClick={onClose} className="boton-pildora w-full">Listo</button>
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
+
 function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, isTrainerOfThisPerson = false, openComparing = false, esYo = false, onBack, onProposalSent, onActivateRoutine, onRemoveFriend = null, aplauso = null, retos = null }) {
   // Pantalla de página completa dentro de Social: el botón atrás de Android
   // vuelve a Social en vez de salir a otra pestaña.
@@ -27564,7 +27641,6 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   const [comparing, setComparing] = useState(openComparing && !esYo);
   const [selectedMuscle, setSelectedMuscle] = useState(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
-  const [confirmandoQuitar, setConfirmandoQuitar] = useState(false);
   const [verQr, setVerQr] = useState(false);
   const friendFrontRef = useRef(null);
   const friendBackRef = useRef(null);
@@ -27589,8 +27665,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
     if (!esYo) return null;
     const p = viewerProfile || {};
     return {
+      rango: computeTopRank(p),
       basic: { name: p.name || viewerName || "Vos", username: p.username || null, avatarData: p.avatarData || null },
-      full: { activeRoutineSnapshot: resolveRoutineDef(p.routines?.[p.activeRoutineId], p.activeRoutineId) || null, logs: p.logs || {}, trainingSessions: p.trainingSessions || [], measurements: p.measurements || {}, sex: p.sex || null, age: p.age || null, settings: getProfileSettings(p) },
+      full: perfilPublicoSeguro(perfilPublicoFull(p, resolveRoutineDef(p.routines?.[p.activeRoutineId], p.activeRoutineId) || null, { edad: edadDe(p) })),
     };
   }, [esYo, viewerProfile, viewerName]);
   const basic = propio ? propio.basic : basicRemoto;
@@ -27609,7 +27686,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   // contradecirse, cada uno calculado con umbrales distintos.
   const myRanksForCompare = useMemo(() => computeAllMuscleRanks(viewerProfile?.logs, getProfileSettings(viewerProfile), viewerProfile?.sex, viewerProfile?.age, "general"), [viewerProfile]);
   const theirRanksForCompare = useMemo(() => computeAllMuscleRanks(full?.logs, full?.settings, full?.sex, full?.age, "general"), [full]);
-  const comparacion = useMemo(() => (full && !esYo ? buildRankComparison(viewerProfile?.logs, full.logs) : []), [full, viewerProfile, esYo]);
+  const comparte = full?.comparte || TODO_COMPARTIDO;
+  const privado = !!full && nadaCompartido(comparte);
+  const comparacion = useMemo(() => (full && !esYo && full.comparte.marcas ? buildRankComparison(viewerProfile?.logs, full.logs) : []), [full, viewerProfile, esYo]);
   const selectedMuscleInfo = selectedMuscle ? theirRanks[selectedMuscle] : null;
   const theirTopRank = useMemo(() => computeTopRankFromRanks(theirRanks), [theirRanks]);
   // Su mejor marca: el músculo con el rango más alto y la serie que lo sostiene.
@@ -27705,12 +27784,12 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         nombre={nombre}
         usuario={basic?.username || null}
         foto={basic?.avatarData || null}
-        rango={theirTopRank}
+        rango={esYo ? propio.rango : basic?.topRank || theirTopRank}
         desde={desde}
         accion={esYo && basic?.username ? <button onClick={() => setVerQr(true)} aria-label="Mostrar mi código QR" className="boton-redondo shrink-0"><QrCode size={17} /></button> : null}
       />
 
-      {state === "ok" && !esYo && (
+      {state === "ok" && !esYo && !privado && (
         <div className="segmentado" role="tablist" aria-label="Qué ver" style={{ "--c": SOCIAL_COLOR }}>
           <button role="tab" aria-selected={!comparing} onClick={() => setComparing(false)} className={!comparing ? "activo" : ""}><User size={15} /> Su perfil</button>
           <button role="tab" aria-selected={comparing} onClick={() => setComparing(true)} className={comparing ? "activo" : ""}><Swords size={15} /> Mano a mano</button>
@@ -27732,7 +27811,14 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         </div>
       )}
 
-      {state === "ok" && (comparing ? (
+      {state === "ok" && privado && (
+        <div className="tarjeta-tonal text-center px-5 py-8">
+          <Lock size={24} className="mx-auto mb-3 text-slate-500" aria-hidden="true" />
+          <p className="text-[14px] font-semibold text-slate-300">{comparte.privado ? (esYo ? "Tu perfil es privado" : `${primerNombre} tiene el perfil privado`) : (esYo ? "No compartís nada más" : `${primerNombre} no comparte nada más`)}</p>
+          <p className="text-[13px] mt-1 text-slate-500">{esYo ? "Tus amigos ven tu nombre, tu foto y tu rango." : "Ves su nombre, su foto y su rango."}</p>
+        </div>
+      )}
+      {state === "ok" && (privado ? <QuitarAmigo nombre={primerNombre} onQuitar={onRemoveFriend} /> : comparing ? (
         <ManoAMano
           miFoto={viewerProfile?.avatarData}
           miNombre={viewerProfile?.name || viewerName}
@@ -27749,13 +27835,15 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
           theirLogs={full.logs}
           miRacha={miRacha}
           suRacha={streak}
+          comparte={comparte}
+          suRangoDeFicha={basic?.topRank || null}
           retos={retos}
         />
       ) : (
         <>
           {/* Tres datos de un vistazo: la racha (en marcas de tiza), esta
               semana y todo lo que entrenó. */}
-          <div className="atleta-datos">
+          {comparte.entrenos && <div className="atleta-datos">
             <div className="atleta-dato">
               <span className="atleta-dato-valor"><b className="num-display">{streak}</b><MarcasTiza dias={streak} max={5} alto={16} decorativa /></span>
               <small>{streak === 1 ? "día seguido" : "días seguidos"}</small>
@@ -27768,7 +27856,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
               <span className="atleta-dato-valor"><b className="num-display">{totalSessions}</b></span>
               <small>{totalSessions === 1 ? "sesión" : "sesiones"} en total</small>
             </div>
-          </div>
+          </div>}
 
           {/* Su última sesión: qué hizo, hace cuánto y su barra cargada; si
               entrenó hoy o ayer, el aplauso está acá mismo. */}
@@ -27834,7 +27922,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             );
           })()}
 
-          {recientes.length > 0 && (
+          {recientes.length > 0 && comparte.entrenos && (
             <section className="space-y-2" aria-label={esYo ? "Tus últimos récords" : "Sus últimos récords"}>
               <h3 className="seccion-titulo px-1">{esYo ? "Tus últimos récords" : "Sus últimos récords"}</h3>
               <ul className="recientes">
@@ -27852,10 +27940,10 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             </section>
           )}
 
-          <section className="tarjeta-tonal p-4" aria-label="Rango por músculo">
+          {comparte.marcas && <section className="tarjeta-tonal p-4" aria-label="Rango por músculo">
             <div className="flex items-baseline justify-between gap-3 mb-1">
               <h3 className="seccion-titulo">Rango por músculo</h3>
-              <span className="text-[12px] text-slate-500">Tocá un músculo</span>
+              <span className="text-[12px] text-slate-500">{comparte.medidas ? "Tocá un músculo" : esYo ? "Sin contar tu peso" : "Sin contar su peso"}</span>
             </div>
             <MuscleHighlighterBody ranks={theirRanks} selected={selectedMuscle} onMuscleClick={(k) => setSelectedMuscle((s) => (s === k ? null : k))} frontRef={friendFrontRef} backRef={friendBackRef} sex={full.sex} />
             {selectedMuscleInfo && (
@@ -27867,7 +27955,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
                 <MuscleExerciseList exercises={getExerciseBestsForMuscleGroup(selectedMuscle, full.logs)} />
               </div>
             )}
-          </section>
+          </section>}
 
           {isTrainerOfThisPerson && (
             <div className="grid grid-cols-2 gap-2">
@@ -27875,6 +27963,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
               <button onClick={() => setShowProgressionComposer(true)} disabled={!full.activeRoutineSnapshot} className="boton-tonal disabled:opacity-40" style={{ "--c": "#3B82F6" }}><Target size={16} /> Planificar semana</button>
             </div>
           )}
+          {isTrainerOfThisPerson && comparte.marcas && !comparte.entrenos && <p className="text-[13px] text-slate-500 px-1">Sus marcas van sin fecha: son las mejores, no las últimas.</p>}
           {sentNote && <p className="text-center text-[13px] text-emerald-400">Propuesta enviada. La va a ver la próxima vez que abra Social.</p>}
 
           {full.activeRoutineSnapshot && (
@@ -27906,10 +27995,12 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             </section>
           )}
 
+          {comparte.entrenos && (
           <section className="space-y-2" aria-label="Historial">
             <h3 className="seccion-titulo px-1">Historial</h3>
             <FriendSessionHistory trainingSessions={full.trainingSessions} activeRoutineSnapshot={full.activeRoutineSnapshot} />
           </section>
+          )}
 
           {MEASUREMENT_TYPES.some((t) => (full.measurements?.[t.k] || []).length > 0) && (
             <section className="space-y-2" aria-label="Medidas">
@@ -27934,24 +28025,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             </section>
           )}
 
-          {/* Quitar a alguien vive acá, abajo de todo y con confirmación (antes
-              era un ícono en cada fila de la lista, a un toque de abrir el
-              perfil). */}
-          {onRemoveFriend && (
-            <div className="atleta-quitar">
-              {confirmandoQuitar ? (
-                <>
-                  <p>¿Quitar a {primerNombre} de tus amigos?</p>
-                  <div className="flex gap-2 w-full">
-                    <button onClick={() => setConfirmandoQuitar(false)} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 42 }}>No</button>
-                    <button onClick={onRemoveFriend} className="boton-tonal flex-1" style={{ "--c": "#F43F5E", minHeight: 42 }}>Sí, quitar</button>
-                  </div>
-                </>
-              ) : (
-                <button onClick={() => setConfirmandoQuitar(true)} className="enlace-suave"><UserMinus size={15} /> Quitar de mis amigos</button>
-              )}
-            </div>
-          )}
+          <NoComparte cosas={COSAS.filter((c) => !comparte[c])} esYo={esYo} />
+
+          <QuitarAmigo nombre={primerNombre} onQuitar={onRemoveFriend} />
         </>
       ))}
 
@@ -28047,12 +28123,12 @@ function PlanillaAsistencia({ filas, enviados = {}, enviando = null, onAplaudir,
                     {f.esYo ? (
                       <span className="planilla-socio">
                         <span className="planilla-nombre">{f.nombre}</span>
-                        <span className="planilla-detalle">{f.dayLabel ? `${f.dayLabel}, ` : ""}{f.series} {f.series === 1 ? "serie" : "series"}{f.enCurso && <span className="planilla-ahora"> · entrenando</span>}</span>
+                        <span className="planilla-detalle">{[f.dayLabel, f.series != null ? `${f.series} ${f.series === 1 ? "serie" : "series"}` : null].filter(Boolean).join(", ")}{f.enCurso && <span className="planilla-ahora">{f.dayLabel || f.series != null ? " · " : ""}entrenando</span>}</span>
                       </span>
                     ) : (
                       <button onClick={() => onVer(f.uid)} className="planilla-socio">
                         <span className="planilla-nombre">{f.nombre}</span>
-                        <span className="planilla-detalle">{f.dayLabel ? `${f.dayLabel}, ` : ""}{f.series} {f.series === 1 ? "serie" : "series"}{f.enCurso && <span className="planilla-ahora"> · entrenando</span>}</span>
+                        <span className="planilla-detalle">{[f.dayLabel, f.series != null ? `${f.series} ${f.series === 1 ? "serie" : "series"}` : null].filter(Boolean).join(", ")}{f.enCurso && <span className="planilla-ahora">{f.dayLabel || f.series != null ? " · " : ""}entrenando</span>}</span>
                       </button>
                     )}
                     <span className={`planilla-firma a-mano ${f.enCurso ? "se-escribe" : ""}`} style={{ "--giro": `${giroDeFirma(f.nombre)}deg` }} aria-hidden="true">{primer}</span>
@@ -28225,6 +28301,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     return f.requestedBy === uid ? "pending_sent" : "pending_received";
   };
 
+  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const [showShareProfile, setShowShareProfile] = useState(false);
   const [showProfileQr, setShowProfileQr] = useState(false);
   const [showMyBody, setShowMyBody] = useState(false);
@@ -28292,7 +28369,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   // LA PLANILLA DE ASISTENCIA: los que entrenaron hoy y ayer, con la hora a la
   // que llegaron, y vos si también fuiste.
   const filasAsistencia = useMemo(() => {
-    const filas = kudosCandidates.map((c) => ({ uid: c.uid, nombre: basics[c.uid]?.name || "Tu amigo", daysAgo: c.daysAgo, dayLabel: c.latestSession?.dayLabel || null, series: c.latestSession?.series || 0, inicio: c.latestSession?.inicio || null, hora: horaDelTicket(c.latestSession?.inicio) || null, enCurso: !!c.latestSession?.enCurso }));
+    const filas = kudosCandidates.map((c) => ({ uid: c.uid, nombre: basics[c.uid]?.name || "Tu amigo", daysAgo: c.daysAgo, dayLabel: c.latestSession?.dayLabel || null, series: c.latestSession?.series ?? null, inicio: c.latestSession?.inicio || null, hora: horaDelTicket(c.latestSession?.inicio) || null, enCurso: !!c.latestSession?.enCurso }));
     const mias = (profile?.trainingSessions || []).filter((t) => t?.date);
     // La sesión abierta cuenta como la de hoy desde que tocás "Iniciar
     // sesión" (pedido: "cuando inicio la sesión debería aparecer y
@@ -28367,9 +28444,11 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   }, [adelanteAhora, pasoAnterior]);
   useEffect(() => {
     if (!Object.keys(adelanteAhora).length) return;
-    const foto = Object.fromEntries(Object.entries(adelanteAhora).map(([otro, lista]) => [otro, lista.map((r) => r.key)]));
+    // De quien hoy no comparte sus marcas queda lo de antes: si no, al volver a
+    // compartirlas te "pasaba" en todo.
+    const foto = { ...pasoAnterior, ...Object.fromEntries(Object.entries(adelanteAhora).map(([otro, lista]) => [otro, lista.map((r) => r.key)])) };
     try { localStorage.setItem(clavePaso, JSON.stringify(foto)); } catch { /* sin almacenamiento: no se avisa */ }
-  }, [adelanteAhora, clavePaso]);
+  }, [adelanteAhora, clavePaso, pasoAnterior]);
   // RETOS: los que te mandaron y los que mandaste esta semana. Recibido uno,
   // queda en los avisos hasta que lo descartes; si ya lo superaste, lo dice.
   const unit = useWeightUnit();
@@ -28529,7 +28608,8 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
         // Si entrenó hoy o ayer, se le puede aplaudir desde su perfil.
         aplauso={kudosCandidates.some((k) => k.uid === viewingUid) ? { hecho: !!kudosSentMap[viewingUid], enviando: kudosSendingUid === viewingUid, onAplaudir: (el) => handleSendKudos(viewingUid, el) } : null}
         // Retar desde la cara a cara, sólo a un amigo.
-        retos={friendStatus(viewingUid) === "accepted" ? { enviados: retosEnviados, paraUid: viewingUid, error: retoError, onRetar: (reto) => doRetar(viewingUid, reto) } : null}
+        // (Un reto lleva tus kilos: sin compartir tus marcas, no se ofrece.)
+        retos={friendStatus(viewingUid) === "accepted" && loCompartido(profile?.settings).marcas ? { enviados: retosEnviados, paraUid: viewingUid, error: retoError, onRetar: (reto) => doRetar(viewingUid, reto) } : null}
       />
     );
   }
@@ -28613,6 +28693,15 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             />
             {/* Sin @usuario, se elige acá mismo; sin Google, el botón te
                 lleva a Perfil a vincularlo. */}
+            {uid && (
+              <button onClick={() => setVerPrivacidad(true)} className="privacidad-fila">
+                <Lock size={16} aria-hidden="true" />
+                <span className="privacidad-fila-nombre">Privacidad</span>
+                <span className="privacidad-fila-estado">{resumenDePrivacidad(profile?.settings)}</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
+            {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
             {!uid && (
               <button onClick={onGoToProfile || undefined} disabled={!onGoToProfile} className="atleta-accion !mt-0">
                 <Link2 size={16} />
@@ -28639,6 +28728,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             })()}
           </div>
           <CarreraSemana filas={filasPizarra} onVerPersona={(u) => setViewingUid(u)} />
+          <QuienesNoComparten nombres={quienesNo(friendAccepted, uid, streaks, basics, "entrenos")} que="cuándo entrenan" uno="cuándo entrena" />
         </section>
       ) : (
         <section aria-label="Sumá amigos" className="space-y-2">
@@ -28849,7 +28939,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
         )}
 
         {section === "ranking" && (
-          <LeaderboardSection uid={uid} profile={profile} myTopRank={myTopRank} friendAccepted={friendAccepted} basics={basics} activity={streaks} retosEnviados={retosEnviados} onRetar={doRetar}
+          <LeaderboardSection uid={uid} profile={profile} myTopRank={myTopRank} friendAccepted={friendAccepted} basics={basics} activity={streaks} retosEnviados={retosEnviados} onRetar={loCompartido(profile?.settings).marcas ? doRetar : null}
             onViewPerson={(personUid, isMe) => { if (isMe) setShowMyBody(true); else { setViewingOpenComparing(true); setViewingUid(personUid); } }}
             onGoToBuscar={irABuscar} />
         )}
@@ -30648,7 +30738,7 @@ function motivoSinPlan(action, { profile, cycleStart, settings }) {
 // "activar_rutina" con un nombre que no existe), devuelve null — en ese
 // caso no se muestra ninguna tarjeta, sólo el texto del mensaje.
 function buildActionPlan(action, ctx) {
-  const { profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement, onLogSet, onDeleteRoutine, onNavigate, onStartSession, onEndSession } = ctx;
+  const { profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onLogSet, onDeleteRoutine, onNavigate, onStartSession, onEndSession } = ctx;
   if (action.type === "crear_rutina") {
     // BUG FIX: mismo caso que ImportRoutineModal/el wizard — filtrar
     // días/ejercicios null antes de leer sus campos, para que un elemento
@@ -31195,18 +31285,17 @@ function buildActionPlan(action, ctx) {
   // vuelve sola la semana siguiente. Con "activar": false, la deshace.
   if (action.type === "descarga_esta_semana") {
     const info = cycleStart ? getWeekInfo(cycleStart, settings) : null;
-    if (!info || !onUpdateSettings) return null;
+    if (!info || !onCambiarDescarga) return null;
     const activar = action.activar !== false;
-    // En la semana de descarga del ciclo, lo mismo que "Saltear esta descarga"
-    // (y volver atrás); en las demás, la descarga a pedido.
-    const salteada = settings?.descargaSalteada === info.cycleNumber;
-    const yaEsta = info.isDeload ? !salteada : settings?.descargaManual === info.totalWeek;
-    if (yaEsta === activar) return noSePudo(activar ? "Esta semana ya es de descarga" : "Esta semana ya es de entrenamiento", ["No hay nada que cambiar."]);
+    // El mismo camino que el sello (cambiarDescarga, en App).
+    const saltea = info.isDeload && !activar;
+    const esDescarga = info.isDeload || settings?.descargaManual === info.totalWeek;
+    if (esDescarga === activar) return noSePudo(activar ? "Esta semana ya es de descarga" : "Esta semana ya es de entrenamiento", ["No hay nada que cambiar."]);
     return {
-      kind: "settings", title: activar ? "Descarga esta semana" : "Volver al entrenamiento esta semana",
-      items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : ["Esta semana vuelve a ser de entrenamiento."],
-      confirmLabel: activar ? "Hacer descarga" : "Volver al entrenamiento",
-      confirm: () => onUpdateSettings(info.isDeload ? { descargaSalteada: activar ? null : info.cycleNumber } : { descargaManual: activar ? info.totalWeek : null }),
+      kind: "settings", title: activar ? "Descarga esta semana" : saltea ? "Saltear la descarga" : "Volver al entrenamiento esta semana",
+      items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : [saltea ? "Empezás el próximo ciclo: esta semana pasa a ser la 1." : "Esta semana vuelve a ser de entrenamiento."],
+      confirmLabel: activar ? "Hacer descarga" : saltea ? "Empezar el ciclo" : "Volver a entrenar",
+      confirm: () => onCambiarDescarga(activar),
     };
   }
   // Una marca en la gráfica de Evolución (Progreso › Ejercicios), como "Marcar
@@ -31764,7 +31853,7 @@ const MAIL_SOPORTE = "deolmosagustin@gmail.com";
 // pestaña").
 const PestanaActiva = createContext(true);
 
-function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMessages, conversations = [], activeConversationId = null, onNewConversation, onSwitchConversation, onDeleteConversation, onRenameConversation, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement, onDeleteRoutine, onNavigate, onStartSession, onEndSession }) {
+function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMessages, conversations = [], activeConversationId = null, onNewConversation, onSwitchConversation, onDeleteConversation, onRenameConversation, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onDeleteRoutine, onNavigate, onStartSession, onEndSession }) {
   const tizaHoy = usePrimeraVezHoy("pizarra");
   const pestanaActiva = useContext(PestanaActiva);
   // EL BORRADOR (A9): con una charla nueva, el borrador pasa por la pizarra
@@ -31792,9 +31881,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   // (cambiaste de conversación, cerraste la app), buildActionPlan(action,
   // actionCtx) la reconstruye al vuelo con los handlers actuales.
   const actionCtx = useMemo(() => ({
-    profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement,
+    profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement,
     onLogSet: setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession,
-  }), [profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement, setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession]);
+  }), [profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession]);
   const [input, setInput] = useState("");
   // BUG FIX (encontrado auditando): antes esto era un solo booleano
   // compartido por TODAS las conversaciones — mandar un mensaje en una y
@@ -32027,8 +32116,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
       const dayKeyHoy = cronogramaDe(profile)?.[todayWeekdayKey()] || null;
       const diaEnCurso = profile?.activeSession?.dayKey || dayKeyHoy;
-      const salteada = !!weekInfoForAI && settings?.descargaSalteada === weekInfoForAI.cycleNumber;
-      const esDescarga = !!weekInfoForAI && settings?.deloadEnabled !== false && ((weekInfoForAI.isDeload && !salteada) || (!weekInfoForAI.isDeload && settings?.descargaManual === weekInfoForAI.totalWeek));
+      const esDescarga = !!weekInfoForAI && settings?.deloadEnabled !== false && (weekInfoForAI.isDeload || settings?.descargaManual === weekInfoForAI.totalWeek);
       const nombreDelDia = (dk) => activeResolved?.days?.[dk]?.label || null;
       let seriesDeHoy = null;
       try { seriesDeHoy = seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey: diaEnCurso, descarga: profile?.activeSession ? !!profile.activeSession.deload : esDescarga }); } catch (e) { console.warn("[IA] lo de hoy:", e); }
@@ -32041,7 +32129,6 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         ...(weekInfoForAI ? {
           ciclo: weekInfoForAI.cycleNumber, semanaDelCiclo: `${weekInfoForAI.weekInCycle} de ${weekInfoForAI.cycleWeeks}`,
           esSemanaDeDescarga: esDescarga,
-          ...(salteada ? { salteoLaDescargaDeEsteCiclo: true } : {}),
           ...(settings?.deloadEnabled !== false && !weekInfoForAI.isDeload ? { semanasHastaLaDescarga: Math.max(0, weekInfoForAI.trainWeeks - weekInfoForAI.weekInCycle + 1) } : {}),
         } : {}),
         ...(seriesDeHoy ? { series: seriesDeHoy } : {}),
@@ -35316,7 +35403,7 @@ function useAvisosSociales(uid, logs, activo, unidad = "kg") {
         for (const otro of amigos) {
           if (!Array.isArray(antes?.[otro])) continue;
           const full = await getPublicFull(otro);
-          if (!full?.logs) continue;
+          if (!full?.logs || !full.comparte.marcas) continue;
           const pasos = buildRankComparison(logs, full.logs).filter((r) => (r.theirs?.levelIdx ?? -1) > (r.mine?.levelIdx ?? -1) && !antes[otro].includes(r.key));
           for (const r of pasos) {
             const id = `paso_${otro}_${r.key}`;
@@ -35628,7 +35715,7 @@ const RECORRIDOS = {
     { sel: ".corcho", titulo: "Rutinas listas", texto: "Push/Pull/Legs, Upper/Lower, Cuerpo completo y más. Tocá una para verla entera.", accion: "Deslizá las hojas del corcho hacia los lados." },
   ],
   social: [
-    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango y tus aplausos.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
+    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango y tus aplausos. En Privacidad elegís qué más ven.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
     { sel: ".carrera", titulo: "La semana", texto: "Quién fue más veces al gimnasio esta semana.", accion: "Tocá a un amigo para ver su perfil." },
     { sel: ".pestanas-internas", titulo: "Actividad, ranking y amigos", texto: "Aplaudí a tus amigos, mirá los récords del grupo y sumá amigos por su nombre, por WhatsApp o con su código QR." },
   ],
@@ -35688,7 +35775,7 @@ const NOVEDADES = {
   id: "2026-12-21",
   titulo: "Hay cosas nuevas",
   pasos: [
-    { tab: "rutina", sel: ".sello-semana", hace: (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello. Queda guardado y el ciclo sigue igual.", accion: "Tocá el sello para cambiar de semana." },
+    { tab: "rutina", sel: ".sello-semana", hace: (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello: empezás el próximo ciclo.", accion: "Tocá el sello para cambiar de semana." },
     { tab: "rutinas", sel: ".rack-kb", titulo: "Tu semana, en las pesas", texto: "Cada pesa lleva grabado lo que toca ese día. Tocá una y vas a entrenar." },
     { tab: "rutinas", sel: ".rack-acciones", titulo: "Balance y cronograma", texto: "Se abren debajo del rack, sin tapar la escena." },
     { tab: "entrenador_ia", sel: ".ia-inicio", titulo: "Cuatro pedidos a un toque", texto: "Lo que más me pedís, a mano. Lo demás, en Más pedidos." },
@@ -36271,13 +36358,6 @@ export default function App() {
   useEffect(() => despuesDelArranque(() => { iniciarMedicion(); }), []);
   const [tab, setTab] = useState(() => (import.meta.env.DEV && (new URLSearchParams(window.location.search).get("demo") || new URLSearchParams(window.location.search).get("pestana"))) || "rutina");
   useEffect(() => { medir("screen_view", { firebase_screen: tab }); }, [tab]);
-  // En la semana de descarga, Rutina se transforma en la descarga (ver
-  // RoutineView, `modoDescarga`). "deloadDismissed" es elegir "Entrenamiento"
-  // en el selector del día: vive en memoria nomás, así que cada vez que abrís
-  // la app de nuevo vuelve a la descarga; es para esta sesión, no para
-  // siempre. (El cálculo real de isDeloadWeek va más abajo, una vez que
-  // "profile" y "cycleStart" ya están declarados.)
-  const [deloadDismissed, setDeloadDismissed] = useState(false);
   // La semana de descarga mirada antes de tiempo (ver RoutineView, `descargaPrevia`).
   const [descargaPrevia, setDescargaPrevia] = useState(false);
 
@@ -36525,6 +36605,43 @@ export default function App() {
   useEffect(() => {
     if (activeProfile && profiles[activeProfile]) debouncedSync(profiles, activeProfile, cycleStart);
   }, [profiles, activeProfile, cycleStart]);
+  // LA PRIVACIDAD SE APLICA EN EL MOMENTO, sin esperar la subida del perfil
+  // (que puede tardar, o no salir si el historial no entra en la nube). Si no
+  // se pudo, queda anotado y se intenta al volver la señal o al abrir.
+  const privacidadActual = JSON.stringify(leerPrivacidad(profiles[activeProfile]?.settings));
+  useEffect(() => {
+    const p = profiles[activeProfile], uid = p?.googleUid;
+    if (!uid) return undefined;
+    const clave = clavePrivacidadPendiente(uid);
+    AJUSTES_AHORA.set(uid, p.settings);
+    const conTope = (promesa) => Promise.race([promesa, new Promise((_, no) => setTimeout(() => no(new Error("tiempo")), 10000))]);
+    const aplicar = async () => {
+      try { if (!localStorage.getItem(clave)) return; } catch { return; }
+      let bien = false;
+      try {
+        if (navigator.onLine !== false && auth.currentUser?.uid === uid) {
+          // Quedó pendiente de hace rato: puede que en otro dispositivo hayas
+          // elegido otra cosa después; en ese caso manda aquello.
+          const deHaceRato = Date.now() - Date.parse(p.settings?.privacidadEn || 0) > 60000;
+          const enLaNube = deHaceRato ? (await conTope(getDocFromServer(doc(db, "users", uid)))).data()?.settings : null;
+          if ((enLaNube?.privacidadEn || "") > (p.settings?.privacidadEn || "")) bien = true;
+          else {
+            const def = resolveRoutineDef(p.routines?.[p.activeRoutineId], p.activeRoutineId);
+            bien = await conTope(syncPublicProfile(uid, { ...p, name: activeProfile, cycleStart: cycleStart?.toISOString() ?? null }, def, computeTopRank(p)));
+            if (bien && !loCompartido(p.settings).marcas) await conTope(sacarMisRetos(uid));
+          }
+        }
+      } catch (e) { bien = false; console.warn("[privacidad] no se pudo aplicar:", e?.message || e); }
+      if (bien) { try { localStorage.removeItem(clave); } catch { /* sin almacenamiento */ } }
+      window.dispatchEvent(new CustomEvent(EVENTO_PRIVACIDAD, { detail: { bien } }));
+    };
+    aplicar();
+    const t = setTimeout(aplicar, 8000);
+    window.addEventListener("online", aplicar);
+    return () => { clearTimeout(t); window.removeEventListener("online", aplicar); };
+    // Sólo al cambiar lo elegido: lo demás lo lleva la subida de siempre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProfile, privacidadActual]);
   // Al irte de la app se sube lo que estaba esperando los 4 s (cerrarla justo
   // después de finalizar dejaba la sesión sólo en el teléfono, análisis 2.11);
   // al volver la señal, lo que no se pudo; y al volver a la app después de un
@@ -36701,19 +36818,18 @@ export default function App() {
   // semana desde el inicio, `totalWeek`); la semana siguiente vuelve sola.
   const infoSemana = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile)) : null;
   const descargaAPedido = !!infoSemana && !infoSemana.isDeload && getProfileSettings(profile).descargaManual === infoSemana.totalWeek;
-  // SALTEAR LA DESCARGA (21/12): `descargaSalteada` es el número del ciclo
-  // cuya descarga te salteás; esa semana se entrena normal y no vuelve al
-  // abrir la app. El ciclo sigue contando igual.
-  const descargaSalteada = !!infoSemana && getProfileSettings(profile).descargaSalteada === infoSemana.cycleNumber;
-  const isDeloadWeek = (!!infoSemana?.isDeload && !descargaSalteada) || descargaAPedido;
+  // SALTEAR LA DESCARGA (22/12) es empezar el próximo ciclo (cambiarDescarga,
+  // más abajo). Mientras se pasa lo guardado con la versión anterior, esta
+  // semana ya se muestra como de entrenamiento.
+  const salteo = profile ? salteoPendiente(cycleStart, getProfileSettings(profile)) : null;
+  const isDeloadWeek = (!!infoSemana?.isDeload && salteo !== "empezar") || descargaAPedido;
   // El ciclo en curso: con él se sella cada plan nuevo (ver metaDeHoy).
   const cicloEnCurso = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile))?.cycleNumber ?? null : null;
   useEffect(() => { CICLO_ACTUAL = cicloEnCurso; }, [cicloEnCurso]);
   // La semana de descarga se hace en Rutina misma (ver RoutineView,
-  // `modoDescarga`): esta semana la podés pasar a entrenamiento normal
-  // (deloadDismissed) y, antes de que llegue, mirarla (descargaPrevia). Antes
+  // `modoDescarga`); antes de que llegue la podés mirar (descargaPrevia). Antes
   // era una pantalla aparte (DeloadView) que reemplazaba a Rutina.
-  const enDescarga = isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false && !deloadDismissed;
+  const enDescarga = isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false;
   // En Rutina el tinte lo pone el día que estás mirando (RoutineView); en
   // las demás pestañas, el color de la pestaña.
   // Un cuadro después de que se ve la pestaña nueva: el recálculo de estilos
@@ -36727,7 +36843,7 @@ export default function App() {
   // descarga en curso): es Rutina en modo descarga; antes de que toque, su
   // vista previa. La vieja pestaña "descarga" ya no existe.
   const irADescarga = () => {
-    if (isDeloadWeek) setDeloadDismissed(false); else setDescargaPrevia(true);
+    if (!isDeloadWeek) setDescargaPrevia(true);
     setTab("rutina");
   };
   const irAPestanaYa = (t) => (t === "descarga" ? irADescarga() : (setDescargaPrevia(false), setTab(t)));
@@ -37656,8 +37772,45 @@ export default function App() {
     const corrimiento = (info.totalWeek - 1) - objetivo;
     if (corrimiento) handleSetCycleStart(new Date(new Date(cycleStart).getTime() + corrimiento * 7 * 86400000));
     setDescargaPrevia(false);
-    setDeloadDismissed(false);
   };
+  // HACER LA DESCARGA O SALTEARLA, por un solo camino (22/12): lo usan el sello
+  // de la placa del día y Kettle. Con `true`, esta semana pasa a descarga sin
+  // correr el ciclo; con `false`, vuelve a entrenamiento o, si es la descarga
+  // del ciclo, empieza el que sigue: el plan termina con el ciclo, como siempre,
+  // y lo que ya anotaste esta semana como descarga queda en el historial. El
+  // aviso deja deshacerlo (`antes`). Devuelve false si no había nada que cambiar.
+  const [avisoDescarga, setAvisoDescarga] = useState(null);
+  const conLaSesion = (p, deload) => (p.activeSession ? { activeSession: { ...p.activeSession, deload } } : {});
+  const cambiarDescarga = (hacer) => {
+    const st = getProfileSettings(profile);
+    const info = cycleStart ? getWeekInfo(cycleStart, st) : null;
+    if (!info || st.deloadEnabled === false || hacer === isDeloadWeek && salteo !== "empezar") return false;
+    const sigue = hacer ? null : empezarProximoCiclo(cycleStart, st);
+    const antes = {
+      cycleStart, deload: !!profile.activeSession?.deload,
+      settings: { descargaManual: st.descargaManual ?? null, descargaSalteada: null, descargasSalteadas: st.descargasSalteadas ?? null },
+    };
+    if (sigue) handleSetCycleStart(sigue.cycleStart);
+    const cambios = sigue ? sigue.settings : { descargaManual: hacer ? info.totalWeek : null };
+    handleUpdateProfile((p) => ({ settings: { ...getProfileSettings(p), ...cambios }, ...conLaSesion(p, hacer) }));
+    setDescargaPrevia(false);
+    setAvisoDescarga({ antes, titulo: sigue ? `Empezaste el ciclo ${sigue.ciclo}` : hacer ? "Esta semana, descarga" : "Esta semana, entrenamiento", texto: sigue ? "Esta semana es la 1." : `Seguís en la semana ${info.weekInCycle} del ciclo.` });
+    return true;
+  };
+  const deshacerDescarga = () => {
+    const { antes } = avisoDescarga;
+    handleSetCycleStart(antes.cycleStart);
+    handleUpdateProfile((p) => ({ settings: { ...getProfileSettings(p), ...antes.settings }, ...conLaSesion(p, antes.deload) }));
+    setAvisoDescarga(null);
+  };
+  // Lo guardado con la versión del 21/12 (ver salteoPendiente): si toca, pasa de
+  // ciclo con el mismo aviso; si ya pasó, se olvida.
+  useEffect(() => {
+    if (!salteo) return undefined;
+    const t = setTimeout(() => { if (salteo === "empezar") cambiarDescarga(false); else handleUpdateSettings({ descargaSalteada: null }); }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salteo, activeProfile]);
 
   // Resúmenes de MES y AÑO: se muestran una sola vez por período, la primera
   // vez que abrís la app con el período ya cerrado. Qué período ya viste se
@@ -37835,7 +37988,6 @@ export default function App() {
     // app te lleva a donde vas a entrenar, que es lo único que vas a hacer
     // los próximos cuarenta minutos.
     if (tab !== "rutina") setTab("rutina");
-    if (deload) setDeloadDismissed(false);
     setSessionStarted(true); // el molinete de entrada
     if (getProfileSettings(profile).alertType !== "vibration") sonarMolinete();
     haptic([0, 40, 60, 40]);
@@ -38042,7 +38194,7 @@ export default function App() {
             {/* Durante una sesión activa, el chip de "entrenando X" ocupa el
                 lugar del "?" (así no lo tapa). Sin sesión, el "?" normal. */}
             {sessionTintColor && sessionDayLabel ? (
-              <ChipSesion startedAt={profile.activeSession.startedAt} color={sessionTintColor} dia={sessionDayLabel} done={sessionProgress.done} total={sessionProgress.total} onClick={tab === "rutina" ? null : () => { if (profile.activeSession.deload) setDeloadDismissed(false); setDescargaPrevia(false); setTab("rutina"); }} />
+              <ChipSesion startedAt={profile.activeSession.startedAt} color={sessionTintColor} dia={sessionDayLabel} done={sessionProgress.done} total={sessionProgress.total} onClick={tab === "rutina" ? null : () => { setDescargaPrevia(false); setTab("rutina"); }} />
             ) : (
               tab !== "perfil" && <button onClick={() => { if (RECORRIDOS[tab]) setBienvenidaRecorrido(tab); else { setHelpStartTab(tab); setShowHelp(true); } }} aria-label="Ayuda: recorrido de esta pestaña" className="boton-redondo"><HelpCircle size={18} /></button>
             )}
@@ -38063,17 +38215,10 @@ export default function App() {
             }} /></PestanaGuardada>}
             {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
-            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={deloadDismissed || descargaSalteada} descargaPrevia={descargaPrevia} onModoDescarga={(on) => {
-              if (on) setDescargaPrevia(false);
-              if (infoSemana && !infoSemana.isDeload) { handleUpdateSettings({ descargaManual: on ? infoSemana.totalWeek : null }); setDeloadDismissed(false); return; }
-              // En la semana de descarga del ciclo, el sello es saltearla y
-              // queda guardado (antes era en memoria y volvía al abrir la app).
-              if (infoSemana) { handleUpdateSettings({ descargaSalteada: on ? null : infoSemana.cycleNumber }); setDeloadDismissed(false); return; }
-              setDeloadDismissed(!on);
-            }} descargaSalteada={descargaSalteada} descargaAPedidoDia={descargaAPedido} onSaltearDescarga={infoSemana ? (si) => { handleUpdateSettings({ descargaSalteada: si ? infoSemana.cycleNumber : null }); setDeloadDismissed(false); if (si) setDescargaPrevia(false); } : null} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
+            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
             {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={handleSetCycleStart} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={(d) => { handleSetCycleStart(d); if (getProfileSettings(profile).descargasSalteadas) handleUpdateSettings({ descargasSalteadas: null }); }} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
             {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialView onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
@@ -38100,7 +38245,7 @@ export default function App() {
             total={sessionProgress.total}
             conProgreso
             enRutina={tab === "rutina"}
-            onGoToRoutine={() => { if (profile.activeSession.deload) setDeloadDismissed(false); setDescargaPrevia(false); setTab("rutina"); }}
+            onGoToRoutine={() => { setDescargaPrevia(false); setTab("rutina"); }}
             onEnd={() => (profile.activeSession.deload ? handleFinishDeloadSession(profile.activeSession.dayKey) : handleEndSession())}
             onCancel={handleCancelSession}
           />
@@ -38143,13 +38288,14 @@ export default function App() {
       )}
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
       {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
+      {avisoDescarga && <AvisoDescarga key={avisoDescarga.titulo} {...avisoDescarga} onDeshacer={deshacerDescarga} onClose={() => setAvisoDescarga(null)} />}
       {cycleCompleteNotice && !showCycleShareImage && (
         <div className="fixed inset-0 z-[125] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={() => setCycleCompleteNotice(null)}>
           <div className="modal-rutina modal-pop-in !max-w-sm" role="dialog" aria-modal="true" aria-label={`Cerraste el ciclo ${cycleCompleteNotice.cycleNumber}`} onClick={(e) => e.stopPropagation()}>
             <div className="modal-rutina-cabeza">
               <div className="min-w-0">
                 <h3 className="ficha-titulo">Cerraste el ciclo {cycleCompleteNotice.cycleNumber}</h3>
-                <p className="ficha-bajada">El entrenamiento y la descarga, hechos. Arranca uno nuevo con tus marcas de ahora.</p>
+                <p className="ficha-bajada">{(getProfileSettings(profile).descargasSalteadas || []).some((s) => s.ciclo === cycleCompleteNotice.cycleNumber) ? "Pasaste directo al que sigue, sin la descarga." : "El entrenamiento y la descarga, hechos."} Arranca uno nuevo con tus marcas de ahora.</p>
               </div>
               <button onClick={() => setCycleCompleteNotice(null)} aria-label="Cerrar" className="boton-redondo shrink-0"><X size={17} /></button>
             </div>
@@ -38366,6 +38512,14 @@ function AvisoSesionPerdida({ googleUid, profile, nombre, cycleStart, onUpdatePr
     <AvisoArriba tipo="error" icono={<AlertTriangle size={18} />} titulo="Se cerró tu sesión de Google" onCerrar={() => setCerrado(true)}
       texto={<>{texto} <button onClick={entrar} disabled={estado === "entrando"} className="aviso-arriba-accion">{estado === "entrando" ? "Entrando…" : "Volver a entrar"}</button></>} />
   );
+}
+
+// Cambiaste la semana con el sello (o con Kettle): se puede volver atrás.
+function AvisoDescarga({ titulo, texto, onDeshacer, onClose }) {
+  const cerrar = useRef(onClose);
+  useEffect(() => { cerrar.current = onClose; });
+  useEffect(() => { const t = setTimeout(() => cerrar.current(), 12000); return () => clearTimeout(t); }, []);
+  return <AvisoArriba tipo="ok" icono={<Check size={18} />} titulo={titulo} onCerrar={onClose} texto={<>{texto} <button onClick={onDeshacer} className="aviso-arriba-accion">Deshacer</button></>} />;
 }
 
 // Sin lugar en el teléfono (2.3): lo avisa una vez por apertura.
