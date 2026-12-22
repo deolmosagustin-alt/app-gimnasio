@@ -17,26 +17,26 @@ const alTerminar = [];
 // medio de esas animaciones: se veían a los saltos. Ahora espera a que
 // terminen (700 ms y un rato libre), salvo que la persona toque, deslice o
 // escriba antes: entonces se arma enseguida, así nunca baja a una lista vacía.
+// Tocar la barra de pestañas no cuenta: armar la lista competiría con el cambio
+// de pestaña, y Rutina deja de verse.
 const CALMA_MS = 700;
 let yaCorrio = false;
 function terminarArranque() {
   if (arranqueTerminado) return;
   arranqueTerminado = true;
-  let hecho = false, espera = 0, ocio = 0;
+  let espera = 0;
   const eventos = ["pointerdown", "touchstart", "wheel", "keydown", "scroll"];
   const correr = () => {
-    if (hecho) return;
-    hecho = true;
+    if (yaCorrio) return;
     yaCorrio = true;
     clearTimeout(espera);
-    if (ocio && window.cancelIdleCallback) window.cancelIdleCallback(ocio);
-    eventos.forEach((e) => window.removeEventListener(e, correr, true));
+    eventos.forEach((e) => window.removeEventListener(e, alGesto, true));
     alTerminar.splice(0).forEach((cb) => { try { cb(); } catch (e) { console.error(e); } });
   };
-  if (typeof window === "undefined") { correr(); return; }
-  eventos.forEach((e) => window.addEventListener(e, correr, { capture: true, passive: true }));
+  const alGesto = (e) => { if (!e.target?.closest?.(".barra-pestanas")) correr(); };
+  eventos.forEach((e) => window.addEventListener(e, alGesto, { capture: true, passive: true }));
   espera = setTimeout(() => {
-    ocio = window.requestIdleCallback ? window.requestIdleCallback(correr, { timeout: 600 }) : setTimeout(correr, 0);
+    if (window.requestIdleCallback) window.requestIdleCallback(correr, { timeout: 600 }); else correr();
   }, CALMA_MS);
 }
 export function despuesDelArranque(cb) {
