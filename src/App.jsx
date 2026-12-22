@@ -77,7 +77,7 @@ import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe
 import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
@@ -13216,7 +13216,7 @@ function saltoDe(settings, exerciseId, unit) {
 // corporal, en reps. Con la progresión de un entrenador casi toda serie
 // supera la suya: el magnesio, la imagen para compartir y el ticket son
 // para superar al ejercicio entero.
-function mejorDelEjercicio(logs, exerciseId, setIndex, hoy) {
+function mejorDelEjercicio(logs, exerciseId, hoy) {
   let rm = 0, reps = 0;
   Object.entries(logs || {}).forEach(([k, v]) => {
     const override = k.endsWith("_pr_override");
@@ -13250,21 +13250,14 @@ function compartirAutoHoy() {
 // plan, su récord. Lo dicen el aviso del descanso, su notificación y el reloj
 // grande (pedido: "en vez de decir cuántas series quedan, que diga la meta o
 // el récord"). Ya escrito: "meta 8 × 80 kg", "récord 8 × 82,5 kg".
-function objetivoDeSerie(exercise, setIndex, logs, weekInCycle, settings, unit, cicloActual = CICLO_ACTUAL) {
+// `logsGenerales`: con un ejercicio en dos días, `logs` trae sólo lo de éste.
+function objetivoDeSerie(exercise, setIndex, logs, weekInCycle, settings, unit, cicloActual = CICLO_ACTUAL, logsGenerales = null) {
   const setDef = exercise?.sets?.[setIndex];
   if (!setDef || exercise.cardio) return null;
-  const u = weightLabel(unit);
-  const escribir = (o) => (o.kg > 0 ? `${o.reps} × ${conComa(kgToDisplay(o.kg, unit))} ${u}` : `${o.reps} reps`);
   const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
-  if (meta?.kg != null && meta?.reps) return `meta ${escribir(meta)}`;
-  const key = `${exercise.id}_${setIndex}`;
-  const ov = logs?.[`${key}_pr_override`];
-  let mejor = ov?.manual && ov.reps ? ov : null;
-  if (!mejor) {
-    (logs?.[key] || []).forEach((h) => { if (h?.reps && h.kg != null && !h.deload && (!mejor || prScore(h.kg, h.reps) > prScore(mejor.kg, mejor.reps))) mejor = h; });
-    if (setDef.pr?.reps && (!mejor || prScore(setDef.pr.kg, setDef.pr.reps) > prScore(mejor.kg, mejor.reps))) mejor = setDef.pr;
-  }
-  return mejor ? `récord ${escribir(mejor)}` : "primera vez";
+  if (meta?.kg != null && meta?.reps) return `meta ${textoDeMeta(meta, unit)}`;
+  const record = recordDeSerie(logs, logsGenerales, exercise.id, setIndex, todayStr(), setDef.pr);
+  return record ? `récord ${textoDeMeta(record, unit)}` : "primera vez";
 }
 // Cómo te fue contra la vez pasada de ese día, dicho como se dice: "12 % más
 // volumen que tu último Push" (antes "+12 % de volumen que…", y con 0 quedaba
@@ -15974,7 +15967,8 @@ function describePlannedOutcome(target, hecho, esRecord, unit) {
   return { type: "down", msg: `Te faltó para la meta: ${textoDeMeta(target, unit)}.` };
 }
 
-function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null, ficha = null, onFicha = null, rmEjercicio = 0 }) {
+const SIN_MARCA = Object.freeze({ rm: 0, reps: 0 });
+function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null, ficha = null, onFicha = null, mejorEjercicio = SIN_MARCA, ladoTimerId = null, vueltaTimerId = null, siguienteDeLaVuelta = null }) {
   // Modo "rutina planificada" (ver DEFAULT_SETTINGS.trainingMode): si hay
   // una meta cargada para ESTA semana, se muestra "Marca a alcanzar" en
   // vez de "Récord" — pensado para quien sigue un plan con cargas ya
@@ -15997,8 +15991,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // propiedad de una serie suelta.
   const unit = globalUnit;
   const key = `${exerciseId}_${setIndex}`, prKey = `${key}_pr_override`, today = todayStr();
-  // Memoizado: es la dependencia de varios useMemo de abajo (computedPR,
-  // lastSession) y, sin esto, `logs[key] || []` devuelve un array NUEVO en
+  // Memoizado: es la dependencia de lo que sigue y, sin esto, `logs[key] || []` devuelve un array NUEVO en
   // cada render cuando la serie todavía no tiene historial, recalculándolos
   // siempre al pedo.
   const history = useMemo(() => logs[key] || [], [logs, key]);
@@ -16020,29 +16013,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // un dato extra que se guarda si lo cargás, pero no decide el récord.
   // LAS MARCAS SON SAGRADAS (21/12, pedido: "siempre voy a querer ver mi marca
   // de la semana anterior y mi récord; hay veces que falla, queda mal o no se
-  // ve"). Si este día todavía no tiene nada en esta serie (el ejercicio está
-  // en dos días y es la primera vez en éste), el récord y la vez pasada salen
-  // del ejercicio entero (`logsGenerales`); y si la serie es nueva (sumaste
-  // una cuarta), de la serie anterior más cercana (ver marcasDeLaSerie).
-  const historiaGeneral = logsGenerales?.[key];
-  // En la serie de fuerza no cuenta lo de hoy: es la marca CONTRA la que vas.
-  // Al corregir una serie mal anotada (625 por 62,5) el récord era el error, y
-  // lo corregido se comparaba contra eso ("−90 %") (22/12).
-  const historiaPR = useMemo(() => {
-    const deAntes = (h) => (cardio ? h : (h || []).filter((x) => x?.date !== today));
-    const propia = deAntes(history);
-    return propia.length ? propia : (deAntes(historiaGeneral) || propia);
-  }, [history, historiaGeneral, cardio, today]);
-  const computedPR = useMemo(() => {
-    if (cardio) { let best = null; historiaPR.forEach((h) => { if (!h?.deload && (!best || (h.minutes || 0) > (best.minutes || 0))) best = { minutes: h.minutes, km: h.km }; }); return best; }
-    // La marca "a superar" se elige por 1RM ESTIMADO, no por volumen. Con
-    // volumen, 95×8 (760) le ganaba a 110×5 (550) y se mostraba la serie
-    // más liviana como tu mejor marca — que es justo lo que se veía mal en
-    // el muñeco y en el "A superar". Por 1RM, 110×5 (128) supera a 95×8 (120).
-    // Sin las series de descarga: son livianas a propósito y, sin otra marca,
-    // una de 5 × 60 quedaba como "tu récord".
-    let best = setDef.pr ? { ...setDef.pr } : null; historiaPR.forEach((h) => { if (h?.deload || !(h?.reps > 0)) return; if (!best || prScore(h.kg, h.reps) > prScore(best.kg, best.reps)) best = { kg: h.kg, reps: h.reps, ...(h.lados ? { lados: h.lados } : {}) }; }); return best;
-  }, [historiaPR, setDef.pr, cardio]);
+  // ve"): de dónde salen, en historiaDeSerie, recordDeSerie y marcasDeLaSerie
+  // (entrenamiento.js). No cuenta lo de hoy: es la marca CONTRA la que vas. Al
+  // corregir una serie mal anotada (625 por 62,5) el récord era el error, y lo
+  // corregido se comparaba contra eso (22/12).
+  const historiaPR = useMemo(() => historiaDeSerie(logs, logsGenerales, exerciseId, setIndex, today), [logs, logsGenerales, exerciseId, setIndex, today]);
   // Pedido: "ver qué hiciste la vez pasada" (opción activable,
   // fieldSettings.showLastSession). Es lo ÚLTIMO que hiciste en ESTA misma
   // serie, no tu récord histórico: para elegir la carga de hoy sirve más
@@ -16053,26 +16028,14 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     () => marcasDeLaSerie(logs, logsGenerales, exerciseId, setIndex, today),
     [logs, logsGenerales, exerciseId, setIndex, today]
   );
-  const currentPR = useMemo(() => {
-    if (!override && !computedPR) return null;
-    // Un récord EDITADO A MANO (manual: true) manda SIEMPRE mientras exista:
-    // es una corrección explícita del usuario y se respeta tal cual, sea
-    // mayor o menor que el historial. Se libera solo cuando lo superás
-    // entrenando (ver handleSave) o con el botón "Quitar".
-    if (override?.manual) return override;
-    // Overrides viejos sin flag (guardados automáticamente por versiones
-    // anteriores): gana el mejor entre ese dato y el historial real, así un
-    // dato viejo nunca esconde una marca real superior.
-    if (!override) return computedPR;
-    if (!computedPR) return override;
-    return prScore(override.kg, override.reps) >= prScore(computedPR.kg, computedPR.reps) ? override : computedPR;
-  }, [override, computedPR]);
-  // El mejor de todo el ejercicio (ver mejorDelEjercicio).
-  const mejorEj = useMemo(() => mejorDelEjercicio(logs, exerciseId, setIndex, today), [logs, exerciseId, setIndex, today]);
+  const currentPR = useMemo(() => recordDeSerie(logs, logsGenerales, exerciseId, setIndex, today, setDef.pr), [logs, logsGenerales, exerciseId, setIndex, today, setDef.pr]);
+  // El que se muestra: en una serie sin historia, el de la más cercana, así las
+  // dos marcas no quedan nunca vacías si el ejercicio tiene historia.
+  const recordVisto = useMemo(() => currentPR || recordPrestado(logs, logsGenerales, exerciseId, setIndex, today), [currentPR, logs, logsGenerales, exerciseId, setIndex, today]);
   // Y la mejor de ESTA serie antes de hoy: contra ella suenan la campana y el
   // sello en vivo (22/12, ver mejorMarcaDeSerie). Es la misma marca que se lee
   // en la copa de arriba de la serie.
-  const mejorSerie = useMemo(() => mejorMarcaDeSerie([...(setDef.pr ? [setDef.pr] : []), ...(cardio ? [] : historiaPR), ...(override && !override.manual ? [{ ...override, date: null }] : [])], today, override?.manual ? override : null), [historiaPR, setDef.pr, override, today, cardio]);
+  const mejorSerie = useMemo(() => mejorMarcaDeSerie([...(setDef.pr ? [setDef.pr] : []), ...historiaPR, ...(override && !override.manual ? [{ ...override, date: null }] : [])], today, override?.manual ? override : null), [historiaPR, setDef.pr, override, today]);
   // Si ya guardaste esta serie hoy, la fila pasa a modo lectura — varios
   // bloques de abajo lo necesitan antes de que se declare el local del
   // render, así que se calcula una sola vez acá.
@@ -16088,7 +16051,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // cuenta el lado que hizo menos.
   // Corrigiendo una serie ya hecha hoy (un borrador de otro día no cuenta).
   const corrigiendo = !!(drafts[key]?.editing && yaRegistradaHoy);
-  const ladoId = activa ? relojDeLado(restTimerId) : null;
+  // (El reloj del lado es del ejercicio, no del descanso: en una superserie sólo
+  // el último tiene descanso, y a los demás el de entre lados no les arrancaba.)
+  const ladoId = activa ? relojDeLado(ladoTimerId) : null;
   const lado = useRelojDescanso(ladoId || "__sin__");
   // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
   // segundos de descanso entre lados; 0 = sin descanso, desde el 21/12).
@@ -16162,9 +16127,12 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // vez pasada, ya escrita" se sacó de Qué ves al registrar, y quien lo tenía
   // apagado veía la serie vacía.
   const escribeProgresion = !!pasoProgresion;
+  // "Lo mismo" es lo mismo de cada lado (22/12: a un lado, 7 y 5 volvían como
+  // 5 y 5).
+  const repite = pasoProgresion?.motivo === "fallo" || pasoProgresion?.motivo === "adaptacion";
   const sugerido = isPlannedMode && !cardio && plannedTarget?.kg != null && plannedTarget?.reps
     ? { reps: String(plannedTarget.reps), kg: String(kgToDisplay(plannedTarget.kg, unit)) }
-    : escribeProgresion
+    : escribeProgresion && !repite
       ? { reps: String(pasoProgresion.reps), kg: String(pasoProgresion.kg) }
       : lastSession && !cardio && lastSession.reps > 0
         // A un lado, cada cara con lo suyo de la vez pasada.
@@ -16179,7 +16147,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const reps = draft.reps ?? sugerido?.reps ?? "";
   const kg = draft.kg ?? sugerido?.kg ?? "";
   const rpe = draft.rpe ?? null;
-  const minutes = draft.minutes ?? ""; const km = draft.km ?? "";
+  // El cardio también viene escrito (22/12): los minutos de la meta o los de la
+  // vez pasada. Los km no: cambian de verdad cada vez.
+  const minutosSugeridos = cardio ? plannedTarget?.minutes ?? lastSession?.minutes : null;
+  const minutes = draft.minutes ?? (minutosSugeridos > 0 ? String(minutosSugeridos) : ""); const km = draft.km ?? "";
   const updateDraft = (patch) => {
     if (!setDrafts) return;
     setVivo((v) => ({ ...(v || {}), ...patch }));
@@ -16219,7 +16190,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     const actual = campo === "reps" ? (reps || sugerido?.reps || "0") : (kg || sugerido?.kg || "0");
     const n = parseFloat(actual);
     const base = isNaN(n) ? 0 : n;
-    const val = Math.max(0, campo === "reps" ? Math.round(base + delta) : Math.round((base + delta) * 4) / 4);
+    const val = Math.max(0, campo === "reps" ? Math.round(base + delta) : redondearAlSalto(base + delta, Math.abs(delta)));
     updateDraft({ [campo]: String(val) });
     haptic(8);
   };
@@ -16243,7 +16214,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     setFeedback(null);
     // Ya hiciste un lado: el descanso entre series terminó, también sin
     // descanso entre lados (si no, sonaba en medio del derecho).
-    if (restTimerId && !corrigiendo) terminarDescanso(restTimerId);
+    if (!corrigiendo) { terminarDescanso(restTimerId); terminarDescanso(vueltaTimerId); }
     pasarALado("d");
   };
   // El esfuerzo, la nota y el % del 1RM se abren desde las fichas del pie de
@@ -16332,24 +16303,45 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // viejo y el de entre ejercicios — y sonaba el equivocado en medio del
     // ejercicio siguiente. Parte de "a veces falla el cronómetro entre
     // ejercicios".
-    if (restTimerId) terminarDescanso(restTimerId);
+    terminarDescanso(restTimerId);
+    // En una superserie, el de la vuelta: al volver con el primer ejercicio
+    // seguía corriendo. Y el de entre lados: ya hiciste los dos.
+    terminarDescanso(vueltaTimerId);
+    terminarDescanso(relojDeLado(ladoTimerId));
+    // Terminada la vuelta de una superserie sigue el primero del grupo, no éste
+    // (22/12: decía "Te toca" el que acababas de hacer).
+    const vuelta = siguienteDeLaVuelta?.(setIndex) || null;
     // Todo pasa por iniciarDescanso: además de guardar el descanso, programa
     // la notificación del sistema (antes sólo lo hacía el cronómetro de una
     // tarjeta abierta) y avisa al dock de abajo.
-    if (fieldSettings.autoStartRestTimer === true && restTimerId && restSeconds && !isLastSet) {
-      // El descanso entre series toma el lugar de un cambio de lado que
-      // siguiera corriendo (ver EntreLados): si no, sonaría después.
-      terminarDescanso(relojDeLado(restTimerId));
-      iniciarDescanso(restTimerId, { segundos: restSeconds, ejercicio: exerciseName || null, color: accent, serie: setIndex + 2, series: totalSets, objetivo: objetivoSiguiente });
+    if (fieldSettings.autoStartRestTimer === true && restTimerId && restSeconds && (vuelta || !isLastSet)) {
+      iniciarDescanso(restTimerId, vuelta
+        ? { segundos: restSeconds, ejercicio: exerciseName || null, siguiente: vuelta.nombre, color: accent, serie: setIndex + 2, series: vuelta.series, objetivo: vuelta.objetivo }
+        : { segundos: restSeconds, ejercicio: exerciseName || null, color: accent, serie: setIndex + 2, series: totalSets, objetivo: objetivoSiguiente });
       return;
     }
     // Descanso ENTRE ejercicios (opción, ver settings.restBetweenExercises):
     // al guardar la ÚLTIMA serie arranca el cronómetro que el ejercicio
     // SIGUIENTE ya tiene arriba de su tarjeta. Con su nombre: el aviso dice
     // "Seguí con Remo", no "Volvé a Press Banca" (el que terminaste).
-    if (isLastSet && fieldSettings.restBetweenExercises === true && nextRestTimerId && nextRestSeconds) {
+    if (isLastSet && !vuelta && fieldSettings.restBetweenExercises === true && nextRestTimerId && nextRestSeconds) {
       iniciarDescanso(nextRestTimerId, { segundos: nextRestSeconds, ejercicio: exerciseName || null, siguiente: nextExerciseName || null, color: accent, objetivo: objetivoProximo });
     }
+  };
+  // ¿Esta marca te sube de rango? Con todo el ejercicio, no sólo lo de este día
+  // (22/12: en uno que está en dos días festejaba un rango que ya tenías).
+  const festejarRango = (entry, trasLaCampana) => {
+    try {
+      const grupo = EXERCISE_LIBRARY_BY_ID[exerciseId]?.group;
+      if (!grupo) return;
+      const antes = logsGenerales || logs;
+      const despues = { ...antes, [key]: [...(antes[key] || []).filter((h) => h !== yaRegistradaHoy), entry] };
+      const modo = fieldSettings.muscleRankMode === "relative" ? "relative" : "general";
+      const [de, a] = [antes, despues].map((l) => getMuscleRank(grupo, getBest1RMForMuscleGroup(grupo, l, dumbbellDouble).best1RM, modo, fieldSettings.bodyWeightKg || 0, sex, age));
+      if (a.levelIdx <= de.levelIdx || a.tier === de.tier) return;
+      setTimeout(() => setRankUpInfo({ from: de, to: a, muscleName: MUSCLE_GROUP_BY_KEY[grupo]?.label }), trasLaCampana ? 1600 : 0);
+      RECENT_RANK_UPS.add(grupo); // para que lata en Progreso
+    } catch { /* ignorado a propósito */ }
   };
   const handleSave = () => {
     if (cardio) {
@@ -16359,8 +16351,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       if (!m || isNaN(m) || m < 0) { setFeedback({ type: "error", msg: "Iniciá el cronómetro o ingresá los minutos." }); return; }
       if (dRaw != null && (isNaN(dRaw) || dRaw < 0)) { setFeedback({ type: "error", msg: "El campo Km no puede ser negativo." }); return; }
       const d = dRaw;
-      const isFirstEver = !currentPR;
       const prevMin = currentPR?.minutes || 0;
+      const isFirstEver = !prevMin;
       // Guardamos el NOMBRE junto con la serie: el historial es una foto de
       // lo que hiciste ese día y no debe depender de que el ejercicio siga
       // en tu rutina. Si después lo borrás o lo cambiás por otra variante,
@@ -16382,24 +16374,12 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       const newHistory = [...history.filter((h) => h.date !== today), entry];
       let newLogs = { ...logs, [key]: newHistory };
       const isPR = !isFirstEver && m > prevMin;
-      if (isFirstEver || isPR) newLogs = { ...newLogs, [prKey]: { minutes: m, km: d || null, date: today } };
+      // El récord sale de la historia, como en la fuerza: guardarlo aparte
+      // dejaba pegado el de una sesión mal anotada aunque la corrigieras.
+      if (override && !override.manual) { newLogs = { ...newLogs }; delete newLogs[prKey]; }
       setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200); autoStartRestTimer();
       if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
-      // Detectar si el nuevo récord sube de rango (tier change)
-      try {
-        const exLib = EXERCISE_LIBRARY_BY_ID[exerciseId];
-        if (exLib?.group && (isFirstEver || isPR)) {
-          const prevRankData = getBest1RMForMuscleGroup(exLib.group, logs, dumbbellDouble);
-          const newRankData = getBest1RMForMuscleGroup(exLib.group, newLogs, dumbbellDouble);
-          const rankMode = fieldSettings.muscleRankMode === "relative" ? "relative" : "general";
-          const prevRank = getMuscleRank(exLib.group, prevRankData.best1RM, rankMode, fieldSettings.bodyWeightKg || 0, sex, age);
-          const newRank = getMuscleRank(exLib.group, newRankData.best1RM, rankMode, fieldSettings.bodyWeightKg || 0, sex, age);
-          if (newRank.levelIdx > prevRank.levelIdx && prevRank.tier !== newRank.tier) {
-            setTimeout(() => setRankUpInfo({ from: prevRank, to: newRank, muscleName: MUSCLE_GROUP_BY_KEY[exLib.group]?.label }), isPR ? 1600 : 0);
-            RECENT_RANK_UPS.add(exLib.group); // para que lata en Progreso
-          }
-        }
-      } catch { /* ignorado a propósito */ }
+      if (isFirstEver || isPR) festejarRango(entry, isPR);
       const noSession = !hasActiveSession;
       // Con una meta cargada, el patrón de comparación es la META y no el
       // récord (ver describePlannedOutcome, arriba, para el porqué).
@@ -16408,8 +16388,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           : isPR ? { type: "pr", msg: "Tu sesión más larga." }
             : m === prevMin ? { type: "tie", msg: "Igualaste tu sesión más larga." }
               : { type: "down", msg: `A un ${Math.max(1, Math.round(((prevMin - m) / prevMin) * 100))} % de tu sesión más larga.` });
-      haptic(fbC.type === "pr" ? [35, 25, 45] : 18);
-      if (fbC.type === "pr") tocarCampana();
+      const suenaC = fbC.type === "pr" && !adaptacion && !(yaRegistradaHoy?.minutes > prevMin);
+      haptic(suenaC ? [35, 25, 45] : 18);
+      if (suenaC) tocarCampana();
       setFeedback({ type: fbC.type, msg: fbC.msg, noSession });
       return;
     }
@@ -16427,7 +16408,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // el teclado abierto en la que sigue.
     // (También si en el medio abriste otra ficha.)
     if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null);
-    const k = displayToKg(kDisplay, unit); // convierte lbs→kg si corresponde
+    // La meta que tenía esta serie hoy y en qué escalón del plan iba: con eso,
+    // la próxima vez se sabe si la cumpliste (ver metaDeHoy).
+    const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, saltoKg: displayToKg(pasoKg, unit) });
+    const k = kgDeLoEscrito(kDisplay, unit, [metaHoy, ...historiaPR, lastSession, yaRegistradaHoy]);
     // Si no había ninguna marca previa, esto es la PRIMERA vez que se
     // registra esta serie — no es un "récord" todavía (no hay nada que
     // estés superando), así que no dispara fuego, ni el cartel de "¡Nueva
@@ -16449,9 +16433,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     if (rpe != null) entry.rpe = rpe;
     if (!hasActiveSession) entry.noSession = true;
     if (adaptacion) entry.adapt = true;
-    // La meta que tenía esta serie hoy y en qué escalón del plan iba: con eso,
-    // la próxima vez se sabe si la cumpliste (ver metaDeHoy).
-    const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, saltoKg: displayToKg(pasoKg, unit) });
     if (metaHoy && metaHoy.kg != null && metaHoy.reps) {
       entry.meta = { kg: metaHoy.kg, reps: metaHoy.reps };
       entry.paso = metaHoy.paso || 1;
@@ -16470,11 +16451,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     }
     const newHistory = [...history.filter((h) => h.date !== today), entry];
     let newLogs = { ...logs, [key]: newHistory };
-    // A peso corporal (0kg), el 1RM estimado siempre da 0 (la fórmula lo
-    // necesita como base) — comparar por 1RM nunca detectaría una mejora por
-    // más reps que hagas. Ahí el récord se mide directo por reps.
-    const isBodyweight = k === 0;
-    const isPR = !isFirstEver && (isBodyweight ? r > (currentPR?.reps || 0) : new1RM > prev1RM);
+    // Contra la misma marca que la campana (22/12): a peso corporal, reps; sin
+    // mezclarlas con las series con lastre.
+    const isPR = !isFirstEver && superaMarca(entry, mejorSerie);
     // NO guardamos un override automático al hacer récord. El récord se
     // calcula SIEMPRE del historial real (que ya tiene todas tus series). El
     // override (`prKey`) queda reservado para cuando el usuario corrige la
@@ -16498,21 +16477,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // Limpiar el draft al guardar → la serie queda lockeada (se muestra el
     // bloque "guardado hoy" con botón Editar), en vez de quedar en modo input.
     if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
-    // Detectar cambio de rango
-    try {
-      const exLib = EXERCISE_LIBRARY_BY_ID[exerciseId];
-      if (exLib?.group && (isFirstEver || isPR)) {
-        const prevRankData = getBest1RMForMuscleGroup(exLib.group, logs, dumbbellDouble);
-        const newRankData = getBest1RMForMuscleGroup(exLib.group, newLogs, dumbbellDouble);
-        const rankMode = fieldSettings.muscleRankMode === "relative" ? "relative" : "general";
-        const prevRank = getMuscleRank(exLib.group, prevRankData.best1RM, rankMode, fieldSettings.bodyWeightKg || 0, sex, age);
-        const newRank = getMuscleRank(exLib.group, newRankData.best1RM, rankMode, fieldSettings.bodyWeightKg || 0, sex, age);
-        if (newRank.levelIdx > prevRank.levelIdx && prevRank.tier !== newRank.tier) {
-          setTimeout(() => setRankUpInfo({ from: prevRank, to: newRank, muscleName: MUSCLE_GROUP_BY_KEY[exLib.group]?.label }), isPR ? 1600 : 0);
-          RECENT_RANK_UPS.add(exLib.group); // para que lata en Progreso
-        }
-      }
-    } catch { /* ignorado a propósito */ }
+    if (isFirstEver || isPR) festejarRango(entry, isPR);
     const noSession = !hasActiveSession;
     // suggestUp: llegar al tope del rango es la señal de un entrenador: la
     // próxima, el salto de peso de este ejercicio y volver al piso del rango
@@ -16532,7 +16497,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // 75×5 no es "haber hecho" 70×8).
     // El récord del ejercicio entero, en cualquier serie: también en una serie
     // que hacés por primera vez (una cuarta serie nueva que pasa tu marca).
-    const recordDelEjercicio = superaMarca(entry, mejorEj);
+    const recordDelEjercicio = superaMarca(entry, mejorEjercicio);
     const fb = describePlannedOutcome(metaHoy, { kg: k, reps: r }, recordDelEjercicio, unit)
       || (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : null)
       || (isFirstEver ? { type: "first", msg: "Primera marca: desde acá se cuenta." }
@@ -16543,7 +16508,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // ESTA serie. El magnesio, la imagen para compartir, el ticket y el
     // cuaderno siguen siendo para el récord del ejercicio entero.
     const suena = suenaLaCampana({ marca: entry, mejor: mejorSerie, guardadaHoy: yaRegistradaHoy, adaptacion });
-    const recordNuevo = recordDelEjercicio && !adaptacion && !superaMarca(yaRegistradaHoy, mejorEj);
+    const recordNuevo = recordDelEjercicio && !adaptacion && !superaMarca(yaRegistradaHoy, mejorEjercicio);
     haptic(suena || recordNuevo ? [35, 25, 45] : 18);
     sonarDisco();
     if (suena) tocarCampana(recordDelEjercicio);
@@ -16702,6 +16667,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // ── CARDIO: el panel del cronómetro, con una cabecera de una línea ──────
   if (cardio) {
     const todayCardio = (logs[`${exerciseId}_${setIndex}`] || []).find((h) => h.date === today && !h.deload);
+    // Con lo de hoy: en el cardio la copa dice tu sesión más larga, sin esperar a mañana.
+    const recordCardio = todayCardio?.minutes > (recordVisto?.minutes || 0) ? todayCardio : recordVisto;
     const cardioManual = cardioMode === "stopwatch" && !cardioRunning && cardioElapsed === 0;
     const filaSoloGuardar = !cardioManual && fieldSettings.showKm === false;
     return (
@@ -16713,11 +16680,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
             <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }}><ClipboardCheck size={12} /> {plannedTarget.minutes} min</span>
           )}
           {/* La vez pasada también en el cardio (21/12: sólo salía el récord). */}
-          {lastSession?.minutes > 0 && !(currentPR?.minutes === lastSession.minutes) && (
+          {lastSession?.minutes > 0 && !(recordCardio?.minutes === lastSession.minutes) && (
             <span className="serie-chip" style={{ color: "var(--text-muted)", backgroundColor: "var(--velo)" }} aria-label={`La vez pasada: ${lastSession.minutes} minutos`}><History size={12} /> {lastSession.minutes} min{lastSession.km ? ` · ${lastSession.km} km` : ""}</span>
           )}
-          {currentPR?.minutes ? (
-            <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }} aria-label={`Tu récord: ${currentPR.minutes} minutos`}><Trophy size={12} /> {currentPR.minutes} min{currentPR.km ? ` · ${currentPR.km} km` : ""}</span>
+          {recordCardio?.minutes ? (
+            <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }} aria-label={`Tu récord: ${recordCardio.minutes} minutos`}><Trophy size={12} /> {recordCardio.minutes} min{recordCardio.km ? ` · ${recordCardio.km} km` : ""}</span>
           ) : (
             <span className="text-[12px] text-slate-500">Primera vez</span>
           )}
@@ -16802,7 +16769,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // tablero se enciende en verde (sabés que va a ser récord). A peso
   // corporal (0kg) el 1RM estimado da 0, así que ahí se compara por reps.
   // Contra la misma marca que la campana: la de esta serie.
-  const liveBeats = enFoco && !adaptacion && !isNaN(kNum) && superaMarca({ reps: porLado && parseFloat(repsD) > 0 ? Math.min(rNum, parseFloat(repsD)) : rNum, kg: displayToKg(kNum, unit) }, mejorSerie);
+  const liveBeats = enFoco && !adaptacion && !isNaN(kNum) && superaMarca({ reps: porLado && parseFloat(repsD) > 0 ? Math.min(rNum, parseFloat(repsD)) : rNum, kg: kgDeLoEscrito(kNum, unit, [plannedTarget, ...historiaPR, lastSession]) }, mejorSerie);
   const rango = rangoCorto(setDef.repRange);
   const pesada = isHeavyRepRange(setDef.repRange);
   // Consejo al guardar (opción): contra la meta si hay una, si no contra el
@@ -16847,9 +16814,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // A la derecha de una serie que falta, el número contra el que vas: la
     // meta, tu récord o lo de la vez pasada (en ese orden).
     const referencia = !hechaHoy && (isPlannedMode && plannedTarget.kg != null
-      ? { icono: null, texto: plannedTarget.kg > 0 ? `${plannedTarget.reps}×${conComa(kgToDisplay(plannedTarget.kg, unit))}` : `${plannedTarget.reps} reps` }
-      : currentPR
-        ? { icono: <Trophy size={13} />, texto: textoDeMarca(currentPR, (k) => kgToDisplay(k, unit)) }
+      ? { icono: null, texto: textoDeMarca(plannedTarget, (k) => kgToDisplay(k, unit)) }
+      : recordVisto
+        ? { icono: <Trophy size={13} />, texto: textoDeMarca(recordVisto, (k) => kgToDisplay(k, unit)) }
         : lastSession
           ? { icono: <History size={13} />, texto: textoDeMarca(lastSession, (k) => kgToDisplay(k, unit)) }
           : null);
@@ -16859,7 +16826,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // sumaste; si no, lo que sumaste o cómo te fue. Sale de lo guardado, así
     // la copa sigue ahí al volver a abrir la app. La del récord del ejercicio
     // va llena y se toca para compartirlo.
-    const recordEj = hechaHoy && !cardio && superaMarca(yaRegistradaHoy, mejorEj);
+    const recordEj = hechaHoy && !cardio && superaMarca(yaRegistradaHoy, mejorEjercicio);
     const copa = recordEj || (hechaHoy && !yaRegistradaHoy.adapt && superaMarca(yaRegistradaHoy, mejorSerie));
     const selloCopa = copa && <span className="serie-sello record"><Trophy size={12} aria-hidden="true" />{mejora}</span>;
     const selloHecha = !hechaHoy || recordEj ? null : copa ? selloCopa
@@ -16876,7 +16843,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           disabled={!alTocar}
           className="serie-linea"
           aria-label={hechaHoy
-            ? `Serie ${setIndex + 1}: ${hecho.reps} reps con ${hecho.kg} ${u}.${copa && !recordEj ? " Tu mejor marca en esta serie." : ""} Tocá para editarla`
+            ? `Serie ${setIndex + 1}: ${hecho.reps} reps ${hecho.kg > 0 ? `con ${conComa(hecho.kg)} ${u}` : "a peso corporal"}.${copa && !recordEj ? " Tu mejor marca en esta serie." : ""} Tocá para editarla`
             : `Serie ${setIndex + 1}: ${rango} reps. Tocá para anotarla`}
         >
           <span className={`galleta serie-galleta ${hechaHoy ? "llena" : "hueca"}`} aria-hidden="true">
@@ -16884,7 +16851,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           </span>
           {hechaHoy ? (
             <span className="serie-linea-valor">
-              <b>{yaRegistradaHoy?.lados ? `${yaRegistradaHoy.lados.i}/${yaRegistradaHoy.lados.d}` : hecho.reps}</b><i>×</i><b>{conComa(hecho.kg)}</b><small>{u}</small>
+              <b>{yaRegistradaHoy?.lados ? `${yaRegistradaHoy.lados.i}/${yaRegistradaHoy.lados.d}` : hecho.reps}</b>{hecho.kg > 0 ? <><i>×</i><b>{conComa(hecho.kg)}</b><small>{u}</small></> : <small>reps</small>}
               {yaRegistradaHoy.rpe && <span className="serie-valor-rpe">{formatEffort(yaRegistradaHoy.rpe, fieldSettings.rpeDisplayMode)}</span>}
             </span>
           ) : (
@@ -16952,13 +16919,18 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         </p>
         {draft.editing ? (
           <button onClick={cancelarEdicion} className="foco-cancelar">Cancelar</button>
-        ) : !lastSession && !currentPR ? (
+        ) : !lastSession && !recordVisto ? (
           <span className="foco-ref">primera vez</span>
         ) : (
           <span className="foco-refs" data-recorrido="marcas-serie">
             {lastSession && !pasadaEsRecord && (
               <span className="foco-ref antes" aria-label={`La vez pasada${lastSession.deSerie ? `, en la serie ${lastSession.deSerie}` : ""}: ${marcaDicha(lastSession)}`}>
                 <History size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(lastSession, pesoApp)}</b>
+              </span>
+            )}
+            {!currentPR && recordVisto && (
+              <span className="foco-ref record" aria-label={`Tu récord en la serie ${recordVisto.deSerie}: ${marcaDicha(recordVisto)}`}>
+                <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(recordVisto, pesoApp)}</b>
               </span>
             )}
             {currentPR && (
@@ -17113,7 +17085,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
 
       {/* % del 1RM (opción, desde su ficha): un toque te carga el peso. */}
       {ficha === "1rm" && (() => {
-        const pr1RM = (currentPR && estimate1RM(currentPR.kg, currentPR.reps)) || rmEjercicio;
+        const pr1RM = (currentPR && estimate1RM(currentPR.kg, currentPR.reps)) || mejorEjercicio.rm;
         if (!(pr1RM > 0)) return null;
         const currentPct = (kg && !isNaN(parseFloat(kg)) && pr1RM > 0)
           ? Math.round((estimate1RM(displayToKg(parseFloat(kg), unit), parseFloat(reps) || 1) / pr1RM) * 100)
@@ -17888,15 +17860,7 @@ const RESORTE_LISTA = { type: "spring", bounce: 0.16, duration: 0.5 };
 // cargado a mano (`_pr_override`) sigue siendo uno solo por serie.
 function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
   const id = exercise?.id, n = exercise?.sets?.length || 0;
-  const vista = useMemo(() => {
-    if (!dia || !id) return logs;
-    const v = { ...logs };
-    for (let i = 0; i < n; i++) {
-      const k = `${id}_${i}`;
-      if (Array.isArray(logs[k])) v[k] = logs[k].filter((h) => esDelDia(h, dia, fechasPorDia));
-    }
-    return v;
-  }, [logs, dia, fechasPorDia, id, n]);
+  const vista = useMemo(() => logsDelDia(logs, id, n, dia, fechasPorDia), [logs, dia, fechasPorDia, id, n]);
   const escribir = useCallback((sig) => {
     if (!dia || !id) { setLogs(sig); return; }
     setLogs((prev) => {
@@ -17927,7 +17891,7 @@ function musculoPrincipal(m) {
   const sinParentesis = String(m || "").replace(/\s*\([^)]*\)/g, "");
   return sinParentesis.split(/\s*(?:\/|,|·|\+|\sy\s)\s*/)[0].trim();
 }
-function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos, diaPropio = null, fechasPorDia = null, drafts = {}, setDrafts, resetKey = 0, settings = DEFAULT_SETTINGS, autoCollapse = false, onDisableAutoShowPrShare, hasActiveSession = true, hideTimer = false, onUpdateSettings = null, routineHasPlan = false, sex = null, age = null, weekInCycle = null, dayKey = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, supersetRestTimerId = null, supersetRestSeconds = null, orden = null, nextObjetivo = null, cicloActual = null, descarga = null, onQuitarExtra = null }) {
+function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos, diaPropio = null, fechasPorDia = null, drafts = {}, setDrafts, resetKey = 0, settings = DEFAULT_SETTINGS, autoCollapse = false, onDisableAutoShowPrShare, hasActiveSession = true, hideTimer = false, onUpdateSettings = null, routineHasPlan = false, sex = null, age = null, weekInCycle = null, dayKey = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, supersetRestTimerId = null, supersetRestSeconds = null, vueltaTimerId = null, siguienteDeLaVuelta = null, orden = null, nextObjetivo = null, cicloActual = null, descarga = null, onQuitarExtra = null }) {
   const [logs, setLogs] = useLogsDelDia(exercise, logsTodos, setLogsTodos, diaPropio, fechasPorDia);
   const [open, setOpen] = useState(false);
   // La ficha abierta al pie de la tarjeta (una por vez, ver FichasEjercicio).
@@ -17980,7 +17944,8 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
     return hechas >= setsToShow.length ? 0 : hechas;
   }, [logs, exercise.id, exercise.cardio, hideTimer, setsToShow.length, hoyStr]);
   const { stagnant } = useMemo(() => getStagnationInfo(exercise, logs), [exercise, logs]);
-  const bestWorkingKg = !exercise.cardio ? getBestWorkingKg(exercise, logs) : null;
+  // (La primera vez en este día, con lo del ejercicio entero, como la serie.)
+  const bestWorkingKg = !exercise.cardio ? getBestWorkingKg(exercise, logs) ?? getBestWorkingKg(exercise, logsTodos) : null;
   // Pedido: "algún indicador de que terminaste el ejercicio" — antes había
   // que abrir CADA tarjeta y mirar serie por serie para saber si ya
   // completaste todas hoy; ahora se ve de un vistazo con la tarjeta
@@ -18048,7 +18013,11 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   // Las fichas del pie: cada una sólo si sirve ahora (en la descarga y con todo
   // hecho no hay serie que tocar: quedan la técnica y quitarlo de hoy).
   const conSerie = !descarga && serieAbierta >= 0;
-  const rmEjercicio = useMemo(() => (exercise.cardio ? 0 : mejorDelEjercicio(diaPropio ? logsTodos : logs, exercise.id, -1, hoyStr).rm), [exercise.cardio, exercise.id, diaPropio, logsTodos, logs, hoyStr]);
+  // El récord del ejercicio entero: todas sus series, todos los días (como el
+  // ticket y el cuaderno; con lo de un solo día festejaba uno que no era).
+  const mejorEjercicio = useMemo(() => (exercise.cardio ? SIN_MARCA : mejorDelEjercicio(logsTodos, exercise.id, hoyStr)), [exercise.cardio, exercise.id, logsTodos, hoyStr]);
+  // El reloj de entre lados es de este ejercicio, también en una superserie.
+  const ladoTimerId = exercise.cardio ? null : `${dayKey || "_"}:ex_${exercise.id}`;
   const conAprox = conSerie && !exercise.cardio && bestWorkingKg != null && settings.showWarmup !== false;
   const abrirFicha = (id) => ({ id, abre: ficha?.id === id, onClick: () => { haptic(8); setFicha(ficha?.id === id ? null : { id }); } });
   const aUnLado = typeof settings.entreLados?.[exercise.id] === "number";
@@ -18057,11 +18026,11 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
     conSerie && !exercise.cardio && onUpdateSettings && { id: "lado", texto: "A un lado", dicho: "A un lado: anotar cada lado por separado", prendida: aUnLado, onClick: () => {
       const todos = { ...(settings.entreLados || {}) };
       // Al volver a prenderlo, con el descanso que tenía.
-      if (aUnLado) { setUltimoEntreLados(todos[exercise.id]); delete todos[exercise.id]; terminarDescanso(relojDeLado(restTimerId)); }
+      if (aUnLado) { setUltimoEntreLados(todos[exercise.id]); delete todos[exercise.id]; terminarDescanso(relojDeLado(ladoTimerId)); }
       else todos[exercise.id] = ultimoEntreLados;
       onUpdateSettings({ entreLados: todos }); haptic(10);
     } },
-    conSerie && !exercise.cardio && rmEjercicio > 0 && settings.show1RMPercent !== false && { ...abrirFicha("1rm"), texto: "1RM", dicho: "1RM: cargar el peso por porcentaje" },
+    conSerie && !exercise.cardio && mejorEjercicio.rm > 0 && settings.show1RMPercent !== false && { ...abrirFicha("1rm"), texto: "1RM", dicho: "1RM: cargar el peso por porcentaje" },
     conSerie && settings.showRpe !== false && { ...abrirFicha("rpe"), texto: esfuerzo || "Esfuerzo", valor: !!esfuerzo, dicho: esfuerzo ? `Esfuerzo: ${esfuerzo}` : undefined },
     conSerie && settings.showPersonalNote !== false && onUpdateSettings && { ...abrirFicha("nota"), texto: "Nota" },
     exercise.video && { id: "tecnica", texto: "Técnica", href: exercise.video },
@@ -18173,7 +18142,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
             SeriesDescarga); el cuerpo cambia en el lugar, sin abrir nada. */}
         {descarga ? (
           <div key="descarga" className="cuerpo-cambia">
-            <SeriesDescarga exercise={exercise} descarga={descarga} accent={accent} logs={logs} settings={settings} cicloActual={cicloActual} restTimerId={restTimerId} restSeconds={restSeconds} onUpdateSettings={onUpdateSettings} />
+            <SeriesDescarga exercise={exercise} descarga={descarga} accent={accent} logs={logs} logsGenerales={diaPropio ? logsTodos : null} settings={settings} cicloActual={cicloActual} restTimerId={restTimerId} restSeconds={restSeconds} onUpdateSettings={onUpdateSettings} />
             {!exercise.cardio && !descarga.previa && settings.autoStartRestTimer !== true && restTimerId && (
               <div className="pt-2"><RestTimer seconds={restSeconds} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div>
             )}
@@ -18233,8 +18202,8 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
           )}
           {setsToShow.map((s, i) => <React.Fragment key={`${exercise.id}:frag:${i}`}>
             <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}>
-            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => { setFocoElegido(i); if (ficha?.id === "nota") setFicha(null); }} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} ficha={i === (ficha?.serie ?? serieAbierta) ? ficha?.id ?? null : null} onFicha={(id) => setFicha(id ? { id, serie: i } : null)} rmEjercicio={rmEjercicio} />
-            {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={restTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
+            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => { setFocoElegido(i); if (ficha?.id === "nota") setFicha(null); }} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual, logsTodos)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} ficha={i === (ficha?.serie ?? serieAbierta) ? ficha?.id ?? null : null} onFicha={(id) => setFicha(id ? { id, serie: i } : null)} mejorEjercicio={mejorEjercicio} ladoTimerId={ladoTimerId} vueltaTimerId={vueltaTimerId} siguienteDeLaVuelta={siguienteDeLaVuelta} />
+            {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={ladoTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
             </m.div>
             {timerSlot === i + 1 && settings.autoStartRestTimer !== true && (
               <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
@@ -19909,7 +19878,8 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
             const nextRestSeconds = settings.restBetweenExercisesSec ?? 180;
             const nextExerciseName = siguiente ? siguiente.map((g) => g.name).filter(Boolean).join(" + ") : null;
             // Lo que pide la primera serie del que sigue: su meta o su récord.
-            const nextObjetivo = entreActivo && siguiente ? objetivoDeSerie(siguiente[0], 0, logs, weekInCycle, settings, settings?.weightUnit === "lbs" ? "lbs" : "kg", cicloActual) : null;
+            const objetivoDe = (ex, i) => objetivoDeSerie(ex, i, logsDelDia(logs, ex.id, ex.sets.length, diaDe(ex), fechasPorDia), weekInCycle, settings, settings?.weightUnit === "lbs" ? "lbs" : "kg", cicloActual, logs);
+            const nextObjetivo = entreActivo && siguiente ? objetivoDe(siguiente[0], 0) : null;
             // Terminaste todas sus series: la tarjeta se pliega sola.
             // Pedido: "que no se abran más automáticamente los ejercicios, sí
             // que se cierren cuando los completaste". No hay apertura
@@ -19925,11 +19895,17 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
             // ellos, sólo al terminar la vuelta completa.
             const hasHeavyGroup = group.some((ex) => ex.sets.some((s) => isHeavyRepRange(s.repRange)));
             const grupoTimerId = `${activeDay}:grp_${group.map((g) => g.id).join("_")}`;
+            // Qué sigue al completar la vuelta: el primero del grupo que tenga esa
+            // serie sin hacer.
+            const siguienteDeLaVuelta = (i) => {
+              const ex = group.find((g) => g.sets[i + 1] && !(logs[`${g.id}_${i + 1}`] || []).some((h) => h.date === today && !h.deload));
+              return ex ? { nombre: ex.name, series: ex.sets.length, objetivo: ex.cardio ? null : objetivoDe(ex, i + 1) } : null;
+            };
             const grupoSegundos = hasHeavyGroup ? settings.restLong : settings.restShort;
             return (
               <div key={`${activeDay}:${group.map((e) => e.id).join("-")}`} className="superserie space-y-2" style={{ "--c": day.color, borderColor: tint(day.color, "45") }}>
                 <div className="flex items-center gap-1.5 px-1 pt-0.5"><Link size={12} style={{ color: day.color }} /><span className="text-[11px] font-black uppercase" style={{ color: day.color }}>Superserie · {group.length} ejercicios</span></div>
-                {group.map((ex, xi) => <ExerciseCard key={`${activeDay}:${ex.id}:${resetKeys[activeDay] || 0}`} exercise={ex} accent={day.color} logs={logs} setLogs={setLogs} diaPropio={diaDe(ex)} fechasPorDia={fechasPorDia} drafts={drafts} setDrafts={setDrafts} resetKey={resetKeys[activeDay]} settings={settings} onUpdateSettings={onUpdateSettings} onSetPlanPaused={onSetPlanPaused} routineHasPlan={hasAnyPlan} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={!!sessionForThisDay} hideTimer sex={sex} age={age} weekInCycle={weekInCycle} cicloActual={cicloActual} dayKey={activeDay} autoCollapse={plegar} nextRestTimerId={xi === group.length - 1 ? nextRestTimerId : null} nextRestSeconds={nextRestSeconds} nextExerciseName={xi === group.length - 1 ? nextExerciseName : null} nextObjetivo={xi === group.length - 1 ? nextObjetivo : null} supersetRestTimerId={xi === group.length - 1 ? grupoTimerId : null} supersetRestSeconds={grupoSegundos} orden={primeroDe[gi] + xi} descarga={descargaParaTarjetas} />)}
+                {group.map((ex, xi) => <ExerciseCard key={`${activeDay}:${ex.id}:${resetKeys[activeDay] || 0}`} exercise={ex} accent={day.color} logs={logs} setLogs={setLogs} diaPropio={diaDe(ex)} fechasPorDia={fechasPorDia} drafts={drafts} setDrafts={setDrafts} resetKey={resetKeys[activeDay]} settings={settings} onUpdateSettings={onUpdateSettings} onSetPlanPaused={onSetPlanPaused} routineHasPlan={hasAnyPlan} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={!!sessionForThisDay} hideTimer sex={sex} age={age} weekInCycle={weekInCycle} cicloActual={cicloActual} dayKey={activeDay} autoCollapse={plegar} nextRestTimerId={xi === group.length - 1 ? nextRestTimerId : null} nextRestSeconds={nextRestSeconds} nextExerciseName={xi === group.length - 1 ? nextExerciseName : null} nextObjetivo={xi === group.length - 1 ? nextObjetivo : null} supersetRestTimerId={xi === group.length - 1 ? grupoTimerId : null} supersetRestSeconds={grupoSegundos} vueltaTimerId={grupoTimerId} siguienteDeLaVuelta={xi === group.length - 1 ? siguienteDeLaVuelta : null} orden={primeroDe[gi] + xi} descarga={descargaParaTarjetas} />)}
                 {settings.autoStartRestTimer !== true && <RestTimer seconds={grupoSegundos} accent={day.color} timerId={grupoTimerId} exerciseName={group.map((g) => g.name).filter(Boolean).join(" + ")} />}
                 <p className="text-[11px] text-slate-500 px-1 pb-0.5">Descansá recién al completar la vuelta de los {group.length}.{settings.autoStartRestTimer === true ? " Arranca solo al guardar la serie del último." : ""}</p>
               </div>
@@ -20582,7 +20558,7 @@ function DeloadCardioTimer({ targetMinutes, accent, onComplete, timerId }) {
 // récord de hace meses (de antes de una lesión o de un parate) daba una
 // descarga más pesada que tu última semana de trabajo. Sin nada reciente, la
 // última vez; sin eso, el récord.
-function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_ACTUAL) {
+function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_ACTUAL, logsGenerales = null) {
   const s = exercise?.sets?.[setIndex];
   if (!s) return null;
   const puntaje = (e) => (exercise.cardio ? (e?.minutes || 0) : prScore(e?.kg, e?.reps));
@@ -20591,7 +20567,10 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
     const pico = plan.reduce((a, b) => (puntaje(b) > puntaje(a) ? b : a));
     if (exercise.cardio ? pico.minutes > 0 : pico.reps > 0) return { ...pico, de: "plan" };
   }
-  const hist = (logs?.[`${exercise.id}_${setIndex}`] || []).filter((h) => h?.date && !h.deload && (exercise.cardio ? h.minutes > 0 : h.reps > 0));
+  // La historia, como en la serie de siempre: la de este día o la del ejercicio
+  // entero (22/12: en un ejercicio en dos días, la primera vez decía "con un
+  // peso cómodo" aunque tuviera meses de marcas).
+  const hist = historiaDeSerie(logs, logsGenerales, exercise.id, setIndex, todayStr());
   const desde = localDateStr(new Date(Date.now() - 28 * 86400000));
   const recientes = hist.filter((h) => h.date >= desde);
   if (recientes.length) return { ...recientes.reduce((a, b) => (puntaje(b) > puntaje(a) ? b : a)), de: "reciente" };
@@ -20599,7 +20578,8 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
   const ov = logs?.[`${exercise.id}_${setIndex}_pr_override`];
   if (ov && (exercise.cardio ? ov.minutes > 0 : ov.reps > 0)) return { ...ov, de: "record" };
   if (s.pr && (exercise.cardio ? s.pr.minutes > 0 : s.pr.reps > 0)) return { ...s.pr, de: "record" };
-  return null;
+  const cercana = marcasDeLaSerie(logs, logsGenerales, exercise.id, setIndex, todayStr());
+  return cercana ? { ...cercana, de: "ultima" } : null;
 }
 // UNA VEZ POR DÍA (03/11, el análisis estético): los momentos que se mueven
 // al abrir (la tiza de la pizarra, los cajones del ciclo, la carrera, el
@@ -20638,7 +20618,7 @@ function marcarDescargaVista() {
 // visor de la serie (lo de siempre tachado al lado, y el ✓); las que sobran,
 // tachadas en un renglón fino. En la vista previa (fuera de la semana de
 // descarga) no se marcan.
-function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActual = null, restTimerId = null, restSeconds = null, onUpdateSettings = null }) {
+function SeriesDescarga({ exercise, descarga, accent, logs, logsGenerales = null, settings, cicloActual = null, restTimerId = null, restSeconds = null, onUpdateSettings = null }) {
   const { divisor, pct, unit, progreso, hoy, previa, onMarcar } = descarga;
   const u = weightLabel(unit);
   const quedan = seriesDeDescarga(exercise.sets.length, divisor);
@@ -20661,7 +20641,7 @@ function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActua
   };
   const filas = exercise.sets.map((s, i) => {
     if (i >= quedan) return { i, s, sobra: true };
-    const base = baseDeDescarga(exercise, i, logs, settings, cicloActual);
+    const base = baseDeDescarga(exercise, i, logs, settings, cicloActual, logsGenerales);
     return { i, s, base, carga: cargaDeDescarga(base, { pct, salto, unit, cardio: exercise.cardio }), hecha: progreso?.[`${exercise.id}_${i}`] === hoy };
   });
   const sinDatos = filas.every((f) => f.sobra || !f.carga);
