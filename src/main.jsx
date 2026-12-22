@@ -102,6 +102,16 @@ if (demo) {
     const semanas = Math.floor((Date.now() - Date.parse(fechas[fechas.length - 1])) / 604800000)
     const correr = (t) => t.replace(/20\d\d-\d\d-\d\d/g, (f) => new Date(Date.parse(f) + semanas * 604800000).toISOString().slice(0, 10))
     for (const [clave, valor] of Object.entries(datos)) localStorage.setItem(clave, correr(valor))
+    // Los resúmenes y las novedades, ya vistos: taparían la propuesta.
+    const p2 = (n) => String(n).padStart(2, "0"), hoy = new Date(), pasado = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1)
+    const perfiles = JSON.parse(localStorage.getItem("gym_profiles_v2"))
+    for (const [nombre, p] of Object.entries(perfiles)) {
+      Object.assign(p, { lastSeenMonthRecap: `${pasado.getFullYear()}-${p2(pasado.getMonth() + 1)}`, lastSeenYearRecap: String(hoy.getFullYear() - 1) })
+      p.settings = { ...p.settings, novedadesVistas: "2026-12-21" }
+      for (const anio of [hoy.getFullYear() - 1, hoy.getFullYear()]) localStorage.setItem(`modusfit_tu_anio_${anio}_${nombre}`, "1")
+      localStorage.setItem(`modusfit_resumen_semana_${hoy.getFullYear()}-${p2(hoy.getMonth() + 1)}-${p2(hoy.getDate())}_${nombre}`, "1")
+    }
+    localStorage.setItem("gym_profiles_v2", JSON.stringify(perfiles))
   }).catch((e) => console.warn("[muestra]", e?.message || e)).finally(arrancar)
 } else {
   arrancar()
