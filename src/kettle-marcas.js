@@ -63,7 +63,10 @@ export function fechasDe(texto, hoy) {
   if (/\b(hoy|recien|esta (manana|tarde|noche))\b/.test(t)) return [hoy];
   // El mes antes que el día de la semana: "martes 3 de marzo".
   const mes = nro ? palabras.map((p) => parecida(p, MESES)).find((i) => i >= 0) : undefined;
-  if (nro && mes != null && / de /.test(` ${t} `)) return sinAnio(mes + 1, nro);
+  if (nro && mes != null && / de /.test(` ${t} `)) {
+    const suAnio = t.match(/\b(20\d\d)\b/);
+    return suAnio ? pasada([fechaValida(+suAnio[1], mes + 1, nro)]) : sinAnio(mes + 1, nro);
+  }
   const dia = palabras.map((p) => parecida(p, SEMANA)).find((i) => i >= 0);
   if (nro) {
     // "el 14", "lunes 14": el último 14 que pasó (y que cayó lunes, si lo dijo).
@@ -79,6 +82,8 @@ export function fechasDe(texto, hoy) {
     if (/semana (pasada|anterior)/.test(t)) return [masDias(hoy, -((hoyEs + 6) % 7) - 7 + ((dia + 6) % 7))];
     // Si hoy es lunes y dice "el lunes", puede ser hoy o hace una semana.
     const ultimo = masDias(hoy, -((hoyEs - dia + 7) % 7));
+    // Pero "el lunes pasado" nunca es hoy.
+    if (ultimo === hoy && /\b(pasad[oa]|anterior)\b/.test(t)) return [masDias(hoy, -7)];
     return [ultimo, masDias(ultimo, -7)];
   }
   if (/\b(ultima|ultimo)\b/.test(t)) return null;

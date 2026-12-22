@@ -1,3 +1,4 @@
+import { normalizarAccion, sinInventar } from "./kettle-acciones.js";
 import { describe, it, expect } from "vitest";
 import { accionEnKilos, agruparPlanes, borradorVisible, buscarDias, buscarPorTitulo, copiasParaPlan, indiceDeSerie, juntarSeries, leerBloque, numero, planesDesdeMetas, seriesCortas, sinBloques, textoDeSeries } from "./kettle-acciones";
 import { fechasDeSesiones } from "./entrenamiento";
@@ -124,5 +125,25 @@ describe("el plan de Kettle, por día", () => {
   it("junta las series con las mismas metas", () => {
     const g = agruparPlanes(armar("bulgara", null));
     expect(g.map((x) => [x.dia, x.series])).toEqual([["a", [0, 1, 2]], ["b", [0, 1]]]);
+  });
+});
+
+describe("lo que manda el modelo de respaldo", () => {
+  const T = /^(config|[a-z]+_[a-z_]+|navegar|suplemento|paso)$/;
+  it("otra forma y otros nombres", () => {
+    expect(normalizarAccion({ config: { theme: "light" } }, T)).toEqual({ type: "config", theme: "light" });
+    expect(normalizarAccion({ type: "mover_serie", ejercicio: "Remo", fecha: "ayer" }, T)).toEqual({ type: "mover_serie", exercise: "Remo", fecha: "ayer" });
+    expect(normalizarAccion({ type: "registrar_marca", series: [{ ejercicio: "Remo", repeticiones: 8, peso: 60 }] }, T).series[0]).toEqual({ exercise: "Remo", reps: 8, kg: 60 });
+    expect(normalizarAccion({ exercise: "Peso Muerto", kg: 100 }, T)).toBe(null);
+    expect(normalizarAccion({ type: 3 }, T)).toBe(null);
+    expect(normalizarAccion({ type: "agregar_medida", tipo: "waist", valor: 80 }, T).tipo).toBe("waist");
+  });
+  it("no inventa la serie ni \"todas\"", () => {
+    const a = { type: "corregir_serie", exercise: "Press Banca", fecha: "sábado", setIndex: 0, kgAntes: 75, repsAntes: 4, kg: 70, reps: 4, todas: true };
+    expect(sinInventar(a, "me confundi en la banca del sabado eran 70 no 75")).toEqual({ type: "corregir_serie", exercise: "Press Banca", fecha: "sábado", kgAntes: 75, kg: 70 });
+    expect(sinInventar(a, "la primera serie de banca eran 70 no 75").setIndex).toBe(0);
+    expect(sinInventar(a, "todas las de banca eran 70").todas).toBe(true);
+    expect(sinInventar({ type: "corregir_serie", kgAntes: 82.5, kg: 80, reps: 8, repsAntes: 6 }, "hice 8 y no 6 con 80")).toMatchObject({ reps: 8, repsAntes: 6 });
+    expect(sinInventar({ type: "registrar_marca", setIndex: 0 }, "hola").setIndex).toBe(0);
   });
 });

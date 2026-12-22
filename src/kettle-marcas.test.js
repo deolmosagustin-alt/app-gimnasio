@@ -166,3 +166,8 @@ describe("medidas y sesiones", () => {
     expect(sesionCorregida({ date: LUNES }, { minutos: 60 })).toBeNull();
   });
 });
+
+describe("fechas que confundían (el repaso)", () => {
+  it("el martes pasado, dicho un martes, no es hoy", () => { expect(fechasDe("el martes pasado", "2026-12-22")).toEqual(["2026-12-15"]); expect(fechasDe("el martes", "2026-12-22")[0]).toBe("2026-12-22"); });
+  it("respeta el año", () => { expect(fechasDe("3 de marzo de 2025", "2026-12-22")).toEqual(["2025-03-03"]); expect(fechasDe("3 de marzo", "2026-12-22")).toEqual(["2026-03-03"]); });
+});

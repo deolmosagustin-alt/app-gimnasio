@@ -74,7 +74,7 @@ import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REG
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
-import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
+import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
 import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
@@ -30467,7 +30467,8 @@ function renderChatMarkdown(text) {
 // antes se veía el JSON crudo en el chat o la propuesta se perdía sin aviso).
 function parseAction(rawText) {
   const { text, datos, roto } = leerBloque(rawText, "ACCION");
-  return { text, action: datos?.type ? datos : null, rota: roto || (!!datos && !datos.type) };
+  const action = normalizarAccion(datos, /^(config|[a-z]+_[a-z_]+|navegar|suplemento|paso)$/);
+  return { text, action, rota: roto || (!!datos && !action) };
 }
 
 // Mismo mecanismo que parseAction, para el bloque de "pregunta con
@@ -30684,7 +30685,8 @@ function planDeMarcas(action, ctx) {
     }
     filas = r.filas;
   }
-  const firmas = filas.map(firmaDe), accion = { ...action, firmas };
+  const nuevaFecha = action.fechaNueva ? (fechasDe(action.fechaNueva, hoy) || []).find((d) => d !== filas[0].h.date) : null;
+  const firmas = filas.map(firmaDe), accion = { ...action, firmas, ...(nuevaFecha ? { fechaNueva: nuevaFecha } : {}) };
   const fecha = filas[0].h.date;
   const cabeza = (f) => (filas.length > 1 || f.set > 0 ? `Serie ${f.set + 1}: ` : "");
   const armar = (title, items, despues, ejs, confirmLabel, cambiar) => ({
@@ -30694,7 +30696,6 @@ function planDeMarcas(action, ctx) {
   if (tipo === "borrar_serie") {
     return armar(filas.length > 1 ? `Borrar ${filas.length} series` : "Borrar una serie", [`${ej.name}, ${fechaTexto(fecha)}`, ...filas.map((f) => `${cabeza(f)}${marcaTexto(f.h, settings)} → se borra`)], borrarSeries(logs, filas), [ej], "Borrar", borrarSeries);
   }
-  const nuevaFecha = action.fechaNueva ? (fechasDe(action.fechaNueva, hoy) || []).find((d) => d !== fecha) : null;
   if (action.fechaNueva && !nuevaFecha) return noSePudo("No entendí a qué día pasarla", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
   if (mover || nuevaFecha) {
     const otro = action.nuevoEjercicio ? ejercicioDeKettle(profile, action.nuevoEjercicio) : null;
@@ -30782,7 +30783,8 @@ function planDeRecord(action, ctx) {
   const logs = profile?.logs || {}, set = indiceDeSerie(action.setIndex);
   const origen = origenDelRecord(logs, ej.id, set);
   const sacar = (k) => (prev) => { const n = { ...prev }; delete n[k]; return n; };
-  if (action.quitar === true) {
+  // Con un valor nuevo es una corrección, aunque diga "quitar".
+  if (action.quitar === true && action.kg == null && action.reps == null) {
     if (!origen) return noSePudo(`${ej.name} no tiene récord`, ["No hay nada que sacar."]);
     if (!origen.manual) return planDeMarcas({ type: "borrar_serie", exercise: ej.name, firmas: [firmaDe(origen.fila)] }, ctx);
     return { kind: "list", title: "Sacar el récord cargado a mano", items: [`${ej.name}: ${marcaTexto(origen.h, settings)} → se borra`, ...avisosDeRecord(logs, sacar(origen.key)(logs), [ej], settings)], confirmLabel: "Sacar", confirm: () => onLogSet(sacar(origen.key)) };
@@ -30943,6 +30945,7 @@ function planDeLoDemas(action, ctx) {
       items: [...cambios.map((c) => `${c.label}: ${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}`), ...(inicio ? [`Tu ciclo empezó el ${fechaTexto(inicio)}`] : [])],
       settingsChanges: [...cambios.map((c) => ({ campo: c.campo, label: c.label, value: `${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}` })), ...(inicio ? [{ campo: "trainWeeks", label: "Empezó", value: `${cycleStart ? `${fechaTexto(localDateStr(new Date(cycleStart)))} → ` : ""}${fechaTexto(inicio)}` }] : [])],
       confirmLabel: "Aplicar", accion: inicio ? { ...action, inicioDelCiclo: inicio } : action,
+      ...(!inicio && ["trainWeeks", "deloadWeeks", "deloadEnabled"].some((c) => c in patch) ? { sinDeshacer: "Tu ciclo se reacomoda a la semana en la que estás: no se deshace con un botón, se cambia de nuevo." } : {}),
       ...(inicio ? { sinDeshacer: "La fecha del ciclo no se deshace con un botón: se cambia de nuevo. Las metas del plan que tenías pueden quedar de otro ciclo." } : {}),
       confirm: () => {
         if (patch.reminderEnabled || patch.weeklyRecapEnabled || patch.avisoAmigoEntrena) pedirPermisoDeAvisos();
@@ -32613,6 +32616,8 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         } else if (result?.cortada && !action) {
           textAfterAction = `${textAfterAction}…\n\nMe quedé a mitad de camino. Decime "seguí" y continúo.`;
         }
+        // Primero contra lo que dijo (en su unidad), después a kilos.
+        action = sinInventar(action, history.filter((h) => h.role === "user").slice(-3).map((h) => h.parts?.[0]?.text).join(" · "));
         action = accionEnKilos(action, unidadIA);
         // Un paso ya calculado por la app: se cambia por la acción de verdad
         // (sus pesos ya están en kilos), así la propuesta no depende de la lista.
@@ -32768,7 +32773,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
     // desde Perfil y la pestaña Rutinas.
     // Para poder deshacerla: cómo estaba el perfil justo antes (ver el efecto
     // de abajo). Si se cierra o se abre una sesión, no se ofrece.
-    porDeshacerRef.current = livePlan.sinDeshacer ? null : { antes: profile, indice: msgIndex, conv: activeConversationId, hasta: Date.now() + 4000 };
+    porDeshacerRef.current = livePlan.sinDeshacer || m.action?.type === "navegar" ? null : { antes: profile, indice: msgIndex, conv: activeConversationId, hasta: Date.now() + 1500 };
     Promise.resolve()
       .then(() => livePlan.confirm())
       .then(() => {
