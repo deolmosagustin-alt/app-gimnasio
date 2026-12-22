@@ -307,3 +307,44 @@ describe("libras de ida y vuelta", () => {
     for (let lb = 45; lb <= 315; lb += 2.5) expect(aLb(aKg(lb, "lbs"), "lbs")).toBe(lb);
   });
 });
+
+import { copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, redondearAlSalto, planDeEntrenador as planCorporal } from "./entrenamiento.js";
+describe("el plan a peso corporal, sin salto y en libras (22/12)", () => {
+  it("a peso corporal suma reps y nunca kilos", () => {
+    const p = planCorporal({ kg: 0, reps: 10 }, { repRange: "8-12", desde: 1, semanas: 4, nivel: "principiante" });
+    expect(p.every((e) => e.kg === 0)).toBe(true);
+    expect(p[3].reps).toBeGreaterThan(p[0].reps);
+  });
+  it("sin salto, al tope se queda", () => {
+    expect(siguientePaso(60, 12, "8-12", 0)).toMatchObject({ kg: 60, reps: 12 });
+  });
+  it("en libras no redondea a cuartos de kilo", () => {
+    expect(aLb(siguientePaso(aKg(100, "lbs"), 10, "8-10", aKg(5, "lbs")).kg, "lbs")).toBe(105);
+    expect(redondearAlSalto(61.13, 2.5)).toBe(61.25);
+    expect(aLb(redondearConReps(aKg(100, "lbs") * 0.9, 8, aKg(5, "lbs"), { hacia: "abajo" }).kg, "lbs")).toBe(90);
+  });
+});
+describe("las copias de un ejercicio en dos días", () => {
+  const model = { dayOrder: ["a", "b"], days: { a: { exercises: [{ id: "x" }, { id: "x" }, { id: "y" }] }, b: { exercises: [{ id: "x" }] } } };
+  const [xa, y, xb] = copiasDeRutina(model);
+  it("una por día, y sólo el que está en dos se marca", () => {
+    expect([xa.pk, y.pk, xb.pk]).toEqual(["a|x", "a|y", "b|x"]);
+    expect([xa.repetido, y.repetido, xb.repetido]).toEqual([true, false, true]);
+    expect(copiasDeRutina(null)).toEqual([]);
+  });
+  it("cada una con su historia; lo viejo sin día, por las sesiones", () => {
+    const logs = { x_0: [{ date: "2026-12-01", kg: 30, reps: 8 }, { date: "2026-12-03", kg: 20, reps: 12, dia: "b" }] };
+    const fechas = fechasDeSesiones([{ dayKey: "a", date: "2026-12-01" }]);
+    expect(historiaDeCopia(logs, xa, 0, fechas).map((h) => h.kg)).toEqual([30]);
+    expect(historiaDeCopia(logs, xb, 0, fechas).map((h) => h.kg)).toEqual([20]);
+  });
+  it("si ese día no la hizo nunca, parte de lo del ejercicio", () => {
+    const logs = { x_0: [{ date: "2026-12-03", kg: 20, reps: 12, dia: "b" }] };
+    expect(ultimaDeCopia(logs, xa, 0, {})).toMatchObject({ kg: 20 });
+    expect(ultimaDeCopia({}, xa, 0, {})).toBe(null);
+  });
+  it("reconoce los de peso corporal por el nombre", () => {
+    expect(["Dominadas", "Fondos en paralelas", "Flexiones"].every(suenaAPesoCorporal)).toBe(true);
+    expect(["Dominadas asistidas", "Press Banca", "Crunch en polea", undefined].some(suenaAPesoCorporal)).toBe(false);
+  });
+});
