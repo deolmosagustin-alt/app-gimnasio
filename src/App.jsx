@@ -5080,8 +5080,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .series-lista .serie-linea { padding-left: 10px; padding-right: 12px; }
 .serie-galleta.hueca { font-size: 0.75rem; font-weight: 650; }
 /* LAS FICHAS DEL EJERCICIO (22/12): lo que no es anotar, en una fila al pie. */
-.fichas-ej { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.ficha-ej { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--text-muted); background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque, .1s) ease; }
+.fichas-ej { display: flex; flex-wrap: wrap; gap: 6px 5px; margin-top: 12px; }
+.ficha-ej { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--text-muted); background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque, .1s) ease; }
 .ficha-ej:active { transform: scale(.95); }
 .ficha-ej .lucide { flex: none; color: var(--text-faint); }
 .ficha-ej.on { color: var(--text-strong); background: color-mix(in oklab, var(--c, var(--tono)) 18%, var(--surface-2)); }
