@@ -129,6 +129,15 @@ describe("las sesiones, las medidas y los ajustes", () => {
     expect(u.settings).toEqual({ a: 1, novedadesVistas: "v1", exerciseNotes: { x: "n1", y: "n2" } });
     expect(u.routines).toEqual({ r1: { n: "nube" }, r2: {} });
   });
+  it("la privacidad: manda la última vez que se tocó, entera, aunque el otro teléfono haya subido después", () => {
+    const priv = { perfilPrivado: true, compartirMedidas: false, privacidadEn: "2026-12-22T10:00:00Z" };
+    expect(unirPerfiles({ settings: { a: 1 } }, { settings: priv }).settings).toEqual({ a: 1, ...priv });
+    expect(unirPerfiles({ settings: priv }, { settings: { perfilPrivado: false, compartirRutina: false, privacidadEn: "2026-12-20T10:00:00Z" } }).settings).toEqual(priv);
+    // Lo apagado con los interruptores viejos no se pierde, esté del lado que esté.
+    expect(unirPerfiles({ settings: { a: 1 } }, { settings: { shareStatsWithFriends: false } }).settings).toEqual({ a: 1, shareStatsWithFriends: false });
+    expect(unirPerfiles({ settings: { shareRoutineWithFriends: true } }, { settings: { shareRoutineWithFriends: false } }).settings.shareRoutineWithFriends).toBe(false);
+    expect(unirPerfiles({ settings: { shareStatsWithFriends: false } }, { settings: {} }).settings).toEqual({ shareStatsWithFriends: false });
+  });
   it("el PIN que sacaste no vuelve", () => expect(unirPerfiles({ pin: null }, { pin: "1234" }).pin).toBe(null));
 });
 
