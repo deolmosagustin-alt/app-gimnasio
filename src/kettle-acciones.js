@@ -113,6 +113,8 @@ export function accionEnKilos(accion, unidad) {
   const out = conKg(accion);
   return {
     ...out,
+    // El peso corporal a veces llega como una medida más ("valor").
+    ...(out.tipo === "weight" && out.valor != null ? { valor: aKg(out.valor) } : {}),
     ...(out.bodyWeightKg != null ? { bodyWeightKg: aKg(out.bodyWeightKg) } : {}),
     ...(Array.isArray(out.metas) ? { metas: out.metas.map(conKg) } : {}),
     ...(Array.isArray(out.sets) ? { sets: out.sets.map(conKg) } : {}),

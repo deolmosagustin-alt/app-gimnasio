@@ -147,3 +147,8 @@ describe("lo que manda el modelo de respaldo", () => {
     expect(sinInventar({ type: "registrar_marca", setIndex: 0 }, "hola").setIndex).toBe(0);
   });
 });
+
+it("el peso corporal en libras, venga como kg o como valor", () => {
+  expect(accionEnKilos({ type: "corregir_medida", tipo: "weight", valor: 170 }, "lbs").valor).toBeCloseTo(77.111, 2);
+  expect(accionEnKilos({ type: "corregir_medida", tipo: "waist", valor: 80 }, "lbs").valor).toBe(80);
+});
