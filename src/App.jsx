@@ -8274,6 +8274,7 @@ label.ajuste-rotulo { display: block; }
 .serie-fila .serie-linea { flex: 1; width: auto; min-width: 0; }
 .serie-copa { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 12px 0 6px; }
 .serie-copa .serie-sello.record { color: #1c1505; background: var(--record); }
+.light-mode .serie-copa .serie-sello.record, .light-mode .foco-record-sello { color: #fff; }
 .serie-copa:active .serie-sello { transform: scale(.95); }
 .foco-pasada { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .foco-hoy { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 650; color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); background: color-mix(in oklab, var(--c, var(--tono)) 14%, transparent); }

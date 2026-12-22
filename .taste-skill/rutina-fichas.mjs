@@ -154,7 +154,7 @@ await cerrarVentanas(c.page); await c.foto("1-record");
   dosdias: async () => {
     const k = "dosdias", c = await abrir(k, { mover: (p) => { p.routines[p.activeRoutineId].source = "custom"; const r = p.routines[p.activeRoutineId]; const otro = r.dayOrder.find((d) => d !== "push"); r.days[otro].exercises.push(JSON.parse(JSON.stringify(r.days.push.exercises[0]))); Object.entries(p.logs).forEach(([x, v]) => { if (/^press_banca_\d+$/.test(x)) v.forEach((h) => { h.dia = otro; }); }); } });
     const e = await c.abrirEj(0); const marca = () => e.locator(".serie-foco").first().locator(".foco-refs").innerText().catch(() => "nada"); const antes = await marca();
-    await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500);
+    await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(2300); await cerrarVentanas(c.page); await cerrarVentanas(c.page); await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500);
     await kilos(e, 60); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(700); const fin = (await e.locator(".serie-hecha").first().innerText()).replace(/\s+/g, " ");
     ok(k, "corregir se compara contra el récord del ejercicio", /×/.test(antes) && /−\d+ %/.test(fin) && !/Primera marca/.test(fin), `${antes} / ${fin.slice(0, 60)}`);
   },
