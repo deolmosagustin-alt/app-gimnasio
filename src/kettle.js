@@ -153,17 +153,26 @@ export function analisisParaKettle({ logs, sesiones = [], hoy, info = () => null
 
   // Por músculo: series de las últimas 4 semanas (de la más vieja a esta) y
   // hace cuántos días no lo entrena.
-  const musculos = {};
+  const musculos = {}, olvidados = [];
+  const porMusculo = (series, n) => `${series.join(", ")}${n != null ? ` (hace ${n} días)` : ""}`;
   Object.entries(seriesMusculo).forEach(([g, arr]) => {
     const ultimas = arr.slice(-4);
     if (!ultimas.some((x) => x > 0) && !(ultimaMusculo[g] && diasEntre(ultimaMusculo[g], hoy) <= 60)) return;
-    musculos[nombreGrupo(g)] = { series4sem: ultimas, diasSin: ultimaMusculo[g] ? diasEntre(ultimaMusculo[g], hoy) : null };
+    musculos[nombreGrupo(g)] = porMusculo(ultimas, ultimaMusculo[g] ? diasEntre(ultimaMusculo[g], hoy) : null);
   });
   Object.entries(ultimaMusculo).forEach(([g, d]) => {
     const n = diasEntre(d, hoy);
-    if (n >= 14 && n <= 90) alertas.push(`${nombreGrupo(g)}: ${n} días sin entrenarlo`);
-    if (!musculos[nombreGrupo(g)] && n <= 90) musculos[nombreGrupo(g)] = { series4sem: [0, 0, 0, 0], diasSin: n };
+    if (n >= 14 && n <= 90) olvidados.push({ g, n });
+    if (!musculos[nombreGrupo(g)] && n <= 90) musculos[nombreGrupo(g)] = porMusculo([0, 0, 0, 0], n);
   });
+  // Uno solo para todos los músculos (22/12): iba uno por cada uno y, después
+  // de dos semanas sin ir, tapaban a los demás avisos.
+  if (olvidados.length) {
+    const enPie = Object.values(ultimaMusculo).filter((d) => diasEntre(d, hoy) < 14).length;
+    olvidados.sort((a, b) => b.n - a.n);
+    if (enPie) alertas.unshift(`Sin entrenar hace dos semanas o más: ${olvidados.map(({ g, n }) => `${nombreGrupo(g)} (${n} días)`).join(", ")}`);
+    else generales.push(`Lleva ${olvidados[olvidados.length - 1].n} días sin entrenar nada: volver con lo de la última vez, sin sumar`);
+  }
 
   // Asistencia: días entrenados por semana (las últimas 6) contra el cronograma.
   const dias = new Set();

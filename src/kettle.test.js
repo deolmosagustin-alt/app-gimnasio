@@ -37,7 +37,7 @@ describe("analisisParaKettle", () => {
     expect(d.repsPorSemana8.at(-1)).toBe(8);
   });
   it("avisa del músculo abandonado y la suba de esfuerzo", () => {
-    expect(a.alertas.some((x) => /biceps: 51 días/.test(x))).toBe(true);
+    expect(a.alertas.some((x) => /Sin entrenar hace dos semanas o más: .*biceps \(51 días\)/.test(x))).toBe(true);
     expect(a.recuperacion.rpe2sem).toBe(9);
   });
   it("asistencia contra el cronograma", () => {
@@ -116,5 +116,13 @@ describe("los casos límite del 22/12", () => {
     expect(consultaKettle({ tipo: "historial", ejercicio: "remo" }, { logs, info, hoy: "2026-12-10" })).toMatch(/Tiene registros de: .*Press Banca/);
     expect(consultaKettle({ tipo: "periodo", desde: "ayer", hasta: "x" }, { logs, info, hoy: "2026-12-10" })).toMatch(/entre 2026-11-27 y 2026-12-10/);
     expect(leerConsulta('###CONSULTA###{"tipo":"historial","ejercicio":"Remo"}').consulta.ejercicio).toBe("Remo");
+  });
+  it("los músculos olvidados, en un solo aviso", () => {
+    const l = { curl_0: [{ date: "2026-12-08", kg: 12, reps: 8 }], press_banca_0: [{ date: "2026-11-20", kg: 80, reps: 8 }] };
+    const una = analisisParaKettle({ logs: { ...l, dominadas_0: [{ date: "2026-11-18", kg: 0, reps: 8 }] }, hoy: "2026-12-10", info });
+    expect(una.alertas.filter((x) => /Sin entrenar hace/.test(x))).toEqual(["Sin entrenar hace dos semanas o más: dorsales (22 días), pectoral_medio (20 días)"]);
+    expect(una.musculos.biceps).toBe("0, 0, 0, 1 (hace 2 días)");
+    const parado = analisisParaKettle({ logs: { press_banca_0: [{ date: "2026-11-20", kg: 80, reps: 8 }] }, hoy: "2026-12-10", info });
+    expect(parado.alertas.filter((x) => /días sin entrenar nada/.test(x))).toHaveLength(1);
   });
 });

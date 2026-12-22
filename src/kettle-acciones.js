@@ -184,3 +184,10 @@ export function seriesCortas(sets) {
   });
   return out.map((x) => (x.r ? `${x.n}x${x.r}` : `${x.n}`)).join(", ");
 }
+// Series ya escritas, juntando las iguales que van seguidas: "2 series de 9
+// reps con 80 kg, 1 serie de 8 reps con 80 kg".
+export function juntarSeries(textos) {
+  const grupos = [];
+  textos.forEach((t) => { const g = grupos[grupos.length - 1]; if (g && g.t === t) g.n++; else grupos.push({ t, n: 1 }); });
+  return grupos.map(({ t, n }) => `${n} ${n === 1 ? "serie" : "series"} ${t === "sin marca" ? t : `de ${t}`}`).join(", ");
+}

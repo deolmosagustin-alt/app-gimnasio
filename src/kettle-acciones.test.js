@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { accionEnKilos, agruparPlanes, borradorVisible, buscarDias, buscarPorTitulo, copiasParaPlan, indiceDeSerie, leerBloque, numero, planesDesdeMetas, seriesCortas, sinBloques, textoDeSeries } from "./kettle-acciones";
+import { accionEnKilos, agruparPlanes, borradorVisible, buscarDias, buscarPorTitulo, copiasParaPlan, indiceDeSerie, juntarSeries, leerBloque, numero, planesDesdeMetas, seriesCortas, sinBloques, textoDeSeries } from "./kettle-acciones";
 import { fechasDeSesiones } from "./entrenamiento";
 
 describe("leer los bloques de la IA", () => {
@@ -64,6 +64,10 @@ describe("números, unidades y nombres", () => {
     const l = [{ name: "Fuerza 2" }, { name: "Fuerza" }];
     expect(buscarPorTitulo(l, "fuerza")).toEqual([{ name: "Fuerza" }]);
     expect(buscarPorTitulo(l, "fuer")).toHaveLength(2);
+  });
+  it("junta las series iguales con palabras", () => {
+    expect(juntarSeries(["9 reps con 80 kg", "9 reps con 80 kg", "8 reps con 80 kg"])).toBe("2 series de 9 reps con 80 kg, 1 serie de 8 reps con 80 kg");
+    expect(juntarSeries(["sin marca", "sin marca"])).toBe("2 series sin marca");
   });
   it("las series cortas", () => {
     expect(seriesCortas([{ repRange: "3-5" }, { repRange: "3-5" }, { repRange: "8-10" }])).toBe("2x3-5, 1x8-10");

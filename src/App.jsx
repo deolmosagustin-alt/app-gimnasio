@@ -73,7 +73,7 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
-import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
+import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
@@ -30670,21 +30670,21 @@ function diaDeKettle(profile, def, pedido, conEjercicio = null) {
   const hoy = [profile?.activeSession?.dayKey, cronogramaDe(profile)?.[todayWeekdayKey()], ...(def.dayOrder || [])].filter((dk) => dk && def.days?.[dk]);
   return hoy.find(tiene) || (conEjercicio ? null : hoy[0]) || null;
 }
-// Una preestablecida editada pasa a ser tuya: con source "preset" se vuelve a
-// armar siempre desde el catálogo y el cambio se perdía (22/12: Kettle decía
-// "Listo, aplicado" y la rutina quedaba igual).
 // Una serie sin su plan ni sus marcas de otro ejercicio: la que se agrega, o la
 // de un ejercicio que se cambia por otro (el plan de sentadilla no es el de prensa).
 const serieSinPlan = (s) => { const c = { ...(s || {}) }; ["plannedProgression", "plannedPaused", "plannedAt", "plannedCycle", "pr"].forEach((k) => delete c[k]); return c; };
+// Una preestablecida editada pasa a ser tuya: con source "preset" se vuelve a
+// armar siempre desde el catálogo y el cambio se perdía (22/12: Kettle decía
+// "Listo, aplicado" y la rutina quedaba igual).
 const comoPropia = (def) => (def?.source === "preset" ? { ...def, source: "custom" } : def);
 
-// La propuesta recién llegada. Si no se puede armar (o algo viene tan mal que
-// rompe), una tarjeta lo dice, en vez de un mensaje que promete un cambio y no
-// trae ningún botón (22/12).
 // La propuesta pendiente, vuelta a armar con los datos de ahora. Si algo viene
 // tan mal que rompe, no se lleva puesto el chat: se muestra como vencida.
 const planVivo = (action, ctx) => { try { return buildActionPlan(action, ctx); } catch { return null; } };
 const PLAN_EN_DESCARGA = { kind: "unresolved", title: "Esta es tu semana de descarga", items: ["Las metas son de cada ciclo: si las cargo ahora, se terminan con éste.", "Pedímelo cuando empiece el ciclo nuevo y lo armamos desde tus últimas marcas."] };
+// La propuesta recién llegada. Si no se puede armar (o algo viene tan mal que
+// rompe), una tarjeta lo dice, en vez de un mensaje que promete un cambio y no
+// trae ningún botón (22/12).
 function planDeKettle(action, ctx) {
   try {
     const plan = buildActionPlan(action, ctx);
@@ -31097,7 +31097,7 @@ function buildActionPlan(action, ctx) {
     const u = settings?.weightUnit || "kg";
     const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
     // Un plan por serie y día; si la IA repite una serie, vale lo último.
-    const porSerie = new Map(), sinReconocer = [];
+    const porSerie = new Map(), sinReconocer = [], sinArmar = [];
     (Array.isArray(action.sets) ? action.sets : []).forEach((s) => {
       if (!s || typeof s !== "object") return;
       const exMatch = matchExerciseInRoutineModel(model, s.exercise || "");
@@ -31115,6 +31115,8 @@ function buildActionPlan(action, ctx) {
         // No más de un paso sobre tu última vez en esa serie de ese día.
         nuevos = planesDesdeMetas({ metas: [{ week, kg, reps }], copias, setIndex, logs: profile?.logs, fechasPorDia, unidad: u, salto: saltoDe(settings || {}, exMatch.id, u) });
       }
+      // Un día que no lo tiene, una serie que no existe o sin peso: se dice.
+      if (!nuevos.length) sinArmar.push(`${exMatch.name}${!copias.length ? ` (no está en "${String(s.day).slice(0, 30)}")` : setIndex != null ? ` (serie ${setIndex + 1})` : ""}`);
       nuevos.forEach((p) => porSerie.set(`${p.dia || ""}|${p.exerciseId}|${p.setIndex}`, p));
     });
     const planes = [...porSerie.values()];
@@ -31124,6 +31126,7 @@ function buildActionPlan(action, ctx) {
       const lugar = [g.dia ? model.days[g.dia].label : null, ex.cardio ? null : textoDeSeries(g.series)].filter(Boolean).join(", ");
       return `${ex.name}${lugar ? ` (${lugar})` : ""}: ${textoDeMeta(g.entries[0], u)}`;
     });
+    if (items.length && sinArmar.length) items.push(`Quedó afuera: ${[...new Set(sinArmar)].join(", ")}`);
     if (items.length && sinReconocer.length) items.push(`No está en tu rutina: ${[...new Set(sinReconocer)].join(", ")}`);
     // Mismo criterio que planificar_progresion: si NINGÚN ejercicio del
     // plan se pudo resolver, avisar en vez de descartar la acción sin
@@ -31133,7 +31136,7 @@ function buildActionPlan(action, ctx) {
         kind: "unresolved",
         title: "No pude aplicar el plan semanal",
         items: [
-          "No reconocí ninguno de los ejercicios del plan dentro de tu rutina activa.",
+          sinArmar.length ? `Quedó afuera: ${[...new Set(sinArmar)].join(", ")}. Me falta el peso, o el día y la serie no son ésos.` : "No reconocí ninguno de los ejercicios del plan dentro de tu rutina activa.",
           `Los de tu rutina son: ${Object.values(model?.exerciseById || {}).map((e) => e.name).join(", ")}.`,
           "Pedíselo de nuevo usando esos nombres.",
         ],
@@ -31539,7 +31542,9 @@ function SettingsChangePreview({ changes }) {
 // LO QUE LA APP YA ESCRIBE EN CADA SERIE DE HOY (22/12). "Qué hago hoy y con
 // qué pesos" lo calculaba la IA a ojo y no coincidía con Rutina. Son las mismas
 // cuentas que la serie (metaDeHoy, siguientePaso, la descarga, la adaptación),
-// sobre los mismos registros: { "Press Banca": "9x80, 9x80, 8x80" }.
+// sobre los mismos registros: { "Press Banca": "2 series de 9 reps con 80 kg, 1 serie
+// de 8 reps con 80 kg" }. Con palabras: "4x95, 4x95" Flash-Lite lo leyó como
+// cuatro series de 95 (medido el 22/12).
 function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descarga }) {
   const activa = modeloActivo(profile);
   const entero = dayKey ? activa?.model?.days?.[dayKey] : null;
@@ -31549,7 +31554,7 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
   const adaptacion = !descarga && esSemanaDeAdaptacion(cycleStart, settings, logs);
   const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
   const repetidos = new Set(copiasDeRutina(activa.model).filter((c) => c.repetido).map((c) => c.id));
-  const escribir = (m) => (m?.minutes != null ? `${m.minutes}min` : m?.reps > 0 ? (m.kg > 0 ? `${m.reps}x${Math.round(m.kg * 100) / 100}` : `${m.reps}`) : "sin marca");
+  const escribir = (m) => (m?.minutes != null ? `${m.minutes} min` : m?.reps > 0 ? `${m.reps} reps${m.kg > 0 ? ` con ${Math.round(m.kg * 100) / 100} ${unit === "lbs" ? "lb" : "kg"}` : ""}` : "sin marca");
   const out = {};
   ((adaptacion ? diaDeAdaptacion(entero) : entero).exercises || []).forEach((ex) => {
     const suyos = {};
@@ -31557,7 +31562,7 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
     const salto = saltoDe(settings, ex.id, unit);
     const enVista = (m) => (m ? { ...m, kg: kgToDisplay(m.kg || 0, unit) } : null);
     const n = descarga ? seriesDeDescarga(ex.sets.length, settings?.deloadSetDivisor || 2) : ex.sets.length;
-    out[ex.name] = ex.sets.slice(0, n).map((s, i) => {
+    out[ex.name] = juntarSeries(ex.sets.slice(0, n).map((s, i) => {
       if (descarga) {
         const base = baseDeDescarga(ex, i, { ...logs, ...suyos }, settings);
         const c = cargaDeDescarga(base, { pct: settings?.deloadPct || 0.9, salto, unit, cardio: ex.cardio });
@@ -31568,7 +31573,7 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
       const ultima = marcasDeLaSerie(suyos, logs, ex.id, i, hoy);
       if (!ultima || ex.cardio || adaptacion || ultima.deSerie || settings?.showProgressionSuggestion === false) return escribir(enVista(ultima));
       return escribir(siguientePaso(kgToDisplay(ultima.kg || 0, unit), ultima.reps, s.repRange, salto, { rpe: ultima.rpe ?? null }) || enVista(ultima));
-    }).join(", ");
+    }));
   });
   return Object.keys(out).length ? out : null;
 }
