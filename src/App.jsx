@@ -71,6 +71,7 @@ import {
 // Buscar ejercicios como los escribe la gente (sin tildes, en cualquier
 // orden, con errores de tipeo, en inglés o con el apodo del gimnasio).
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
+import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
@@ -5001,8 +5002,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 }
 .dia-bajada { margin-top: 8px; font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); text-wrap: pretty; }
 .dia-barra { margin-top: 14px; }
-.dia-barra-texto { margin-top: 6px; font-size: 0.8125rem; font-weight: 500; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.dia-barra-texto b { margin-right: 2px; font-weight: 700; font-stretch: 80%; letter-spacing: -0.02em; color: var(--text-strong); font-size: 1.35rem; }
 .dia-hero .boton-pildora { width: 100%; margin-top: 16px; }
 /* EL DÍA, EN UN SOLO BLOQUE: el encabezado, el calentamiento y los
    ejercicios en la misma placa. Adentro, las partes se separan con un canto
@@ -5714,7 +5713,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .light-mode .soporte-oscuro { stop-color: #8f9298; }
 .equilibrio-apoyo { stroke: rgba(0,0,0,0.35); stroke-width: 0.6; stroke-linejoin: round; }
 .equilibrio-sombra { fill: var(--velo-fuerte); }
-.equilibrio-rotulos { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; color: var(--text-muted); }
+.equilibrio-rotulos { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); overflow-wrap: normal; word-break: normal; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; color: var(--text-muted); }
 .equilibrio-rotulos > span:last-child { text-align: right; }
 .equilibrio-rotulos b { display: block; font-size: 1.6rem; line-height: 1; font-weight: 750; color: var(--text-strong); }
 .equilibrio-veredicto { padding: 6px 12px; border-radius: 999px; font-weight: 650; font-size: 13px; text-align: center; color: var(--text-muted); background: var(--velo); }
@@ -5797,7 +5796,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .cronograma-fila + .cronograma-fila { border-top: 1px solid var(--hairline); }
 .cronograma-dia { font-size: 13px; font-weight: 650; color: var(--text-muted); }
 .cronograma-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
-.cronograma-op { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text-muted); background: var(--velo); transition: background-color .2s ease, color .2s ease, transform .2s var(--resorte); }
+.cronograma-op { max-width: 100%; overflow-wrap: anywhere; min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text-muted); background: var(--velo); transition: background-color .2s ease, color .2s ease, transform .2s var(--resorte); }
 .cronograma-op:active { transform: scale(.95); }
 .cronograma-op.elegida { color: color-mix(in oklab, var(--dia) 18%, #07080a); background: color-mix(in oklab, var(--dia) 60%, #8a8c92); }
 .light-mode .cronograma-op.elegida { background: color-mix(in oklab, var(--dia) 70%, #a7a9ae); }
@@ -6576,8 +6575,6 @@ label.ajuste-rotulo { display: block; }
 }
 .light-mode .ia-tarjeta-icono { color: color-mix(in oklab, var(--tono) 72%, black); }
 .ia-tarjeta-titulo { font-size: 0.9375rem; font-weight: 650; line-height: 1.2; color: var(--text-strong); }
-.ia-tarjeta-bajada { font-size: 0.8125rem; line-height: 1.35; color: var(--text-muted); text-wrap: pretty; }
-.ia-tarjeta-dato { font-size: 0.8125rem; font-weight: 650; line-height: 1.35; color: var(--text-muted); text-wrap: pretty; }
 .ia-mas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 /* Lo que propone la IA (crear una rutina, anotar una marca...), en una placa. */
 .plan-ia { margin-top: 8px; padding: 14px; border-radius: 24px; background: var(--surface-1); box-shadow: var(--placa-canto); }
@@ -7088,7 +7085,7 @@ label.ajuste-rotulo { display: block; }
 .recorrido-bienvenida-lista { margin-top: 14px; padding: 12px 14px 12px 34px; border-radius: 16px; background: var(--panel-sunken, var(--velo)); display: grid; gap: 6px; font-size: 15px; color: var(--text-strong); list-style: decimal; }
 .recorrido-bienvenida-lista li::marker { color: var(--text-faint); font-weight: 650; }
 .recorrido-bienvenida-dura { margin-top: 10px; font-size: 13px; color: var(--text-faint); }
-.recorrido-bienvenida-pie { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.recorrido-bienvenida-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
 .recorrido-bienvenida-guia { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; font-size: 14px; color: var(--text-muted); }
 .recorrido-texto { margin-top: 3px; font-size: 14px; line-height: 1.42; color: var(--text-muted); text-wrap: pretty; }
 .recorrido-pie { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: flex-end; }
@@ -7355,24 +7352,6 @@ label.ajuste-rotulo { display: block; }
 
 
 /* ── EL RACK DE LAS PESAS RUSAS (vista previa del 03/11) ── */
-.rack-pesas { position: relative; display: grid; padding: 0 6px 10px; }
-.rack-pesas::before, .rack-pesas::after { content: ""; position: absolute; top: 34px; bottom: 0; width: 9px; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, #2c2e33, #3d4046 50%, #2a2c31); box-shadow: inset 0 0 0 1px rgba(0,0,0,.3); }
-.rack-pesas::before { left: 0; }
-.rack-pesas::after { right: 0; }
-.estante.en-rack { z-index: 1; margin-bottom: 48px; }
-.estante.en-rack .estante-lugar .pesa-rusa { max-width: 46px; }
-.estante-etiqueta { position: absolute; top: calc(100% + 9px); left: 50%; translate: -50% 0; transform-origin: 50% -9px; display: block; min-width: 2.6em; padding: 4px 5px 3px; border-radius: 2px 2px 3px 3px; font-size: 11px; font-weight: 800; letter-spacing: .02em; text-align: center; white-space: nowrap; color: #2b2620; background: linear-gradient(#d9cdb4, #cbbd9f); box-shadow: 0 3px 4px -1px rgba(0,0,0,.45); animation: etiquetaHamaca 3.4s ease-in-out infinite; animation-delay: calc(var(--i) * -0.45s); }
-.estante-etiqueta::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1px; height: 10px; background: #a3a8b0; }
-.estante-etiqueta i { display: block; width: 5px; height: 5px; margin: 0 auto 2px; border-radius: 999px; background: #3a342b; box-shadow: inset 0 0 0 1.5px #b9aa8b; }
-@keyframes etiquetaHamaca { 0%, 100% { transform: rotate(-3.5deg); } 50% { transform: rotate(3.5deg); } }
-.rack-pesas-travesano { position: relative; z-index: 1; margin: 0 -2px; display: grid; place-items: center; height: 14px; border-radius: 3px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.03) 0 2px, transparent 2px 5px), linear-gradient(#45484e, #33363b); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 6px 10px -6px rgba(0,0,0,.8); }
-.rack-pesas-chapa { position: relative; display: flex; align-items: center; gap: 8px; max-width: 86%; padding: 6px 10px; border-radius: 4px; background: linear-gradient(#b7bac0, #989ba1); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.2), 0 4px 8px -3px rgba(0,0,0,.7); }
-.rack-pesas-chapa span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 800; font-stretch: 80%; letter-spacing: .05em; color: #26282d; text-shadow: 0 1px 0 rgba(255,255,255,.45); }
-.rack-pesas-chapa i { flex: none; width: 7px; height: 7px; border-radius: 999px; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.6), transparent 45%), #6b6e75; position: relative; }
-.rack-pesas-chapa i::after { content: ""; position: absolute; inset: 3px 1px; border-radius: 1px; background: rgba(0,0,0,.45); }
-.light-mode .rack-pesas::before, .light-mode .rack-pesas::after { background: linear-gradient(90deg, #b4b7bd, #cfd2d7 50%, #b0b3b9); }
-.light-mode .rack-pesas-travesano { background: linear-gradient(#d3d6db, #bfc2c8); box-shadow: inset 0 1px 0 #fff, 0 6px 10px -6px rgba(0,0,0,.3); }
-@media (prefers-reduced-motion: reduce) { .estante-etiqueta { animation: none; } }
 
 /* ── VISTA PREVIA 4 (03/11, pedido: "volvamos a como estaba antes, pero
    abarcando todo el recuadro; el de los cajones con el piso de goma típico
@@ -7427,15 +7406,8 @@ label.ajuste-rotulo { display: block; }
   background: linear-gradient(90deg, #303237, #5c5f65 40%, #6c6f75 55%, #34363b); box-shadow: 0 6px 0 -1px #111214; }
 .rutina-activa.es-rack::before { left: 12px; }
 .rutina-activa.es-rack::after { right: 12px; }
-.rutina-activa.es-rack .rack-pesas { padding: 0 0 4px; }
-.rutina-activa.es-rack .rack-pesas::before, .rutina-activa.es-rack .rack-pesas::after { display: none; }
-.rutina-activa.es-rack .estante.en-rack::before { left: -20px; right: -20px; height: 30px; border-radius: 4px;
-  background: linear-gradient(#50535a 0 7px, #2c2e33 7px 9px, transparent 9px), repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 2px, transparent 2px 5px), linear-gradient(#3a3d42, #2a2c31);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -2px 0 rgba(0,0,0,.4), 0 10px 14px -10px rgba(0,0,0,.9); }
-.rutina-activa.es-rack .rack-pesas-travesano { margin: 0 -20px; height: 12px; }
 .rutina-activa.es-rack > .piso-goma { margin: 0 -26px; min-height: 34px; }
 .light-mode .rutina-activa.es-rack::before, .light-mode .rutina-activa.es-rack::after { background: linear-gradient(90deg, #9da0a6, #c9ccd1 45%, #d6d8dd 60%, #a3a6ac); box-shadow: 0 6px 0 -1px #3a3c41; }
-.light-mode .rutina-activa.es-rack .estante.en-rack::before { background: linear-gradient(#c9ccd1 0 7px, #9da0a6 7px 9px, transparent 9px), linear-gradient(#e2e4e8, #cfd2d7); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(0,0,0,.12), 0 10px 14px -10px rgba(0,0,0,.35); }
 
 
 /* ── LA PLATAFORMA (Rutina, vista previa del 03/11) ── */
@@ -7503,7 +7475,6 @@ label.ajuste-rotulo { display: block; }
 /* El reflejo, atrás y un poco más chico, como en el espejo de la pared. */
 .rutina-activa.frente-espejo::before, .rutina-activa.frente-espejo::after { display: none; }
 .rutina-activa.frente-espejo { padding-left: 16px; padding-right: 16px; }
-.rutina-activa.frente-espejo .rack-pesas-travesano { display: none; }
 /* El piso de cemento empieza donde se apoyan las pesas: las cintas van pegadas ahí. */
 
 
@@ -7549,30 +7520,10 @@ label.ajuste-rotulo { display: block; }
 .dia-hero.escena-completa::after { content: ""; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 64px; pointer-events: none; background: linear-gradient(transparent, color-mix(in oklab, var(--surface-1) 85%, transparent) 70%, var(--surface-1)); }
 .dia-hero.escena-completa .escena-barra { position: relative; left: auto; right: auto; bottom: auto; margin: 92px -6px 0; }
 .dia-hero.escena-completa .plataforma-pie { margin-top: 2px; }
-.dia-hero.escena-completa .dia-barra-texto, .dia-hero.escena-completa .dia-barra-texto b, .dia-hero.escena-completa .dia-descarga-regla { color: #eef0f2; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.dia-hero.escena-completa .dia-descarga-regla { color: #eef0f2; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 .dia-hero.escena-completa .dia-chip { background: rgba(13,14,16,.55); color: #eef0f2; }
 .light-mode .dia-hero.escena-completa .dia-chip { background: rgba(255,255,255,.7); color: #1d2433; }
 /* Rutinas: el rack dibujado entero, contra la pared de cemento liso. */
-/* La pared del rack: hormigón visto, con las juntas del encofrado (16/11,
-   elegida entre ocho: https://claude.ai/artifact/Fi6gddGYcV2goGmFDwRTki).
-   En Rutina es chapa cepillada y en Progreso, tablas de madera. Antes fue
-   cemento liso y, el mismo 16/11, ladrillo a la vista ("no me gustó") y
-   revoque pintado en dos tonos ("cambiá la pared"): no vuelvas a ésos. La
-   primera capa es el piso, que sigue debajo de los botones. */
-.rutina-activa.rack-nuevo > .rack-escena { background:
-    linear-gradient(to top, #2a2b2e 0 10px, transparent 10px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Cpath d='M0 0.5H240M0.5 0V150' fill='none' stroke='%23000' stroke-opacity='.4'/%3E%3Cpath d='M0 1.5H240M1.5 0V150' fill='none' stroke='%23fff' stroke-opacity='.06'/%3E%3C/svg%3E") 0 0 / 240px 150px,
-    radial-gradient(ellipse 75% 50% at 22% 0%, rgba(255,255,255,.1), transparent 70%),
-    radial-gradient(ellipse at 70% 30%, rgba(255,255,255,.05), transparent 40%), radial-gradient(ellipse at 30% 70%, rgba(0,0,0,.16), transparent 45%),
-    repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0 1px, transparent 1px 6px),
-    linear-gradient(#4a4b4d, #3e3f41) !important; }
-.light-mode .rutina-activa.rack-nuevo > .rack-escena { background:
-    linear-gradient(to top, #b6b7b5 0 10px, transparent 10px),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='150'%3E%3Cpath d='M0 0.5H240M0.5 0V150' fill='none' stroke='%23000' stroke-opacity='.2'/%3E%3Cpath d='M0 1.5H240M1.5 0V150' fill='none' stroke='%23fff' stroke-opacity='.55'/%3E%3C/svg%3E") 0 0 / 240px 150px,
-    radial-gradient(ellipse 75% 50% at 22% 0%, rgba(255,255,255,.5), transparent 70%),
-    radial-gradient(ellipse at 70% 30%, rgba(255,255,255,.3), transparent 40%), radial-gradient(ellipse at 30% 70%, rgba(0,0,0,.05), transparent 45%),
-    repeating-linear-gradient(0deg, rgba(0,0,0,.018) 0 1px, transparent 1px 6px),
-    linear-gradient(#dcdcd9, #cfcfcb) !important; }
 .rack-kb { position: relative; width: 100%; aspect-ratio: 360 / 290; }
 .rack-kb-fondo, .rack-kb-frente { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rack-kb-frente { pointer-events: none; z-index: 2; }
@@ -7586,7 +7537,6 @@ label.ajuste-rotulo { display: block; }
 .rack-kb-regaton { fill: #0b0b0c; }
 .rack-kb-escuadra { fill: #1b1c1f; }
 .rack-kb-dia { font: 800 11px 'Mona Sans Variable', system-ui, sans-serif; fill: #eef0f2; }
-.rack-kb-que { font: 800 11px 'Mona Sans Variable', system-ui, sans-serif; font-stretch: 85%; fill: color-mix(in oklab, var(--dia, #a3a8b0) 70%, white); }
 .rack-kb-rotulo.hoy .rack-kb-dia { text-decoration: underline; }
 .rack-kb-chapa { fill: #a9acb2; stroke: #6f7279; stroke-width: 1; }
 .rack-kb-tornillo { fill: #5d6066; }
@@ -7638,14 +7588,8 @@ label.ajuste-rotulo { display: block; }
 .light-mode .rutina-activa.rack-nuevo { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 0 0 6px rgba(255,255,255,.4), inset 0 0 0 7px rgba(0,0,0,.06), 0 12px 30px -18px rgba(0,0,0,.35) !important; }
 .pared-cinta { display: inline-block; padding: 2px 12px 3px; font-size: 19px; font-weight: 700; color: #23232a; background: linear-gradient(#e9e2cc, #dcd3b8); box-shadow: 0 2px 3px rgba(0,0,0,.4); rotate: -3deg;
   clip-path: polygon(0 4%, 6% 0, 14% 5%, 24% 0, 34% 4%, 46% 0, 58% 5%, 70% 0, 82% 4%, 92% 0, 100% 5%, 100% 95%, 93% 100%, 84% 96%, 72% 100%, 60% 95%, 48% 100%, 36% 96%, 24% 100%, 12% 95%, 0 100%); }
-.rack-kb-hilo { stroke: #a3a8b0; stroke-width: 1; }
-.rack-kb-carton { fill: #d6c9a8; stroke: rgba(0,0,0,.25); stroke-width: .6; }
-.rack-kb-ojal { fill: #3a342b; }
-.rack-kb-etiqueta { animation: etiquetaHamaca 3.4s ease-in-out 2; animation-delay: calc(var(--i, 0) * .3s); }
-.rack-kb-que { font: 800 11px 'Mona Sans Variable', system-ui, sans-serif; font-stretch: 82%; fill: #2b2620; }
 .rack-kb-dia { font: 800 12px 'Mona Sans Variable', system-ui, sans-serif; }
 .rack-kb-banda { fill: none; stroke: color-mix(in oklab, #c25a5c 75%, #2a2b2e); stroke-width: 4; stroke-linecap: round; }
-@media (prefers-reduced-motion: reduce) { .rack-kb-etiqueta { animation: none; } }
 
 
 /* ── VISTA PREVIA 12 (03/11): la barra es la protagonista ── */
@@ -7670,9 +7614,7 @@ label.ajuste-rotulo { display: block; }
   border-radius: 6px; box-shadow: inset 0 2px 4px rgba(0,0,0,.6), 0 -1px 0 rgba(255,255,255,.04); }
 .light-mode .dia-hero.barra-protagonista .escena-barra::before { background: radial-gradient(circle at 30% 40%, rgba(84,120,196,.3) 0 .6px, transparent 1px) 0 0 / 13px 11px, linear-gradient(#2c2e32, #25272a); }
 .dia-hero.barra-protagonista .escena-barra .barra-cargada { filter: drop-shadow(0 12px 8px rgba(0,0,0,.65)); }
-.dia-hero.barra-protagonista .dia-barra-texto, .dia-hero.barra-protagonista .dia-barra-texto b, .dia-hero.barra-protagonista .dia-descarga-regla { color: inherit; text-shadow: none; }
-.dia-hero.barra-protagonista .dia-barra-texto { color: var(--text-muted); }
-.dia-hero.barra-protagonista .dia-barra-texto b { color: var(--text-strong); }
+.dia-hero.barra-protagonista .dia-descarga-regla { color: inherit; text-shadow: none; }
 .dia-hero.barra-protagonista .dia-descarga-regla { color: var(--text-muted); }
 /* La banda elástica del rack. */
 .rack-kb-banda { stroke: none; }
@@ -7792,7 +7734,7 @@ label.ajuste-rotulo { display: block; }
 /* ── EL SELLO DE LA SEMANA (04/11) ── */
 .cinta-con-sello { position: relative; z-index: 2; display: grid; justify-items: start; margin-top: 10px; }
 .cinta-con-sello .tarima-cinta { margin: 0; }
-.sello-semana { --sello: #c24f52; position: relative; z-index: 4; min-height: 44px; margin: -12px 0 0 34%; padding: 0; background: none; rotate: -7deg; animation: selloEstampa .42s cubic-bezier(.3,.7,.4,1) both; }
+.sello-semana { --sello: #c24f52; position: relative; z-index: 4; min-height: 44px; margin: -12px 0 0 min(34%, calc(100% - 155px * var(--escala-letra, 1))); padding: 0; background: none; rotate: -7deg; animation: selloEstampa .42s cubic-bezier(.3,.7,.4,1) both; }
 .sello-semana.entrenamiento { --sello: color-mix(in oklab, var(--c, #14B8A6) 80%, #9fe3d8); rotate: 5deg; }
 .sello-semana span { display: inline-block; padding: 4px 12px 5px; border: 3px solid var(--sello); border-radius: 6px; font-size: 15px; font-weight: 850; font-stretch: 82%; letter-spacing: .12em; text-transform: uppercase; color: var(--sello);
   -webkit-mask: radial-gradient(circle at 20% 30%, #000 60%, rgba(0,0,0,.75) 61%) 0 0 / 7px 7px, linear-gradient(#000, #000); mask: radial-gradient(circle at 30% 40%, #000 55%, rgba(0,0,0,.72) 56%) 0 0 / 6px 6px; }
@@ -7817,7 +7759,7 @@ label.ajuste-rotulo { display: block; }
 .duracion-ticks em:last-child { translate: -100% 0; }
 .duracion-fila:not(.escala) .duracion-pista { background: linear-gradient(90deg, transparent calc(33.33% - .5px), var(--hairline) calc(33.33% - .5px) calc(33.33% + .5px), transparent calc(33.33% + .5px) calc(66.66% - .5px), var(--hairline) calc(66.66% - .5px) calc(66.66% + .5px), transparent calc(66.66% + .5px)), var(--velo-fuerte); }
 .duracion-fila { position: relative; display: grid; grid-template-columns: 92px minmax(0, 1fr) 4.4em; align-items: center; gap: 10px; }
-.duracion-nombre { font-size: 12px; font-weight: 700; line-height: 1.15; color: var(--text-muted); overflow-wrap: normal; word-break: normal; text-wrap: balance; }
+.duracion-nombre { font-size: 12px; font-weight: 700; line-height: 1.15; color: var(--text-muted); overflow-wrap: anywhere; text-wrap: balance; }
 .duracion-pista { position: relative; height: 12px; border-radius: 6px; background: var(--velo-fuerte); overflow: hidden; }
 .duracion-pista i { display: block; height: 100%; border-radius: 6px; background: color-mix(in oklab, var(--c, var(--tono)) 72%, white); }
 .duracion-fila b { text-align: right; font-size: 17px; font-weight: 800; color: var(--text-strong); }
@@ -7827,7 +7769,7 @@ label.ajuste-rotulo { display: block; }
 .rango-tramo.fuerza { background: color-mix(in oklab, var(--c, var(--tono)) 72%, white); }
 .rango-tramo.hipertrofia { background: color-mix(in oklab, var(--c, var(--tono)) 45%, #8a8c92); }
 .rango-tramo.resistencia { background: color-mix(in oklab, var(--text-strong) 28%, transparent); }
-.rangos-leyenda { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rangos-leyenda { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .rango-ley { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 6px; }
 .rango-ley > i { width: 10px; height: 10px; border-radius: 3px; align-self: center; grid-row: span 2; }
 .rango-ley b { font-size: 20px; font-weight: 800; color: var(--text-strong); line-height: 1; }
@@ -7861,13 +7803,13 @@ label.ajuste-rotulo { display: block; }
 .rack-kb-pesa.con-pesa:active .pesa-grabado { opacity: .85; }
 /* A. Listones: el revestimiento acústico de listones negros de los gimnasios
    boutique, con la tira de luz cálida escondida arriba. */
-.rutina-activa.rack-nuevo > .rack-escena.fondo-a { background:
+.rutina-activa.rack-nuevo > .rack-escena { background:
     linear-gradient(to top, #232427 0 10px, transparent 10px),
     linear-gradient(to bottom, rgba(255,186,120,.22), rgba(255,186,120,.06) 22%, transparent 48%),
     linear-gradient(90deg, rgba(0,0,0,.35), transparent 18%, transparent 82%, rgba(0,0,0,.35)),
     repeating-linear-gradient(90deg, #121314 0 3px, #2b2c2f 3px 4px, #252629 4px 15px, #1d1e20 15px 17px) !important; }
-.rutina-activa.rack-nuevo > .rack-escena.fondo-a::before { content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, #ffd2a1 20%, #ffd2a1 80%, transparent); opacity: .55; }
-.light-mode .rutina-activa.rack-nuevo > .rack-escena.fondo-a { background:
+.rutina-activa.rack-nuevo > .rack-escena::before { content: ""; position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, #ffd2a1 20%, #ffd2a1 80%, transparent); opacity: .55; }
+.light-mode .rutina-activa.rack-nuevo > .rack-escena { background:
     linear-gradient(to top, #b8b9b6 0 10px, transparent 10px),
     linear-gradient(to bottom, rgba(255,186,120,.25), transparent 40%),
     repeating-linear-gradient(90deg, #8d8f93 0 3px, #d7d8da 3px 4px, #cbccce 4px 15px, #b9babd 15px 17px) !important; }
@@ -7876,14 +7818,13 @@ label.ajuste-rotulo { display: block; }
 /* KETTLE A. La pizarra limpia: la misma pizarra, con la letra de la app (sin
    tiza a mano), cuatro pedidos planos con su ícono y nada más; el resto,
    detrás de "Más pedidos". */
-.kettle-a .pizarra-ia-saludo { font-family: inherit; font-size: 15px; font-weight: 600; color: var(--tiza-suave); }
+.kettle-a .pizarra-ia-saludo { font-family: inherit; display: flex; align-items: center; font-size: 15px; font-weight: 600; line-height: 1.2; color: var(--tiza-suave); }
 .kettle-a .pizarra-ia-pregunta { font-family: inherit; font-size: 28px; font-weight: 760; font-stretch: 86%; line-height: 1.05; letter-spacing: -.01em; text-shadow: none; }
-.kettle-a .ia-tarjeta.postit { rotate: 0deg !important; min-height: 0; padding: 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--tiza); background: rgba(236,235,228,.07); box-shadow: inset 0 0 0 1px rgba(236,235,228,.16); }
+.kettle-a .ia-tarjeta.postit { rotate: 0deg !important; min-height: 44px; padding: 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--tiza); background: rgba(236,235,228,.07); box-shadow: inset 0 0 0 1px rgba(236,235,228,.16); }
 .kettle-a .ia-tarjeta.postit .ia-tarjeta-icono, .light-mode .kettle-a .ia-tarjeta.postit .ia-tarjeta-icono { margin: 0; color: var(--tiza); opacity: .9; }
 /* Los demás pedidos, también con la letra de la app (venían con la tiza a mano). */
-.kettle-a .pizarra-ia .chip-accion, .light-mode .kettle-a .pizarra-ia .chip-accion { height: 40px; font-family: inherit; font-size: 14px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(236,235,228,.22); }
+.kettle-a .pizarra-ia .chip-accion, .light-mode .kettle-a .pizarra-ia .chip-accion { height: 44px; font-family: inherit; font-size: 14px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(236,235,228,.22); }
 .kettle-a .ia-tarjeta.postit .ia-tarjeta-titulo { color: var(--tiza); font-size: 14px; line-height: 1.15; }
-.kettle-a .ia-tarjeta-dato, .kettle-a .ia-tarjeta-bajada { display: none; }
 .kettle-a .ia-tarjeta.postit:active { background: rgba(236,235,228,.14); }
 .kettle-mas { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px; font-size: 14px; font-weight: 700; color: var(--text-muted); background: none; }
 .kettle-mas.en-pizarra { color: var(--tiza); margin-top: 4px; }
@@ -7900,7 +7841,7 @@ label.ajuste-rotulo { display: block; }
 
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
-.rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: 15px; font-weight: 700; background: color-mix(in oklab, var(--c, var(--tono)) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--tono)) 22%, transparent); }
+.rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: min(calc(15px * var(--escala-letra, 1)), 4.4vw); font-weight: 700; background: color-mix(in oklab, var(--c, var(--tono)) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--tono)) 22%, transparent); }
 .rack-acciones .boton-tonal[aria-expanded="true"] { background: color-mix(in oklab, var(--c, var(--tono)) 24%, var(--surface-2)); }
 
 
@@ -7929,7 +7870,6 @@ label.ajuste-rotulo { display: block; }
 
 /* ── LA NOTA DEL PROFE EN LA DESCARGA (04/11) ── */
 .plataforma-pie:has(.nota-descarga) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
-.plataforma-pie:has(.nota-descarga) .dia-barra-texto { flex: 1 1 120px; min-width: 0; }
 .nota-descarga { position: relative; flex: none; width: fit-content; max-width: 100%; margin: 12px 4px 4px auto; padding: 12px 16px 10px 14px; rotate: 2deg;
   background: linear-gradient(transparent 0 26px, rgba(80,120,170,.0) 26px), #e9e6dc; color: #2b2d33; border-radius: 2px 3px 4px 2px;
   box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 8px 14px -8px rgba(0,0,0,.6), 0 2px 3px rgba(0,0,0,.25);
@@ -9277,7 +9217,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 @keyframes kettleSombra { 0%, 100% { scale: 1; opacity: .5; } 50% { scale: .7; opacity: .3; } }
 .recorrido-bienvenida { overflow: visible; }
 .recorrido-bienvenida-icono { position: absolute; left: 50%; top: -48px; width: 76px; height: 76px; translate: -50% 0; animation: kettleAsoma .9s cubic-bezier(.3, 1.5, .5, 1) .15s both; }
-.recorrido-bienvenida-icono .avatar-profe { animation: kettleFlota 2.6s ease-in-out 1.1s infinite; filter: drop-shadow(0 10px 14px rgba(0,0,0,.35)); }
+.recorrido-bienvenida-icono .avatar-profe { animation: kettleFlota 2.6s ease-in-out 1.1s 4; filter: drop-shadow(0 10px 14px rgba(0,0,0,.35)); }
 .recorrido-bienvenida-titulo { margin-top: 26px !important; }
 @keyframes kettleAsoma { 0% { transform: translateY(46px) scale(.6); opacity: 0; } 60% { transform: translateY(-8px) scale(1.05); opacity: 1; } 100% { transform: none; } }
 .icono-kettle { width: 20px; height: 20px; }
@@ -9300,7 +9240,6 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .ia-tarjeta.postit:nth-child(4) { rotate: -1.1deg; }
 .ia-tarjeta.postit .ia-tarjeta-icono, .light-mode .ia-tarjeta.postit .ia-tarjeta-icono { margin-bottom: 6px; color: var(--tinta-postit); opacity: .78; }
 .ia-tarjeta.postit .ia-tarjeta-titulo { color: var(--tinta-postit); }
-.ia-tarjeta.postit .ia-tarjeta-bajada, .ia-tarjeta.postit .ia-tarjeta-dato { color: color-mix(in oklab, var(--tinta-postit) 78%, var(--postit, #ebe4bc)); }
 .ia-tarjeta.postit .tinta-rango, .light-mode .ia-tarjeta.postit .tinta-rango { color: color-mix(in oklab, var(--rango-c) 55%, #1d1d1f); }
 .pizarra-ia .ia-mas { margin-top: 12px; gap: 8px; }
 .pizarra-ia .chip-accion, .light-mode .pizarra-ia .chip-accion { height: 36px; padding: 0 12px 0 10px; color: var(--tiza); background: none; box-shadow: inset 0 0 0 1.5px rgba(236,235,228,.38); font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 19px; font-weight: 600; }
@@ -17477,31 +17416,8 @@ const BOCHA_PESA_RUSA = "M13.1 39.5 A13 13 0 1 1 26.9 39.5 Z";
 // cartel"): como el número de kilos de una pesa de verdad, en relieve en la
 // cara de la bocha. Tres capas: la sombra abajo a la derecha, la luz arriba a
 // la izquierda y la cara, apenas más clara que la goma.
-// Cortar por letras de verdad (un emoji son dos unidades de .slice).
-const cortarLetras = (t, n) => Array.from(t).slice(0, n).join("");
-function nombreParaGrabar(label = "", ultimaPalabra = false) {
-  const entero = String(label).trim();
-  if (Array.from(entero).length <= 10) return entero;
-  // Lo que no distingue un día de otro se saltea: "Día 1 Pecho" es "Pecho".
-  const palabras = entero.split(/[\s/·:,-]+/).filter(Boolean);
-  const utiles = palabras.filter((p) => !/^(d[ií]a|rutina|entreno|sesi[oó]n|y|de|con|\d+)$/i.test(p));
-  const ps = utiles.length ? utiles : palabras;
-  // "Pierna A" y "Pierna B" no pueden quedar iguales: con una última palabra
-  // corta (una letra o un número), va la primera y esa.
-  const ultima = palabras[palabras.length - 1];
-  if (palabras.length > 1 && Array.from(ultima).length <= 2) return `${cortarLetras(ps[0], 7)} ${ultima}`;
-  return cortarLetras(ultimaPalabra ? ps[ps.length - 1] : ps[0], 9);
-}
-// Los nombres de una semana, sin dos iguales para días distintos ("Pecho y
-// espalda" y "Pecho y brazos" quedarían los dos "Pecho": van con la última).
-function grabadosDeLaSemana(labels) {
-  const primero = new Map();
-  for (const l of new Set(labels.filter(Boolean))) { const g = nombreParaGrabar(l); primero.set(g, [...(primero.get(g) || []), l]); }
-  const out = new Map();
-  for (const [g, ls] of primero) for (const l of ls) out.set(l, ls.length > 1 ? nombreParaGrabar(l, true) : g);
-  return out;
-}
-function PesaRusa({ vacia = false, grabado = null, yaGrabado = false }) {
+// Cómo se acorta cada nombre: src/grabado.js.
+function PesaRusa({ vacia = false, grabado = null }) {
   const uid = `pr${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (vacia) {
     return (
@@ -17534,19 +17450,19 @@ function PesaRusa({ vacia = false, grabado = null, yaGrabado = false }) {
       <path d="M14.4 38.2 L25.6 38.2" className="pesa-rusa-base" />
       <path className="pesa-rusa-brillo" d="M10.9 27.2 A9.6 9.6 0 0 1 15.6 19.4" />
       {grabado && (() => {
-        const t = yaGrabado ? grabado : nombreParaGrabar(grabado);
+        const n = Array.from(grabado).length;
         // Lo más grande que entra en la parte de la bocha que se ve arriba del
         // labio de la bandeja (de y 15,5 a 32): el ancho de la cuerda en y 25
         // es de unas 24 unidades, y el nombre ocupa a lo sumo 20. Antes medía 6 px en pantalla y no se leía.
         // El largo, siempre fijo y adentro de la bocha (con 4 letras se salía
         // por los costados y parecía una calcomanía).
-        const largo = { textLength: Math.min(20, 3 + t.length * 3.5), lengthAdjust: "spacingAndGlyphs" };
-        const fs = t.length <= 3 ? 9.2 : t.length <= 5 ? 8.4 : t.length <= 7 ? 7.4 : 6.6;
+        const largo = { textLength: Math.min(20, 3 + n * 3.5), lengthAdjust: "spacingAndGlyphs" };
+        const fs = n <= 3 ? 9.2 : n <= 5 ? 8.4 : n <= 7 ? 7.4 : 6.6;
         return (
           <g className="pesa-grabado" style={{ fontSize: `${fs}px` }}>
-            <text x="20.45" y="25.6" textAnchor="middle" className="pesa-grabado-sombra" {...largo}>{t}</text>
-            <text x="19.7" y="24.75" textAnchor="middle" className="pesa-grabado-luz" {...largo}>{t}</text>
-            <text x="20" y="25" textAnchor="middle" className="pesa-grabado-cara" {...largo}>{t}</text>
+            <text x="20.45" y="25.6" textAnchor="middle" className="pesa-grabado-sombra" {...largo}>{grabado}</text>
+            <text x="19.7" y="24.75" textAnchor="middle" className="pesa-grabado-luz" {...largo}>{grabado}</text>
+            <text x="20" y="25" textAnchor="middle" className="pesa-grabado-cara" {...largo}>{grabado}</text>
           </g>
         );
       })()}
@@ -17613,8 +17529,8 @@ function RackKettlebells({ dias = [], nombre = "", onElegir = null, etiqueta = "
         const estilo = { left: `${((x - 37) / 360) * 100}%`, top: `${((base - 52) / 290) * 100}%`, height: `${(110 / 290) * 100}%`, ...(d.dia ? { "--dia": d.dia.color } : null) };
         const clase = `rack-kb-pesa ${d.dia ? "con-pesa" : ""} ${d.hoy ? "hoy" : ""}`;
         return onElegir && d.dia
-          ? <button key={d.clave || i} onClick={() => onElegir(d)} className={clase} style={estilo} aria-label={`${texto}. Tocá para entrenarlo`}><PesaRusa grabado={grabados.get(d.dia.label) || d.dia.label} yaGrabado /></button>
-          : <span key={d.clave || i} className={clase} style={estilo} role="img" aria-label={texto}><PesaRusa vacia={!d.dia} grabado={d.dia ? (grabados.get(d.dia.label) || d.dia.label) : null} yaGrabado /></span>;
+          ? <button key={d.clave || i} onClick={() => onElegir(d)} className={clase} style={estilo} aria-label={`${texto}. Tocá para entrenarlo`}><PesaRusa grabado={grabados.get(d.dia.label)} /></button>
+          : <span key={d.clave || i} className={clase} style={estilo} role="img" aria-label={texto}><PesaRusa vacia={!d.dia} grabado={grabados.get(d.dia?.label)} /></span>;
       })}
       <svg className="rack-kb-frente" viewBox="0 0 360 290" aria-hidden="true">
         <defs>
@@ -17628,10 +17544,8 @@ function RackKettlebells({ dias = [], nombre = "", onElegir = null, etiqueta = "
         {lugares.map(({ d, x, labio }, i) => (
           <g key={i} className={`rack-kb-rotulo ${d.hoy ? "hoy" : ""}`} style={d.dia ? { "--dia": d.dia.color, "--i": i } : undefined}>
             <text x={x} y={labio + 16} textAnchor="middle" className="rack-kb-dia">{d.corto}</text>
-            {/* La etiqueta de cartón se fue: el nombre va fundido en la pesa (PesaRusa con grabado). */}
           </g>
         ))}
-        {/* Una banda elástica colgada de la esquina del rack. */}
         {/* Una banda elástica de las planas, colgada del gancho de la esquina:
             el lazo cae por su peso, con el canto más oscuro y un brillo. */}
         <g className="rack-kb-banda">
@@ -17649,22 +17563,13 @@ function RackKettlebells({ dias = [], nombre = "", onElegir = null, etiqueta = "
   );
 }
 
-function EstantePesas({ dias = [], onElegir = null, etiqueta = "Tu semana", rack = null }) {
-  // EL RACK DE DOS PISOS (vista previa del 03/11; investigado en los racks de
-  // Valor BG-23, REP 2.0 y TAG Fitness): dos bandejas inclinadas con su labio
-  // adelante y el forro de goma, el marco de caño ovalado y la chapa con el
-  // nombre de la rutina arriba. Lunes a jueves en la de arriba, viernes a
-  // domingo en la de abajo; en el labio, como el peso en los racks de verdad,
-  // el día y lo que toca.
-  if (rack) return <RackKettlebells dias={dias} nombre={rack} onElegir={onElegir} etiqueta={etiqueta} />;
-  const lista = (
-    <ol className={`estante ${rack ? "en-rack" : ""}`} aria-label={etiqueta}>
+function EstantePesas({ dias = [], onElegir = null, etiqueta = "Tu semana" }) {
+  return (
+    <ol className="estante" aria-label={etiqueta}>
       {dias.map((d, i) => {
         const texto = `${d.nombre || d.corto}: ${d.dia ? d.dia.label : "descanso"}${d.hoy ? " (hoy)" : ""}`;
         const clase = `estante-lugar ${d.dia ? "con-pesa" : ""} ${d.hoy ? "hoy" : ""}`;
-        // En el rack, de cada pesa cuelga su etiqueta de cartón con el día
-        // de la rutina, atada con un hilo al canto del estante.
-        const contenido = <><PesaRusa vacia={!d.dia} /><span className="estante-dia" aria-hidden="true">{d.corto}</span>{rack && d.dia && <span className="estante-etiqueta" aria-hidden="true" style={{ "--i": i }}><i />{d.dia.label}</span>}</>;
+        const contenido = <><PesaRusa vacia={!d.dia} /><span className="estante-dia" aria-hidden="true">{d.corto}</span></>;
         return (
           <li key={d.clave || i} style={d.dia ? { "--dia": d.dia.color } : undefined}>
             {onElegir && d.dia
@@ -17674,15 +17579,6 @@ function EstantePesas({ dias = [], onElegir = null, etiqueta = "Tu semana", rack
         );
       })}
     </ol>
-  );
-  if (!rack) return lista;
-  return (
-    <div className="rack-pesas">
-      {lista}
-      <div className="rack-pesas-travesano" aria-hidden="true">
-        <p className="rack-pesas-chapa"><i /><span>{rack}</span><i /></p>
-      </div>
-    </div>
   );
 }
 
@@ -31747,7 +31643,6 @@ function RecetaPapel({ para = "", fecha = "", titulo = null, children }) {
 }
 
 // Las notas adhesivas de la pizarra del Chatbot: amarilla, verde, rosa y celeste, apagadas.
-const COLORES_POSTIT = ["#ebe4bc", "#bfdac9", "#e8c6cc", "#c4d3e8"];
 const MAIL_SOPORTE = "deolmosagustin@gmail.com";
 // ¿Esta pestaña es la que se ve? Lo da PestanaGuardada. Lo que una pestaña
 // manda por un portal a document.body (la barra de escribir del Chatbot)
@@ -32509,19 +32404,6 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
     startRecognition();
   };
 
-  // LO QUE DICEN TUS DATOS, para las tarjetas del inicio: el músculo que más
-  // quedó atrás (con el color de su rango) y lo que te toca hoy (con el del
-  // día). Cada tarjeta ya adelanta la respuesta.
-  const pistasInicio = useMemo(() => {
-    const st = getProfileSettings(profile);
-    const ranks = computeAllMuscleRanks(logs, st, profile?.sex, edadDe(profile));
-    const conDatos = MUSCLE_GROUPS.map((g) => ranks[g.key]).filter((r) => r?.hasData);
-    const flojo = conDatos.length >= 2 ? conDatos.reduce((x, r) => (r.levelIdx < x.levelIdx ? r : x)) : null;
-    const dk = cronogramaDe(profile)?.[todayWeekdayKey()] || null;
-    const yaEntreno = (profile?.trainingSessions || []).some((s) => s.date === todayStr());
-    const dia = dk && ROUTINE[dk] ? { label: ROUTINE[dk].label, color: ROUTINE[dk].color } : null;
-    return { flojo, dia, yaEntreno };
-  }, [logs, profile]);
   // Una conversación que todavía no empezó: sólo el saludo de la IA.
   const esInicio = messages.length <= 1 && (!messages[0] || messages[0].text === AI_CHAT_WELCOME.text) && !isSending;
   // LA PIZARRA QUE RESUME LA CHARLA (04/12, pedido: "que la pizarra de ¿en qué
@@ -32604,11 +32486,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           <h2 className="pizarra-ia-pregunta">¿En qué te ayudo hoy?</h2>
           </>)}
           {!resumenCharla && <div className="ia-tarjetas">
-            {ATAJOS_IA.slice(0, 4).map((c, k) => {
-              const { flojo, dia, yaEntreno } = pistasInicio;
-              const dato = c.label === "Punto débil" && flojo ? { texto: `${flojo.label}: ${flojo.tier} ${flojo.sub}`, color: flojo.color }
-                : c.label === "Plan de hoy" ? (yaEntreno ? { texto: "Hoy ya entrenaste" } : dia ? { texto: `Hoy toca ${dia.label}`, color: dia.color } : { texto: "Hoy es día de descanso" })
-                : null;
+            {ATAJOS_IA.slice(0, 4).map((c) => {
               return (
                 <button key={c.label} onClick={() => {
                   if (despegando) return;
@@ -32617,12 +32495,9 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                   setDespegando(c.label);
                   haptic(8);
                   setTimeout(() => { setDespegando(null); handleQuickPrompt(c); }, 460);
-                }} disabled={isSending} className={`ia-tarjeta postit ${despegando === c.label ? "se-despega" : ""}`} style={{ "--c": c.color, "--postit": COLORES_POSTIT[k % COLORES_POSTIT.length] }}>
+                }} disabled={isSending} className={`ia-tarjeta postit ${despegando === c.label ? "se-despega" : ""}`} style={{ "--c": c.color }}>
                   <span className="ia-tarjeta-icono" aria-hidden="true">{c.icon}</span>
                   <span className="ia-tarjeta-titulo">{c.titulo}</span>
-                  {dato
-                    ? <span className={`ia-tarjeta-dato ${dato.color ? "tinta-rango" : ""}`} style={dato.color ? { "--rango-c": dato.color } : undefined}>{dato.texto}</span>
-                    : null}
                 </button>
               );
             })}
@@ -32930,7 +32805,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
-                  placeholder={isListening ? "Hablá tranquilo…" : "Escribí tu mensaje…"}
+                  placeholder={isListening ? "Hablá tranquilo…" : "Escribime…"}
                   className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none min-w-0 resize-none leading-snug max-h-[120px] overflow-y-auto"
                   disabled={isSending}
                 />
@@ -34768,17 +34643,17 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
               lo de abajo (Hoy toca, los botones y lo que abren) apoya en la
               placa de grafito. Antes la pared y el piso cubrían la tarjeta
               entera y crecían con lo que se abría. */}
-           <div className={"rack-escena fondo-a"}>
+           <div className="rack-escena">
           <div className="flex items-center gap-3">
             <p className="rutina-activa-linea flex-1 min-w-0"><span className="pared-cinta a-mano">Tu rutina</span></p>
             <button onClick={() => setShareTarget(activeDef)} aria-label="Compartir rutina activa" className="boton-redondo shrink-0"><Share2 size={16} /></button>
           </div>
-          {/* LA SEMANA, EN EL ESTANTE DE LAS PESAS RUSAS (ver EstantePesas):
+          {/* LA SEMANA, EN EL RACK DE LAS PESAS RUSAS (ver RackKettlebells):
               una pesa del color de lo que toca cada día que entrenás, el lugar
               vacío los de descanso y la de hoy, levantada. Arriba, los días de
               la rutina como baldosas, con sus ejercicios y sus series. */}
-          <EstantePesas
-            rack={activeDef.name}
+          <RackKettlebells
+            nombre={(activeDef.name || "").trim() || "Mi rutina"}
             dias={WEEKDAY_KEYS.map((wk, i) => {
               const dk = activeSchedule[wk] || null;
               const d = dk ? activeDef.days[dk] : null;
@@ -35588,7 +35463,7 @@ const RECORRIDOS = {
     { sel: ".corcho", titulo: "Rutinas listas", texto: "Push/Pull/Legs, Upper/Lower, Cuerpo completo y más. Tocá una para verla entera.", accion: "Deslizá las hojas del corcho hacia los lados." },
   ],
   social: [
-    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango, tu racha y tus aplausos.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
+    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango y tus aplausos.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
     { sel: ".carrera", titulo: "La semana", texto: "Quién fue más veces al gimnasio esta semana.", accion: "Tocá a un amigo para ver su perfil." },
     { sel: ".pestanas-internas", titulo: "Actividad, ranking y amigos", texto: "Aplaudí a tus amigos, mirá los récords del grupo y sumá amigos por su nombre, por WhatsApp o con su código QR." },
   ],
@@ -35611,7 +35486,7 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
   const pasos = (RECORRIDOS[tab] || []).filter((ps) => buscarVisible(ps.sel));
   const segundos = Math.max(10, Math.round(pasos.length * 6 / 5) * 5);
   return createPortal(
-    <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in" onClick={onCerrar}>
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in`} onClick={onCerrar}>
       <div className="recorrido-bienvenida modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="recorrido-bienvenida-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
         <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={72} saluda /></span>
@@ -35674,9 +35549,8 @@ function pasosDeNovedades(settings = {}) { return NOVEDADES.pasos.filter((p) => 
 function marcarNovedadesVistas() { try { localStorage.setItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`, NOVEDADES.id); } catch { /* sin almacenamiento */ } }
 function NovedadesKettle({ pasos, onVer, onCerrar }) {
   useAndroidBack(onCerrar);
-  const pestanas = [...new Set(pasos.map((p) => p.tab))];
   return createPortal(
-    <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in" onClick={onCerrar}>
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in`} onClick={onCerrar}>
       <div className="recorrido-bienvenida novedades-kettle modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="novedades-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
         <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={76} saluda /></span>
@@ -35685,7 +35559,6 @@ function NovedadesKettle({ pasos, onVer, onCerrar }) {
         <ol className="recorrido-bienvenida-lista">
           {pasos.map((p) => <li key={p.sel}>{p.titulo}</li>)}
         </ol>
-        <p className="recorrido-bienvenida-dura">{pasos.length} pasos en {pestanas.length} {pestanas.length === 1 ? "pestaña" : "pestañas"}, unos {pasos.length * 6} segundos.</p>
         <div className="recorrido-bienvenida-pie">
           <button onClick={onCerrar} className="recorrido-saltar">Después</button>
           <button onClick={onVer} className="boton-pildora !min-h-11 !px-5">Mostrámelas <ChevronRight size={17} /></button>
@@ -35806,7 +35679,11 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   // La tarjeta va debajo de la pieza si entra; si no, arriba.
   const alto = typeof window !== "undefined" ? window.innerHeight : 800;
   const abajo = !caja || caja.top + caja.height + altoTarjeta + 28 < alto;
-  const yTarjeta = !caja ? alto - altoTarjeta - 96 : abajo ? Math.min(alto - altoTarjeta - 16, caja.top + caja.height + 14) : Math.max(16, caja.top - 14 - altoTarjeta);
+  // Si no entra ni arriba ni abajo (el muñeco con la letra grande en un
+  // teléfono angosto), va contra el piso y el hueco se acorta hasta ella.
+  const noEntra = !abajo && caja.top - 14 - altoTarjeta < 16;
+  const yTarjeta = !caja ? alto - altoTarjeta - 96 : noEntra ? alto - altoTarjeta - 16 : abajo ? caja.top + caja.height + 14 : caja.top - 14 - altoTarjeta;
+  const altoHueco = !caja ? 0 : noEntra ? Math.max(36, Math.min(caja.height, yTarjeta - 14 - caja.top)) : caja.height;
   const posicion = { top: 0, transform: `translateY(${Math.round(yTarjeta)}px)` };
   // La flecha de la tarjeta apunta al medio de la pieza (la tarjeta va
   // centrada, de hasta 380 de ancho).
@@ -35816,7 +35693,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   const flechaX = caja ? Math.min(anchoTarjeta - 28, Math.max(28, caja.left + caja.width / 2 - izquierdaTarjeta)) : null;
   const seguir = ultimo && siguiente && onSeguir;
   return createPortal(
-    <div className="recorrido" role="presentation">
+    <div className={`recorrido ${temaClaro() ? "light-mode" : ""}`} role="presentation">
       {(() => {
         // KETTLE SUELTO (04/12, pedido: "que aparezca más separado, flotando"):
         // flota por su cuenta, mira hacia la pieza que te muestra y salta en
@@ -35829,7 +35706,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
         // sello, el botón del cronograma, la pizarra: visto en las novedades
         // del 21/12): si entra, va colgado del borde de abajo de la tarjeta.
         const debajoEntra = abajo && caja && yTarjeta + altoTarjeta + tam < alto - 8;
-        const ky = debajoEntra ? yTarjeta + altoTarjeta - 8 : Math.max(8, yTarjeta - tam + 6);
+        const ky = noEntra ? Math.max(8, caja.top - tam - 8) : debajoEntra ? yTarjeta + altoTarjeta - 8 : Math.max(8, yTarjeta - tam + 6);
         const mira = caja ? (caja.left + caja.width / 2 < kx + tam / 2 ? -1 : 1) : 1;
         return (
           <span className="recorrido-kettle-viaje" style={{ transform: `translate(${Math.round(kx)}px, ${Math.round(ky)}px)` }} aria-hidden="true">
@@ -35838,8 +35715,8 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
           </span>
         );
       })()}
-      {caja && <div className="recorrido-hueco" style={{ transform: `translate(${Math.round(caja.left)}px, ${Math.round(caja.top)}px)`, width: caja.width, height: caja.height, borderRadius: caja.radio }} aria-hidden="true" />}
-      <div ref={tarjetaRef} tabIndex={-1} className={`recorrido-tarjeta ${caja ? (abajo ? "flecha-arriba" : "flecha-abajo") : ""}`} role="dialog" aria-modal="true" aria-labelledby="recorrido-titulo" style={{ ...posicion, "--flecha-x": flechaX != null ? `${flechaX}px` : undefined }}>
+      {caja && <div className="recorrido-hueco" style={{ transform: `translate(${Math.round(caja.left)}px, ${Math.round(caja.top)}px)`, width: caja.width, height: altoHueco, borderRadius: caja.radio }} aria-hidden="true" />}
+      <div ref={tarjetaRef} tabIndex={-1} className={`recorrido-tarjeta ${caja ? (abajo || noEntra ? "flecha-arriba" : "flecha-abajo") : ""}`} role="dialog" aria-modal="true" aria-labelledby="recorrido-titulo" style={{ ...posicion, "--flecha-x": flechaX != null ? `${flechaX}px` : undefined }}>
         <button onClick={onTerminar} aria-label="Cerrar el recorrido" className="recorrido-cerrar-chico"><X size={16} /></button>
         <div key={i} className="recorrido-cuerpo">
           <h3 id="recorrido-titulo" className="recorrido-titulo">{paso.titulo}</h3>
