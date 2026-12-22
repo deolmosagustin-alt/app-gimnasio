@@ -2,7 +2,7 @@
 // scripts/probar-logica.mjs, que sacaba las funciones de App.jsx como texto).
 // npm test
 import { describe, expect, it } from "vitest";
-import { siguientePaso, cargaDeDescarga, repsDeDescarga, seriesDeAdaptacion, seriesDeDescarga, ejerciciosEnBaja, esDelDia } from "./entrenamiento.js";
+import { siguientePaso, cargaDeDescarga, repsDeDescarga, seriesDeAdaptacion, seriesDeDescarga, ejerciciosEnBaja, esDelDia, mejorMarcaDeSerie, superaMarca, suenaLaCampana } from "./entrenamiento.js";
 
 describe("siguientePaso (doble progresión)", () => {
   it("con el mismo peso, una rep más", () => {
@@ -346,5 +346,45 @@ describe("las copias de un ejercicio en dos días", () => {
   it("reconoce los de peso corporal por el nombre", () => {
     expect(["Dominadas", "Fondos en paralelas", "Flexiones"].every(suenaAPesoCorporal)).toBe(true);
     expect(["Dominadas asistidas", "Press Banca", "Crunch en polea", undefined].some(suenaAPesoCorporal)).toBe(false);
+  });
+});
+
+describe("la campana, serie por serie", () => {
+  const HOY = "2026-12-22";
+  const antes = (kg, reps, extra = {}) => ({ date: "2026-12-15", kg, reps, ...extra });
+  const suena = (marca, historia, extra = {}) => suenaLaCampana({ marca, mejor: mejorMarcaDeSerie(historia, HOY, extra.manual), ...extra });
+  it("el ejemplo del pedido: 100 × 3 donde tenías 100 × 2, con 100 × 5 en la primera", () => {
+    const primera = [antes(100, 4)], segunda = [antes(100, 2)];
+    expect(suena({ kg: 100, reps: 5 }, primera)).toBe(true);
+    expect(suena({ kg: 100, reps: 3 }, segunda)).toBe(true);
+    // Y no es récord del ejercicio entero: no lleva la imagen ni el magnesio.
+    expect(superaMarca({ kg: 100, reps: 3 }, mejorMarcaDeSerie([...primera, ...segunda], HOY))).toBe(false);
+  });
+  it("igualar o bajar no suena, y sin marca previa tampoco", () => {
+    expect(suena({ kg: 100, reps: 2 }, [antes(100, 2)])).toBe(false);
+    expect(suena({ kg: 95, reps: 2 }, [antes(100, 2)])).toBe(false);
+    expect(suena({ kg: 100, reps: 3 }, [])).toBe(false);
+  });
+  it("la descarga no cuenta, ni suena; la adaptación tampoco suena", () => {
+    expect(suena({ kg: 80, reps: 5 }, [antes(60, 5, { deload: true })])).toBe(false);
+    expect(suena({ kg: 80, reps: 5 }, [antes(100, 2), antes(120, 5, { deload: true })].slice(1))).toBe(false);
+    expect(suena({ kg: 100, reps: 3, deload: true }, [antes(100, 2)])).toBe(false);
+    expect(suena({ kg: 100, reps: 3 }, [antes(100, 2)], { adaptacion: true })).toBe(false);
+  });
+  it("corregir una serie que ya sonó no vuelve a sonar; si no había sonado, sí", () => {
+    expect(suena({ kg: 100, reps: 4 }, [antes(100, 2)], { guardadaHoy: { kg: 100, reps: 3 } })).toBe(false);
+    expect(suena({ kg: 100, reps: 4 }, [antes(100, 2)], { guardadaHoy: { kg: 100, reps: 1 } })).toBe(true);
+  });
+  it("lo de hoy no es la marca a superar", () => {
+    expect(suena({ kg: 100, reps: 3 }, [antes(100, 2), { date: HOY, kg: 625, reps: 3 }])).toBe(true);
+  });
+  it("a peso corporal se compara en reps, y no se mezcla con lo que lleva kilos", () => {
+    expect(suena({ kg: 0, reps: 9 }, [antes(0, 8)])).toBe(true);
+    expect(suena({ kg: 0, reps: 9 }, [antes(20, 5)])).toBe(false);
+    expect(suena({ kg: 20, reps: 5 }, [antes(0, 12)])).toBe(false);
+  });
+  it("el récord corregido a mano manda", () => {
+    expect(suena({ kg: 100, reps: 3 }, [antes(100, 2)], { manual: { kg: 110, reps: 5 } })).toBe(false);
+    expect(suena({ kg: 100, reps: 3 }, [antes(120, 5)], { manual: { kg: 100, reps: 2 } })).toBe(true);
   });
 });

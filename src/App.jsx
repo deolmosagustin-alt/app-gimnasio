@@ -75,7 +75,8 @@ import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal } from "./entrenamiento.js";
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal , mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+} from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
@@ -1811,7 +1812,7 @@ function GeneralWarmupCard({ exercises, warmupKeys, accent }) {
         <span className="galleta icono-galleta" aria-hidden="true"><Activity size={16} /></span>
         <div className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
           <p className="text-[15px] font-semibold text-white leading-tight">Calentamiento</p>
-          <p className="text-[13px] text-slate-500">{doneCount > 0 ? `${doneCount} de ${drills.length}` : `${drills.length} de movilidad`}</p>
+          {doneCount > 0 && <p className="text-[13px] text-slate-500">{doneCount} de {drills.length}</p>}
         </div>
         <ChevronDown size={16} className={`text-slate-500 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
@@ -3198,7 +3199,6 @@ const ANIMATION_CSS = letraEscalable(`
 .giro-dorso .foco-visor { margin-top: 0; }
 .foco-visor.cara-derecha { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--c, var(--tono)) 55%, transparent); }
 .foco-input-fijo { display: grid; place-items: center; color: var(--text-muted); }
-.cara-derecha-nota { align-self: center; justify-self: center; font-size: 12px; color: var(--text-faint); }
 .lado-pestanas { position: absolute; right: 12px; top: 0; z-index: 2; display: inline-flex; padding: 2px; border-radius: 999px; transform: translateY(-55%); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
 .lado-pestanas button { position: relative; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 11px; font-weight: 750; color: var(--text-muted); }
 .lado-pestanas button::after { content: ""; position: absolute; inset: -10px -2px; }
@@ -5092,7 +5092,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .serie-linea-meta { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 1.2; font-size: 0.875rem; font-weight: 500; color: var(--text-muted); }
 .serie-linea-fin { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 0.8125rem; font-weight: 500; color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .serie-linea-fin .lucide { width: 13px; height: 13px; }
-.serie-mejora { display: inline-flex; align-items: center; gap: 3px; font-size: 0.8125rem; font-weight: 600; color: var(--text-strong); }
 .serie-valor-rpe {
   font-size: 0.6875rem; font-weight: 650; padding: 2px 7px; border-radius: 999px;
   background: var(--velo); color: var(--text-muted); margin-left: 6px; align-self: center;
@@ -5122,16 +5121,19 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .series-lista .serie-linea { padding-left: 10px; padding-right: 12px; }
 .serie-galleta.hueca { font-size: 0.75rem; font-weight: 650; }
 /* LAS FICHAS DEL EJERCICIO (22/12): lo que no es anotar, en una fila al pie. */
-.fichas-ej { display: flex; flex-wrap: wrap; gap: 6px 5px; margin-top: 12px; }
-.ficha-ej { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--text-muted); background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque, .1s) ease; }
+/* Parejas y de punta a punta, con cualquier cantidad: 1 entera, 2 mitad y mitad,
+   3 en tercios, 4 en dos filas de dos, 5 en tres y dos, 6 en dos de tres. En
+   tercios, el ícono va arriba del texto: así entra con la letra más grande. */
+.fichas-ej { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.ficha-ej { grid-column: span 3; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 6px; border-radius: 16px; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; white-space: nowrap; color: var(--text-muted); background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque, .1s) ease; }
+.fichas-ej[data-n="1"] .ficha-ej { grid-column: span 6; }
+.fichas-ej:is([data-n="3"], [data-n="6"]) .ficha-ej, .fichas-ej[data-n="5"] .ficha-ej:nth-child(-n+3) { grid-column: span 2; }
+.fichas-ej:is([data-n="3"], [data-n="5"], [data-n="6"]) .ficha-ej { flex-direction: column; gap: 4px; min-height: 54px; padding: 0 2px; font-size: min(calc(13px * var(--escala-letra, 1)), 4.5vw); }
 .ficha-ej:active { transform: scale(.95); }
 .ficha-ej .lucide { flex: none; color: var(--text-faint); }
 .ficha-ej.on { color: var(--text-strong); background: color-mix(in oklab, var(--c, var(--tono)) 18%, var(--surface-2)); }
 .ficha-ej.on .lucide { color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); }
 .light-mode .ficha-ej.on .lucide { color: color-mix(in oklab, var(--c, var(--tono)) 70%, black); }
-/* 26/11: "reps" chico al lado del rango, como la unidad de un número. */
-.foco-titulo .foco-rango small, .serie-linea-meta small { margin-left: 3px; font-size: 0.75rem; font-weight: 500; color: var(--text-faint); }
-.serie-linea-meta small { margin-left: -3px; }
 .chip-plan.solo-icono { gap: 0; width: 26px; height: 22px; padding: 0; justify-content: center; }
 .foco-pasada { margin: 4px 6px 0; font-size: 0.8125rem; color: var(--text-faint); }
 .foco-pasada b { font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -5191,7 +5193,7 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 .foco-ajustes button:active { transform: scale(.92); background: var(--velo); color: var(--text-strong); }
 .foco-record { display: flex; align-items: center; gap: 6px; margin: 8px 6px 0; font-size: 0.8125rem; font-weight: 600; color: var(--record); }
 .foco-visor { position: relative; }
-.foco-record-sello { position: absolute; left: 50%; top: 0; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 750; white-space: nowrap; color: #1c1505; background: var(--record); transform: translate(-50%, -55%); animation: selloRecord .35s var(--resorte, ease-out) both; pointer-events: none; }
+.foco-record-sello { position: absolute; left: 50%; top: 0; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: calc(11px * 1); font-weight: 750; white-space: nowrap; color: #1c1505; background: var(--record); transform: translate(-50%, -55%); animation: selloRecord .35s var(--resorte, ease-out) both; pointer-events: none; }
 @keyframes selloRecord { from { opacity: 0; transform: translate(-50%, -55%) scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .foco-record-sello { animation: none; } }
 .serie-foco .serie-aviso { margin: 8px 6px 0; }
@@ -5584,7 +5586,6 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .descarga-serie-cabeza { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; padding: 0 6px; font-size: 0.9375rem; font-weight: 650; }
 .descarga-serie-cabeza .foco-rango { color: color-mix(in oklab, var(--c, var(--tono)) 50%, white); }
 .light-mode .descarga-serie-cabeza .foco-rango { color: color-mix(in oklab, var(--c, var(--tono)) 62%, black); }
-.descarga-de { font-size: 0.8125rem; font-weight: 500; color: var(--text-faint); }
 .descarga-visor {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
   margin-top: 8px; padding: 6px 6px 6px 12px; border-radius: 18px;
@@ -7210,7 +7211,9 @@ label.ajuste-rotulo { display: block; }
 .icono-galleta.chica { width: 30px; height: 30px; }
 @media (prefers-reduced-motion: reduce) { .pizarra-fila, .ia-escalon-bloque { animation: none; } }
 /* LAS APROXIMACIONES: las series de entrada, cada una con sus discos. */
-.aproximaciones-placa { display: grid; margin-top: 10px; padding: 8px 12px 12px; border-radius: 18px; background: var(--surface-2); }
+.aproximaciones-abrir { margin: 0 auto; }
+.aproximaciones-cabeza { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.aproximaciones-placa { display: grid; margin-bottom: 8px; padding: 8px 12px 12px; border-radius: 18px; background: var(--surface-2); }
 .aproximacion { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; }
 .aproximacion + .aproximacion { border-top: 1px solid var(--hairline); }
 .aproximacion-pct { width: 36px; flex: none; font-size: 13px; font-weight: 700; color: color-mix(in oklab, var(--tono) 55%, white); }
@@ -8150,7 +8153,9 @@ label.ajuste-rotulo { display: block; }
 .plan-hoja-renglon em { grid-area: c; text-align: right; font-style: normal; font-size: 12px; font-weight: 650; color: #7a7466; }
 .plan-hoja-renglon em.sube { color: #2f7a52; }
 
-.descarga-salto { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--text-faint); }
+.descarga-salto { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--text-faint); }
+.descarga-salto .plan-salto { display: flex; align-items: center; gap: 5px; }
+.giro-dorso .foco-ajustes-fila { grid-template-columns: minmax(0, 1fr); }
 .descarga-saltos { margin: 0 0 10px; }
 
 /* EL INDICADOR DE COLOR (05/11, pedido: "cambiar el indicador de color en el
@@ -8262,9 +8267,14 @@ label.ajuste-rotulo { display: block; }
 .serie-sello.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 78%, white); background: color-mix(in oklab, oklch(72.3% 0.153 149.6) 14%, transparent); }
 .light-mode .serie-sello.sube { color: oklch(45% 0.12 150); }
 .serie-sello.record { color: var(--record); background: color-mix(in oklab, var(--record) 14%, transparent); }
-.serie-mejora.sube { color: color-mix(in oklab, oklch(72.3% 0.153 149.6) 78%, white); }
-.light-mode .serie-mejora.sube { color: oklch(45% 0.12 150); }
-.serie-consejo { margin-top: 0; font-size: 12px; }
+/* El récord de la serie hecha: la copa dorada. Llena y con su toque, si fue el
+   récord del ejercicio (se comparte desde ahí). */
+.serie-sello.record { gap: 4px; }
+.serie-fila { display: flex; align-items: stretch; }
+.serie-fila .serie-linea { flex: 1; width: auto; min-width: 0; }
+.serie-copa { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 12px 0 6px; }
+.serie-copa .serie-sello.record { color: #1c1505; background: var(--record); }
+.serie-copa:active .serie-sello { transform: scale(.95); }
 .foco-pasada { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .foco-hoy { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 650; color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); background: color-mix(in oklab, var(--c, var(--tono)) 14%, transparent); }
 .light-mode .foco-hoy { color: color-mix(in oklab, var(--c, var(--tono)) 75%, black); }
@@ -9537,6 +9547,7 @@ const MAGNESIO = [
 // `campana`: dónde sonó ({ n, x, y }: arriba del ✓). Se monta con key={n}
 // en cada récord y se va sola.
 function CampanaRecord({ campana }) {
+  // El magnesio, sólo si pasaste al ejercicio entero.
   const [terminada, setTerminada] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setTerminada(true), 1800);
@@ -9550,9 +9561,9 @@ function CampanaRecord({ campana }) {
       </div>
       {/* El magnesio de las manos: una nube corta que se disipa, sólo en un
           récord del ejercicio (03/11: en vez de confeti, que cansa). */}
-      <span className="magnesio" style={{ left: campana.x, top: campana.y }}>
+      {campana.magnesio && <span className="magnesio" style={{ left: campana.x, top: campana.y }}>
         {MAGNESIO.map((m, i) => <i key={i} style={{ "--a": `${m.a}deg`, "--d": `${m.d}px`, "--t": `${m.t}px`, animationDelay: `${m.r}ms` }} />)}
-      </span>
+      </span>}
     </div>,
     capaDeVentanas(),
   );
@@ -13008,7 +13019,7 @@ function EntreLados({ exercise, accent, timerId, settings, onUpdateSettings }) {
   return (
     <div className="entre-lados" style={{ "--c": accent }}>
       <button className="enlace-suave" onClick={() => setEligiendo((v) => !v)} aria-expanded={eligiendo}>
-        <Timer size={14} /> Entre lados: {seg > 0 ? `${relojCorto(seg)} de descanso` : "sin descanso"}
+        <Timer size={14} /> Entre lados: {seg > 0 ? relojCorto(seg) : "sin descanso"}
       </button>
       {eligiendo && (
         <div className="entre-lados-opciones" role="group" aria-label="Cuánto descansar entre un lado y el otro">
@@ -13022,14 +13033,14 @@ function EntreLados({ exercise, accent, timerId, settings, onUpdateSettings }) {
 
 // LAS FICHAS DEL EJERCICIO (22/12, "Lo justo", elegida por el usuario: "la serie
 // sigue en el visor, una por vez como hoy, sólo cambia lo común"): lo que no es
-// anotar la serie (las aproximaciones, a un lado, el % del 1RM, el esfuerzo, la
+// anotar la serie (a un lado, el % del 1RM, el esfuerzo, la
 // nota, la técnica) va en una sola fila al pie de la tarjeta. Una ficha abre lo
 // suyo (`abre`), prende algo (`prendida`) o lleva a un link (`href`).
-const ICONOS_DE_FICHA = { aprox: Flame, lado: ArrowLeftRight, "1rm": Percent, rpe: Activity, nota: StickyNote, tecnica: SquarePlay, quitar: X };
+const ICONOS_DE_FICHA = { lado: ArrowLeftRight, "1rm": Percent, rpe: Activity, nota: StickyNote, tecnica: SquarePlay, quitar: X };
 function FichasEjercicio({ items }) {
   if (!items.length) return null;
   return (
-    <div className="fichas-ej" role="group" aria-label="Más de este ejercicio">
+    <div className="fichas-ej" data-n={items.length} role="group" aria-label="Más de este ejercicio">
       {items.map((it) => {
         const Icono = it.prendida ? Check : ICONOS_DE_FICHA[it.id];
         const dentro = <><Icono size={14} aria-hidden="true" /><span>{it.texto}</span></>;
@@ -13421,7 +13432,7 @@ function deAPoco(metas, { base = null, repRange = null, salto = 2.5 } = {}) {
 // El mejor de TODO el ejercicio, todas sus series (sin lo de hoy, que es lo
 // que se está guardando), en 1RM estimado y, a peso
 // corporal, en reps. Con la progresión de un entrenador casi toda serie
-// supera la suya: la campana, el visor dorado y la imagen para compartir son
+// supera la suya: el magnesio, la imagen para compartir y el ticket son
 // para superar al ejercicio entero.
 function mejorDelEjercicio(logs, exerciseId, setIndex, hoy) {
   let rm = 0, reps = 0;
@@ -13441,14 +13452,16 @@ function mejorDelEjercicio(logs, exerciseId, setIndex, hoy) {
   });
   return { rm, reps };
 }
-// La imagen del récord se abre sola una vez por día: con la progresión los
-// récords son seguidos, y una ventana por ejercicio cansa. Las demás quedan a
-// un toque, en el ícono al lado de "Récord nuevo.".
+// La imagen del récord se abre sola una vez por día (aunque cierres la app):
+// con la progresión los récords son seguidos, y una ventana por ejercicio cansa.
+// Las demás quedan a un toque, en la copa de la serie.
 let COMPARTIR_AUTO_DIA = null;
 function compartirAutoHoy() {
-  const hoy = todayStr();
+  const hoy = todayStr(), clave = "modusfit_compartir_auto";
+  try { COMPARTIR_AUTO_DIA = localStorage.getItem(clave) || COMPARTIR_AUTO_DIA; } catch { /* sin guardado: vale lo de esta visita */ }
   if (COMPARTIR_AUTO_DIA === hoy) return false;
   COMPARTIR_AUTO_DIA = hoy;
+  try { localStorage.setItem(clave, hoy); } catch { /* ídem */ }
   return true;
 }
 // Lo que pide la serie que sigue: la meta del plan de esta semana o, sin
@@ -15820,7 +15833,7 @@ function capitulosGuia() {
         },
         {
           titulo: "Tocá la campana",
-          texto: "Si la serie supera tu mejor marca del ejercicio, suena la campana del gimnasio. El récord queda en el ticket y en tu cuaderno, con su campanita.",
+          texto: "Si superás lo que tenías en esa serie, suena la campana del gimnasio. El récord del ejercicio queda en el ticket y en tu cuaderno, con su campanita.",
           dibujo: <div className="guia-campana"><CampanaDibujo quieta /></div>,
         },
         {
@@ -16274,6 +16287,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   }, [override, computedPR]);
   // El mejor de todo el ejercicio (ver mejorDelEjercicio).
   const mejorEj = useMemo(() => mejorDelEjercicio(logs, exerciseId, setIndex, today), [logs, exerciseId, setIndex, today]);
+  // Y la mejor de ESTA serie antes de hoy: contra ella suenan la campana y el
+  // sello en vivo (22/12, ver mejorMarcaDeSerie). Es la misma marca que se lee
+  // en la copa de arriba de la serie.
+  const mejorSerie = useMemo(() => mejorMarcaDeSerie([...(setDef.pr ? [setDef.pr] : []), ...(cardio ? [] : historiaPR), ...(override && !override.manual ? [{ ...override, date: null }] : [])], today, override?.manual ? override : null), [historiaPR, setDef.pr, override, today, cardio]);
   // Si ya guardaste esta serie hoy, la fila pasa a modo lectura — varios
   // bloques de abajo lo necesitan antes de que se declare el local del
   // render, así que se calcula una sola vez acá.
@@ -16483,10 +16500,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const kgInputRef = useRef(null);
   // La campana de los récords suena arriba del ✓ que se tocó, y se oye si el
   // aviso del descanso suena.
-  const tocarCampana = () => {
+  const tocarCampana = (magnesio = true) => {
     const r = ((girado && saveBtnDerRef.current) || saveBtnRef.current)?.getBoundingClientRect();
     const x = r ? r.left + r.width / 2 : window.innerWidth / 2, y = r ? Math.max(100, r.top) : window.innerHeight / 2;
-    setCampana((antes) => ({ n: (antes?.n || 0) + 1, x, y }));
+    setCampana((antes) => ({ n: (antes?.n || 0) + 1, x, y, magnesio }));
     if (fieldSettings.alertType !== "vibration") sonarCampana();
   };
   // Al tocar un campo se selecciona lo que tiene: la serie viene propuesta
@@ -16733,23 +16750,23 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // 75×5 no es "haber hecho" 70×8).
     // El récord del ejercicio entero, en cualquier serie: también en una serie
     // que hacés por primera vez (una cuarta serie nueva que pasa tu marca).
-    const hayMarcaAntes = isBodyweight ? mejorEj.reps > 0 : mejorEj.rm > 0;
-    const recordDelEjercicio = hayMarcaAntes && (isBodyweight ? r > mejorEj.reps : new1RM > mejorEj.rm);
+    const recordDelEjercicio = superaMarca(entry, mejorEj);
     const fb = describePlannedOutcome(metaHoy, { kg: k, reps: r }, recordDelEjercicio, unit)
       || (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : null)
       || (isFirstEver ? { type: "first", msg: "Primera marca: desde acá se cuenta." }
         : isPR ? (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : { type: "pr-serie", msg: "Tu mejor marca en esta serie." })
           : new1RM === prev1RM ? { type: "tie", msg: "Igualaste tu récord." }
             : { type: "down", msg: `A un ${Math.max(1, Math.round(((prev1RM - new1RM) / prev1RM) * 100))} % de tu récord.` });
-    // La campana y la imagen para compartir son para el récord del ejercicio.
-    const esCelebracion = fb.type === "pr";
-    haptic(esCelebracion ? [35, 25, 45] : 18);
+    // La campana suena serie por serie (22/12): si superaste lo que tenías en
+    // ESTA serie. El magnesio, la imagen para compartir, el ticket y el
+    // cuaderno siguen siendo para el récord del ejercicio entero.
+    const suena = suenaLaCampana({ marca: entry, mejor: mejorSerie, guardadaHoy: yaRegistradaHoy, adaptacion });
+    const recordNuevo = recordDelEjercicio && !adaptacion && !superaMarca(yaRegistradaHoy, mejorEj);
+    haptic(suena || recordNuevo ? [35, 25, 45] : 18);
     sonarDisco();
-    if (esCelebracion) tocarCampana();
+    if (suena) tocarCampana(recordDelEjercicio);
     setFeedback({ type: fb.type, msg: fb.msg, suggestUp, noSession });
-    // En plena sesión la ventana no salta (22/12): suena la campana y el botón
-    // de compartir queda en el renglón de la serie.
-    if (esCelebracion && autoShowPrShare && !hasActiveSession && compartirAutoHoy()) setTimeout(() => setShowPRShare(true), 1500);
+    if (recordNuevo && autoShowPrShare && compartirAutoHoy()) setTimeout(() => setShowPRShare(true), 1500);
   };
   const savePR = () => {
     const r = parseFloat(editReps), kDisplay = parseFloat(editKg);
@@ -16797,13 +16814,13 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // marca en esta serie.", "A un 3 % de tu récord.", "Llegaste al tope del
   // rango: la próxima…") ahora es un sello corto a la derecha; la frase
   // entera queda para el lector de pantalla. Sólo el récord del ejercicio
-  // conserva su línea, con el botón de compartir. Hevy y Strong resuelven la
+  // tiene su copa, que se toca para compartirlo (22/12). Hevy y Strong resuelven la
   // serie hecha igual: la fila y una marca chica.
   const SELLOS_DE_SERIE = { "pr-serie": "Mejor serie", first: "Primera marca", tie: "Igualaste" };
   const selloFeedback = !feedback?.msg ? null
-    : feedback.type === "down" ? { texto: `−${(String(feedback.msg).match(/(\d+)\s*%/) || [])[1] || ""} %`.replace("− %", ""), tono: "baja" }
+    : feedback.type === "down" ? { texto: `−${(String(feedback.msg).match(/(\d+)\s*%/) || [])[1] || ""} %`.replace("− %", "Te faltó"), tono: "baja" }
       : SELLOS_DE_SERIE[feedback.type] ? { texto: SELLOS_DE_SERIE[feedback.type], tono: TONO_DEL_AVISO[feedback.type] || "neutro" } : null;
-  const lineaFeedback = feedback?.msg && !selloFeedback && (
+  const lineaFeedback = feedback?.msg && !selloFeedback && !(guardadaHoy && !cardio) && (
     <p className={`serie-aviso ${TONO_DEL_AVISO[feedback.type] || "alerta"} ${feedback.type === "pr" ? "pr-pop" : ""}`}>
       {feedback.msg}
       {(feedback.type === "pr" || feedback.type === "pr-serie") && !cardio && <button onClick={() => setShowPRShare(true)} aria-label="Compartir esta marca" className="ml-1.5 inline-flex align-middle opacity-80 hover:opacity-100 active:scale-90 transition"><Share2 size={13} /></button>}
@@ -17002,9 +17019,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // En vivo, antes de guardar: si lo que escribiste ya supera tu marca, el
   // tablero se enciende en verde (sabés que va a ser récord). A peso
   // corporal (0kg) el 1RM estimado da 0, así que ahí se compara por reps.
-  const liveBeats = enFoco && !isNaN(rNum) && !isNaN(kNum) && rNum > 0 && kNum >= 0
-    && (kNum === 0 ? mejorEj.reps > 0 && rNum > mejorEj.reps : mejorEj.rm > 0 && prScore(displayToKg(kNum, unit), rNum) > mejorEj.rm);
-  const rango = String(setDef.repRange || "").replace(/-/g, "–");
+  // Contra la misma marca que la campana: la de esta serie.
+  const liveBeats = enFoco && !adaptacion && !isNaN(kNum) && superaMarca({ reps: porLado && parseFloat(repsD) > 0 ? Math.min(rNum, parseFloat(repsD)) : rNum, kg: displayToKg(kNum, unit) }, mejorSerie);
+  const rango = rangoCorto(setDef.repRange);
   const pesada = isHeavyRepRange(setDef.repRange);
   // Consejo al guardar (opción): contra la meta si hay una, si no contra el
   // rango de reps de la serie.
@@ -17055,16 +17072,29 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           ? { icono: <History size={13} />, texto: textoDeMarca(lastSession, (k) => kgToDisplay(k, unit)) }
           : null);
     const alTocar = hechaHoy ? editarGuardada : onEnfocar;
+    // UN SOLO SELLO a la derecha de la serie hecha (22/12, pedido: "hay como
+    // mucho texto, mucha cosa"): la copa dorada si fue récord, con lo que
+    // sumaste; si no, lo que sumaste o cómo te fue. Sale de lo guardado, así
+    // la copa sigue ahí al volver a abrir la app. La del récord del ejercicio
+    // va llena y se toca para compartirlo.
+    const recordEj = hechaHoy && !cardio && superaMarca(yaRegistradaHoy, mejorEj);
+    const copa = recordEj || (hechaHoy && !yaRegistradaHoy.adapt && superaMarca(yaRegistradaHoy, mejorSerie));
+    const selloCopa = copa && <span className="serie-sello record"><Trophy size={12} aria-hidden="true" />{mejora}</span>;
+    const selloHecha = !hechaHoy || recordEj ? null : copa ? selloCopa
+      : fieldSettings.showCoaching === false ? null
+        : mejora ? <span className="serie-sello sube">{mejora}</span>
+          : selloFeedback?.texto ? <span className={`serie-sello ${selloFeedback.tono}`}>{selloFeedback.texto}</span> : null;
     return (
       <div className={`serie ${hechaHoy ? "serie-hecha" : "serie-pendiente"}`} style={{ "--c": accent }}>
         {campana && <CampanaRecord key={campana.n} campana={campana} />}
+        <div className="serie-fila">
         <button
           ref={saveBtnRef}
           onClick={alTocar || undefined}
           disabled={!alTocar}
           className="serie-linea"
           aria-label={hechaHoy
-            ? `Serie ${setIndex + 1}: ${hecho.reps} reps con ${hecho.kg} ${u}. Tocá para editarla`
+            ? `Serie ${setIndex + 1}: ${hecho.reps} reps con ${hecho.kg} ${u}.${copa && !recordEj ? " Tu mejor marca en esta serie." : ""} Tocá para editarla`
             : `Serie ${setIndex + 1}: ${rango} reps. Tocá para anotarla`}
         >
           <span className={`galleta serie-galleta ${hechaHoy ? "llena" : "hueca"}`} aria-hidden="true">
@@ -17077,30 +17107,27 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
             </span>
           ) : (
             <span className="serie-linea-meta">
-              {rango}<small aria-hidden="true">reps</small>
+              {rango}
               {setDef.type === "dropset" && <span className="foco-tipo">drop-set</span>}
               {setDef.type === "restpause" && <span className="foco-tipo">rest-pause</span>}
             </span>
           )}
           <span className="serie-linea-fin">
-            {mejora && <span className="serie-mejora sube"><TrendingUp size={12} /> {mejora}</span>}
-            {hechaHoy && selloFeedback?.texto && !(mejora && (feedback?.type === "pr-serie" || feedback?.type === "down")) && <span className={`serie-sello ${selloFeedback.tono}`}>{selloFeedback.texto}</span>}
+            {selloHecha}
             {referencia && <>{referencia.icono}{referencia.texto}</>}
           </span>
         </button>
+        {recordEj && <button className="serie-copa" onClick={() => setShowPRShare(true)} aria-label={`Récord nuevo${mejora ? `, ${mejora}` : ""}. Compartirlo`}>{selloCopa}</button>}
+        </div>
         {hechaHoy && lineaFeedback}
         {hechaHoy && avisosExtra}
         {hechaHoy && yaRegistradaHoy.drops?.length > 0 && (
           <p className="serie-aviso text-orange-400/90">Bajadas: {yaRegistradaHoy.drops.map((d, i) => <span key={i}>{i > 0 && " · "}{d.reps}×{kgToDisplay(d.kg, unit)}{u}</span>)}</p>
         )}
         {hechaHoy && yaRegistradaHoy.clusters?.length > 0 && (
-          <p className="serie-aviso text-rose-400/90">Mini-series: {yaRegistradaHoy.clusters.map((c, i) => <span key={i}>{i > 0 && " · "}{c.reps} reps</span>)}</p>
+          <p className="serie-aviso text-rose-400/90">Mini-series: {yaRegistradaHoy.clusters.map((c, i) => <span key={i}>{i > 0 && " · "}{c.reps}</span>)}</p>
         )}
-        {coaching && (
-          <p className="serie-aviso serie-consejo" title={coaching.body}>
-            <b style={{ color: coaching.color }}>{coaching.title}</b><span className="sr-only">. {coaching.body}</span>
-          </p>
-        )}
+        {coaching && <p className="sr-only">{coaching.title}. {coaching.body}</p>}
         {panelCorreccion}
         {modales}
       </div>
@@ -17120,7 +17147,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pesoApp = (k) => kgToDisplay(k, unit);
   const marcaDicha = (m) => (m && m.reps > 0 && !(Number(m.kg) > 0) ? `${m.lados ? `${m.lados.i}/${m.lados.d}` : m.reps} repeticiones a peso corporal` : m ? `${m.lados ? `${m.lados.i} y ${m.lados.d}` : m.reps} por ${conComa(pesoApp(m.kg || 0))} ${u}` : "");
   const sello = escribeProgresion && !draft.editing
-    ? (pasoProgresion.motivo === "peso" ? "sube el peso" : pasoProgresion.motivo === "fallo" ? "hoy lo mismo" : pasoProgresion.motivo === "adaptacion" ? "lo mismo, a 2 del fallo" : "+1 rep")
+    ? (pasoProgresion.motivo === "peso" ? "sube el peso" : pasoProgresion.motivo === "fallo" || pasoProgresion.motivo === "adaptacion" ? "lo mismo" : "+1 rep")
     : null;
   return (
     <div className={`serie serie-foco ${liveBeats ? "va-record" : ""}`} style={{ "--c": accent }}>
@@ -17135,11 +17162,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
               sin el rayo de las series de fuerza y sin la ficha "meta" (el
               visor ya trae escrita la meta); la ficha sale sólo cuando la
               meta cambió (repetís, −10 %). */}
-          <span className="foco-rango" aria-label={`${rango} repeticiones${pesada ? ", serie de fuerza" : ""}${isPlannedMode && !cardio ? ", con la meta de hoy" : ""}`}>{rango}<small aria-hidden="true">reps</small></span>
+          <span className="foco-rango" aria-label={`${rango} repeticiones${pesada ? ", serie de fuerza" : ""}${isPlannedMode && !cardio ? ", con la meta de hoy" : ""}`}>{rango}</span>
           {setDef.type === "dropset" && <span className="foco-tipo">drop-set</span>}
           {setDef.type === "restpause" && <span className="foco-tipo">rest-pause</span>}
           {isPlannedMode && !cardio && !draft.editing && NOTA_DE_AJUSTE[plannedTarget.ajuste] && <span className="foco-hoy" title={`La vez pasada${AJUSTE_DE_META[plannedTarget.ajuste]}`}>{NOTA_DE_AJUSTE[plannedTarget.ajuste]}</span>}
-          {sello && <span className="foco-hoy">{sello}</span>}
+          {sello && <span className="foco-hoy">{sello}{sello === "lo mismo" && <span className="sr-only">{pasoProgresion.motivo === "fallo" ? ": la vez pasada llegaste al fallo" : ", a dos repeticiones del fallo"}</span>}</span>}
         </p>
         {draft.editing ? (
           <button onClick={cancelarEdicion} className="foco-cancelar">Cancelar</button>
@@ -17176,7 +17203,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         )}
         {/* Si lo escrito ya es récord, un sello arriba del visor: sin sumar un
             renglón, así la tarjeta no salta al tocar el + (27/11). */}
-        {liveBeats && <span className="foco-record-sello" role="status"><Trophy size={11} /> es récord</span>}
+        {liveBeats && <span className="foco-record-sello" role="status"><Trophy size={11} /> récord</span>}
         <div className="foco-campo">
           <input type="number" inputMode="decimal" enterKeyHint="next" aria-label="Repeticiones" placeholder="–" value={reps} onFocus={seleccionarAlEnfocar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); kgInputRef.current?.focus(); } }} onChange={(e) => updateDraft({ reps: e.target.value })} className="foco-input" />
           <span className="foco-campo-rotulo" aria-hidden="true">reps</span>
@@ -17243,8 +17270,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
               <button onClick={() => ajustarD(-1)} aria-label="Restar una repetición al lado derecho"><Minus size={17} /></button>
               <button onClick={() => ajustarD(1)} aria-label="Sumar una repetición al lado derecho"><Plus size={17} /></button>
             </div>
-            <span aria-hidden="true" />
-            <p className="cara-derecha-nota">El mismo peso</p>
           </div>
         </div>
       )}
@@ -18157,6 +18182,8 @@ function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
 // músculo principal y nada de cosas entre paréntesis"): "Cuádriceps / Glúteo"
 // es "Cuádriceps"; "Antebrazo (flexores)", "Antebrazo". El nombre entero queda
 // en el title y en todo lo demás (la IA, los filtros, el rango).
+// "8-10" se lee "8–10", sin "reps": se entiende solo (22/12).
+const rangoCorto = (r) => String(r || "").replace(/-/g, "–");
 function musculoPrincipal(m) {
   const sinParentesis = String(m || "").replace(/\s*\([^)]*\)/g, "");
   return sinParentesis.split(/\s*(?:\/|,|·|\+|\sy\s)\s*/)[0].trim();
@@ -18168,6 +18195,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   // Al pasar de serie sigue abierta: quien anota el esfuerzo lo anota en todas.
   // `serie`: la de una nota que tocaste; sin ella, la serie abierta.
   const [ficha, setFicha] = useState(null); // { id, serie? }
+  const [verAprox, setVerAprox] = useState(false);
   const [ultimoEntreLados, setUltimoEntreLados] = useState(0);
   // Pedido: "que no se abran más automáticamente los ejercicios, sí que se
   // cierren cuando los completaste". La apertura automática (y el scroll que
@@ -18287,7 +18315,6 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   const aUnLado = typeof settings.entreLados?.[exercise.id] === "number";
   const esfuerzo = conSerie ? formatEffort(drafts[`${exercise.id}_${serieAbierta}`]?.rpe ?? null, settings.rpeDisplayMode) : null;
   const fichas = [
-    conAprox && { ...abrirFicha("aprox"), texto: "Aproximaciones" },
     conSerie && !exercise.cardio && onUpdateSettings && { id: "lado", texto: "A un lado", dicho: "A un lado: anotar cada lado por separado", prendida: aUnLado, onClick: () => {
       const todos = { ...(settings.entreLados || {}) };
       // Al volver a prenderlo, con el descanso que tenía.
@@ -18299,7 +18326,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
     conSerie && settings.showRpe !== false && { ...abrirFicha("rpe"), texto: esfuerzo || "Esfuerzo", valor: !!esfuerzo, dicho: esfuerzo ? `Esfuerzo: ${esfuerzo}` : undefined },
     conSerie && settings.showPersonalNote !== false && onUpdateSettings && { ...abrirFicha("nota"), texto: "Nota" },
     exercise.video && { id: "tecnica", texto: "Técnica", href: exercise.video },
-    onQuitarExtra && { id: "quitar", texto: "Quitarlo de hoy", onClick: onQuitarExtra },
+    onQuitarExtra && { id: "quitar", texto: "Quitar", dicho: "Quitarlo de hoy", onClick: onQuitarExtra },
   ].filter(Boolean);
   return (
     <div className={`ejercicio stagger-item ${open ? "abierto" : ""} ${allSetsDoneToday ? "completo" : ""}`} style={{ "--c": accent }}>
@@ -18426,6 +18453,33 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
             "Ver el plan", en la hoja de Tu plan. No lo vuelvas a poner. */}
         {/* El cronómetro ya no vive fijo acá: se posiciona entre las series
             según timerSlot (más abajo, junto a las series). */}
+        {/* LAS APROXIMACIONES: las series de entrada al 50, 70 y 85 % de tu
+            mejor serie, redondeadas a lo que se puede cargar (2,5 kg o 5 lb).
+            Arriba de las series (22/12, pedido: "tiene sentido que estén arriba
+            porque lo hacés antes de hacer la serie"): no son una ficha del pie. */}
+        {conAprox && (!verAprox ? (
+          <button onClick={() => setVerAprox(true)} aria-expanded={false} className="enlace-suave aproximaciones-abrir"><Flame size={13} /> Aproximaciones</button>
+        ) : (
+          <div className="aproximaciones-placa bounce-in">
+            <button onClick={() => setVerAprox(false)} aria-expanded={true} className="aproximaciones-cabeza"><Flame size={14} /> Aproximaciones <ChevronUp size={14} /></button>
+            {WARMUP_STEPS.map((w, i) => {
+              // Al salto del ejercicio, y con las reps parejas al redondeo
+              // (05/11): si el peso quedó más pesado, una rep menos.
+              const paso = saltoDe(settings, exercise.id, planUnit);
+              const exacto = kgToDisplay(bestWorkingKg * w.pct, planUnit);
+              const peso = Math.max(0, Math.round((Math.round(exacto / paso) * paso) * 100) / 100);
+              const repsAprox = equilibrarReps(exacto, peso, w.reps, { soloBajar: true });
+              return (
+                <div key={i} className="aproximacion">
+                  <span className="aproximacion-pct">{Math.round(w.pct * 100)} %</span>
+                  <span className="aproximacion-barra" style={{ "--p": w.pct }} aria-hidden="true" />
+                  <span className="aproximacion-serie"><b className="num-display">{repsAprox} × {conComa(peso)}</b> {weightLabel(planUnit)}</span>
+                </div>
+              );
+            })}
+            <p className="aproximaciones-pie">Salen de tu mejor serie, {conComa(kgToDisplay(bestWorkingKg, planUnit))} {weightLabel(planUnit)}.</p>
+          </div>
+        ))}
         {/* Las series, una debajo de la otra. El reloj del descanso corre en
             el dock de abajo; acá, si no arranca solo al guardar, queda el
             renglón para arrancarlo entre la última hecha y la que toca
@@ -18448,29 +18502,6 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
             )}
           </React.Fragment>)}
         </div>
-        {/* LAS APROXIMACIONES: las series de entrada al 50, 70 y 85 % de tu
-            mejor serie, redondeadas a lo que se puede cargar (2,5 kg o 5 lb).
-            Se abren arriba de las fichas, donde tocaste. */}
-        {ficha?.id === "aprox" && conAprox && (
-          <div className="aproximaciones-placa bounce-in">
-            {WARMUP_STEPS.map((w, i) => {
-              // Al salto del ejercicio, y con las reps parejas al redondeo
-              // (05/11): si el peso quedó más pesado, una rep menos.
-              const paso = saltoDe(settings, exercise.id, planUnit);
-              const exacto = kgToDisplay(bestWorkingKg * w.pct, planUnit);
-              const peso = Math.max(0, Math.round((Math.round(exacto / paso) * paso) * 100) / 100);
-              const repsAprox = equilibrarReps(exacto, peso, w.reps, { soloBajar: true });
-              return (
-                <div key={i} className="aproximacion">
-                  <span className="aproximacion-pct">{Math.round(w.pct * 100)} %</span>
-                  <span className="aproximacion-barra" style={{ "--p": w.pct }} aria-hidden="true" />
-                  <span className="aproximacion-serie"><b className="num-display">{repsAprox} × {conComa(peso)}</b> {weightLabel(planUnit)}</span>
-                </div>
-              );
-            })}
-            <p className="aproximaciones-pie">Salen de tu mejor serie ({conComa(kgToDisplay(bestWorkingKg, planUnit))} {weightLabel(planUnit)}). Son una guía: no se guardan como series.</p>
-          </div>
-        )}
         </div>
         )}
         <FichasEjercicio items={fichas} />
@@ -19186,7 +19217,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
                               </span>
                             </button>
                             {on && !e.corporal && (
-                              <button onClick={() => setSaltoAbierto(abierto ? null : e.pk)} aria-expanded={abierto} className="plan-salto" aria-label={`Sube de a ${conComa(vSalto)} ${weightLabel(uSalto)}. Cambiar`}>
+                              <button onClick={() => setSaltoAbierto(abierto ? null : e.pk)} aria-expanded={abierto} className="plan-salto" aria-label={`Los pesos van redondeados de a ${conComa(vSalto)} ${weightLabel(uSalto)}. Cambiar`}>
                                 <span>de a</span><b>{conComa(vSalto)} {weightLabel(uSalto)}</b>
                               </button>
                             )}
@@ -20901,8 +20932,7 @@ function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActua
     <div className="descarga-series" style={{ "--c": accent }}>
       {!exercise.cardio && !sinDatos && onUpdateSettings && (
         <div className="descarga-salto">
-          <span>Redondeado a lo que se puede cargar</span>
-          <button onClick={() => setVerSaltos((v) => !v)} aria-expanded={verSaltos} className="plan-salto" aria-label={`Sube de a ${conComa(vSalto)} ${weightLabel(uSalto)}. Cambiar`}>
+          <button onClick={() => setVerSaltos((v) => !v)} aria-expanded={verSaltos} className="plan-salto" aria-label={`Los pesos van redondeados de a ${conComa(vSalto)} ${weightLabel(uSalto)}. Cambiar`}>
             <span>de a</span><b>{conComa(vSalto)} {weightLabel(uSalto)}</b>
           </button>
         </div>
@@ -20929,8 +20959,8 @@ function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActua
           return (
             <div key={f.i} className="serie-linea descarga-sobra" aria-label={`Serie ${f.i + 1}: esta semana no va`}>
               <span className="galleta serie-galleta hueca" aria-hidden="true" />
-              <span className="serie-linea-meta"><s>{f.s.repRange ? `${f.s.repRange} reps` : `Serie ${f.i + 1}`}</s></span>
-              <span className="serie-linea-fin">esta semana no va</span>
+              <span className="serie-linea-meta"><s>{f.s.repRange ? rangoCorto(f.s.repRange) : `Serie ${f.i + 1}`}</s></span>
+              <span className="sr-only">Esta semana no va</span>
             </div>
           );
         }
@@ -20939,7 +20969,7 @@ function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActua
           return (
             <div key={f.i} className="serie-linea">
               <span className="galleta serie-galleta hueca" aria-hidden="true" />
-              <span className="serie-linea-meta">{f.s.repRange ? `${f.s.repRange} reps` : `Serie ${f.i + 1}`}</span>
+              <span className="serie-linea-meta">{f.s.repRange ? rangoCorto(f.s.repRange) : `Serie ${f.i + 1}`}</span>
               <span className="serie-linea-fin">con un peso cómodo</span>
             </div>
           );
@@ -20951,8 +20981,8 @@ function SeriesDescarga({ exercise, descarga, accent, logs, settings, cicloActua
         return (
           <div key={f.i} className={`descarga-serie ${f.hecha ? "hecha" : ""}`}>
             <p className="descarga-serie-cabeza">
-              <span className="foco-rango">{exercise.cardio ? "Cardio suave" : `${f.s.repRange || "—"} reps`}</span>
-              <span className="descarga-de">{DE[f.base?.de] || ""}</span>
+              <span className="foco-rango">{exercise.cardio ? "Cardio suave" : f.s.repRange ? <>{rangoCorto(f.s.repRange)}<span className="sr-only"> repeticiones</span></> : `Serie ${f.i + 1}`}</span>
+              <span className="sr-only">{DE[f.base?.de] || ""}</span>
             </p>
             <div className="descarga-visor">
               <span className="descarga-antes" aria-label={`Lo de siempre: ${escribir(f.base)}`}><s>{escribir(f.base)}</s></span>
@@ -25193,7 +25223,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
           />
           <ToggleRow
             icon={<Share2 size={16} />} label="La imagen de cada récord"
-            desc="Al superar tu récord se abre la imagen para compartirlo. En plena sesión no salta: queda el botón."
+            desc="Al superar tu récord se abre la imagen para compartirlo."
             on={settings.autoShowPrShare ?? true} onToggle={() => updateSettings({ autoShowPrShare: !(settings.autoShowPrShare ?? true) })}
           />
         </div>
@@ -36101,9 +36131,17 @@ function FichaEjemplo({ s }) {
               {s.showStagnation === true && (
                 <p className="aviso-estancado bounce-in"><AlertTriangle size={15} aria-hidden="true" /><span>Hace {STAGNATION_DAYS} días o más que no superás tu récord. Probá otro rango de reps, otro descanso o una variante.</span></p>
               )}
+              {on("showWarmup") && <p className="flex justify-center bounce-in"><span className="enlace-suave"><Flame size={13} /> Aproximaciones</span></p>}
+              <div className="serie serie-hecha">
+                <div className="serie-linea">
+                  <span className="galleta serie-galleta llena"><Check size={13} strokeWidth={3} /></span>
+                  <span className="serie-linea-valor"><b>8</b><i>×</i><b>{k(80)}</b><small>{u}</small></span>
+                  <span className="serie-linea-fin">{on("showCoaching") && <span className="serie-sello sube bounce-in">+1 rep</span>}</span>
+                </div>
+              </div>
               <div className="serie serie-foco">
                 <div className="foco-cabecera">
-                  <p className="foco-titulo"><span className="foco-rango">8-10 reps</span>{on("showProgressionSuggestion") && <span className="foco-hoy bounce-in">+1 rep</span>}</p>
+                  <p className="foco-titulo"><span className="foco-rango">8–10</span>{on("showProgressionSuggestion") && <span className="foco-hoy bounce-in">+1 rep</span>}</p>
                   <span className="foco-refs">
                     <span className="foco-ref antes"><History size={12} className="foco-ref-icono" /><b>8 × {k(77.5)}</b></span>
                     <span className="foco-ref record"><Trophy size={12} className="foco-ref-icono" /><b>8 × {k(80)}</b></span>
@@ -36123,18 +36161,17 @@ function FichaEjemplo({ s }) {
                     <span />
                   </div>
                 )}
-                {on("showCoaching") && <p className="serie-aviso record bounce-in">Récord nuevo.</p>}
-                {s.autoStartRestTimer !== false && <p className="ficha-nota bounce-in"><Timer size={13} /> Al guardar, arranca el descanso.</p>}
+                                {s.autoStartRestTimer !== false && <p className="ficha-nota bounce-in"><Timer size={13} /> Al guardar, arranca el descanso.</p>}
                 {on("showProgressionSuggestion") && !escrita && (
                   <div className="serie-sugerencia bounce-in"><Target size={14} /><span className="flex-1 text-left">Probá hoy: <b>9 × {k(77.5)} {u}</b></span><span className="text-[12px] text-slate-400">Usar</span></div>
                 )}
               </div>
-              <div className="fichas-ej">
-                {on("showWarmup") && <span className="ficha-ej bounce-in"><Flame size={14} /> Aproximaciones</span>}
+              <div className="fichas-ej" data-n={2 + ["show1RMPercent", "showRpe", "showPersonalNote"].filter(on).length}>
                 <span className="ficha-ej"><ArrowLeftRight size={14} /> A un lado</span>
                 {on("show1RMPercent") && <span className="ficha-ej bounce-in"><Percent size={14} /> 1RM</span>}
                 {on("showRpe") && <span className="ficha-ej bounce-in"><Activity size={14} /> Esfuerzo</span>}
                 {on("showPersonalNote") && <span className="ficha-ej bounce-in"><StickyNote size={14} /> Nota</span>}
+                <span className="ficha-ej"><SquarePlay size={14} /> Técnica</span>
               </div>
             </div>
           </section>

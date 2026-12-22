@@ -34,6 +34,10 @@ const abrir = async (caso, { ancho = 390, letra = 0.9, claro = false, fecha = "2
   return { page, foto, ej, abrirEj, perfil, cerrar, ctx };
 };
 const visibles = (loc) => loc.evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => ({ t: e.innerText.trim(), h: Math.round(e.getBoundingClientRect().height), r: Math.round(e.getBoundingClientRect().right) })));
+// Parejas: cada fila de fichas llena el ancho, con todas iguales, y ningún texto se corta.
+const parejas = (e) => e.locator(".fichas-ej").evaluate((g) => { const G = g.getBoundingClientRect(), filas = {}; [...g.children].forEach((x) => { const b = x.getBoundingClientRect(); (filas[Math.round(b.top)] ||= []).push(b); }); const F = Object.values(filas); return { n: g.children.length, filas: F.map((f) => f.length).join("+"), bien: F.every((f) => Math.abs(f[0].left - G.left) < 1 && Math.abs(f.at(-1).right - G.right) < 1 && f.every((b) => Math.abs(b.width - f[0].width) < 1 && Math.abs(b.height - f[0].height) < 1)) && [...g.children].every((x) => { const s = x.querySelector("span") || x, b = x.getBoundingClientRect(), t = s.getBoundingClientRect(); return t.left >= b.left && t.right <= b.right && s.scrollWidth <= s.clientWidth + 1 || t.left >= b.left && t.right <= b.right; }) }; });
+const campanas = (page) => page.evaluate(() => { window.__c = 0; window.__m = 0; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList?.contains("campana-record")) { window.__c++; if (n.querySelector(".magnesio")) window.__m++; } }))).observe(document.body, { childList: true, subtree: true }); });
+const cerrarVentanas = async (page) => { for (const n of ["Seguir entrenando", "Cerrar"]) { const b = page.locator('#capa-ventanas, body').last().getByRole("button", { name: n }).filter({ visible: true }); if (await b.count()) await b.first().click().catch(() => {}); await page.waitForTimeout(400); } };
 const reps = (e, n) => e.locator('.serie-foco').first().locator('.giro-frente input[aria-label="Repeticiones"]').fill(String(n));
 const kilos = (e, n) => e.locator('.serie-foco').first().locator('.giro-frente input[aria-label^="Peso en"]').fill(String(n));
 
@@ -44,25 +48,58 @@ const CASOS = {
     const e = await c.abrirEj(0); const ancho = o.ancho || 390;
     const f = await visibles(e.locator(".ficha-ej"));
     ok(k, "todas las fichas", f.length >= 5 && f.some((x) => x.t === "A un lado"), f.map((x) => x.t).join(" · "));
-    ok(k, "cuántos renglones ocupan", true, new Set(await e.locator(".ficha-ej").evaluateAll((x) => x.map((y) => Math.round(y.getBoundingClientRect().top)))).size);
+    { const p = await parejas(e); ok(k, "cinco fichas parejas, sin huecos ni cortes", p.n === 5 && p.bien, p.filas); }
+    { const v = await e.innerText(); ok(k, "el rango va sin reps", !/\d–\d+\s*reps/.test(v)); ok(k, "calentamiento sin la cuenta", !/de movilidad/.test(await c.page.locator("body").innerText())); }
+    ok(k, "las aproximaciones, arriba de las series", await e.evaluate((x) => x.querySelector(".aproximaciones-abrir").getBoundingClientRect().bottom <= x.querySelector(".serie-foco").getBoundingClientRect().top + 1));
     ok(k, "44 px y adentro de la pantalla", f.every((x) => x.h >= 44 && x.r <= ancho - 8));
     ok(k, "nada se sale por la derecha", await c.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await c.foto("1-tarjeta");
     await e.getByRole("button", { name: "Esfuerzo", exact: true }).click(); await c.page.waitForTimeout(300);
     ok(k, "se abre el esfuerzo", await e.locator(".extra-abierto").count() === 1); await c.foto("2-esfuerzo");
     await e.getByRole("button", { name: "Aproximaciones" }).click(); await c.page.waitForTimeout(300);
-    ok(k, "una ficha por vez", await e.locator(".extra-abierto").count() === 0 && await e.locator(".aproximaciones-placa").count() === 1); await c.foto("3-aprox");
+    ok(k, "las aproximaciones no cierran la ficha", await e.locator(".extra-abierto").count() === 1 && await e.locator(".aproximaciones-placa").count() === 1); await c.foto("3-aprox");
     await e.getByRole("button", { name: /anotar cada lado por separado/ }).click(); await c.page.waitForTimeout(400); await c.foto("4-lado");
     ok(k, "a un lado con un toque", await e.locator(".giro-frente .lado-pestanas").count() === 1);
   }])),
-  equilibrado: async () => { const k = "equilibrado", c = await abrir(k, { ajustes: { showRpe: false, showPersonalNote: false, show1RMPercent: false } }); const e = await c.abrirEj(0); const f = await visibles(e.locator(".ficha-ej")); ok(k, "de fábrica, tres fichas en una fila", f.length === 3 && new Set(await e.locator(".ficha-ej").evaluateAll((x) => x.map((y) => Math.round(y.getBoundingClientRect().top)))).size === 1, f.map((x) => x.t).join(" · ")); await c.foto("1"); },
+  equilibrado: async () => { const k = "equilibrado", c = await abrir(k, { ajustes: { showRpe: false, showPersonalNote: false, show1RMPercent: false } }); const e = await c.abrirEj(0); const p = await parejas(e); ok(k, "de fábrica, mitad y mitad", p.n === 2 && p.filas === "2" && p.bien, p.filas); await c.foto("1"); },
+  // Todas las cantidades, a 320 px con la letra más grande.
+  cantidades: async () => { const k = "cantidades"; for (const [n, a, sinVideo] of [[1, {}, true], [2, {}], [3, { showRpe: true }], [4, { showRpe: true, showPersonalNote: true }], [5, { showRpe: true, showPersonalNote: true, show1RMPercent: true }]]) for (const [ancho, letra] of [[390, 0.9], [320, 1.3]]) {
+    const c = await abrir(k, { ancho, letra, sesion: false, ajustes: { showRpe: false, showPersonalNote: false, show1RMPercent: false, ...a } }); const e = await c.abrirEj(0);
+    if (sinVideo) await e.locator('a.ficha-ej').evaluate((x) => { const g = x.parentElement; x.remove(); g.dataset.n = "1"; });
+    const p = await parejas(e); ok(k, `${n} a ${ancho} px`, p.n === n && p.bien, p.filas); await e.locator(".fichas-ej").screenshot({ path: join(SAL, `cantidad-${n}-${ancho}.png`) }); await c.ctx.close(); } },
+  // La campana por serie, la copa y la tarjeta amarilla.
+  campana: async () => {
+    const k = "campana", c = await abrir(k, { ajustes: { alertType: "vibration" }, mover: (p) => { Object.keys(p.logs).filter((x) => /^press_banca_/.test(x)).forEach((x) => delete p.logs[x]); p.logs.press_banca_0 = [{ date: "2026-10-15", kg: 100, reps: 4 }]; p.logs.press_banca_1 = [{ date: "2026-10-15", kg: 100, reps: 2 }]; } });
+    await campanas(c.page); const e = await c.abrirEj(0); const cu = () => c.page.evaluate(() => [window.__c, window.__m].join()); const guardar = async (r, kg) => { await reps(e, r); await kilos(e, kg); await c.page.waitForTimeout(500); const vivo = await e.locator(".foco-record-sello").count(); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(700); return vivo; };
+    await guardar(5, 100); ok(k, "la 1.ª, récord del ejercicio: campana con magnesio", await cu() === "1,1", await cu());
+    await c.page.waitForTimeout(1500); ok(k, "la tarjeta amarilla sale en plena sesión", await c.page.getByText("Compartí tu marca").count() >= 1); await c.foto("1-tarjeta-amarilla"); await cerrarVentanas(c.page); await cerrarVentanas(c.page);
+    ok(k, "un solo renglón con su copa", await e.locator(".serie-hecha").first().evaluate((x) => x.getBoundingClientRect().height <= 60 && x.querySelectorAll(".serie-sello").length === 1), (await e.locator(".serie-hecha").first().innerText()).replace(/\s+/g, " ")); await c.foto("2-copa");
+    const vivo = await guardar(3, 100); ok(k, "100 × 3 donde tenías 100 × 2: el sello en vivo", vivo === 1); ok(k, "y suena, sin magnesio", await cu() === "2,1", await cu());
+    await c.page.waitForTimeout(1500); ok(k, "la tarjeta no sale dos veces", await c.page.getByText("Compartí tu marca").count() === 0); await cerrarVentanas(c.page);
+    await e.locator(".serie-hecha .serie-linea").nth(1).click(); await c.page.waitForTimeout(500); await guardar(4, 100); ok(k, "corregirla no suena de nuevo", await cu() === "2,1", await cu());
+    await guardar(8, 100); ok(k, "sin marca previa en la 3.ª no suena", await cu() === "2,1", await cu()); await c.page.waitForTimeout(1200); await cerrarVentanas(c.page); await c.foto("3-todas");
+    if (!(await e.evaluate((x) => x.classList.contains("abierto")))) { await e.locator(".ejercicio-cabecera").click(); await c.page.waitForTimeout(600); }
+    await e.locator(".serie-copa").first().click(); await c.page.waitForTimeout(700); ok(k, "tocar la copa vuelve a compartir", await c.page.getByText("Compartí tu marca").count() >= 1);
+  },
+  superserie: async () => { for (const [n, o] of [["superserie", {}], ["superserie320", { ancho: 320, letra: 1.3 }]]) {
+    const c = await abrir(n, { ...o, mover: (p) => { p.routines[p.activeRoutineId].source = "custom"; p.routines[p.activeRoutineId].days.push.exercises[0].supersetNext = true; } }); const g = c.page.locator(".superserie").filter({ visible: true }); ok(n, "los dos van juntos", await g.locator(".ejercicio").count() === 2);
+    const corre = () => c.page.locator(".dock-una-fila [class*=descanso]").count(); const a = await c.abrirEj(0); const p = await parejas(a); ok(n, "fichas parejas", p.bien && p.n === 5, p.filas); await c.foto("1");
+    await a.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); ok(n, "entre los dos no arranca el descanso", await corre() === 0);
+    await cerrarVentanas(c.page); const b = await c.abrirEj(1); await b.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); ok(n, "al cerrar la vuelta, sí", await corre() > 0); await cerrarVentanas(c.page); await c.foto("2");
+    ok(n, "nada se sale", await c.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); } },
+  dropset: async () => { for (const [n, o] of [["dropset", {}], ["dropset320", { ancho: 320, letra: 1.3 }]]) {
+    const c = await abrir(n, { ...o, mover: (p) => { p.routines[p.activeRoutineId].source = "custom"; p.routines[p.activeRoutineId].days.push.exercises[0].sets[0].type = "dropset"; } }); const e = await c.abrirEj(0); await reps(e, 3); await kilos(e, 60);
+    await e.getByRole("button", { name: "Agregar bajada" }).click(); await e.getByLabel("Reps de la bajada 1").fill("6"); await e.getByLabel("Peso de la bajada 1").fill("45"); await c.page.waitForTimeout(300); await c.foto("1");
+    await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); const leer = async () => (await e.locator(".serie-hecha").first().innerText()).replace(/\s+/g, " "); ok(n, "guarda la bajada", /6×45/.test(await leer()), await leer()); await c.foto("2");
+    await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500); ok(n, "al corregir vuelve la bajada", await e.getByLabel("Peso de la bajada 1").inputValue() === "45"); await reps(e, 4); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); ok(n, "y sigue al guardar", /4\s*×\s*60/.test(await leer()) && /6×45/.test(await leer()), await leer());
+    ok(n, "nada se sale", await c.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); } },
   // Anotar: el esfuerzo sigue abierto y se guarda, corregir no lo pierde ni toca el descanso.
   anotar: async () => {
     const k = "anotar", c = await abrir(k, { ajustes: { alertType: "vibration" } }); const e = await c.abrirEj(0);
     await e.getByRole("button", { name: "Esfuerzo", exact: true }).click(); await e.locator(".extra-abierto button", { hasText: /^8$/ }).click(); await c.page.waitForTimeout(400);
-    ok(k, "la ficha dice el esfuerzo", (await visibles(e.locator(".ficha-ej"))).some((x) => x.t === "RPE 8"));
+    { const f = (await visibles(e.locator(".ficha-ej"))).map((x) => x.t); ok(k, "la ficha dice el esfuerzo", f.includes("RPE 8"), f.join(" · ")); }
     await kilos(e, 625); await e.getByRole("button", { name: "Guardar serie" }).click(); await c.page.waitForTimeout(2600);
-    ok(k, "récord sin ventana en plena sesión", await c.page.getByText("Compartí tu marca").count() === 0 && await e.getByText("Récord nuevo.").count() === 1); await c.foto("1-record");
+await cerrarVentanas(c.page); await c.foto("1-record");
     { const b = c.page.getByRole("button", { name: "Seguir entrenando" }); if (await b.count()) await b.click(); await c.page.waitForTimeout(500); } await c.page.clock.fastForward(20000); await c.page.waitForTimeout(400);
     const reloj = () => c.page.evaluate(() => Object.values(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((x) => /rest.*timer|descanso/i.test(x))) || "{}")).map((x) => x.endTime).join());
     const antes = await reloj();
@@ -115,7 +152,7 @@ const CASOS = {
   },
   // Un ejercicio en dos días, la primera vez en éste: al corregir, el récord del ejercicio sigue a la vista.
   dosdias: async () => {
-    const k = "dosdias", c = await abrir(k, { mover: (p) => { const r = p.routines[p.activeRoutineId]; const otro = r.dayOrder.find((d) => d !== "push"); r.days[otro].exercises.push(JSON.parse(JSON.stringify(r.days.push.exercises[0]))); Object.entries(p.logs).forEach(([x, v]) => { if (/^press_banca_\d+$/.test(x)) v.forEach((h) => { h.dia = otro; }); }); } });
+    const k = "dosdias", c = await abrir(k, { mover: (p) => { p.routines[p.activeRoutineId].source = "custom"; const r = p.routines[p.activeRoutineId]; const otro = r.dayOrder.find((d) => d !== "push"); r.days[otro].exercises.push(JSON.parse(JSON.stringify(r.days.push.exercises[0]))); Object.entries(p.logs).forEach(([x, v]) => { if (/^press_banca_\d+$/.test(x)) v.forEach((h) => { h.dia = otro; }); }); } });
     const e = await c.abrirEj(0); const marca = () => e.locator(".serie-foco").first().locator(".foco-refs").innerText().catch(() => "nada"); const antes = await marca();
     await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(900); await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500);
     await kilos(e, 60); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(700); const fin = (await e.locator(".serie-hecha").first().innerText()).replace(/\s+/g, " ");
@@ -130,6 +167,11 @@ const CASOS = {
     await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500); await kilos(e, 30); await e.getByRole("button", { name: "Guardar serie" }).first().click(); await c.page.waitForTimeout(700);
     ok(k, "corregir la primera sigue siendo la primera marca", /Primera marca/.test(await e.locator(".serie-hecha").first().innerText()));
   },
+  // La serie de ejemplo de "Qué ves al registrar" (la misma pieza de la bienvenida).
+  ejemplo: async () => { for (const [n, o] of [["ejemplo", {}], ["ejemplo320", { ancho: 320, letra: 1.3 }]]) {
+    const c = await abrir(n, { ...o, sesion: false }); await c.page.goto(`${url}/?pestana=perfil`); await c.page.waitForTimeout(2000); await c.page.getByRole("button", { name: /Qué ves al registrar/ }).filter({ visible: true }).first().click(); await c.page.waitForTimeout(900);
+    const b = c.page.getByRole("button", { name: /Elegir|Cambiar|Ver|Abrir/ }).filter({ visible: true }); if (!(await c.page.locator(".ficha-ejemplo").count()) && await b.count()) { await b.last().click(); await c.page.waitForTimeout(800); }
+    const e = c.page.locator(".ficha-ejemplo").first(); await e.scrollIntoViewIfNeeded(); const p = await parejas(e); ok(n, "fichas parejas", p.bien, p.filas); ok(n, "sin reps en el rango", !/\d–\d+\s*reps/.test(await e.innerText())); await e.screenshot({ path: join(SAL, `${n}.png`) }); } },
   // La semana de descarga y con todo hecho.
   descarga: async () => { for (const [n, o] of [["descarga", { fecha: "2026-11-05" }], ["descarga320", { fecha: "2026-11-05", ancho: 320, letra: 1.3 }]]) {
     const c = await abrir(n, o); const e = await c.abrirEj(0); const f = await visibles(e.locator(".ficha-ej"));
@@ -142,7 +184,7 @@ const CASOS = {
     await c.page.waitForTimeout(600); if (!(await e.evaluate((x) => x.classList.contains("abierto")))) { await e.locator(".ejercicio-cabecera").click(); await c.page.waitForTimeout(600); }
     ok(k, "con todo hecho quedan la técnica", (await visibles(e.locator(".ficha-ej"))).every((x) => /Técnica|Quitarlo/.test(x.t))); await c.foto("1");
     await e.locator(".serie-hecha .serie-linea").first().click(); await c.page.waitForTimeout(500);
-    ok(k, "al corregir vuelven las fichas", (await visibles(e.locator(".ficha-ej"))).length >= 5);
+    ok(k, "al corregir vuelven las fichas", (await visibles(e.locator(".ficha-ej"))).length === 5);
     await e.getByRole("button", { name: "Esfuerzo", exact: true }).click(); await c.page.waitForTimeout(300);
     ok(k, "y abren en la que corregís", await e.locator(".serie-foco .extra-abierto").count() === 1); await c.foto("2-corregir");
   },

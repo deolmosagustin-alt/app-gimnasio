@@ -2,7 +2,7 @@
 // la carga y las series de la descarga, y el aviso de que venís bajando.
 // Salieron de App.jsx para probarlas con Vitest (src/entrenamiento.test.js).
 // La crítica con la evidencia, en docs/critica-entrenamiento.md.
-import { kgToDisplay, displayToKg, estimate1RM, localDateStr, todayStr } from "./utils";
+import { kgToDisplay, displayToKg, estimate1RM, localDateStr, prScore, todayStr } from "./utils";
 
 // El rango de reps de una serie: "8-12" → [8, 12]; "5" → [5, 5].
 export function rangoDeReps(repRange) {
@@ -445,4 +445,30 @@ export function notasDelAnio({ fechas = [], hasta, volumenPorMes = [], filas = [
   const constancia = ordenadas.length ? unDecimal(Math.max(0, Math.min(10, (racha / meta) * 10))) : null;
   const notas = { asistencia, mejor: rendimiento, carga, constancia };
   return { notas, ...notaDeLaSemana(notas), subieron: conAntes.filter((f) => f.esRecord).length, ejercicios: conAntes.length };
+}
+
+// LA CAMPANA, SERIE POR SERIE (22/12, pedido: si la primera es récord con 100 × 5
+// y la segunda tenía 100 × 2, hacer 100 × 3 en la segunda también suena). La
+// mejor marca de ESA serie antes de hoy, sin descargas: en 1RM estimado y, a
+// peso corporal, en reps (son dos cuentas: 12 dominadas no le ganan a 5 con 20 kg).
+// `manual`: el récord corregido a mano, que manda sobre el historial.
+export function mejorMarcaDeSerie(historia, hoy, manual = null) {
+  let rm = 0, reps = 0;
+  const lista = manual ? [manual] : (historia || []).filter((h) => h && !h.deload && h.date !== hoy);
+  lista.forEach((h) => {
+    if (!(h.reps > 0) || h.kg == null) return;
+    if (h.kg > 0) rm = Math.max(rm, prScore(h.kg, h.reps));
+    else reps = Math.max(reps, h.reps);
+  });
+  return { rm, reps };
+}
+// ¿Esta marca supera a esa? Sin marca previa del mismo tipo, no hay récord.
+export function superaMarca(marca, mejor) {
+  if (!marca || !(marca.reps > 0) || !(marca.kg >= 0)) return false;
+  return marca.kg > 0 ? mejor.rm > 0 && prScore(marca.kg, marca.reps) > mejor.rm : mejor.reps > 0 && marca.reps > mejor.reps;
+}
+// ¿Suena al guardar? Una vez por serie: si lo ya guardado hoy era récord, corregirlo
+// no la hace sonar de nuevo. En la semana de adaptación no suena.
+export function suenaLaCampana({ marca, mejor, guardadaHoy = null, adaptacion = false }) {
+  return !adaptacion && !marca?.deload && superaMarca(marca, mejor) && !superaMarca(guardadaHoy, mejor);
 }
