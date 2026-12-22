@@ -7921,9 +7921,9 @@ label.ajuste-rotulo { display: block; }
    globo, y abajo cuatro respuestas rápidas que entran de a una. */
 .kettle-frente { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px; padding: 8px 2px 4px; }
 .kettle-frente-avatar { position: relative; display: grid; place-items: center; width: 112px; height: 124px; background: none; -webkit-tap-highlight-color: transparent; }
-.kettle-frente-avatar .avatar-profe { position: relative; z-index: 1; animation: kettleFlota 3.2s ease-in-out 1.6s 3 both; will-change: transform; }
-.kettle-frente-sombra { position: absolute; left: 22%; right: 22%; bottom: 4px; height: 10px; border-radius: 50%; background: rgba(0,0,0,.35); filter: blur(3px); animation: kettleSombra 3.2s ease-in-out 1.6s 3 both; }
-.light-mode .kettle-frente-sombra { background: rgba(0,0,0,.16); }
+.kettle-frente-avatar .avatar-profe { position: relative; z-index: 1; animation: kettleFlota 3.2s ease-in-out 1.6s 3 both; }
+.kettle-frente-sombra { position: absolute; left: 18%; right: 18%; bottom: 2px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.4), transparent); animation: kettleSombra 3.2s ease-in-out 1.6s 3 both; }
+.light-mode .kettle-frente-sombra { background: radial-gradient(closest-side, rgba(0,0,0,.18), transparent); }
 @keyframes kettleFlota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 @keyframes kettleSombra { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.8); opacity: .6; } }
 .kettle-globo { position: relative; padding: 12px 14px; border-radius: 18px 18px 18px 6px; background: var(--surface-2); box-shadow: var(--placa-canto); animation: kettleGlobo .42s var(--sale, cubic-bezier(.2,.8,.2,1)) .35s both; transform-origin: 0% 100%; }
@@ -17624,6 +17624,9 @@ const BOCHA_PESA_RUSA = "M13.1 39.5 A13 13 0 1 1 26.9 39.5 Z";
 // elegido; el selector flotante (SelectorPropuestas) sólo sale en la vista
 // previa y en desarrollo.
 function variantePrevia(clave, def) {
+  // Fuera de la vista previa y de desarrollo vale siempre la de fábrica: un
+  // ?rack=c en la dirección no le cambia la app a nadie.
+  if (!(import.meta.env.DEV || /previa-rutinas/.test(window.location.hostname))) return def;
   try {
     const q = new URLSearchParams(window.location.search).get(clave);
     if (q) localStorage.setItem(`modusfit_previa_${clave}`, q);
@@ -17663,8 +17666,13 @@ function SelectorPropuestas() {
 // la izquierda y la cara, apenas más clara que la goma.
 function nombreParaGrabar(label = "") {
   const t = String(label).trim();
-  if (t.length <= 9) return t;
-  return t.split(/\s+/)[0].slice(0, 9);
+  if (t.length <= 10) return t;
+  // "Pierna A" y "Pierna B" no pueden quedar iguales: con una última palabra
+  // corta (una letra o un número), va la primera y esa.
+  const palabras = t.split(/\s+/);
+  const ultima = palabras[palabras.length - 1];
+  if (palabras.length > 1 && ultima.length <= 2) return `${palabras[0].slice(0, 7)} ${ultima}`;
+  return palabras[0].slice(0, 9);
 }
 function PesaRusa({ vacia = false, grabado = null }) {
   const uid = `pr${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -33150,12 +33158,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                   <h2 className="kettle-tira-pregunta">{primerNombre ? `¿En qué te ayudo, ${primerNombre}?` : "¿En qué te ayudo?"}</h2>
                 </div>
               </div>
-              <div className="kettle-tira-riel" role="list">
+              <div className="kettle-tira-riel">
                 {ATAJOS_IA.map((c, k) => {
                   const { flojo, dia, yaEntreno } = pistasInicio;
                   const dato = c.label === "Punto débil" && flojo ? `${flojo.label}` : c.label === "Plan de hoy" ? (yaEntreno ? "Ya entrenaste" : dia ? dia.label : "Descanso") : null;
                   return (
-                    <button key={c.label} role="listitem" onClick={() => { haptic(8); handleQuickPrompt(c); }} disabled={isSending} className="kettle-tira-pedido" style={{ "--i": k }}>
+                    <button key={c.label} onClick={() => { haptic(8); handleQuickPrompt(c); }} disabled={isSending} className="kettle-tira-pedido" style={{ "--i": k }}>
                       <span className="kettle-tira-icono" aria-hidden="true">{c.icon}</span>
                       <span className="kettle-tira-titulo">{c.titulo || c.label}</span>
                       <span className="kettle-tira-dato">{dato || c.bajada || ""}</span>
@@ -36276,6 +36284,14 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   // Los pasos cuya pieza está en la pantalla, al empezar.
   const [visibles] = useState(() => pasos.filter((ps) => buscarVisible(ps.sel)));
   const [i, setI] = useState(0);
+  // Si ninguna pieza de esta pestaña está a la vista (las novedades de algo
+  // que no tenés), sigue con la próxima o termina, en vez de quedar colgado.
+  useEffect(() => {
+    if (visibles.length) return;
+    const t = setTimeout(() => (siguiente && onSeguir ? onSeguir(siguiente) : onTerminar()), 0);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [caja, setCaja] = useState(null);
   const tarjetaRef = useRef(null);
   const paso = visibles[i] || null;
@@ -36961,10 +36977,19 @@ export default function App() {
   // Las novedades con Kettle: "carta" (la presentación) o { orden, i } (el recorrido por pestañas).
   const [novedades, setNovedades] = useState(null);
   // (profile se declara más abajo: se lee recién cuando corre el efecto.)
-  useEffect(() => despuesDelArranque(() => {
-    if (!novedadesPendientes(SESIONES_PARA_NOVEDADES)) return;
-    setTimeout(() => setNovedades((n) => n || "carta"), 1200);
-  }), []);
+  // Nunca encima de otra ventana (Tu año, un resumen, la bienvenida, el
+  // recorrido): se fija cada 4 s, hasta diez veces, si la pantalla está libre.
+  useEffect(() => {
+    let t = 0, intentos = 0, vivo = true;
+    const probar = () => {
+      if (!vivo || intentos++ > 10) return;
+      const ocupada = !!document.querySelector(".modal-overlay, [role='dialog'], .recorrido");
+      if (!ocupada && novedadesPendientes(SESIONES_PARA_NOVEDADES)) { setNovedades((n) => n || "carta"); return; }
+      t = setTimeout(probar, 4000);
+    };
+    const quitar = despuesDelArranque(() => { t = setTimeout(probar, 1200); });
+    return () => { vivo = false; clearTimeout(t); if (typeof quitar === "function") quitar(); };
+  }, []);
   // Las pestañas que ya se armaron (ver PestanaGuardada). Se suma la actual
   // durante el render, así la primera visita se ve en el mismo cuadro.
   const [visitadas, setVisitadas] = useState(() => new Set());
