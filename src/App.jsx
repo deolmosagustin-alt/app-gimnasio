@@ -7900,8 +7900,10 @@ label.ajuste-rotulo { display: block; }
 .kettle-a .ia-tarjeta.postit .ia-tarjeta-titulo { color: var(--tiza); font-size: 14px; line-height: 1.15; }
 .kettle-a .ia-tarjeta-dato, .kettle-a .ia-tarjeta-bajada { display: none; }
 .kettle-a .ia-tarjeta.postit:active { background: rgba(236,235,228,.14); }
-.kettle-mas { justify-self: start; min-height: 44px; padding: 0 4px; font-size: 13px; font-weight: 650; color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; background: none; }
-.kettle-mas.en-pizarra { color: var(--tiza-suave); margin-top: 4px; }
+.kettle-mas { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px; font-size: 14px; font-weight: 700; color: var(--text-muted); background: none; }
+.kettle-mas.en-pizarra { color: var(--tiza); margin-top: 4px; }
+.kettle-mas svg { transition: transform var(--dur-chico, .24s) ease; }
+.kettle-mas[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* Kettle mira hacia abajo cuando escribís, y se toca para que salude. */
 .kettle-toca { position: relative; display: inline-grid; place-items: center; background: none; -webkit-tap-highlight-color: transparent; }
 .kettle-toca::after { content: ""; position: absolute; inset: -7px; }
@@ -7909,9 +7911,7 @@ label.ajuste-rotulo { display: block; }
 .avatar-profe.mira .ap-ojos { transform: translate(0, 1.3px); }
 /* Las novedades: Kettle salta afuera de la tarjeta antes de saludar. */
 .novedades-kettle { overflow: visible; }
-.novedades-kettle-salta { margin-top: -64px; animation: novedadesSalta .7s cubic-bezier(.3, 1.4, .5, 1) .15s both; }
-@keyframes novedadesSalta { 0% { transform: translateY(40px) scale(.6); opacity: 0; } 60% { transform: translateY(-10px) scale(1.04); opacity: 1; } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .novedades-kettle-salta { animation: none; } }
+.novedades-kettle .recorrido-bienvenida-lista { max-height: calc(100dvh - 330px); overflow-y: auto; }
 
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
@@ -9333,7 +9333,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .recorrido-tarjeta { overflow: visible; }
 .recorrido-kettle-viaje { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; transition: transform .8s cubic-bezier(.45, 0, .2, 1); }
 .recorrido-kettle { display: block; transform: scaleX(var(--lado, 1)); animation: kettleSalta .7s cubic-bezier(.3, 1.6, .5, 1) .45s both; }
-.recorrido-kettle .avatar-profe { animation: kettleFlota 2.4s ease-in-out .9s infinite; filter: drop-shadow(0 0 18px color-mix(in oklab, var(--tono, #6fc9b6) 45%, transparent)) drop-shadow(0 10px 12px rgba(0,0,0,.45)); }
+.recorrido-kettle .avatar-profe { animation: kettleFlota 2.4s ease-in-out .9s 4; filter: drop-shadow(0 0 18px color-mix(in oklab, var(--tono, #6fc9b6) 45%, transparent)) drop-shadow(0 10px 12px rgba(0,0,0,.45)); }
 .recorrido-kettle-sombra { position: absolute; left: 50%; bottom: -10px; width: 34px; height: 8px; translate: -50% 0; border-radius: 50%; background: rgba(0,0,0,.45); filter: blur(3px); animation: kettleSombra 2.4s ease-in-out .9s infinite; }
 @keyframes kettleSalta { 0% { transform: scaleX(var(--lado, 1)) translateY(10px) scale(.8); } 40% { transform: scaleX(var(--lado, 1)) translateY(-16px) scale(1.08); } 70% { transform: scaleX(var(--lado, 1)) translateY(2px) scale(.96, 1.04); } 100% { transform: scaleX(var(--lado, 1)); } }
 @keyframes kettleFlota { 0%, 100% { translate: 0 0; rotate: -4deg; } 50% { translate: 0 -9px; rotate: 4deg; } }
@@ -17563,17 +17563,31 @@ const BOCHA_PESA_RUSA = "M13.1 39.5 A13 13 0 1 1 26.9 39.5 Z";
 // cartel"): como el número de kilos de una pesa de verdad, en relieve en la
 // cara de la bocha. Tres capas: la sombra abajo a la derecha, la luz arriba a
 // la izquierda y la cara, apenas más clara que la goma.
-function nombreParaGrabar(label = "") {
-  const t = String(label).trim();
-  if (t.length <= 10) return t;
+// Cortar por letras de verdad (un emoji son dos unidades de .slice).
+const cortarLetras = (t, n) => Array.from(t).slice(0, n).join("");
+function nombreParaGrabar(label = "", ultimaPalabra = false) {
+  const entero = String(label).trim();
+  if (Array.from(entero).length <= 10) return entero;
+  // Lo que no distingue un día de otro se saltea: "Día 1 Pecho" es "Pecho".
+  const palabras = entero.split(/[\s/·:,-]+/).filter(Boolean);
+  const utiles = palabras.filter((p) => !/^(d[ií]a|rutina|entreno|sesi[oó]n|y|de|con|\d+)$/i.test(p));
+  const ps = utiles.length ? utiles : palabras;
   // "Pierna A" y "Pierna B" no pueden quedar iguales: con una última palabra
   // corta (una letra o un número), va la primera y esa.
-  const palabras = t.split(/\s+/);
   const ultima = palabras[palabras.length - 1];
-  if (palabras.length > 1 && ultima.length <= 2) return `${palabras[0].slice(0, 7)} ${ultima}`;
-  return palabras[0].slice(0, 9);
+  if (palabras.length > 1 && Array.from(ultima).length <= 2) return `${cortarLetras(ps[0], 7)} ${ultima}`;
+  return cortarLetras(ultimaPalabra ? ps[ps.length - 1] : ps[0], 9);
 }
-function PesaRusa({ vacia = false, grabado = null }) {
+// Los nombres de una semana, sin dos iguales para días distintos ("Pecho y
+// espalda" y "Pecho y brazos" quedarían los dos "Pecho": van con la última).
+function grabadosDeLaSemana(labels) {
+  const primero = new Map();
+  for (const l of new Set(labels.filter(Boolean))) { const g = nombreParaGrabar(l); primero.set(g, [...(primero.get(g) || []), l]); }
+  const out = new Map();
+  for (const [g, ls] of primero) for (const l of ls) out.set(l, ls.length > 1 ? nombreParaGrabar(l, true) : g);
+  return out;
+}
+function PesaRusa({ vacia = false, grabado = null, yaGrabado = false }) {
   const uid = `pr${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   if (vacia) {
     return (
@@ -17606,7 +17620,7 @@ function PesaRusa({ vacia = false, grabado = null }) {
       <path d="M14.4 38.2 L25.6 38.2" className="pesa-rusa-base" />
       <path className="pesa-rusa-brillo" d="M10.9 27.2 A9.6 9.6 0 0 1 15.6 19.4" />
       {grabado && (() => {
-        const t = nombreParaGrabar(grabado);
+        const t = yaGrabado ? grabado : nombreParaGrabar(grabado);
         // Lo más grande que entra en la parte de la bocha que se ve arriba del
         // labio de la bandeja (de y 15,5 a 32): el ancho de la cuerda en y 25
         // es de unas 24 unidades, y el nombre ocupa a lo sumo 20. Antes medía 6 px en pantalla y no se leía.
@@ -17641,6 +17655,7 @@ function RackKettlebells({ dias = [], nombre = "", onElegir = null, etiqueta = "
     ...dias.slice(0, 4).map((d, k) => ({ d, x: RACK_ARRIBA[k], base: 106, labio: 100 })),
     ...dias.slice(4).map((d, k) => ({ d, x: RACK_ABAJO[k], base: 214, labio: 208 })),
   ];
+  const grabados = grabadosDeLaSemana(dias.map((d) => d.dia?.label));
   return (
     <div className="rack-kb" role="group" aria-label={etiqueta}>
       {/* EL PISO DE CEMENTO ALISADO, en perspectiva: las juntas de corte que
@@ -17684,8 +17699,8 @@ function RackKettlebells({ dias = [], nombre = "", onElegir = null, etiqueta = "
         const estilo = { left: `${((x - 37) / 360) * 100}%`, top: `${((base - 52) / 290) * 100}%`, height: `${(110 / 290) * 100}%`, ...(d.dia ? { "--dia": d.dia.color } : null) };
         const clase = `rack-kb-pesa ${d.dia ? "con-pesa" : ""} ${d.hoy ? "hoy" : ""}`;
         return onElegir && d.dia
-          ? <button key={d.clave || i} onClick={() => onElegir(d)} className={clase} style={estilo} aria-label={`${texto}. Tocá para entrenarlo`}><PesaRusa grabado={d.dia.label} /></button>
-          : <span key={d.clave || i} className={clase} style={estilo} role="img" aria-label={texto}><PesaRusa vacia={!d.dia} grabado={d.dia?.label || null} /></span>;
+          ? <button key={d.clave || i} onClick={() => onElegir(d)} className={clase} style={estilo} aria-label={`${texto}. Tocá para entrenarlo`}><PesaRusa grabado={grabados.get(d.dia.label) || d.dia.label} yaGrabado /></button>
+          : <span key={d.clave || i} className={clase} style={estilo} role="img" aria-label={texto}><PesaRusa vacia={!d.dia} grabado={d.dia ? (grabados.get(d.dia.label) || d.dia.label) : null} yaGrabado /></span>;
       })}
       <svg className="rack-kb-frente" viewBox="0 0 360 290" aria-hidden="true">
         <defs>
@@ -33046,7 +33061,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
               )}
             </div>
           ) : (<>
-          <p className="pizarra-ia-saludo"><button type="button" className="kettle-toca" onClick={() => { haptic(8); setSaludoKettle((n) => n + 1); }} aria-label={`${NOMBRE_IA}: tocalo para que te salude`}><AvatarProfe key={saludoKettle} tam={30} saluda mira={!!input} pensando={isSending} className="en-pizarra" /></button>{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
+          <p className="pizarra-ia-saludo"><button type="button" className="kettle-toca" onClick={() => { haptic(8); setSaludoKettle((n) => n + 1); }} aria-label={`Saludar a ${NOMBRE_IA}`}><AvatarProfe key={saludoKettle} tam={30} saluda mira={!!input} pensando={isSending} className="en-pizarra" /></button>{primerNombre ? `Hola, ${primerNombre}. Soy ${NOMBRE_IA}` : `Hola, soy ${NOMBRE_IA}`}</p>
           <h2 className="pizarra-ia-pregunta">¿En qué te ayudo hoy?</h2>
           </>)}
           {!resumenCharla && <div className="ia-tarjetas">
@@ -33073,7 +33088,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
               );
             })}
           </div>}
-          {!resumenCharla && <button type="button" onClick={() => setMasPedidos((v) => !v)} className="kettle-mas en-pizarra" aria-expanded={masPedidos}>{masPedidos ? "Menos" : "Más pedidos"}</button>}
+          {!resumenCharla && <button type="button" onClick={() => setMasPedidos((v) => !v)} className="kettle-mas en-pizarra" aria-expanded={masPedidos}>{masPedidos ? "Menos" : "Más pedidos"}<ChevronDown size={16} aria-hidden="true" /></button>}
           {(resumenCharla || masPedidos) && <div className="ia-mas">
             {(resumenCharla ? ATAJOS_IA.slice(0, 4) : ATAJOS_IA.slice(4)).map((c) => (
               <button key={c.label} onClick={() => handleQuickPrompt(c)} disabled={isSending} className="chip-accion">
@@ -36096,36 +36111,44 @@ const NOVEDADES = {
   id: "2026-12-21",
   titulo: "Hay cosas nuevas",
   pasos: [
-    { tab: "rutina", sel: ".sello-semana", titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello. Queda guardado y el ciclo sigue igual.", accion: "Tocá el sello para cambiar de semana." },
-    { tab: "rutinas", sel: ".rack-kb", titulo: "Tu semana, en las pesas", texto: "Cada pesa lleva fundido lo que toca ese día. Tocá una y vas a entrenar." },
+    { tab: "rutina", sel: ".sello-semana", hace: (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello. Queda guardado y el ciclo sigue igual.", accion: "Tocá el sello para cambiar de semana." },
+    { tab: "rutinas", sel: ".rack-kb", titulo: "Tu semana, en las pesas", texto: "Cada pesa lleva grabado lo que toca ese día. Tocá una y vas a entrenar." },
     { tab: "rutinas", sel: ".rack-acciones", titulo: "Balance y cronograma", texto: "Se abren debajo del rack, sin tapar la escena." },
-    { tab: "entrenador_ia", sel: ".ia-inicio", titulo: "Menos letra", texto: "Lo que más me pedís, a un toque. Lo demás, en Más pedidos." },
+    { tab: "entrenador_ia", sel: ".ia-inicio", titulo: "Cuatro pedidos a un toque", texto: "Lo que más me pedís, a mano. Lo demás, en Más pedidos." },
   ],
 };
 const CLAVE_NOVEDADES = "modusfit_novedades_vistas";
-let SESIONES_PARA_NOVEDADES = 0;
-function novedadesPendientes(sesiones = 0) {
+// Lo que mira la carta, puesto por App: las sesiones, el perfil y la marca
+// guardada en sus ajustes (viaja a la nube: quien entra con Google en otro
+// teléfono no las vuelve a ver).
+const PARA_NOVEDADES = { sesiones: 0, perfil: "", vistas: null };
+function novedadesPendientes() {
   try {
-    const forzar = new URLSearchParams(window.location.search).get("novedades") === "1";
-    if (!forzar && (navigator.webdriver || sesiones < 3)) return false;
-    return forzar || localStorage.getItem(CLAVE_NOVEDADES) !== NOVEDADES.id;
+    const { sesiones, perfil, vistas } = PARA_NOVEDADES;
+    const forzar = (import.meta.env.DEV || /previa/.test(window.location.hostname)) && new URLSearchParams(window.location.search).get("novedades") === "1";
+    if (forzar) return true;
+    if (navigator.webdriver || sesiones < 3 || !perfil) return false;
+    return vistas !== NOVEDADES.id && localStorage.getItem(`${CLAVE_NOVEDADES}_${perfil}`) !== NOVEDADES.id;
   } catch { return false; }
 }
-function marcarNovedadesVistas() { try { localStorage.setItem(CLAVE_NOVEDADES, NOVEDADES.id); } catch { /* sin almacenamiento */ } }
-function NovedadesKettle({ onVer, onCerrar }) {
+// Sólo los pasos que esta persona va a ver: el sello sale si tiene las
+// descargas prendidas. Así la carta no promete cuatro y muestra tres.
+function pasosDeNovedades(settings = {}) { return NOVEDADES.pasos.filter((p) => !p.hace || p.hace(settings)); }
+function marcarNovedadesVistas() { try { localStorage.setItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`, NOVEDADES.id); } catch { /* sin almacenamiento */ } }
+function NovedadesKettle({ pasos, onVer, onCerrar }) {
   useAndroidBack(onCerrar);
-  const pestanas = [...new Set(NOVEDADES.pasos.map((p) => p.tab))];
+  const pestanas = [...new Set(pasos.map((p) => p.tab))];
   return createPortal(
     <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in" onClick={onCerrar}>
       <div className="recorrido-bienvenida novedades-kettle modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="novedades-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
-        <span className="recorrido-bienvenida-icono novedades-kettle-salta" aria-hidden="true"><AvatarProfe tam={80} saluda /></span>
+        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={76} saluda /></span>
         <h2 id="novedades-titulo" className="recorrido-bienvenida-titulo">{NOVEDADES.titulo}</h2>
         <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}. Te muestro lo que cambió.</p>
         <ol className="recorrido-bienvenida-lista">
-          {NOVEDADES.pasos.map((p) => <li key={p.sel}>{p.titulo}</li>)}
+          {pasos.map((p) => <li key={p.sel}>{p.titulo}</li>)}
         </ol>
-        <p className="recorrido-bienvenida-dura">{NOVEDADES.pasos.length} pasos en {pestanas.length} pestañas, unos {NOVEDADES.pasos.length * 6} segundos.</p>
+        <p className="recorrido-bienvenida-dura">{pasos.length} pasos en {pestanas.length} {pestanas.length === 1 ? "pestaña" : "pestañas"}, unos {pasos.length * 6} segundos.</p>
         <div className="recorrido-bienvenida-pie">
           <button onClick={onCerrar} className="recorrido-saltar">Después</button>
           <button onClick={onVer} className="boton-pildora !min-h-11 !px-5">Mostrámelas <ChevronRight size={17} /></button>
@@ -36141,13 +36164,22 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   // cada pieza.
   useAndroidBackHandler(onTerminar);
   // Los pasos cuya pieza está en la pantalla, al empezar.
-  const [visibles] = useState(() => pasos.filter((ps) => buscarVisible(ps.sel)));
+  const [visibles, setVisibles] = useState(() => pasos.filter((ps) => buscarVisible(ps.sel)));
   const [i, setI] = useState(0);
-  // Si ninguna pieza de esta pestaña está a la vista (las novedades de algo
-  // que no tenés), sigue con la próxima o termina, en vez de quedar colgado.
+  // Si ninguna pieza de esta pestaña está a la vista, prueba tres veces más
+  // (la pestaña puede estar terminando de mostrarse, o la lista de
+  // ejercicios armándose) y recién ahí sigue con la próxima o termina, en
+  // vez de quedar colgado.
   useEffect(() => {
     if (visibles.length) return;
-    const t = setTimeout(() => (siguiente && onSeguir ? onSeguir(siguiente) : onTerminar()), 0);
+    let n = 0, t = 0;
+    const mirar = () => {
+      const hay = pasos.filter((ps) => buscarVisible(ps.sel));
+      if (hay.length) { setVisibles(hay); return; }
+      if (n++ < 3) { t = setTimeout(mirar, 200); return; }
+      if (siguiente && onSeguir) onSeguir(siguiente); else onTerminar();
+    };
+    t = setTimeout(mirar, 0);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -36846,8 +36878,17 @@ export default function App() {
     let t = 0, intentos = 0, vivo = true;
     const probar = () => {
       if (!vivo || intentos++ > 10) return;
-      const ocupada = !!document.querySelector(".modal-overlay, [role='dialog'], .recorrido");
-      if (!ocupada && novedadesPendientes(SESIONES_PARA_NOVEDADES)) { setNovedades((n) => n || "carta"); return; }
+      // Tampoco en plena sesión (entre series, con el reloj del descanso):
+      // queda para la próxima vez que abras la app.
+      const ocupada = AUDIO_EN_SESION || !!document.querySelector(".modal-overlay, [role='dialog'], .recorrido");
+      if (!ocupada && novedadesPendientes()) {
+        // Una vuelta más, por si en ese instante se abrió un resumen.
+        t = setTimeout(() => {
+          if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .recorrido")) { t = setTimeout(probar, 4000); return; }
+          setNovedades((n) => n || "carta");
+        }, 600);
+        return;
+      }
       t = setTimeout(probar, 4000);
     };
     const quitar = despuesDelArranque(() => { t = setTimeout(probar, 1200); });
@@ -36984,7 +37025,11 @@ export default function App() {
   }, []);
 
   const profile = profiles[activeProfile], logs = profile?.logs || {}, drafts = profile?.drafts || {};
-  useEffect(() => { SESIONES_PARA_NOVEDADES = profile?.trainingSessions?.length || 0; }, [profile?.trainingSessions?.length]);
+  useEffect(() => {
+    PARA_NOVEDADES.sesiones = profile?.trainingSessions?.length || 0;
+    PARA_NOVEDADES.perfil = activeProfile || "";
+    PARA_NOVEDADES.vistas = profile?.settings?.novedadesVistas || null;
+  }, [profile?.trainingSessions?.length, activeProfile, profile?.settings?.novedadesVistas]);
   // TU AÑO (ver TuAnio): sale solo una vez, desde la fecha del Wrapped de
   // Spotify (fechaDelAnio) hasta fin de enero, si entrenaste al menos 5 días.
   // ARMAR LAS PESTAÑAS DE ANTEMANO (10/12, pedido: "la primera vez que paso
@@ -38458,12 +38503,16 @@ export default function App() {
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />
       )}
       {showWelcome && <WelcomeIntro onClose={() => setShowWelcome(false)} onOpenTutorial={() => { setHelpStartTab(null); setShowHelp(true); }} onUpdateSettings={handleUpdateSettings} settings={profile ? getProfileSettings(profile) : null} />}
-      {novedades === "carta" && <NovedadesKettle onCerrar={() => { marcarNovedadesVistas(); setNovedades(null); }} onVer={() => {
-        marcarNovedadesVistas();
-        const orden = [...new Set(NOVEDADES.pasos.map((p) => p.tab))];
-        setNovedades({ orden, i: 0 }); setTab(orden[0]);
+      {novedades === "carta" && <NovedadesKettle pasos={pasosDeNovedades(getProfileSettings(profile))} onCerrar={() => { marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id }); setNovedades(null); }} onVer={() => {
+        marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id });
+        const orden = [...new Set(pasosDeNovedades(getProfileSettings(profile)).map((p) => p.tab))];
+        // Si la carta salió en otra pestaña, primero se muestra la del primer
+        // paso y después arranca (si no, la pieza todavía estaba oculta y el
+        // recorrido salteaba el paso).
+        if (tab === orden[0]) { setNovedades({ orden, i: 0 }); return; }
+        setNovedades(null); setTab(orden[0]); setTimeout(() => setNovedades({ orden, i: 0 }), 450);
       }} />}
-      {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={NOVEDADES.pasos.filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
+      {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={pasosDeNovedades(getProfileSettings(profile)).filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
       {showHelp && <HelpModal startTab={helpStartTab} onClose={() => setShowHelp(false)} onRecorrido={(t) => { setShowHelp(false); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
       {bienvenidaRecorrido && bienvenidaRecorrido === tab && <BienvenidaRecorrido tab={bienvenidaRecorrido} onCerrar={() => setBienvenidaRecorrido(null)} onEmpezar={() => { setRecorrido(bienvenidaRecorrido); setBienvenidaRecorrido(null); }} onGuia={() => { setBienvenidaRecorrido(null); setHelpStartTab(tab); setShowHelp(true); }} />}
       {recorrido && recorrido === tab && RECORRIDOS[recorrido] && <Recorrido key={recorrido} pasos={RECORRIDOS[recorrido]} onTerminar={() => setRecorrido(null)} siguiente={siguienteRecorrido(recorrido)} onSeguir={(t) => { setRecorrido(null); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
