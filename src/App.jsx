@@ -77,6 +77,7 @@ import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
+import { usePropuestaRutina, rasgos as rasgosRutina, SelectorPropuestaRutina, HerramientasEjercicio, publicarProxima, retirarProxima, marcarEjercicioActual, EVENTO_ANOTAR, useProxima, ProximaEnDock, CSS_PROPUESTA_RUTINA } from "./propuesta-rutina.jsx";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
@@ -9390,6 +9391,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
 @media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
+${CSS_PROPUESTA_RUTINA}
 `);
 
 // La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
@@ -16137,7 +16139,7 @@ function describePlannedOutcome(target, hecho, esRecord, unit) {
   return { type: "down", msg: `Te faltó para la meta: ${target.reps} × ${conComa(kgToDisplay(target.kg, unit))} ${weightLabel(unit)}.` };
 }
 
-function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null }) {
+function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, herramienta = null, ordenEj = null, dayKeyEj = null, onIrAlEjercicio = null, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null }) {
   // Modo "rutina planificada" (ver DEFAULT_SETTINGS.trainingMode): si hay
   // una meta cargada para ESTA semana, se muestra "Marca a alcanzar" en
   // vez de "Récord" — pensado para quien sigue un plan con cargas ya
@@ -16679,7 +16681,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     sonarDisco();
     if (esCelebracion) tocarCampana();
     setFeedback({ type: fb.type, msg: fb.msg, suggestUp, noSession });
-    if (esCelebracion && autoShowPrShare && compartirAutoHoy()) setTimeout(() => setShowPRShare(true), 1500);
+    // En la propuesta, la ventana no salta en plena sesión: la campana suena igual y el récord queda en el ticket.
+    if (esCelebracion && autoShowPrShare && !(rpS.herramientas && hasActiveSession) && compartirAutoHoy()) setTimeout(() => setShowPRShare(true), 1500);
   };
   const savePR = () => {
     const r = parseFloat(editReps), kDisplay = parseFloat(editKg);
@@ -16700,6 +16703,41 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // línea: las hechas con lo que hiciste, las que faltan con su objetivo.
   // Tocar un renglón lo pone en foco (o lo abre para corregirlo).
   const guardadaHoy = !!yaRegistradaHoy && hasActiveSession && !draft.editing;
+  // PROPUESTA DE RUTINA (rama previa-rutina, ver src/propuesta-rutina.jsx).
+  const rpS = rasgosRutina(usePropuestaRutina());
+  // Las fichas del pie de la tarjeta abren lo suyo en la serie en foco.
+  useEffect(() => {
+    if (!rpS.herramientas) return;
+    if (herramienta === "rpe") setShowRpeLocal(true);
+    else if (rpe == null) setShowRpeLocal(false);
+    if (herramienta === "nota") setEditingNote(true);
+  }, [herramienta, rpS.herramientas]); // eslint-disable-line react-hooks/exhaustive-deps
+  // C, el dock anota: la serie en foco se anota en el dock y se guarda cuando
+  // el dock lo pide, con lo mismo que guardaría su propio ✓.
+  const guardarDesdeAfuera = useRef(null);
+  useEffect(() => { guardarDesdeAfuera.current = () => { if (porLado && ladoVisible === "i") listoIzquierdo(); else handleSave(); marcarEjercicioActual(`${dayKeyEj}:${exerciseId}`); }; });
+  const claveProxima = `${dayKeyEj}:${exerciseId}`;
+  const publicaProxima = !!rpS.dockAnota && activa && hasActiveSession && !cardio && !guardadaHoy;
+  const irAEstaSerie = useRef(null);
+  useEffect(() => { irAEstaSerie.current = () => { onIrAlEjercicio?.(); setTimeout(() => saveBtnRef.current?.closest(".ejercicio")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60); }; });
+  useEffect(() => {
+    if (!publicaProxima) return undefined;
+    const f = (e) => { if (e.detail === claveProxima) guardarDesdeAfuera.current?.(); };
+    window.addEventListener(EVENTO_ANOTAR, f);
+    return () => { window.removeEventListener(EVENTO_ANOTAR, f); retirarProxima(claveProxima); };
+  }, [publicaProxima, claveProxima]);
+  // El dock sigue al ejercicio donde guardaste la última serie, la guardes
+  // desde el dock o desde la tarjeta.
+  const guardadaAntes = useRef(guardadaHoy);
+  useEffect(() => {
+    if (rpS.dockAnota && guardadaHoy && !guardadaAntes.current) marcarEjercicioActual(claveProxima);
+    guardadaAntes.current = guardadaHoy;
+  }, [guardadaHoy, rpS.dockAnota, claveProxima]);
+  useEffect(() => {
+    if (!publicaProxima) return;
+    const ladoV = porLado ? (ladoVisible === "i" ? "izquierdo" : "derecho") : null;
+    publicarProxima(claveProxima, { nombre: exerciseName, serie: setIndex + 1, total: totalSets || 1, reps: ladoVisible === "d" ? (draft.repsD ?? sugerido?.repsD ?? reps) : reps, kg, u: weightLabel(unit), color: accent, orden: ordenEj ?? 99, lado: ladoV, record: currentPR ? textoDeMarca(currentPR, (k) => kgToDisplay(k, unit)) : null, onIr: () => irAEstaSerie.current?.() });
+  });
   // A un lado, cada cara con lo suyo (antes las dos volvían con el lado que
   // hizo menos y, al guardar, se perdía el otro).
   const editarGuardada = () => updateDraft({ reps: String(yaRegistradaHoy.lados?.i ?? yaRegistradaHoy.reps), ...(yaRegistradaHoy.lados ? { repsD: String(yaRegistradaHoy.lados.d) } : {}), kg: String(kgToDisplay(yaRegistradaHoy.kg, unit)), editing: true });
@@ -16981,6 +17019,28 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           ? { icono: <History size={13} />, texto: textoDeMarca(lastSession, (k) => kgToDisplay(k, unit)) }
           : null);
     const alTocar = hechaHoy ? editarGuardada : onEnfocar;
+    // B, LA PLANILLA: una serie que falta trae lo de hoy ya escrito y su ✓,
+    // como en Hevy y Strong: se anota sin abrirla. Tocar los números la abre
+    // en el visor para cambiarlos.
+    if (rpS.planilla && !hechaHoy && hasActiveSession && !cardio) {
+      const antes = lastSession ? textoDeMarca(lastSession, (k) => kgToDisplay(k, unit)) : null;
+      return (
+        <div className="serie serie-pendiente" style={{ "--c": accent }}>
+          {campana && <CampanaRecord key={campana.n} campana={campana} />}
+          <div className="serie-linea rp-planilla-fila">
+            <button ref={saveBtnRef} onClick={onEnfocar || undefined} className="rp-planilla-tocar" aria-label={`Serie ${setIndex + 1}: ${reps || "–"} por ${conComa(kg || 0)} ${u}. Tocá para cambiarla`}>
+              <span className="galleta serie-galleta hueca" aria-hidden="true">{setIndex + 1}</span>
+              <span className="rp-planilla-valor"><b>{reps || "–"}</b><i>×</i><b>{kg !== "" ? conComa(kg) : "–"}</b><small>{u}</small></span>
+              {(antes || currentPR) && <span className="rp-planilla-antes">{antes && <><History size={12} aria-hidden="true" />{antes}</>}{currentPR && <span className="rp-planilla-record"><Trophy size={12} aria-hidden="true" />{textoDeMarca(currentPR, (k) => kgToDisplay(k, unit))}</span>}</span>}
+            </button>
+            <button onClick={() => { haptic(12); if (porLado) onEnfocar?.(); else handleSave(); }} className="rp-planilla-check" aria-label={`Guardar la serie ${setIndex + 1}: ${reps || "–"} por ${conComa(kg || 0)} ${u}`}>
+              <Check size={20} strokeWidth={2.8} />
+            </button>
+          </div>
+          {modales}
+        </div>
+      );
+    }
     return (
       <div className={`serie ${hechaHoy ? "serie-hecha" : "serie-pendiente"}`} style={{ "--c": accent }}>
         {campana && <CampanaRecord key={campana.n} campana={campana} />}
@@ -17231,7 +17291,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       )}
 
       {/* % del 1RM (opción): escribís un porcentaje y te carga el peso. */}
-      {currentPR && fieldSettings.show1RMPercent !== false && (() => {
+      {currentPR && fieldSettings.show1RMPercent !== false && (!rpS.herramientas || herramienta === "1rm") && (() => {
         const pr1RM = estimate1RM(currentPR.kg, currentPR.reps);
         const currentPct = (kg && !isNaN(parseFloat(kg)) && pr1RM > 0)
           ? Math.round((estimate1RM(displayToKg(parseFloat(kg), unit), parseFloat(reps) || 1) / pr1RM) * 100)
@@ -17258,7 +17318,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           </div>
         );
       })()}
-      {(bloqueEsfuerzo || bloqueNota) && <div className="foco-extras">{bloqueEsfuerzo}{bloqueNota}</div>}
+      {rpS.herramientas
+        ? ((showRpe || editingNote || setNote) && (bloqueEsfuerzo || bloqueNota) && <div className="foco-extras">{showRpe && bloqueEsfuerzo}{(editingNote || setNote) && bloqueNota}</div>)
+        : (bloqueEsfuerzo || bloqueNota) && <div className="foco-extras">{bloqueEsfuerzo}{bloqueNota}</div>}
       {panelCorreccion}
       {modales}
     </div>
@@ -18090,6 +18152,8 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   const [logs, setLogs] = useLogsDelDia(exercise, logsTodos, setLogsTodos, diaPropio, fechasPorDia);
   const [open, setOpen] = useState(false);
   const [showWarmup, setShowWarmup] = useState(false);
+  const rpE = rasgosRutina(usePropuestaRutina());
+  const [herr, setHerr] = useState(null);
   // Pedido: "que no se abran más automáticamente los ejercicios, sí que se
   // cierren cuando los completaste". La apertura automática (y el scroll que
   // la acompañaba) se fueron: deciden ellos qué mirás y a dónde salta la
@@ -18365,14 +18429,28 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
           )}
           {setsToShow.map((s, i) => <React.Fragment key={`${exercise.id}:frag:${i}`}>
             <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}>
-            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => setFocoElegido(i)} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} />
-            {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={restTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
+            <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} herramienta={rpE.herramientas && i === foco ? herr : null} ordenEj={orden} dayKeyEj={dayKey} onIrAlEjercicio={() => setOpen(true)} onEnfocar={() => setFocoElegido(i)} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} />
+            {i === foco && (!rpE.herramientas || typeof settings?.entreLados?.[exercise.id] === "number") && <EntreLados exercise={exercise} accent={accent} timerId={restTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
             </m.div>
             {timerSlot === i + 1 && settings.autoStartRestTimer !== true && (
               <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
             )}
           </React.Fragment>)}
         </div>
+        {rpE.herramientas && (
+          <HerramientasEjercicio abierta={herr} onAbrir={setHerr} items={[
+            ...(!exercise.cardio && bestWorkingKg != null && settings.showWarmup !== false ? [{ id: "aprox", texto: "Aproximaciones", prendida: showWarmup, onClick: () => setShowWarmup((v) => !v) }] : []),
+            ...(!exercise.cardio && onUpdateSettings ? [{ id: "lado", texto: typeof settings?.entreLados?.[exercise.id] === "number" ? "A un lado: sí" : "A un lado", prendida: typeof settings?.entreLados?.[exercise.id] === "number", onClick: () => {
+              const todos = { ...(settings?.entreLados || {}) };
+              if (typeof todos[exercise.id] === "number") delete todos[exercise.id]; else todos[exercise.id] = 0;
+              onUpdateSettings({ entreLados: todos }); haptic(10);
+            } }] : []),
+            ...(!exercise.cardio && bestWorkingKg != null && settings.show1RMPercent !== false ? [{ id: "1rm", texto: "% 1RM" }] : []),
+            ...(settings.showRpe !== false ? [{ id: "rpe", texto: "Esfuerzo" }] : []),
+            ...(settings.showPersonalNote !== false && onUpdateSettings ? [{ id: "nota", texto: "Nota" }] : []),
+            ...(exercise.video ? [{ id: "tecnica", texto: "Técnica", href: exercise.video }] : []),
+          ]} />
+        )}
         </div>
         )}
         {exercise.video && (
@@ -19517,6 +19595,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
   // día se ve sin sesión (podés iniciar otra o solo registrar), pero la
   // sesión original sigue corriendo en su día — no se resetea.
   const sessionForThisDay = (activeSession && (!activeSession.dayKey || activeSession.dayKey === activeDay)) ? activeSession : null;
+  const rpR = rasgosRutina(usePropuestaRutina());
   // LA BARRA SE DESENGANCHA (03/11, A1 de las propuestas): al iniciar la
   // sesión, cuando se va el molinete, la barra del día sube de los ganchos.
   // Sólo al tocar "Iniciar sesión", no al abrir la app con una ya empezada.
@@ -19714,7 +19793,8 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
   };
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${rpR.herramientas ? "rp-con-herr" : ""} ${rpR.placaPlegada && sessionForThisDay ? "rp-placa-plegada" : ""}`}>
+      <SelectorPropuestaRutina />
       {/* "Hoy descansás" ya no es un aviso aparte: va al lado de la fecha,
           arriba de todo (ver TituloPestana). El aviso, con tu semana en un
           estante chico, empujaba el día y "Iniciar sesión" hasta abajo de la
@@ -35022,6 +35102,14 @@ function ChipSesion({ startedAt, color, dia, done = 0, total = 0, onClick = null
 
 function ActiveSessionBar({ color, done, total, conProgreso, onEnd, onCancel, descanso = null }) {
   const [confirmando, setConfirmando] = useState(false);
+  const rpD = rasgosRutina(usePropuestaRutina());
+  const proximaCruda = useProxima();
+  // Una sola fila (28/11): mientras corre el descanso, el dock es el descanso
+  // (así no invita a anotar la serie antes de descansar); terminado o sin
+  // descanso, la próxima serie ocupa ese lugar.
+  const { estado: estadoDock } = useRelojDescanso(rpD.dockAnota ? descansoParaElDock() : null);
+  const descansoCorre = estadoDock === "running" || estadoDock === "paused";
+  const proxima = rpD.dockAnota && !descansoCorre ? proximaCruda : null;
   useEffect(() => {
     if (!confirmando) return;
     const id = setTimeout(() => setConfirmando(false), 5000);
@@ -35058,12 +35146,14 @@ function ActiveSessionBar({ color, done, total, conProgreso, onEnd, onCancel, de
         // abajo, e incorporar el botón de finalizar"): el tiempo de la sesión y
         // cuántas series llevás pasaron arriba (ChipSesion). Acá queda la fila
         // del descanso con Finalizar en la punta; sin descanso, sólo Finalizar.
+        <>
         <div className="dock-una-fila">
-          {descanso}
+          {proxima ? <ProximaEnDock proxima={proxima} /> : descanso}
           <button onClick={() => setConfirmando(true)} aria-label="Finalizar la sesión" className={`boton-finalizar ${completo ? "listo" : ""}`}>
-            <Check size={16} strokeWidth={2.6} /> <span>Finalizar</span>
+            {proxima ? <Flag size={15} strokeWidth={2.4} /> : <Check size={16} strokeWidth={2.6} />} <span>Finalizar</span>
           </button>
         </div>
+        </>
       )}
     </div>
   );

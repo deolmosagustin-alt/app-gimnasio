@@ -336,8 +336,8 @@ try {
           await paso(`abrir ${seccion} en Progreso`, () => page.getByRole("tab", { name: seccion }).first().click({ timeout: 8000 }));
           await capturar(`Progreso ${seccion}`);
         }
-        await paso("ver la cintura en Medidas", () => page.getByRole("tab", { name: /Cintura/ }).first().click({ timeout: 8000 }));
-        await capturar("Progreso Medidas Cintura");
+        // La pestaña "Cintura" de Medidas se fue el 21/12 con el chequeo
+        // (MedidasChequeo): la cintura ya está en la captura de Medidas.
       }
     }
     await paso("abrir el perfil", async () => {
