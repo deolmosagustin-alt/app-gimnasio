@@ -73,9 +73,10 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
+import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { unirPerfiles, unirAntesDeSubir, cambiosDeLaNube, copiaMasNueva, topeCharlas, mergeLogs as mergeLogsApp, mergeSessions as mergeSessionsApp } from "./nube.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal , mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
@@ -956,18 +957,17 @@ async function leerRespuestaEnVivo(response, alTexto) {
       else if (ev.t === "borrar") { texto = ""; alTexto(""); }
       else if (ev.t === "fin") fin = ev;
       else if (ev.t === "error") {
-        if (ev.sinCupoGlobal) devolverCupoIA();
+        // La consulta la devuelve quien llama, una sola vez (ver enviarMensajeIA).
         throw new Error(ev.sinCupoGlobal ? mensajeSinCupoGlobal(ev.vuelve) : ev.error || "La IA no pudo contestar.", { cause: "server" });
       }
     }
   }
-  if (fin) return { text: fin.text, sources: fin.sources || [], modelo: fin.modelo };
-  if (texto.trim()) return { text: texto, sources: [] };
+  if (fin) return { text: fin.text, sources: fin.sources || [], modelo: fin.modelo, cortada: !!fin.cortada };
+  // Se cortó la conexión con la respuesta a medias.
+  if (texto.trim()) return { text: texto, sources: [], cortada: true };
   throw new Error("La respuesta se cortó a mitad de camino. Probá de nuevo.");
 }
-// Lo que se ve del borrador: sin el bloque de la acción o la pregunta, que
-// todavía se está escribiendo (después se dibuja como receta o botones).
-const borradorVisible = (t) => String(t || "").split("###")[0].trimEnd();
+// Lo que se ve del borrador, sin los bloques: borradorVisible (kettle-acciones.js).
 
 // Única puerta de salida hacia la IA. Todas las llamadas pasan por acá para
 // que el cupo sea uno solo y no haya que acordarse de descontarlo en cada
@@ -996,7 +996,7 @@ async function fetchIA(payload, { gratis = false, ...opts } = {}) {
   if (res.status === 503) {
     const datos = await res.clone().json().catch(() => null);
     if (datos?.sinCupoGlobal) {
-      devolverCupoIA();
+      if (!gratis) devolverCupoIA();
       const hora = datos.vuelve ? horaAR(datos.vuelve) : null;
       const error = `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
       return new Response(JSON.stringify({ ...datos, error }), { status: 503, headers: { "Content-Type": "application/json" } });
@@ -2305,8 +2305,12 @@ function applyProgressionToRoutine(routineDef, planOrPlans) {
 function applyWeeklyPlanToRoutine(routineDef, weekPlans) {
   const clone = cloneRoutineDef(routineDef);
   const ahora = Date.now();
+  const idDe = (entry) => entry.idOverride || (entry.libId && EXERCISE_LIBRARY_BY_ID[entry.libId]?.id) || entry.id;
   weekPlans.forEach((plan) => {
+    // Con `dia`, sólo la copia de ese día (como en applyProgressionToRoutine).
+    const soloSuDia = !!plan.dia && clone.dayOrder.includes(plan.dia) && (clone.days[plan.dia]?.exercises || []).some((e) => idDe(e) === plan.exerciseId);
     clone.dayOrder.forEach((dk) => {
+      if (soloSuDia && plan.dia !== dk) return;
       const ex = clone.days[dk]?.exercises?.find((entry) => {
         const lib = entry.libId ? EXERCISE_LIBRARY_BY_ID[entry.libId] : null;
         const effectiveId = entry.idOverride || (lib ? lib.id : entry.id);
@@ -13267,61 +13271,6 @@ function saltoDe(settings, exerciseId, unit) {
     return Math.round((unit === "lbs" ? s.v * KG_TO_LBS : s.v / KG_TO_LBS) * 100) / 100;
   }
   return unit === "lbs" ? 5 : 2.5;
-}
-// Lo último que hiciste en una serie (sin descargas), en kg.
-function ultimaDeLaSerie(logs, exerciseId, setIndex) {
-  return (logs?.[`${exerciseId}_${setIndex}`] || [])
-    .filter((h) => h?.date && !h.deload && h.reps > 0 && h.kg != null)
-    .reduce((a, b) => (!a || b.date > a.date ? b : a), null);
-}
-// LA IA, DE A POCO (pedido: "debería ser de 1 rep cada tanto o, una vez que
-// superes el rango, subirle el peso muy de a poco"). Lo que propone la IA
-// (Planificar con IA y el Entrenador IA) pasa por acá antes de aplicarse.
-// Cada semana repite la anterior o da UN paso de la doble progresión: una rep
-// más con el mismo peso o, al tope del rango, un salto y las reps al piso. La
-// IA decide cuándo sube y cuándo consolida (si su semana es más pesada que la
-// anterior, sube un paso; si no, repite); el tamaño del paso lo pone la app.
-// Antes la IA armaba olas que subían y bajaban varios kilos por semana. La
-// primera semana no pasa de un paso sobre lo que hiciste la última vez en esa
-// serie (`base`) ni baja más de un 10 %. Pesos en una misma unidad, la que se
-// muestra; "más pesada" es más kilos o, con los mismos, más reps.
-function deAPoco(metas, { base = null, repRange = null, salto = 2.5 } = {}) {
-  const r = rangoDeReps(repRange);
-  const s = salto > 0 ? salto : 2.5;
-  const paso = (p) => siguientePaso(p.kg, p.reps, repRange, s) || { kg: p.kg, reps: p.reps + 1 };
-  const redondo = (x) => redondearAlSalto(x, s);
-  const igual = (a, b) => Math.abs(a - b) < 0.01;
-  const out = [];
-  let prev = null, prevIA = null;
-  metas.forEach((m) => {
-    let kg = m.kg, reps = m.reps;
-    if (prev) {
-      const sube = m.kg > prevIA.kg + 0.01 || (igual(m.kg, prevIA.kg) && m.reps > prevIA.reps);
-      ({ kg, reps } = sube ? paso(prev) : prev);
-    } else if (base) {
-      // En saltos enteros desde lo que hiciste.
-      kg = redondo(base.kg + Math.round((kg - base.kg) / s) * s);
-      const tope = paso(base);
-      const piso = Math.max(0, redondo(base.kg - s * Math.ceil((base.kg * 0.1) / s)));
-      if (kg > tope.kg + 0.01) { kg = tope.kg; reps = tope.reps; }
-      else if (igual(kg, tope.kg)) reps = Math.min(reps, tope.reps);
-      else if (igual(kg, base.kg)) reps = Math.min(reps, base.reps);
-      else {
-        if (kg < piso) kg = piso;
-        reps = Math.min(reps, r ? r[1] : base.reps + 1);
-      }
-    } else {
-      // Sin historia, el primer peso de la IA a lo que se puede cargar con el
-      // salto del ejercicio (21/12: 42 kg en una máquina de 2,5 quedaba 42).
-      if (kg > 0) kg = Math.max(s, Math.round(kg / s) * s);
-      if (r) reps = Math.min(Math.max(reps, r[0]), r[1]);
-    }
-    const sig = { ...m, kg: redondo(kg), reps };
-    out.push(sig);
-    prev = sig;
-    prevIA = m;
-  });
-  return out;
 }
 // El mejor de TODO el ejercicio, todas sus series (sin lo de hoy, que es lo
 // que se está guardando), en 1RM estimado y, a peso
@@ -30633,40 +30582,21 @@ function renderChatMarkdown(text) {
 }
 
 // Extrae el bloque de acción propuesta (si lo hay) del texto crudo que
-// devuelve Gemini, y lo separa del texto que se le muestra a la persona.
+// devuelve la IA, y lo separa del texto que se le muestra a la persona.
+// `rota`: quiso proponer algo y el bloque llegó cortado o mal escrito (22/12:
+// antes se veía el JSON crudo en el chat o la propuesta se perdía sin aviso).
 function parseAction(rawText) {
-  const match = rawText.match(/###ACCION###([\s\S]*?)###FIN###/);
-  if (!match) return { text: rawText, action: null };
-  const cleanText = rawText.replace(match[0], "").trim();
-  try {
-    const parsed = JSON.parse(match[1].trim());
-    if (!parsed?.type) return { text: cleanText, action: null };
-    return { text: cleanText, action: parsed };
-  } catch (err) {
-    console.error("No se pudo interpretar la acción propuesta:", err);
-    return { text: cleanText, action: null };
-  }
+  const { text, datos, roto } = leerBloque(rawText, "ACCION");
+  return { text, action: datos?.type ? datos : null, rota: roto || (!!datos && !datos.type) };
 }
 
 // Mismo mecanismo que parseAction, para el bloque de "pregunta con
-// opciones" (ver ###PREGUNTA### en el systemPrompt) — la IA lo agrega
-// cuando conviene ofrecer 2 a 4 respuestas cortas para tocar en vez de
-// escribir, con "otra respuesta" siempre disponible para texto libre.
+// opciones" (ver ###PREGUNTA### en el systemPrompt): 2 a 4 respuestas cortas
+// para tocar, con "otra respuesta" siempre disponible para texto libre.
 function parseQuestion(rawText) {
-  const match = rawText.match(/###PREGUNTA###([\s\S]*?)###FIN###/);
-  if (!match) return { text: rawText, question: null };
-  const cleanText = rawText.replace(match[0], "").trim();
-  try {
-    const parsed = JSON.parse(match[1].trim());
-    const opciones = Array.isArray(parsed?.opciones)
-      ? parsed.opciones.map((o) => String(o || "").trim()).filter(Boolean).slice(0, 4)
-      : [];
-    if (opciones.length < 2) return { text: cleanText, question: null };
-    return { text: cleanText, question: { options: opciones } };
-  } catch (err) {
-    console.error("No se pudo interpretar la pregunta con opciones:", err);
-    return { text: cleanText, question: null };
-  }
+  const { text, datos } = leerBloque(rawText, "PREGUNTA");
+  const opciones = (Array.isArray(datos?.opciones) ? datos.opciones : []).map((o) => String(o || "").trim()).filter(Boolean).slice(0, 4);
+  return { text: sinBloques(text), question: opciones.length >= 2 ? { options: opciones } : null };
 }
 
 // Para la vista previa de "registrar_marca": ¿esta marca sería un récord
@@ -30687,6 +30617,99 @@ function wouldBeNewPR(profile, exerciseId, setIndex, kg, reps) {
   return kg === 0 ? reps > bestReps : estimate1RM(kg, reps) > best1RM;
 }
 
+// EL EJERCICIO QUE NOMBRA KETTLE (22/12). Primero el que tenés: con un nombre
+// genérico, buscar en el catálogo entero daba una variante que nunca hiciste, y
+// los propios o importados no se encontraban nunca. El orden: igual en tu
+// rutina, igual en el catálogo, parecido en tu rutina, uno tuyo con marcas,
+// parecido en el catálogo.
+function ejercicioDeKettle(profile, rawName) {
+  const norm = normalizeExerciseText(rawName);
+  if (!norm) return null;
+  const model = modeloActivo(profile)?.model || null;
+  const enRutina = Object.values(model?.exerciseById || {}).find((e) => normalizeExerciseText(e.name) === norm);
+  if (enRutina) return enRutina;
+  const exacto = EXERCISE_LIBRARY.find((e) => normalizeExerciseText(e.name) === norm);
+  if (exacto) return exacto;
+  const parecido = model ? matchExerciseInRoutineModel(model, rawName) : null;
+  if (parecido) return parecido;
+  const conMarcas = [], vistos = new Set();
+  Object.entries(profile?.logs || {}).forEach(([k, v]) => {
+    if (!Array.isArray(v) || !v.length) return;
+    const id = parseLogKey(k).exerciseId;
+    if (vistos.has(id)) return;
+    vistos.add(id);
+    const lib = EXERCISE_LIBRARY_BY_ID[id];
+    const nombre = lib?.name || v[v.length - 1]?.exName;
+    if (nombre) conMarcas.push(lib || { id, name: nombre, muscle: v[v.length - 1]?.exMuscle || "Personalizado", custom: true });
+  });
+  return matchExerciseInRoutineModel({ exerciseById: Object.fromEntries(conMarcas.map((e) => [e.id, e])) }, rawName)
+    || matchExerciseToLibrary(rawName);
+}
+// El ejercicio con registros que corresponde a un nombre: su id o null.
+function buscarConMarcas(logs, infoEj, nombre) {
+  const ids = [...new Set(Object.entries(logs || {}).filter(([, v]) => Array.isArray(v) && v.length).map(([k]) => parseLogKey(k).exerciseId))];
+  const lista = ids.map((id) => ({ id, name: infoEj(id)?.nombre || "" })).filter((e) => e.name);
+  return matchExerciseInRoutineModel({ exerciseById: Object.fromEntries(lista.map((e) => [e.id, e])) }, nombre)?.id || lista.find((e) => nombreCoincide(e.name, nombre))?.id || null;
+}
+// Tu rutina activa, resuelta: { id, def, model } o null.
+function modeloActivo(profile) {
+  const id = profile?.activeRoutineId;
+  const def = id ? resolveRoutineDef(profile?.routines?.[id], id) : null;
+  return def ? { id, def, model: buildRoutineModel(def) } : null;
+}
+// El día que nombra (o el de hoy: el de la sesión iniciada, el del cronograma
+// y, si hoy descansás, el primero). Con `conEjercicio`, entre los que coinciden
+// gana el que tiene ese ejercicio; sin día, el que lo tiene. null si nombró uno
+// que no existe.
+function diaDeKettle(profile, def, pedido, conEjercicio = null) {
+  const tiene = (dk) => !conEjercicio || (def.days?.[dk]?.exercises || []).some(conEjercicio);
+  if (String(pedido || "").trim()) {
+    const claves = buscarDias(def.days, def.dayOrder, pedido);
+    return claves.find(tiene) || claves[0] || null;
+  }
+  const hoy = [profile?.activeSession?.dayKey, cronogramaDe(profile)?.[todayWeekdayKey()], ...(def.dayOrder || [])].filter((dk) => dk && def.days?.[dk]);
+  return hoy.find(tiene) || (conEjercicio ? null : hoy[0]) || null;
+}
+// Una preestablecida editada pasa a ser tuya: con source "preset" se vuelve a
+// armar siempre desde el catálogo y el cambio se perdía (22/12: Kettle decía
+// "Listo, aplicado" y la rutina quedaba igual).
+// Una serie sin su plan ni sus marcas de otro ejercicio: la que se agrega, o la
+// de un ejercicio que se cambia por otro (el plan de sentadilla no es el de prensa).
+const serieSinPlan = (s) => { const c = { ...(s || {}) }; ["plannedProgression", "plannedPaused", "plannedAt", "plannedCycle", "pr"].forEach((k) => delete c[k]); return c; };
+const comoPropia = (def) => (def?.source === "preset" ? { ...def, source: "custom" } : def);
+
+// La propuesta recién llegada. Si no se puede armar (o algo viene tan mal que
+// rompe), una tarjeta lo dice, en vez de un mensaje que promete un cambio y no
+// trae ningún botón (22/12).
+// La propuesta pendiente, vuelta a armar con los datos de ahora. Si algo viene
+// tan mal que rompe, no se lleva puesto el chat: se muestra como vencida.
+const planVivo = (action, ctx) => { try { return buildActionPlan(action, ctx); } catch { return null; } };
+const PLAN_EN_DESCARGA = { kind: "unresolved", title: "Esta es tu semana de descarga", items: ["Las metas son de cada ciclo: si las cargo ahora, se terminan con éste.", "Pedímelo cuando empiece el ciclo nuevo y lo armamos desde tus últimas marcas."] };
+function planDeKettle(action, ctx) {
+  try {
+    const plan = buildActionPlan(action, ctx);
+    if (plan) return plan;
+  } catch (e) { console.error("[IA] propuesta que no se pudo armar:", e, action); }
+  return noSePudo("No pude armar esta propuesta", [motivoSinPlan(action, ctx)]);
+}
+const noSePudo = (title, items) => ({ kind: "unresolved", title, items: items.filter(Boolean) });
+function motivoSinPlan(action, { profile, cycleStart, settings }) {
+  const conRutina = ["editar_rutina_activa", "sumar_hoy", "cambiar_dia_semana", "planificar_progresion", "planificar_semana", "generar_calentamiento", "restablecer_dia", "iniciar_sesion"];
+  const activa = modeloActivo(profile);
+  if (conRutina.includes(action?.type) && !activa) return "No tenés una rutina activa. Activá una en Rutinas y pedímelo de nuevo.";
+  const pedido = action?.day || action?.dia;
+  if (activa && conRutina.includes(action?.type) && pedido && !buscarDias(activa.def.days, activa.def.dayOrder, pedido).length) {
+    return `Tu rutina no tiene un día "${pedido}". Los tuyos son: ${activa.model.dayOrder.map((dk) => activa.model.days[dk].label).join(", ")}.`;
+  }
+  if (action?.exercise && !ejercicioDeKettle(profile, action.exercise)) return `No encontré el ejercicio "${action.exercise}".`;
+  if (action?.type === "editar_rutina_activa" && action.op !== "agregar" && action.exercise) return `No encontré "${action.exercise}" en ese día, o el cambio lo deja igual.`;
+  if (action?.type === "registrar_marca" || action?.type === "corregir_record") return "Me faltan las repeticiones o el peso. Decímelos juntos, por ejemplo: press banca, 8 × 80.";
+  if (action?.type === "finalizar_sesion") return "No tenés una sesión iniciada.";
+  if (action?.type === "descarga_esta_semana" && !getWeekInfo(cycleStart, settings)) return "Primero elegí cuándo empezó tu ciclo, en Perfil › Tu ciclo.";
+  if (action?.routineName) return `No encontré una rutina guardada que se llame "${action.routineName}".`;
+  return "Me faltó un dato para armarla. Contame el cambio con el nombre del ejercicio o del día y la armo de nuevo.";
+}
+
 // A partir de la acción que propuso el modelo, arma el "plan": qué
 // mostrar en la tarjeta de confirmación, y qué función llamar si la
 // persona confirma. Si la acción no se puede interpretar (por ejemplo,
@@ -30700,25 +30723,22 @@ function buildActionPlan(action, ctx) {
     // mal formado en la respuesta de la IA no tire abajo toda la acción.
     const days = (action.days || []).filter((d) => d && typeof d === "object").map((d) => ({
       label: String(d.label || "Día"),
-      exercises: (d.exercises || []).filter((ex) => ex && typeof ex === "object").map((ex) => {
+      exercises: (Array.isArray(d.exercises) ? d.exercises : []).filter((ex) => ex && typeof ex === "object").map((ex) => {
         const lib = matchExerciseToLibrary(ex.name);
-        const sets = Array.from({ length: Math.max(1, Math.min(8, ex.setsCount || 3)) }, () => ({ repRange: ex.repRange || "8-10" }));
+        const sets = Array.from({ length: Math.max(1, Math.min(8, Math.round(numero(ex.setsCount) || 3))) }, () => ({ repRange: String(ex.repRange || "8-10").slice(0, 9) }));
         return lib ? { libId: lib.id, sets } : { id: builderUid("imported"), name: ex.name || "Ejercicio", muscle: "Personalizado", sets };
       }),
     }));
-    if (!days.length) return null;
+    if (!days.some((d) => d.exercises.length)) return null;
     const def = buildImportedRoutineDef(days, action.name || "Rutina propuesta");
     return { kind: "routine", title: `Crear "${def.name}"`, routineDef: def, confirmLabel: "Crear y guardar", confirm: () => onCreateRoutine(builderUid("ai_routine"), def) };
   }
   if (action.type === "activar_rutina") {
-    const wanted = String(action.routineName || "").toLowerCase().trim();
-    if (!wanted) return null;
     let foundId = null, foundDef = null, isPreset = false;
-    Object.entries(profile?.routines || {}).forEach(([id, def]) => {
-      if (!foundId && def?.name?.toLowerCase().includes(wanted)) { foundId = id; foundDef = def; }
-    });
-    if (!foundId) {
-      const preset = PRESET_ROUTINES.find((p) => p.name.toLowerCase().includes(wanted));
+    const [guardada] = buscarPorTitulo(Object.entries(profile?.routines || {}).map(([id, d]) => ({ id, def: resolveRoutineDef(d, id) })), action.routineName, (x) => x.def?.name);
+    if (guardada) { foundId = guardada.id; foundDef = guardada.def; }
+    else {
+      const [preset] = buscarPorTitulo(PRESET_ROUTINES, action.routineName);
       if (preset) { foundId = preset.id; foundDef = preset; isPreset = true; }
     }
     if (!foundId) return null;
@@ -30736,7 +30756,7 @@ function buildActionPlan(action, ctx) {
     // sigue actualizando settings.bodyWeightKg por detrás, como siempre).
     // La acción viaja SIEMPRE en kilos (así se lo pide el prompt), pero la
     // confirmación que lee la persona va en su unidad.
-    if (action.bodyWeightKg) { newWeight = parseFloat(action.bodyWeightKg); const u = settings?.weightUnit || "kg"; items.push(`Peso corporal: ${kgToDisplay(newWeight, u)}${weightLabel(u)}`); }
+    if (action.bodyWeightKg) { newWeight = numero(action.bodyWeightKg); const u = settings?.weightUnit || "kg"; items.push(`Peso corporal: ${kgToDisplay(newWeight, u)}${weightLabel(u)}`); }
     if (!items.length) return null;
     return {
       kind: "list", title: "Actualizar tu perfil", items, confirmLabel: "Guardar cambios",
@@ -30746,10 +30766,10 @@ function buildActionPlan(action, ctx) {
   if (action.type === "config_ciclo") {
     const patch = {}; const items = [];
     if (typeof action.deloadEnabled === "boolean") { patch.deloadEnabled = action.deloadEnabled; items.push(`Semanas de descarga: ${action.deloadEnabled ? "activadas" : "desactivadas (ciclo continuo)"}`); }
-    if (action.trainWeeks) { patch.trainWeeks = Math.min(12, Math.max(2, action.trainWeeks)); items.push(`Semanas de entrenamiento: ${patch.trainWeeks}`); }
-    if (action.deloadWeeks) { patch.deloadWeeks = Math.min(4, Math.max(1, action.deloadWeeks)); items.push(`Semanas de descarga: ${patch.deloadWeeks}`); }
-    if (action.deloadPct) { patch.deloadPct = Math.min(1, Math.max(0.5, action.deloadPct)); patch.descargaElegida = true; items.push(`Carga en descarga: ${Math.round(patch.deloadPct * 100)}%`); }
-    if (action.deloadSetDivisor) { patch.deloadSetDivisor = action.deloadSetDivisor; items.push(`Reducción de series: ÷${action.deloadSetDivisor}`); }
+    if (action.trainWeeks) { patch.trainWeeks = Math.min(12, Math.max(2, Math.round(numero(action.trainWeeks) || 7))); items.push(`Semanas de entrenamiento: ${patch.trainWeeks}`); }
+    if (action.deloadWeeks) { patch.deloadWeeks = Math.min(4, Math.max(1, Math.round(numero(action.deloadWeeks) || 1))); items.push(`Semanas de descarga: ${patch.deloadWeeks}`); }
+    if (action.deloadPct) { const pct = numero(action.deloadPct) || 0.9; patch.deloadPct = Math.min(1, Math.max(0.5, pct > 1 ? pct / 100 : pct)); patch.descargaElegida = true; items.push(`Carga en descarga: ${Math.round(patch.deloadPct * 100)}%`); }
+    if (action.deloadSetDivisor) { patch.deloadSetDivisor = Math.min(4, Math.max(1, numero(action.deloadSetDivisor) || 2)); items.push(`Reducción de series: ÷${patch.deloadSetDivisor}`); }
     if (!items.length) return null;
     return { kind: "settings", title: "Cambiar configuración de ciclo y descarga", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar cambios", confirm: () => onUpdateSettings(patch) };
   }
@@ -30761,8 +30781,8 @@ function buildActionPlan(action, ctx) {
   if (action.type === "config_descanso") {
     const patch = {}; const items = [];
     if (["sound", "vibration", "both"].includes(action.alertType)) { patch.alertType = action.alertType; items.push(`Aviso al terminar: ${{ sound: "Sonido", vibration: "Vibración", both: "Ambos" }[action.alertType]}`); }
-    if (action.restLong) { patch.restLong = Math.min(600, Math.max(30, action.restLong)); items.push(`Descanso ejercicios pesados: ${patch.restLong}s`); }
-    if (action.restShort) { patch.restShort = Math.min(600, Math.max(30, action.restShort)); items.push(`Descanso resto: ${patch.restShort}s`); }
+    if (action.restLong) { patch.restLong = Math.min(600, Math.max(30, Math.round(numero(action.restLong) || 180))); items.push(`Descanso ejercicios pesados: ${patch.restLong}s`); }
+    if (action.restShort) { patch.restShort = Math.min(600, Math.max(30, Math.round(numero(action.restShort) || 90))); items.push(`Descanso resto: ${patch.restShort}s`); }
     if (typeof action.autoStartRestTimer === "boolean") { patch.autoStartRestTimer = action.autoStartRestTimer; items.push(`Cronómetro automático: ${action.autoStartRestTimer ? "activado" : "desactivado"}`); }
     if (!items.length) return null;
     return { kind: "settings", title: "Cambiar descanso entre series", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
@@ -30770,7 +30790,7 @@ function buildActionPlan(action, ctx) {
   if (action.type === "config_notificaciones") {
     const patch = {}; const items = [];
     if (typeof action.reminderEnabled === "boolean") { patch.reminderEnabled = action.reminderEnabled; items.push(`Avisos de entrenamiento: ${action.reminderEnabled ? "activados" : "desactivados"}`); }
-    if (action.reminderTime) { patch.reminderTime = action.reminderTime; items.push(`Hora del aviso: ${action.reminderTime}`); }
+    if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(action.reminderTime || ""))) { patch.reminderTime = String(action.reminderTime).padStart(5, "0"); items.push(`Hora del aviso: ${patch.reminderTime}`); }
     if (typeof action.weeklyRecapEnabled === "boolean") { patch.weeklyRecapEnabled = action.weeklyRecapEnabled; items.push(`Resumen semanal: ${action.weeklyRecapEnabled ? "activado" : "desactivado"}`); }
     if (!items.length) return null;
     return { kind: "settings", title: "Cambiar notificaciones", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
@@ -30797,7 +30817,7 @@ function buildActionPlan(action, ctx) {
   // tiene su propio camino en editar_perfil (queda en el mismo historial).
   if (action.type === "agregar_medida") {
     const meta = MEASUREMENT_TYPES.find((t) => t.k === action.tipo);
-    const value = parseFloat(action.valor);
+    const value = numero(action.valor) ?? NaN;
     if (!meta || meta.k === "weight" || isNaN(value) || value <= 0) return null;
     return { kind: "list", title: "Agregar medida", items: [`${meta.l}: ${value}${meta.unit}`], confirmLabel: "Guardar", confirm: () => onAddMeasurement?.(meta.k, value) };
   }
@@ -30805,11 +30825,25 @@ function buildActionPlan(action, ctx) {
   // en la MISMA serie (exerciseId_setIndex) que ve la app, así el récord,
   // el rango muscular y el historial se actualizan solos.
   if (action.type === "registrar_marca") {
-    const lib = matchExerciseToLibrary(action.exercise || "");
-    const reps = parseFloat(action.reps), kg = parseFloat(action.kg);
-    if (!lib || !reps || reps <= 0 || isNaN(kg) || kg < 0) return null;
-    const setIndex = Number.isInteger(action.setIndex) && action.setIndex >= 0 ? action.setIndex : 0;
-    const rpe = (typeof action.rpe === "number" && action.rpe >= 1 && action.rpe <= 10) ? action.rpe : null;
+    const lib = ejercicioDeKettle(profile, action.exercise);
+    const reps = numero(action.reps);
+    // Sin peso sólo vale a peso corporal (lo dicen sus marcas o su nombre).
+    const deAntes = lib ? Object.entries(profile?.logs || {}).filter(([k, v]) => Array.isArray(v) && parseLogKey(k).exerciseId === lib.id).flatMap(([, v]) => v) : [];
+    const kg = action.kg != null ? numero(action.kg) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
+    if (!lib || lib.cardio || !(reps > 0) || kg == null || kg < 0) return null;
+    // Un ejercicio que está en dos días anota en el día que dijo o en el de hoy.
+    const activa = modeloActivo(profile);
+    const copias = activa ? copiasDeRutina(activa.model).filter((c) => c.id === lib.id) : [];
+    const esEste = (e) => (e.idOverride || (e.libId && EXERCISE_LIBRARY_BY_ID[e.libId]?.id) || e.id) === lib.id;
+    const dia = copias[0]?.repetido ? diaDeKettle(profile, activa.def, action.day, esEste) : null;
+    const hoyEn = (h) => h?.date === todayStr() && !h.deload && (!dia || !h.dia || h.dia === dia);
+    // Sin decir cuál, la primera que todavía no anotaste hoy: antes iba siempre
+    // a la serie 1, y la segunda marca pisaba a la primera.
+    const nSeries = (copias.find((c) => c.dayKey === dia) || copias[0])?.sets?.length || 8;
+    let setIndex = indiceDeSerie(action.setIndex);
+    if (setIndex == null) { setIndex = 0; while (setIndex < nSeries - 1 && (profile?.logs?.[`${lib.id}_${setIndex}`] || []).some(hoyEn)) setIndex++; }
+    const rpeDicho = numero(action.rpe);
+    const rpe = rpeDicho >= 1 && rpeDicho <= 10 ? rpeDicho : null;
     const key = `${lib.id}_${setIndex}`;
     return {
       kind: "set", title: "Registrar marca de hoy",
@@ -30820,7 +30854,8 @@ function buildActionPlan(action, ctx) {
         if (!onLogSet) return;
         const entry = { date: todayStr(), reps, kg, exName: lib.name, exMuscle: lib.muscle };
         if (rpe != null) entry.rpe = rpe;
-        onLogSet((prev) => ({ ...prev, [key]: [...(prev[key] || []).filter((h) => h.date !== entry.date), entry] }));
+        if (dia) entry.dia = dia;
+        onLogSet((prev) => ({ ...prev, [key]: [...(prev[key] || []).filter((h) => !hoyEn(h)), entry] }));
       },
     };
   }
@@ -30831,56 +30866,60 @@ function buildActionPlan(action, ctx) {
     const activeId = profile?.activeRoutineId;
     const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
     if (!activeDef || !onCreateRoutine) return null;
-    const wantedDay = String(action.day || "").toLowerCase().trim();
-    const dayKey = Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wantedDay));
+    const exName = (e) => EXERCISE_LIBRARY_BY_ID[e.libId || e.id]?.name || e.name;
+    // El nombre igual gana ("Press Banca" no es "Press Banca Inclinado").
+    const lugarDe = (lista, pedido) => {
+      const q = normalizeExerciseText(pedido);
+      const igual = q ? lista.findIndex((e) => normalizeExerciseText(exName(e)) === q) : -1;
+      return igual >= 0 ? igual : lista.findIndex((e) => nombreCoincide(exName(e), String(pedido || "")));
+    };
+    // Sin día (o con uno que está en dos), el que tiene el ejercicio.
+    const dayKey = diaDeKettle(profile, activeDef, action.day, action.op === "agregar" ? null : (e) => lugarDe([e], action.exercise) === 0);
     if (!dayKey) return null;
     const day = activeDef.days[dayKey];
-    const exName = (e) => EXERCISE_LIBRARY_BY_ID[e.libId || e.id]?.name || e.name;
     if (action.op === "agregar") {
       const lib = matchExerciseToLibrary(action.exercise || "");
       if (!lib) return null;
-      const setsCount = Math.max(1, Math.min(8, action.setsCount || 3));
-      const repRange = action.repRange || "8-10";
+      const setsCount = Math.max(1, Math.min(8, Math.round(numero(action.setsCount) || 3)));
+      const repRange = String(action.repRange || "8-10").slice(0, 9);
       const sets = Array.from({ length: setsCount }, () => ({ repRange }));
       const exercises = day.exercises || [];
       const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: [...exercises, { libId: lib.id, sets }] } } };
       const diffItems = [...exercises.map((e) => ({ name: exName(e), status: "same" })), { name: lib.name, status: "added", detail: `${setsCount}×${repRange}` }];
-      return { kind: "diff", title: `Agregar a "${day.label}"`, items: [`${lib.name}: ${setsCount} series de ${repRange}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Agregar", confirm: () => onCreateRoutine(activeId, newDef) };
+      return { kind: "diff", title: `Agregar a "${day.label}"`, items: [`${lib.name}: ${setsCount} series de ${repRange}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Agregar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
     if (action.op === "quitar") {
-      const wanted = String(action.exercise || "");
       const exercises = day.exercises || [];
-      const idx = exercises.findIndex((e) => nombreCoincide(exName(e), wanted));
+      const idx = lugarDe(exercises, action.exercise);
       if (idx < 0) return null;
       const removedName = exName(exercises[idx]);
       const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: exercises.filter((_, i) => i !== idx) } } };
       const diffItems = exercises.map((e, i) => ({ name: exName(e), status: i === idx ? "removed" : "same" }));
-      return { kind: "diff", title: `Quitar de "${day.label}"`, items: [`Se saca "${removedName}"`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Quitar", confirm: () => onCreateRoutine(activeId, newDef) };
+      return { kind: "diff", title: `Quitar de "${day.label}"`, items: [`Se saca "${removedName}"`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Quitar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
     // Cambiar un ejercicio por otro sin tocar cuántas series ni el rango de
     // reps que ya tenía configurado — "cambiame la sentadilla por prensa".
     if (action.op === "sustituir") {
-      const wantedOld = String(action.exercise || "");
       const exercises = day.exercises || [];
-      const idx = exercises.findIndex((e) => nombreCoincide(exName(e), wantedOld));
+      const idx = lugarDe(exercises, action.exercise);
       if (idx < 0) return null;
       const oldName = exName(exercises[idx]);
       const lib = matchExerciseToLibrary(action.nuevoEjercicio || "");
       if (!lib) return null;
-      const newExercises = exercises.map((e, i) => (i === idx ? { libId: lib.id, sets: e.sets } : e));
+      const newExercises = exercises.map((e, i) => (i === idx ? { libId: lib.id, sets: (e.sets || []).map(serieSinPlan) } : e));
       const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: newExercises } } };
       const diffItems = [];
       exercises.forEach((e, i) => {
         if (i === idx) { diffItems.push({ name: oldName, status: "before" }, { name: lib.name, status: "after" }); }
         else diffItems.push({ name: exName(e), status: "same" });
       });
-      return { kind: "diff", title: `Sustituir en "${day.label}"`, items: [`"${oldName}" → "${lib.name}" (mismas series y reps)`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Sustituir", confirm: () => onCreateRoutine(activeId, newDef) };
+      return { kind: "diff", title: `Sustituir en "${day.label}"`, items: [`"${oldName}" → "${lib.name}" (mismas series y reps)`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Sustituir", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
     // Cambiar cuántas series o el rango de reps de un ejercicio, sin tocar el
     // resto: "subile una serie a las dominadas", "hacé las sentadillas de 5 a 8".
     if (action.op === "ajustar") {
       const exercises = day.exercises || [];
-      const idx = exercises.findIndex((e) => nombreCoincide(exName(e), String(action.exercise || "")));
+      const idx = lugarDe(exercises, action.exercise);
       if (idx < 0) return null;
       const ex = exercises[idx];
       const antes = ex.sets || [];
@@ -30889,9 +30928,7 @@ function buildActionPlan(action, ctx) {
       if (nuevas === antes.length && !rango) return null;
       const sets = Array.from({ length: nuevas }, (_, k) => {
         // Una serie nueva copia la de arriba, sin su plan.
-        const copia = { ...(antes[antes.length - 1] || {}) };
-        delete copia.plannedProgression; delete copia.plannedPaused;
-        const base = antes[k] || copia;
+        const base = antes[k] || serieSinPlan(antes[antes.length - 1]);
         return { ...base, ...(rango ? { repRange: rango } : {}) };
       });
       const newExercises = exercises.map((e, k) => (k === idx ? { ...e, sets } : e));
@@ -30899,20 +30936,18 @@ function buildActionPlan(action, ctx) {
       const rangoAntes = antes[0]?.repRange || "";
       const detalleAntes = `${antes.length}×${rangoAntes}`, detalleDespues = `${nuevas}×${rango || rangoAntes}`;
       const diffItems = exercises.map((e, k) => (k === idx ? { name: exName(e), status: "after", detail: `${detalleAntes} → ${detalleDespues}` } : { name: exName(e), status: "same" }));
-      return { kind: "diff", title: `Ajustar en "${day.label}"`, items: [`${exName(ex)}: ${detalleAntes} → ${detalleDespues}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Ajustar", confirm: () => onCreateRoutine(activeId, newDef) };
+      return { kind: "diff", title: `Ajustar en "${day.label}"`, items: [`${exName(ex)}: ${detalleAntes} → ${detalleDespues}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Ajustar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
     return null;
   }
   // Eliminar/duplicar/renombrar una rutina GUARDADA (no la que está activa
   // en pantalla, sino cualquiera de la lista).
   if (action.type === "gestionar_rutina") {
-    const wanted = String(action.routineName || "").toLowerCase().trim();
-    if (!wanted) return null;
-    let foundId = null, foundDef = null;
-    Object.entries(profile?.routines || {}).forEach(([id, def]) => {
-      if (!foundId && def?.name?.toLowerCase().includes(wanted)) { foundId = id; foundDef = def; }
-    });
-    if (!foundId) return null;
+    const halladas = buscarPorTitulo(Object.entries(profile?.routines || {}).map(([id, d]) => ({ id, def: resolveRoutineDef(d, id) })), action.routineName, (x) => x.def?.name);
+    if (!halladas.length) return null;
+    // Con dos que coinciden no se adivina: una se puede borrar para siempre.
+    if (halladas.length > 1) return noSePudo("Hay más de una con ese nombre", [`¿Cuál de estas? ${halladas.map((x) => x.def.name).join(", ")}.`, "Pedímelo de nuevo con el nombre entero."]);
+    const { id: foundId, def: foundDef } = halladas[0];
     if (action.op === "eliminar") {
       if (!onDeleteRoutine) return null;
       return { kind: "list", title: `Eliminar "${foundDef.name}"`, items: ["Esta acción no se puede deshacer."], confirmLabel: "Eliminar", confirm: () => onDeleteRoutine(foundId) };
@@ -30927,7 +30962,7 @@ function buildActionPlan(action, ctx) {
       if (!onCreateRoutine) return null;
       const newName = String(action.nuevoNombre || "").trim();
       if (!newName) return null;
-      const renamed = { ...foundDef, name: newName };
+      const renamed = { ...comoPropia(foundDef), name: newName };
       return { kind: "list", title: `Renombrar "${foundDef.name}"`, items: [`Nuevo nombre: ${newName}`], confirmLabel: "Renombrar", confirm: () => onCreateRoutine(foundId, renamed) };
     }
     return null;
@@ -30946,10 +30981,7 @@ function buildActionPlan(action, ctx) {
     const activeId = profile?.activeRoutineId;
     const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
     if (!activeDef) return null;
-    const wantedDay = String(action.day || "").toLowerCase().trim();
-    const dayKey = wantedDay
-      ? Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wantedDay))
-      : activeDef.dayOrder?.[0];
+    const dayKey = diaDeKettle(profile, activeDef, action.day);
     if (!dayKey || !activeDef.days[dayKey]) return null;
     const dayLabel = activeDef.days[dayKey].label;
     return { kind: "list", title: `Iniciar sesión de "${dayLabel}"`, items: ["Arranca el cronómetro de tu entrenamiento de hoy."], confirmLabel: "Iniciar sesión", confirm: () => onStartSession(dayKey) };
@@ -30962,10 +30994,10 @@ function buildActionPlan(action, ctx) {
   // récord" en Progreso) — para cuando el historial no refleja tu marca
   // real (por ejemplo, la cargaste antes de usar la app).
   if (action.type === "corregir_record") {
-    const lib = matchExerciseToLibrary(action.exercise || "");
-    const reps = parseFloat(action.reps), kg = parseFloat(action.kg);
-    if (!lib || !reps || reps <= 0 || isNaN(kg) || kg < 0 || !onLogSet) return null;
-    const setIndex = Number.isInteger(action.setIndex) && action.setIndex >= 0 ? action.setIndex : 0;
+    const lib = ejercicioDeKettle(profile, action.exercise);
+    const reps = numero(action.reps), kg = action.kg == null && suenaAPesoCorporal(lib?.name) ? 0 : numero(action.kg);
+    if (!lib || !(reps > 0) || kg == null || kg < 0 || !onLogSet) return null;
+    const setIndex = indiceDeSerie(action.setIndex) ?? 0;
     const prKey = `${lib.id}_${setIndex}_pr_override`;
     return {
       kind: "record", title: "Corregir récord", items: [`${lib.name} · S${setIndex + 1}: ${reps}×${kgToDisplay(kg, settings?.weightUnit || "kg")}${weightLabel(settings?.weightUnit || "kg")}`],
@@ -30986,17 +31018,18 @@ function buildActionPlan(action, ctx) {
     const activeId = profile?.activeRoutineId;
     const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
     if (!activeDef || !onActivateRoutine) return null;
-    const setIndex = Number.isInteger(action.setIndex) && action.setIndex >= 0 ? action.setIndex : 0;
     const trainWeeks = settings?.trainWeeks || TRAIN_WEEKS;
+    if (getWeekInfo(cycleStart, settings)?.isDeload) return PLAN_EN_DESCARGA;
     let metasIA = (Array.isArray(action.metas) ? action.metas : [])
       .map((m) => {
         // Sin kilos o con 0: a peso corporal (se revisa abajo, contra tus marcas).
-        const week = parseInt(m?.semana ?? m?.week, 10), kg = m?.kg == null ? 0 : parseFloat(m.kg), reps = parseInt(m?.reps, 10);
-        if (!week || week < 1 || week > trainWeeks || isNaN(kg) || kg < 0 || isNaN(reps) || reps <= 0) return null;
+        const week = Math.round(numero(m?.semana ?? m?.week) || 0), kg = m?.kg == null ? 0 : numero(m.kg), reps = Math.round(numero(m?.reps) || 0);
+        if (week < 1 || week > trainWeeks || kg == null || kg < 0 || reps <= 0) return null;
         return { week, kg, reps };
       })
       .filter(Boolean)
-      .sort((a, b) => a.week - b.week);
+      .sort((a, b) => a.week - b.week)
+      .filter((m, i, l) => i === 0 || m.week !== l[i - 1].week);
     if (!metasIA.length) return null;
     // A mitad de ciclo, desde la semana en curso (21/12, auditoría): la IA
     // podía mandar la semana 1 estando en la 5, y `deAPoco` encadenaba los
@@ -31007,50 +31040,36 @@ function buildActionPlan(action, ctx) {
       const corrimiento = semanaHoyIA - metasIA[0].week;
       metasIA = metasIA.map((m) => ({ ...m, week: m.week + corrimiento })).filter((m) => m.week <= trainWeeks);
     }
-    // BUG FIX (encontrado verificando la acción a fondo): antes esto
-    // buscaba "action.exercise" en la BIBLIOTECA GLOBAL (miles de
-    // variantes) y recién después chequeaba si ese id específico estaba en
-    // la rutina — con nombres genéricos ("Sentadilla") esto podía matchear
-    // una variante real pero DISTINTA a la que la persona realmente tiene
-    // en su rutina (ej. "Sentadilla en Multipower" en vez de "Sentadilla
-    // Búlgara"), fallando en silencio sin ningún aviso. Ahora se busca
-    // DIRECTO entre los ejercicios que ya están en su rutina activa — el
-    // universo correcto para esta acción, que sólo tiene sentido sobre
-    // algo que ya existe ahí.
+    // Entre los de TU rutina, no en el catálogo entero: un nombre genérico
+    // ("Sentadilla") daba una variante real pero distinta a la que hacés.
     const model = buildRoutineModel(activeDef);
     const exMatch = matchExerciseInRoutineModel(model, action.exercise || "");
-    // BUG FIX (reporte: la planificación por chatbot "no cambia nada"): si
-    // el ejercicio no se puede resolver, antes se devolvía null y el
-    // mensaje quedaba sin botón NI aviso — la IA decía "te armo la
-    // progresión" y no pasaba nada, sin ninguna pista de por qué. Ahora
-    // devuelve una tarjeta que explica qué pasó y lista los nombres reales
-    // de la rutina, para poder volver a pedirlo con el nombre correcto.
-    if (!exMatch || !exMatch.sets?.[setIndex]) {
-      return {
-        kind: "unresolved",
-        title: "No pude aplicar esta progresión",
-        items: !exMatch
-          ? [`No encontré "${action.exercise || "ese ejercicio"}" en tu rutina activa.`, `Los de tu rutina son: ${Object.values(model?.exerciseById || {}).map((e) => e.name).join(", ")}.`, "Pedísela de nuevo usando uno de esos nombres."]
-          : [`"${exMatch.name}" no tiene una serie ${setIndex + 1} (tiene ${exMatch.sets?.length || 0}).`, "Pedísela de nuevo indicando una serie que exista."],
-      };
+    if (!exMatch) {
+      return noSePudo("No pude aplicar esta progresión", [`No encontré "${action.exercise || "ese ejercicio"}" en tu rutina activa.`, `Los de tu rutina son: ${Object.values(model?.exerciseById || {}).map((e) => e.name).join(", ")}.`, "Pedísela de nuevo usando uno de esos nombres."]);
     }
-    // De a poco, como el planificador (ver deAPoco): en la unidad que se ve.
+    if (exMatch.cardio) return noSePudo("No pude aplicar esta progresión", [`"${exMatch.name}" se planifica en minutos, de a una semana.`, "Pedime que planifique tu semana y decime cuántos minutos."]);
+    // CADA DÍA CON SU PLAN (22/12): un ejercicio que está en dos días lleva el
+    // de cada uno, desde las marcas de ese día; si dijo un día, sólo ése. Sin
+    // serie, todas, cada una desde lo suyo. De a poco (ver deAPoco) y en la
+    // unidad que se ve.
     const unidadIA = settings?.weightUnit || "kg";
-    const ultimaIA = ultimaDeLaSerie(profile?.logs, exMatch.id, setIndex);
-    if (metasIA.some((m) => !(m.kg > 0)) && (ultimaIA ? ultimaIA.kg > 0 : !suenaAPesoCorporal(exMatch.name))) return null;
-    const entries = deAPoco(metasIA.map((e) => ({ ...e, kg: kgToDisplay(e.kg, unidadIA) })), {
-      base: ultimaIA ? { kg: kgToDisplay(ultimaIA.kg, unidadIA), reps: ultimaIA.reps } : null,
-      repRange: exMatch.sets[setIndex].repRange,
-      salto: saltoDe(settings || {}, exMatch.id, unidadIA),
-    }).map((e) => ({ ...e, kg: displayToKg(e.kg, unidadIA) }));
-    const updatedDef = applyProgressionToRoutine(activeDef, { exerciseId: exMatch.id, setIndex, entries });
+    const setIndex = indiceDeSerie(action.setIndex);
+    const { copias, sinDia } = copiasParaPlan(model, exMatch.id, action.day);
+    if (sinDia) return noSePudo("No pude aplicar esta progresión", [`"${exMatch.name}" no está en "${action.day}".`, `Lo tenés en: ${copiasDeRutina(model).filter((c) => c.id === exMatch.id).map((c) => model.days[c.dayKey].label).join(", ")}.`]);
+    if (setIndex != null && !copias.some((c) => c.sets?.[setIndex])) {
+      return noSePudo("No pude aplicar esta progresión", [`"${exMatch.name}" no tiene una serie ${setIndex + 1} (tiene ${copias[0]?.sets?.length || 0}).`, "Pedísela de nuevo indicando una serie que exista."]);
+    }
+    const planes = planesDesdeMetas({ metas: metasIA, copias, setIndex, logs: profile?.logs, fechasPorDia: fechasDeSesiones(profile?.trainingSessions), unidad: unidadIA, salto: saltoDe(settings || {}, exMatch.id, unidadIA) });
+    if (!planes.length) return noSePudo("No pude aplicar esta progresión", [`Para "${exMatch.name}" me falta el peso de cada semana.`, "Decime con cuánto lo hacés y la armo."]);
+    const updatedDef = applyProgressionToRoutine(activeDef, planes);
     const needsModeSwitch = settings?.trainingMode !== "planned";
+    const grupos = agruparPlanes(planes).map((g) => ({ ...g, sub: `${g.dia ? `${model.days[g.dia].label}, ` : ""}${textoDeSeries(g.series)}` }));
     return {
       kind: "progression",
       title: `Planificar "${exMatch.name}"`,
-      items: entries.map((e) => `Semana ${e.week}: ${textoDeMeta(e, unidadIA)}`),
-      progressionPreview: { exerciseName: exMatch.name, setIndex, entries, unit: unidadIA },
-      confirmLabel: "Guardar meta",
+      items: grupos.flatMap((g) => g.entries.map((e) => `${grupos.length > 1 ? `${g.sub}, s` : "S"}emana ${e.week}: ${textoDeMeta(e, unidadIA)}`)),
+      progressionPreview: { exerciseName: exMatch.name, unit: unidadIA, grupos },
+      confirmLabel: planes.length > 1 ? "Guardar metas" : "Guardar meta",
       confirm: () => {
         onActivateRoutine(activeId, updatedDef);
         if (needsModeSwitch && onUpdateSettings) onUpdateSettings({ trainingMode: "planned" });
@@ -31071,38 +31090,41 @@ function buildActionPlan(action, ctx) {
     if (!activeDef || !onActivateRoutine) return null;
     const trainWeeks = settings?.trainWeeks || TRAIN_WEEKS;
     const wi = cycleStart ? getWeekInfo(cycleStart, settings) : null;
-    let week = Number.isInteger(action.semana) ? action.semana : (wi?.weekInCycle || 1);
+    if (wi?.isDeload) return PLAN_EN_DESCARGA;
+    let week = Math.round(numero(action.semana) || wi?.weekInCycle || 1);
     week = Math.max(1, Math.min(trainWeeks, week));
     const model = buildRoutineModel(activeDef);
-    const items = [];
-    const weekPlans = (Array.isArray(action.sets) ? action.sets : [])
-      .map((s) => {
-        if (!s || typeof s !== "object") return null;
-        const setIndex = Number.isInteger(s.setIndex) && s.setIndex >= 0 ? s.setIndex : 0;
-        const exMatch = matchExerciseInRoutineModel(model, s.exercise || "");
-        if (!exMatch || !exMatch.sets?.[setIndex]) return null;
-        if (exMatch.cardio) {
-          const minutes = parseFloat(s.minutes);
-          if (isNaN(minutes) || minutes <= 0) return null;
-          items.push(`${exMatch.name}: ${minutes} min`);
-          return { exerciseId: exMatch.id, setIndex, week, minutes };
-        }
-        const kgIA = s.kg == null ? 0 : parseFloat(s.kg), repsIA = parseInt(s.reps, 10);
-        if (isNaN(kgIA) || kgIA < 0 || isNaN(repsIA) || repsIA <= 0) return null;
-        // No más de un paso sobre tu última vez en esa serie (ver deAPoco).
-        const u = settings?.weightUnit || "kg";
-        const ultima = ultimaDeLaSerie(profile?.logs, exMatch.id, setIndex);
-        if (!(kgIA > 0) && (ultima ? ultima.kg > 0 : !suenaAPesoCorporal(exMatch.name))) return null;
-        const [meta] = deAPoco([{ week, kg: kgToDisplay(kgIA, u), reps: repsIA }], {
-          base: ultima ? { kg: kgToDisplay(ultima.kg, u), reps: ultima.reps } : null,
-          repRange: exMatch.sets[setIndex].repRange,
-          salto: saltoDe(settings || {}, exMatch.id, u),
-        });
-        const kg = displayToKg(meta.kg, u), reps = meta.reps;
-        items.push(`${exMatch.name} S${setIndex + 1}: ${textoDeMeta({ kg, reps }, u)}`);
-        return { exerciseId: exMatch.id, setIndex, week, kg, reps };
-      })
-      .filter(Boolean);
+    const u = settings?.weightUnit || "kg";
+    const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
+    // Un plan por serie y día; si la IA repite una serie, vale lo último.
+    const porSerie = new Map(), sinReconocer = [];
+    (Array.isArray(action.sets) ? action.sets : []).forEach((s) => {
+      if (!s || typeof s !== "object") return;
+      const exMatch = matchExerciseInRoutineModel(model, s.exercise || "");
+      if (!exMatch) { if (s.exercise) sinReconocer.push(String(s.exercise).slice(0, 40)); return; }
+      const setIndex = indiceDeSerie(s.setIndex);
+      const { copias } = copiasParaPlan(model, exMatch.id, s.day);
+      let nuevos;
+      if (exMatch.cardio) {
+        const minutes = numero(s.minutes);
+        if (!(minutes > 0)) return;
+        nuevos = copias.map((c) => ({ exerciseId: c.id, setIndex: setIndex ?? 0, ...(c.repetido ? { dia: c.dayKey } : {}), entries: [{ week, minutes }] }));
+      } else {
+        const kg = s.kg == null ? 0 : numero(s.kg), reps = Math.round(numero(s.reps) || 0);
+        if (kg == null || kg < 0 || reps <= 0) return;
+        // No más de un paso sobre tu última vez en esa serie de ese día.
+        nuevos = planesDesdeMetas({ metas: [{ week, kg, reps }], copias, setIndex, logs: profile?.logs, fechasPorDia, unidad: u, salto: saltoDe(settings || {}, exMatch.id, u) });
+      }
+      nuevos.forEach((p) => porSerie.set(`${p.dia || ""}|${p.exerciseId}|${p.setIndex}`, p));
+    });
+    const planes = [...porSerie.values()];
+    const weekPlans = planes.map(({ entries, ...p }) => ({ ...p, ...entries[0] }));
+    const items = agruparPlanes(planes).map((g) => {
+      const ex = model.exerciseById[g.exerciseId];
+      const lugar = [g.dia ? model.days[g.dia].label : null, ex.cardio ? null : textoDeSeries(g.series)].filter(Boolean).join(", ");
+      return `${ex.name}${lugar ? ` (${lugar})` : ""}: ${textoDeMeta(g.entries[0], u)}`;
+    });
+    if (items.length && sinReconocer.length) items.push(`No está en tu rutina: ${[...new Set(sinReconocer)].join(", ")}`);
     // Mismo criterio que planificar_progresion: si NINGÚN ejercicio del
     // plan se pudo resolver, avisar en vez de descartar la acción sin
     // decir nada.
@@ -31140,10 +31162,7 @@ function buildActionPlan(action, ctx) {
     const activeId = profile?.activeRoutineId;
     const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
     if (!activeDef || !onActivateRoutine) return null;
-    const wantedDay = String(action.day || "").toLowerCase().trim();
-    const dayKey = wantedDay
-      ? Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wantedDay))
-      : activeDef.dayOrder?.[0];
+    const dayKey = diaDeKettle(profile, activeDef, action.day);
     if (!dayKey || !activeDef.days[dayKey]) return null;
     const keys = matchDrillsToKeys(action.drills);
     if (!keys.length) return null;
@@ -31165,7 +31184,7 @@ function buildActionPlan(action, ctx) {
   // ficha de la serie (ver SetRow); se guarda en la serie 1, que es la que
   // las demás heredan si no tienen nota propia.
   if (action.type === "nota_ejercicio") {
-    const lib = matchExerciseToLibrary(action.exercise || "");
+    const lib = ejercicioDeKettle(profile, action.exercise);
     if (!lib || !onUpdateSettings) return null;
     const nota = String(action.nota || "").trim();
     const noteKey = `${lib.id}_0`;
@@ -31188,10 +31207,7 @@ function buildActionPlan(action, ctx) {
     const activeId = profile?.activeRoutineId;
     const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
     if (!activeDef) return null;
-    const wantedDay = String(action.day || "").toLowerCase().trim();
-    const dayKey = wantedDay
-      ? Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wantedDay))
-      : activeDef.dayOrder?.[0];
+    const dayKey = diaDeKettle(profile, activeDef, action.day);
     if (!dayKey || !activeDef.days[dayKey]) return null;
     const day = activeDef.days[dayKey];
     const today = todayStr();
@@ -31203,11 +31219,12 @@ function buildActionPlan(action, ctx) {
         onLogSet((prev) => {
           const next = { ...prev };
           (day.exercises || []).forEach((e) => {
-            const exId = e.libId || e.id;
+            const exId = e.idOverride || (e.libId && EXERCISE_LIBRARY_BY_ID[e.libId]?.id) || e.id;
             (e.sets || []).forEach((_, i) => {
               const key = `${exId}_${i}`;
               if (!next[key]) return;
-              const filtered = next[key].filter((h) => h.date !== today || h.deload);
+              // Las de otro día (el ejercicio está en dos) no se tocan.
+              const filtered = next[key].filter((h) => h.date !== today || h.deload || (h.dia && h.dia !== dayKey));
               if (filtered.length) next[key] = filtered; else delete next[key];
             });
           });
@@ -31228,9 +31245,9 @@ function buildActionPlan(action, ctx) {
     let dayKey = null, dayLabel = "Descanso";
     const wantedDay = String(action.dia || "").toLowerCase().trim();
     if (wantedDay) {
-      dayKey = Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wantedDay));
-      if (!dayKey) return null;
-      dayLabel = activeDef.days[dayKey].label;
+      dayKey = /^descanso$/i.test(wantedDay) ? null : buscarDias(activeDef.days, activeDef.dayOrder, wantedDay)[0];
+      if (dayKey === undefined) return null;
+      if (dayKey) dayLabel = activeDef.days[dayKey].label;
     }
     const currentSchedule = activeDef.weekSchedule || defaultWeekSchedule(activeDef.dayOrder || []);
     const newDef = { ...activeDef, weekSchedule: { ...currentSchedule, [wk]: dayKey } };
@@ -31244,13 +31261,17 @@ function buildActionPlan(action, ctx) {
   if (action.type === "descarga_esta_semana") {
     const info = cycleStart ? getWeekInfo(cycleStart, settings) : null;
     if (!info || !onUpdateSettings) return null;
-    if (info.isDeload) return null;
     const activar = action.activar !== false;
+    // En la semana de descarga del ciclo, lo mismo que "Saltear esta descarga"
+    // (y volver atrás); en las demás, la descarga a pedido.
+    const salteada = settings?.descargaSalteada === info.cycleNumber;
+    const yaEsta = info.isDeload ? !salteada : settings?.descargaManual === info.totalWeek;
+    if (yaEsta === activar) return noSePudo(activar ? "Esta semana ya es de descarga" : "Esta semana ya es de entrenamiento", ["No hay nada que cambiar."]);
     return {
       kind: "settings", title: activar ? "Descarga esta semana" : "Volver al entrenamiento esta semana",
       items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : ["Esta semana vuelve a ser de entrenamiento."],
       confirmLabel: activar ? "Hacer descarga" : "Volver al entrenamiento",
-      confirm: () => onUpdateSettings({ descargaManual: activar ? info.totalWeek : null }),
+      confirm: () => onUpdateSettings(info.isDeload ? { descargaSalteada: activar ? null : info.cycleNumber } : { descargaManual: activar ? info.totalWeek : null }),
     };
   }
   // Una marca en la gráfica de Evolución (Progreso › Ejercicios), como "Marcar
@@ -31269,9 +31290,9 @@ function buildActionPlan(action, ctx) {
   }
   // El descanso entre lados de un ejercicio a un brazo o una pierna (0 lo apaga).
   if (action.type === "descanso_entre_lados") {
-    const lib = matchExerciseToLibrary(action.exercise || "");
+    const lib = ejercicioDeKettle(profile, action.exercise);
     if (!lib || !onUpdateSettings || lib.cardio) return null;
-    const seg = Math.round(Number(action.segundos));
+    const seg = Math.round(numero(action.segundos) ?? NaN);
     if (!Number.isFinite(seg) || seg < 0) return null;
     const todos = { ...(settings?.entreLados || {}) };
     if (seg > 0) todos[lib.id] = Math.min(90, Math.max(15, seg)); else delete todos[lib.id];
@@ -31279,9 +31300,9 @@ function buildActionPlan(action, ctx) {
   }
   // De a cuánto sube el peso de un ejercicio (una máquina de 7 kg, 15 lb…).
   if (action.type === "salto_de_peso") {
-    const lib = matchExerciseToLibrary(action.exercise || "");
-    const v = Math.round(Number(action.valor) * 100) / 100;
-    const u = action.unidad === "lbs" ? "lbs" : "kg";
+    const lib = ejercicioDeKettle(profile, action.exercise);
+    const v = Math.round((numero(action.valor) || 0) * 100) / 100;
+    const u = /^lb/i.test(action.unidad || settings?.weightUnit || "") ? "lbs" : "kg";
     if (!lib || !onUpdateSettings || !(v > 0) || v > 50) return null;
     const saltos = { ...(settings?.saltosDePeso || {}), [lib.id]: { v, u } };
     return { kind: "settings", title: "De a cuánto sube", items: [`${lib.name}: de a ${conComa(v)} ${u === "lbs" ? "lb" : "kg"}`, "Lo usan el − y el + de la serie, la progresión, el plan y la descarga."], confirmLabel: "Aplicar", confirm: () => onUpdateSettings({ saltosDePeso: saltos }) };
@@ -31292,10 +31313,7 @@ function buildActionPlan(action, ctx) {
     const activeDef = activeId ? resolveRoutineDef(profile?.routines?.[activeId], activeId) : null;
     const lib = matchExerciseToLibrary(action.exercise || "");
     if (!activeDef || !lib || !onUpdateSettings) return null;
-    const wanted = String(action.day || "").toLowerCase().trim();
-    const hoyWk = WEEKDAY_KEYS[(new Date().getDay() + 6) % 7];
-    const dayKey = (wanted && Object.keys(activeDef.days || {}).find((dk) => (activeDef.days[dk]?.label || "").toLowerCase().includes(wanted)))
-      || cronogramaDe(profile)?.[hoyWk] || activeDef.dayOrder?.[0];
+    const dayKey = diaDeKettle(profile, activeDef, action.day);
     if (!dayKey || !activeDef.days?.[dayKey]) return null;
     const hoy = todayStr();
     const setsCount = Math.max(1, Math.min(6, Math.round(Number(action.setsCount) || 3)));
@@ -31394,13 +31412,18 @@ function RecordChangePreview({ exerciseName, reps, kg, unit = "kg" }) {
 // planificador: cada escalón es una semana y sube con el peso que toca.
 // Las metas vienen en kilos y se leen en la unidad de la app (22/12: en libras
 // mostraba los kilos, sin decirlo). A peso corporal, el escalón son las reps.
-function ProgressionPlanPreview({ exerciseName, setIndex, entries, unit = "kg" }) {
+// Con varias series o días, una escalera por grupo (`grupos`: las series con las
+// mismas metas van juntas). Un mensaje guardado de antes trae una sola.
+function ProgressionPlanPreview({ exerciseName, setIndex, entries, unit = "kg", grupos = null }) {
+  return (grupos || [{ entries, sub: `serie ${setIndex + 1}` }]).map((g, i) => <EscaleraDelPlan key={i} exerciseName={exerciseName} sub={g.sub} entries={g.entries} unit={unit} />);
+}
+function EscaleraDelPlan({ exerciseName, sub, entries, unit }) {
   const kgs = entries.map((e) => (e.kg > 0 ? kgToDisplay(Number(e.kg), unit) : e.reps));
   const min = Math.min(...kgs), max = Math.max(...kgs);
   const altura = (kg) => (max > min ? 18 + ((kg - min) / (max - min)) * 42 : 40);
   return (
     <div className="ia-plan">
-      <p className="ia-plan-titulo"><Target size={14} aria-hidden="true" /><span className="min-w-0">{exerciseName}<span className="ia-plan-sub">, serie {setIndex + 1}</span></span></p>
+      <p className="ia-plan-titulo"><Target size={14} aria-hidden="true" /><span className="min-w-0">{exerciseName}<span className="ia-plan-sub">, {sub}</span></span></p>
       <div className="ia-escalera" role="list">
         {entries.map((e, i) => (
           <div key={e.week} role="listitem" className="ia-escalon" style={{ "--i": i }} aria-label={`Semana ${e.week}: ${textoDeMeta(e, unit)}`}>
@@ -31513,6 +31536,63 @@ function SettingsChangePreview({ changes }) {
   );
 }
 
+// LO QUE LA APP YA ESCRIBE EN CADA SERIE DE HOY (22/12). "Qué hago hoy y con
+// qué pesos" lo calculaba la IA a ojo y no coincidía con Rutina. Son las mismas
+// cuentas que la serie (metaDeHoy, siguientePaso, la descarga, la adaptación),
+// sobre los mismos registros: { "Press Banca": "9x80, 9x80, 8x80" }.
+function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descarga }) {
+  const activa = modeloActivo(profile);
+  const entero = dayKey ? activa?.model?.days?.[dayKey] : null;
+  if (!entero) return null;
+  const hoy = todayStr(), unit = settings?.weightUnit || "kg";
+  const info = getWeekInfo(cycleStart, settings);
+  const adaptacion = !descarga && esSemanaDeAdaptacion(cycleStart, settings, logs);
+  const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
+  const repetidos = new Set(copiasDeRutina(activa.model).filter((c) => c.repetido).map((c) => c.id));
+  const escribir = (m) => (m?.minutes != null ? `${m.minutes}min` : m?.reps > 0 ? (m.kg > 0 ? `${m.reps}x${Math.round(m.kg * 100) / 100}` : `${m.reps}`) : "sin marca");
+  const out = {};
+  ((adaptacion ? diaDeAdaptacion(entero) : entero).exercises || []).forEach((ex) => {
+    const suyos = {};
+    ex.sets.forEach((_, i) => { const k = `${ex.id}_${i}`; suyos[k] = (Array.isArray(logs?.[k]) ? logs[k] : []).filter((h) => !repetidos.has(ex.id) || esDelDia(h, dayKey, fechasPorDia)); });
+    const salto = saltoDe(settings, ex.id, unit);
+    const enVista = (m) => (m ? { ...m, kg: kgToDisplay(m.kg || 0, unit) } : null);
+    const n = descarga ? seriesDeDescarga(ex.sets.length, settings?.deloadSetDivisor || 2) : ex.sets.length;
+    out[ex.name] = ex.sets.slice(0, n).map((s, i) => {
+      if (descarga) {
+        const base = baseDeDescarga(ex, i, { ...logs, ...suyos }, settings);
+        const c = cargaDeDescarga(base, { pct: settings?.deloadPct || 0.9, salto, unit, cardio: ex.cardio });
+        return escribir(c && { ...c, kg: c.kgVista });
+      }
+      const meta = metaDeHoy(s, suyos[`${ex.id}_${i}`], info?.weekInCycle, settings?.trainingMode, { saltoKg: displayToKg(salto, unit) });
+      if (meta) return escribir(meta.minutes != null ? meta : enVista(meta));
+      const ultima = marcasDeLaSerie(suyos, logs, ex.id, i, hoy);
+      if (!ultima || ex.cardio || adaptacion || ultima.deSerie || settings?.showProgressionSuggestion === false) return escribir(enVista(ultima));
+      return escribir(siguientePaso(kgToDisplay(ultima.kg || 0, unit), ultima.reps, s.repRange, salto, { rpe: ultima.rpe ?? null }) || enVista(ultima));
+    }).join(", ");
+  });
+  return Object.keys(out).length ? out : null;
+}
+// Los ajustes que le sirven para aconsejar o cambiar algo, con el nombre de
+// cada ejercicio (22/12: iban los 45, con ids como "press_banca_0").
+function ajustesParaIA(settings, nombreDe) {
+  const s = settings || {};
+  const porNombre = (o, valor) => { const xs = Object.entries(o || {}).map(([id, v]) => [nombreDe(id.replace(/_\d+$/, "")) || nombreDe(id), valor(v)]).filter(([n, v]) => n && v !== "" && v != null); return xs.length ? Object.fromEntries(xs.slice(0, 25)) : null; };
+  const out = {
+    ciclo: s.deloadEnabled === false ? `${s.trainWeeks} semanas, sin descarga` : `${s.trainWeeks} semanas + ${s.deloadWeeks} de descarga (${Math.round((s.deloadPct || 0.9) * 100)} % del peso, series ÷${s.deloadSetDivisor || 2})`,
+    descansoSeg: { largo: s.restLong, corto: s.restShort, arrancaSolo: s.autoStartRestTimer === true, aviso: s.alertType },
+    recordatorio: s.reminderEnabled ? s.reminderTime : false,
+    resumenSemanal: s.weeklyRecapEnabled !== false,
+    tema: s.theme,
+    objetivoDelPlan: s.planObjetivo, nivel: s.planNivel,
+    saltos: porNombre(s.saltosDePeso, (x) => (x?.v > 0 ? `${x.v} ${x.u === "lbs" ? "lb" : "kg"}` : null)),
+    descansoEntreLados: porNombre(s.entreLados, (x) => x),
+    notas: porNombre(s.exerciseNotes, (x) => String(x || "").slice(0, 120)),
+    seVeAlRegistrar: Object.keys(s).filter((k) => /^show(?!LastSession|Km)/.test(k) && s[k] === true).map((k) => k),
+  };
+  Object.keys(out).forEach((k) => { if (out[k] == null || out[k] === "") delete out[k]; });
+  return out;
+}
+
 // Recorta el historial que se manda a la IA: para cada serie, sólo los
 // últimos N registros (no toda la vida de la cuenta). En perfiles con
 // meses de historial, mandar TODO agranda mucho el pedido — y un pedido
@@ -31536,7 +31616,7 @@ function SettingsChangePreview({ changes }) {
 // esfuerzo (RPE) y la duración de las sesiones de las últimas semanas, los
 // ejercicios en los que viene bajando y cuándo toca la descarga. Cada parte
 // en su try: si una falla, las demás llegan igual.
-function resumenParaIA({ profile, logs, settings, routineDef, weekInfo }) {
+function resumenParaIA({ profile, logs, settings, routineDef }) {
   const out = {};
   const hoy = todayStr();
   const haceDias = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return localDateStr(d); };
@@ -31549,8 +31629,10 @@ function resumenParaIA({ profile, logs, settings, routineDef, weekInfo }) {
       const ult = hist[hist.length - 1];
       const hace4 = [...hist].reverse().find((h) => h.date <= haceDias(28));
       const hace12 = [...hist].reverse().find((h) => h.date <= haceDias(84));
-      const unidad = t.k === "weight" ? "kg" : "cm";
-      medidas[t.l] = { ultimo: `${Math.round(ult.value * 10) / 10} ${unidad} (${ult.date})`, ...(hace4 ? { cambio4Semanas: Math.round((ult.value - hace4.value) * 10) / 10 } : {}), ...(hace12 ? { cambio12Semanas: Math.round((ult.value - hace12.value) * 10) / 10 } : {}) };
+      const enLb = t.k === "weight" && settings?.weightUnit === "lbs";
+      const unidad = t.k === "weight" ? (enLb ? "lb" : "kg") : "cm";
+      const dif = (a, b) => Math.round((a - b) * (enLb ? 2.20462 : 1) * 10) / 10;
+      medidas[t.l] = { ultimo: `${dif(ult.value, 0)} ${unidad} (${ult.date})`, ...(hace4 ? { cambio4Semanas: dif(ult.value, hace4.value) } : {}), ...(hace12 ? { cambio12Semanas: dif(ult.value, hace12.value) } : {}) };
     });
     if (Object.keys(medidas).length) out.medidas = medidas;
   } catch { /* sigue */ }
@@ -31566,21 +31648,17 @@ function resumenParaIA({ profile, logs, settings, routineDef, weekInfo }) {
       const conSeries = musculos.filter((x) => x.series > 0);
       if (conSeries.length) {
         out.seriesPorSemanaDeLaRutina = Object.fromEntries(conSeries.map((x) => [x.musculo, x.series]));
-        const bajos = conSeries.filter((x) => x.series < 10).map((x) => x.musculo);
-        if (bajos.length) out.musculosDebajoDe10SeriesSemanales = bajos;
       }
     }
   } catch { /* sigue */ }
   try {
-    let conMeta = 0, cumplidas = 0, rpes = [];
+    let conMeta = 0, cumplidas = 0;
     const desde = haceDias(28);
     Object.values(logs || {}).forEach((hist) => (Array.isArray(hist) ? hist : []).forEach((h) => {
       if (!h?.date || h.date < desde || h.deload) return;
       if (h.meta) { conMeta++; if (cumpleMeta(h, h.meta)) cumplidas++; }
-      if (h.rpe != null && h.date >= haceDias(14)) rpes.push(Number(h.rpe));
     }));
     if (conMeta) out.metasDelPlanUltimas4Semanas = { series: conMeta, cumplidas, porcentaje: Math.round((cumplidas / conMeta) * 100) };
-    if (rpes.length >= 3) out.esfuerzoUltimas2Semanas = { rpePromedio: Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10, seriesConRpe: rpes.length };
   } catch { /* sigue */ }
   try {
     const desde = haceDias(28);
@@ -31592,12 +31670,6 @@ function resumenParaIA({ profile, logs, settings, routineDef, weekInfo }) {
     if (routineDef) {
       const baja = ejerciciosEnBaja(logs, routineDef, hoy);
       if (baja?.length) out.ejerciciosEnBaja = baja.map((x) => x.nombre || x.name || x.id || x).slice(0, 8);
-    }
-  } catch { /* sigue */ }
-  try {
-    if (weekInfo) {
-      const quedan = settings?.deloadEnabled === false ? null : Math.max(0, (weekInfo.trainWeeks || 0) - weekInfo.weekInCycle + 1);
-      out.ciclo = { numero: weekInfo.cycleNumber, semana: weekInfo.weekInCycle, de: weekInfo.cycleWeeks, esDescarga: !!weekInfo.isDeload, ...(quedan != null && !weekInfo.isDeload ? { semanasHastaLaDescarga: quedan } : {}) };
     }
   } catch { /* sigue */ }
   return out;
@@ -31989,6 +32061,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // Google (ver la política de privacidad y la declaración de datos de Play).
       const activeRoutineId = profile?.activeRoutineId || null;
       const activeResolved = activeRoutineId ? resolveRoutineDef(profile?.routines?.[activeRoutineId], activeRoutineId) : null;
+      // Todo peso, en su unidad: la conversión la hace la app, a la ida y a la
+      // vuelta (accionEnKilos).
+      const unidadIA = settings?.weightUnit === "lbs" ? "lbs" : "kg";
       let rutina = null;
       try {
         if (activeResolved) {
@@ -31996,14 +32071,14 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           rutina = { nombre: activeResolved.name, dias: model.dayOrder.map((dk) => {
             const d = model.days[dk];
             return { dia: d.label, ejercicios: d.exercises.map((ex) => {
-              const base = { nombre: ex.name, musculo: ex.muscle, series: (ex.sets || []).map((st) => st.repRange || "").join(" | ") };
+              const base = { nombre: ex.name, series: seriesCortas(ex.sets), ...(ex.custom && ex.muscle ? { musculo: ex.muscle } : {}) };
               // El plan cargado, si hay: no lo llama estancado si el plan
               // pide cargas bajas a propósito ni lo pisa sin decirlo.
-              const conPlan = (ex.sets || []).filter((st) => Array.isArray(st.plannedProgression) && st.plannedProgression.length > 0);
+              const conPlan = (ex.sets || []).filter((st) => Array.isArray(st.plannedProgression) && st.plannedProgression.length > 0 && !planTerminado(st));
               if (!conPlan.length) return base;
               return {
                 ...base,
-                metasPlanificadas: conPlan[0].plannedProgression.map((e) => (e.minutes != null ? `s${e.week}: ${e.minutes}min` : e.kg > 0 ? `s${e.week}: ${e.reps}x${e.kg}` : `s${e.week}: ${e.reps} reps`)).join(", "),
+                metasPlanificadas: conPlan[0].plannedProgression.map((e) => (e.minutes != null ? `s${e.week}: ${e.minutes}min` : e.kg > 0 ? `s${e.week}: ${e.reps}x${Math.round(kgToDisplay(e.kg, unidadIA) * 10) / 10}` : `s${e.week}: ${e.reps} reps`)).join(", "),
                 ...((ex.sets || []).some((st) => st.plannedPaused) ? { planEnPausa: true } : {}),
               };
             }) };
@@ -32014,22 +32089,34 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // Semana actual del ciclo y qué toca hoy: los calcula LA APP (no se le
       // pide a la IA que los deduzca).
       const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
-      const hoyWk = WEEKDAY_KEYS[(new Date().getDay() + 6) % 7];
-      const dayKeyHoy = cronogramaDe(profile)?.[hoyWk] || null;
+      const dayKeyHoy = cronogramaDe(profile)?.[todayWeekdayKey()] || null;
+      const diaEnCurso = profile?.activeSession?.dayKey || dayKeyHoy;
+      const salteada = !!weekInfoForAI && settings?.descargaSalteada === weekInfoForAI.cycleNumber;
+      const esDescarga = !!weekInfoForAI && settings?.deloadEnabled !== false && ((weekInfoForAI.isDeload && !salteada) || (!weekInfoForAI.isDeload && settings?.descargaManual === weekInfoForAI.totalWeek));
+      const nombreDelDia = (dk) => activeResolved?.days?.[dk]?.label || null;
+      let seriesDeHoy = null;
+      try { seriesDeHoy = seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey: diaEnCurso, descarga: profile?.activeSession ? !!profile.activeSession.deload : esDescarga }); } catch (e) { console.warn("[IA] lo de hoy:", e); }
       const hoyCtx = {
         fecha: todayStr(),
         diaDeLaSemana: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][(new Date().getDay() + 6) % 7],
-        leToca: dayKeyHoy && activeResolved?.days?.[dayKeyHoy] ? activeResolved.days[dayKeyHoy].label : "descanso",
-        sesionIniciada: profile?.activeSession ? (activeResolved?.days?.[profile.activeSession.dayKey]?.label || true) : false,
-        semanaDelCiclo: weekInfoForAI?.weekInCycle || null,
-        esSemanaDeDescarga: !!weekInfoForAI?.isDeload || (!!weekInfoForAI && settings?.descargaManual === weekInfoForAI.totalWeek),
+        unidad: unidadIA === "lbs" ? "lb" : "kg",
+        leToca: !activeResolved ? "sin rutina activa" : nombreDelDia(dayKeyHoy) || "descanso",
+        sesionIniciada: profile?.activeSession ? (nombreDelDia(profile.activeSession.dayKey) || true) : false,
+        ...(weekInfoForAI ? {
+          ciclo: weekInfoForAI.cycleNumber, semanaDelCiclo: `${weekInfoForAI.weekInCycle} de ${weekInfoForAI.cycleWeeks}`,
+          esSemanaDeDescarga: esDescarga,
+          ...(salteada ? { salteoLaDescargaDeEsteCiclo: true } : {}),
+          ...(settings?.deloadEnabled !== false && !weekInfoForAI.isDeload ? { semanasHastaLaDescarga: Math.max(0, weekInfoForAI.trainWeeks - weekInfoForAI.weekInCycle + 1) } : {}),
+        } : {}),
+        ...(seriesDeHoy ? { series: seriesDeHoy } : {}),
       };
-      // Los ajustes sin lo que no le sirve (lo de hoy ya está en "hoy").
-      const configuracionActual = { ...(settings || {}) };
-      delete configuracionActual.extrasDeHoy; delete configuracionActual.marcasSemana;
       const nombreDeEjercicio = {};
       Object.entries(logs || {}).forEach(([k, v]) => { if (Array.isArray(v) && v[0]?.exName) nombreDeEjercicio[k.slice(0, k.lastIndexOf("_"))] = v[0].exName; });
       const infoEj = (id) => { const lib = EXERCISE_LIBRARY_BY_ID[id]; return lib ? { nombre: lib.name, grupo: lib.group } : nombreDeEjercicio[id] ? { nombre: nombreDeEjercicio[id] } : null; };
+      // Un ejercicio que está en dos días: de cuál es cada vez.
+      const repetidos = activeResolved ? new Set(copiasDeRutina(buildRoutineModel(activeResolved)).filter((c) => c.repetido).map((c) => c.id)) : new Set();
+      const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
+      const diaDe = (id, d, h) => (repetidos.has(id) ? nombreDelDia(h?.dia || Object.keys(fechasPorDia).find((dk) => fechasPorDia[dk].has(d))) : null);
       const buildAiContext = (maxEjercicios = 18, conExtra = true) => {
         let analisis = null;
         try {
@@ -32037,7 +32124,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
             logs, sesiones: profile?.trainingSessions || [], hoy: todayStr(), info: infoEj,
             factor: (id) => settings?.dumbbellDouble?.[id] || EXERCISE_LIBRARY_BY_ID[id]?.loadFactor || 1,
             planeadosPorSemana: Object.values(cronogramaDe(profile) || {}).filter(Boolean).length || null,
-            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios,
+            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios, unidad: unidadIA, diaDe,
           });
         } catch (e) { console.warn("[IA] análisis:", e); }
         return {
@@ -32045,9 +32132,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           hoy: hoyCtx,
           rutina,
           otrasRutinas,
-          configuracionActual,
+          ajustes: ajustesParaIA(settings, (id) => infoEj(id)?.nombre),
           analisis,
-          ...(conExtra ? { resumenExtra: resumenParaIA({ profile, logs, settings, routineDef: activeResolved, weekInfo: weekInfoForAI }) } : {}),
+          ...(conExtra ? { resumenExtra: resumenParaIA({ profile, logs, settings, routineDef: activeResolved }) } : {}),
         };
       };
       // El tope del pedido (medido en 2026: más de ~40 KB y Gemini gratis
@@ -32066,7 +32153,19 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // no se hayan hecho muchos requests en el minuto. El sistema sigue
       // leyendo TODO el historial de entrenamiento real del usuario (en el
       // systemPrompt), así que no pierde contexto de lo que importa.
-      const history = newMessages.slice(-10).map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] }));
+      // El saludo del principio no es una respuesta: la charla arranca con la persona.
+      const ultimos = newMessages.slice(-10);
+      while (ultimos.length > 1 && ultimos[0].role === "assistant") ultimos.shift();
+      const history = ultimos.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text || "…" }] }));
+      // Qué pasó con lo último que propuso (22/12): los bloques no quedan en el
+      // texto, así que a "dale, pero cambiale un ejercicio" no sabía de qué le
+      // hablaban ni si ya estaba aplicado.
+      const propuesta = [...ultimos].reverse().find((m) => m.role === "assistant" && m.action);
+      if (propuesta) {
+        const estado = { confirmed: "la aplicó", discarded: "la descartó", pending: "todavía no la confirmó" }[propuesta.planStatus] || "quedó sin efecto";
+        const rutinaPropuesta = propuesta.action.type === "crear_rutina" && propuesta.planStatus !== "discarded" ? ` Era: ${JSON.stringify(propuesta.action).slice(0, 2500)}` : "";
+        history[history.length - 1].parts[0].text += `\n\n(Dato de la app, no lo menciones: tu última propuesta fue ${propuesta.action.type} y ${estado}.${rutinaPropuesta})`;
+      }
       // El pedido a Gemini ya no lo hace el navegador directo: lo hace
       // /api/ia (función serverless de Vercel — ver api/ia.js), que tiene
       // la clave real en una variable de entorno del servidor y nunca la
@@ -32102,7 +32201,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           try {
             const response = await fetchIA(
               { action: "chat", systemPrompt, history, enVivo: true },
-              { signal: controller.signal },
+              // El reintento es la misma pregunta: no se descuenta de nuevo.
+              { signal: controller.signal, gratis: attempt > 1 },
             );
 
             if (!response.ok) {
@@ -32112,7 +32212,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
               // en vez de un "no me pude conectar" genérico que no dice nada.
               const errBody = await response.json().catch(() => null);
               const serverMsg = errBody?.error;
-              throw new Error(serverMsg || `Error ${response.status}`, { cause: serverMsg ? "server" : undefined });
+              const falla = new Error(serverMsg || `Error ${response.status}`, { cause: serverMsg ? "server" : undefined });
+              falla.devuelta = !!errBody?.sinCupoGlobal && attempt === 1; // la devolvió fetchIA
+              throw falla;
             }
             // EN VIVO (03/12): la respuesta llega de a pedazos y se va
             // escribiendo en la burbuja (ver leerRespuestaEnVivo); un servidor
@@ -32147,8 +32249,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         const pedidoDeDatos = leerConsulta(rawReply || "").consulta;
         if (pedidoDeDatos) {
           const datosConsulta = consultaKettle(pedidoDeDatos, {
-            logs, hoy: todayStr(), info: infoEj,
-            buscar: (n) => matchExerciseToLibrary(n)?.id || Object.keys(nombreDeEjercicio).find((id) => nombreCoincide(nombreDeEjercicio[id], n)) || null,
+            logs, hoy: todayStr(), info: infoEj, unidad: unidadIA,
+            buscar: (n) => buscarConMarcas(logs, infoEj, n) || ejercicioDeKettle(profile, n)?.id || null,
           });
           setBorrador({ conv: targetConvId, texto: "Mirando tu historial…" });
           const controller2 = new AbortController();
@@ -32173,23 +32275,43 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         const sources = Array.isArray(result?.sources) ? result.sources : [];
         if (!rawReply) { setMessages((prev) => [...prev, { role: "assistant", text: "No se me ocurrió una respuesta. Probá de nuevo." }], targetConvId); return; }
 
-        let { text: textAfterAction, action } = parseAction(rawReply);
+        let { text: textAfterAction, action, rota } = parseAction(rawReply);
         // LA RUTINA EN UN SOLO PASO (03/12, reporte: "cuando pedís una rutina a
         // veces no te la da"): después de la encuesta, la respuesta tiene que
         // traer la rutina para confirmar. Si el modelo se olvidó del bloque,
         // se le pide sólo eso una vez más, sin contarlo en el cupo.
-        if (opciones.rutina && action?.type !== "crear_rutina") {
+        // Lo mismo si la propuesta llegó cortada o mal escrita (22/12).
+        const faltaRutina = !!opciones.rutina && action?.type !== "crear_rutina";
+        if (faltaRutina || rota) {
+          const controller3 = new AbortController();
+          abortControllerRef.current = controller3;
+          const t3 = setTimeout(() => controller3.abort(), 65000);
           try {
-            const r2 = await fetchIA({ action: "chat", systemPrompt, history: [...history, { role: "model", parts: [{ text: rawReply }] }, { role: "user", parts: [{ text: "Mandá ahora sólo el bloque ###ACCION### con crear_rutina de esa rutina, completa, sin nada de texto antes ni después." }] }] }, { gratis: true });
+            const pedido = faltaRutina
+              ? "Mandá ahora sólo el bloque ###ACCION### con crear_rutina de esa rutina, completa, sin nada de texto antes ni después."
+              : "El bloque ###ACCION### llegó cortado o mal escrito. Mandá sólo ese bloque de nuevo, completo y en una línea, sin texto antes ni después.";
+            const r2 = await fetchIA({ action: "chat", systemPrompt, history: [...history, { role: "model", parts: [{ text: rawReply }] }, { role: "user", parts: [{ text: pedido }] }] }, { gratis: true, signal: controller3.signal });
             if (r2.ok) {
               const a2 = parseAction((await r2.json())?.text || "").action;
-              if (a2?.type === "crear_rutina") action = a2;
+              if (a2 && (!faltaRutina || a2.type === "crear_rutina")) { action = a2; rota = false; }
             }
-          } catch { /* queda la respuesta como vino */ }
-          if (!action && !textAfterAction.trim()) textAfterAction = "No pude armarla esta vez. Tocá regenerar y la intento de nuevo.";
+          } catch (err3) {
+            if (err3.name === "AbortError" && userAbortedRef.current) return;
+            /* si no, queda la respuesta como vino */
+          } finally {
+            clearTimeout(t3);
+            abortControllerRef.current = null;
+          }
+          if (faltaRutina && !action && !textAfterAction.trim()) textAfterAction = "No pude armarla esta vez. Tocá regenerar y la intento de nuevo.";
+          else if (rota) textAfterAction = `${textAfterAction}\n\nLa propuesta me llegó incompleta. Tocá regenerar y la armo de nuevo.`.trim();
+        } else if (result?.cortada && !action) {
+          textAfterAction = `${textAfterAction}…\n\nMe quedé a mitad de camino. Decime "seguí" y continúo.`;
         }
-        const { text, question } = parseQuestion(textAfterAction);
-        const plan = action ? buildActionPlan(action, actionCtx) : null;
+        action = accionEnKilos(action, unidadIA);
+        const leida = parseQuestion(textAfterAction);
+        const plan = action ? planDeKettle(action, actionCtx) : null;
+        const question = leida.question;
+        const text = leida.text || (plan ? "Te lo dejo listo para confirmar." : question ? "Elegí una:" : "No me salió la respuesta. Probá de nuevo.");
         // Guardamos "action" (JSON plano, tal cual lo mandó la IA) además del
         // resumen de "plan" sin la función confirm — así el botón sigue
         // funcionando aunque hayas cambiado de conversación o reabierto la
@@ -32203,7 +32325,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         // sumarlo acá cada vez que se agrega un "kind" nuevo.
         const planSummary = plan ? { ...plan } : null;
         if (planSummary) delete planSummary.confirm;
-        setMessages((prev) => [...prev, { role: "assistant", text, plan: planSummary, action: plan ? action : null, planStatus: plan ? "pending" : null, question, sources, date: new Date().toISOString() }], targetConvId);
+        setMessages((prev) => [...prev, { role: "assistant", text, plan: planSummary, action: plan ? action : null, planStatus: plan ? (plan.kind === "unresolved" ? "unresolved" : "pending") : null, question, sources, date: new Date().toISOString() }], targetConvId);
       } catch (err) {
         // Si lo cortaste vos con "Detener", no hay error que mostrar — fue
         // una acción tuya, no una falla. Solo se corta en silencio.
@@ -32216,6 +32338,8 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           if (conPremium) pedirPaywall("ia_cupo");
           return;
         }
+        // Sin respuesta no hay consulta gastada (22/12).
+        if (!err.devuelta) devolverCupoIA();
         console.error("Error al hablar con el entrenador IA:", err);
         registrarFalloIA("chat", err, null, systemPrompt?.length ?? null);
         const isTimeout = err.name === "AbortError";
@@ -32317,7 +32441,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
     // Reconstruimos el plan EN VIVO desde "action" (dato plano persistido)
     // con los handlers actuales — funciona igual si el mensaje se acaba de
     // crear que si viene de otra conversación o de una sesión anterior.
-    const livePlan = m?.action ? buildActionPlan(m.action, actionCtx) : null;
+    const livePlan = m?.action ? planVivo(m.action, actionCtx) : null;
     if (!livePlan || typeof livePlan.confirm !== "function") {
       setMessages((prev) => prev.map((mm, i) => (i === msgIndex ? { ...mm, planStatus: "expired" } : mm)));
       return;
@@ -32656,7 +32780,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           // botón de una propuesta pendiente sigue vivo aunque venga de otra
           // conversación o de una sesión anterior (ver el comentario junto a
           // actionCtx, más arriba).
-          const livePlan = m.action && m.planStatus === "pending" ? buildActionPlan(m.action, actionCtx) : null;
+          const livePlan = m.planStatus === "unresolved" ? m.plan : m.action && m.planStatus === "pending" ? planVivo(m.action, actionCtx) : null;
           return (
           <div key={i} className="msg-in" data-mensaje={i}>
             <div className={`group flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start ia-fila"}`}>

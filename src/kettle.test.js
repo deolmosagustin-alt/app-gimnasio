@@ -73,3 +73,48 @@ describe("piezas", () => {
     expect(serieCorta({ reps: 7, kg: 20, lados: { i: 8, d: 7 } })).toBe("8/7x20");
   });
 });
+
+describe("los casos límite del 22/12", () => {
+  it("sin historial: nada de faltas ni alertas", () => {
+    const a = analisisParaKettle({ logs: {}, hoy: "2026-12-10", planeadosPorSemana: 3 });
+    expect(a.alertas).toEqual([]);
+    expect(a.ejercicios).toEqual([]);
+    expect(a.asistencia.semanasCompletas).toBeUndefined();
+    expect(analisisParaKettle({ logs: null, sesiones: null, hoy: "2026-12-10" }).ejercicios).toEqual([]);
+  });
+  it("quien empezó hace dos semanas no faltó las tres de antes", () => {
+    const l = { x_0: ["2026-11-30", "2026-12-02", "2026-12-04", "2026-12-07"].map((date) => ({ date, kg: 40, reps: 8 })) };
+    const a = analisisParaKettle({ logs: l, hoy: "2026-12-10", planeadosPorSemana: 3 });
+    expect(a.asistencia.semanasCompletas).toBe("1 de 1");
+    expect(a.alertas.some((x) => /Asistencia/.test(x))).toBe(false);
+  });
+  it("lo general va primero, aunque haya muchos ejercicios con alertas", () => {
+    const l = {};
+    for (let k = 0; k < 14; k++) l[`e${k}_0`] = fechas.map((date) => ({ date, kg: 60, reps: 8 }));
+    const a = analisisParaKettle({ logs: l, hoy: "2026-12-10", planeadosPorSemana: 3 });
+    expect(a.alertas).toHaveLength(10);
+    expect(a.alertas[0]).toMatch(/^Asistencia/);
+  });
+  it("en libras, los números como los ve la persona", () => {
+    const l = { press_banca_0: [{ date: "2026-12-07", kg: 45.359, reps: 8 }] };
+    const e = analisisParaKettle({ logs: l, hoy: "2026-12-10", info, unidad: "lbs" }).ejercicios[0];
+    expect(e.ult[0]).toBe("07/12: 8x100");
+    expect(e.mejor).toMatch(/^8x100 /);
+    expect(consultaKettle({ tipo: "historial" }, { logs: l, info, buscar: () => "press_banca", hoy: "2026-12-10", unidad: "lbs" })).toMatch(/reps x lb.*\n2026-12-07: 8x100/);
+  });
+  it("en dos días dice de cuál es cada vez", () => {
+    const e = analisisParaKettle({ logs: { curl_0: [{ date: "2026-12-07", kg: 12, reps: 8, dia: "a" }] }, hoy: "2026-12-10", info, diaDe: (id, d, h) => (h.dia === "a" ? "Brazos A" : null) }).ejercicios[0];
+    expect(e.ult[0]).toBe("07/12 (Brazos A): 8x12");
+  });
+  it("a un lado y a peso corporal, y registros rotos", () => {
+    expect(serieCorta({ reps: 7, kg: 0, lados: { i: 8, d: 7 } })).toBe("8/7");
+    const a = analisisParaKettle({ logs: { curl_0: [{ date: "nada", kg: 12, reps: 8 }, null, { date: "2026-12-07", kg: 12, reps: 8 }] }, hoy: "2026-12-10", info });
+    expect(a.ejercicios[0].veces).toBe(1);
+    expect(JSON.stringify(a)).not.toMatch(/NaN/);
+  });
+  it("una consulta sin registros dice de qué sí hay", () => {
+    expect(consultaKettle({ tipo: "historial", ejercicio: "remo" }, { logs, info, hoy: "2026-12-10" })).toMatch(/Tiene registros de: .*Press Banca/);
+    expect(consultaKettle({ tipo: "periodo", desde: "ayer", hasta: "x" }, { logs, info, hoy: "2026-12-10" })).toMatch(/entre 2026-11-27 y 2026-12-10/);
+    expect(leerConsulta('###CONSULTA###{"tipo":"historial","ejercicio":"Remo"}').consulta.ejercicio).toBe("Remo");
+  });
+});

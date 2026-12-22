@@ -79,6 +79,10 @@ let preferredModel = null;
 // pausa unos minutos y la cadena arranca por el siguiente; pasada la pausa se
 // lo vuelve a probar (así, cuando Google renueva el cupo, se vuelve a Flash).
 const enPausa = new Map(); // modelo → hasta cuándo (ms)
+// Cómo pedirle a cada modelo que no razone de más, en orden; pasado el último,
+// el pedido va sin el campo.
+const MODOS_DE_PENSAR = [{ thinkingBudget: 0 }, { thinkingLevel: "low" }];
+const PENSAR_DE = new Map();
 const PAUSA_SIN_CUPO_MS = 10 * 60 * 1000;
 const PAUSA_COLGADO_MS = 3 * 60 * 1000;
 const pausado = (m) => (enPausa.get(m) || 0) > Date.now();
@@ -354,12 +358,15 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
   // pura: la respuesta buena sale igual sin él. Se pide thinkingBudget 0.
   // Si el modelo no conoce el campo devuelve 400, así que se reintenta una
   // vez SIN él antes de dar el modelo por perdido (ver sinPensar más abajo).
-  const bodyBase = body;
-  const bodySinPensar = {
-    ...body,
-    generationConfig: { ...(body.generationConfig || {}), thinkingConfig: { thinkingBudget: 0 } },
-  };
-  const modelosQueNoAceptanElCampo = new Set();
+  // Desde el 22/12, antes de soltar el campo se prueba con el nivel "low": los
+  // Flash nuevos razonan en "medium" de fábrica y algunos no aceptan apagarlo
+  // (ai.google.dev/gemini-api/docs/thinking). Lo que acepta cada modelo se
+  // recuerda mientras la función siga caliente (PENSAR_DE): antes cada mensaje
+  // volvía a chocar contra el mismo 400.
+  const modos = new Map(PENSAR_DE);
+  const conPensar = (modo) => (MODOS_DE_PENSAR[modo]
+    ? { ...body, generationConfig: { ...(body.generationConfig || {}), thinkingConfig: MODOS_DE_PENSAR[modo] } }
+    : body);
 
   // BUG FIX (diagnóstico): antes el mensaje final sólo miraba el status del
   // ÚLTIMO modelo probado — si los primeros intentos daban 429 (cuota
@@ -397,8 +404,9 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     // caer al pedido CON razonamiento (el modelo no acepta el campo), se le
     // da mucho más aire: ahí el silencio inicial es normal, no un cuelgue.
     const gemma = esGemma(model);
-    const sinPensar = !modelosQueNoAceptanElCampo.has(model);
-    const cuerpo = (gemma ? paraGemma : (b) => b)(sinPensar ? bodySinPensar : bodyBase);
+    const modo = modos.get(model) || 0;
+    const sinPensar = modo < MODOS_DE_PENSAR.length;
+    const cuerpo = (gemma ? paraGemma : (b) => b)(conPensar(modo));
     // Con otro modelo detrás, 8 s sin la primera letra ya es un cuelgue: con el
     // pedido de Kettle (unos 20 KB) un Flash sano la manda en 1 a 3 s.
     const hayOtro = i < chain.length - 1;
@@ -428,14 +436,16 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
       // encima no consume cuota, porque es justamente el rechazo de cuota.
       if (model !== LITE_MODEL && !gemma) preferredModel = model;
       enPausa.delete(model);
+      // Sólo si contestó: un 400 por otra cosa no dice nada de este campo.
+      if (modo) PENSAR_DE.set(model, modo);
       return { ...res.data, modelo: model };
     }
     // 400 con el campo de razonamiento puesto: este modelo no lo conoce. Se
     // reintenta YA con el mismo modelo y el pedido de siempre, sin gastar un
     // eslabón de la cadena ni el presupuesto de descubrimiento.
     if (res && res.status === 400 && sinPensar) {
-      modelosQueNoAceptanElCampo.add(model);
-      console.error(`[ia] ${model}: no acepta thinkingConfig, reintentando sin él`);
+      modos.set(model, modo + 1);
+      console.error(`[ia] ${model}: no acepta ${JSON.stringify(MODOS_DE_PENSAR[modo])}, probando ${modo + 1 < MODOS_DE_PENSAR.length ? "el siguiente" : "sin él"}`);
       continue;
     }
     let stopEntirely = false;
@@ -549,7 +559,7 @@ async function callGroq(body, tiempoMs) {
       if (r.ok) {
         const d = await r.json();
         const text = d?.choices?.[0]?.message?.content || "";
-        if (text.trim()) return { candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP" }], modelo: `groq:${model}` };
+        if (text.trim()) return { candidates: [{ content: { parts: [{ text }] }, finishReason: d.choices[0].finish_reason === "length" ? "MAX_TOKENS" : "STOP" }], modelo: `groq:${model}` };
         ultimo = `${model}: respuesta vacía`;
       } else {
         ultimo = `${model} ${r.status}: ${(await r.text()).slice(0, 200)}`;
@@ -698,8 +708,11 @@ export default async function handler(req, res) {
         seen.add(uri);
         sources.push({ uri, title: c.web.title || uri });
       });
-      if (enVivo) { escribir({ t: "fin", text, sources, modelo: data.modelo }); res.end(); return; }
-      res.status(200).json({ text, sources, modelo: data.modelo });
+      // Se quedó sin lugar a mitad de la respuesta: el teléfono lo dice y, si lo
+      // cortado es una propuesta, la pide de nuevo.
+      const cortada = candidate?.finishReason === "MAX_TOKENS" ? { cortada: true } : {};
+      if (enVivo) { escribir({ t: "fin", text, sources, modelo: data.modelo, ...cortada }); res.end(); return; }
+      res.status(200).json({ text, sources, modelo: data.modelo, ...cortada });
       return;
     }
 

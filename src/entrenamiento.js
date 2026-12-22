@@ -477,3 +477,53 @@ export function superaMarca(marca, mejor) {
 export function suenaLaCampana({ marca, mejor, guardadaHoy = null, adaptacion = false }) {
   return !adaptacion && !marca?.deload && superaMarca(marca, mejor) && !superaMarca(guardadaHoy, mejor);
 }
+
+// LA IA, DE A POCO (pedido: "debería ser de 1 rep cada tanto o, una vez que
+// superes el rango, subirle el peso muy de a poco"). Lo que propone la IA
+// (Planificar con IA y el Entrenador IA) pasa por acá antes de aplicarse.
+// Cada semana repite la anterior o da UN paso de la doble progresión: una rep
+// más con el mismo peso o, al tope del rango, un salto y las reps al piso. La
+// IA decide cuándo sube y cuándo consolida (si su semana es más pesada que la
+// anterior, sube un paso; si no, repite); el tamaño del paso lo pone la app.
+// Antes la IA armaba olas que subían y bajaban varios kilos por semana. La
+// primera semana no pasa de un paso sobre lo que hiciste la última vez en esa
+// serie (`base`) ni baja más de un 10 %. Pesos en una misma unidad, la que se
+// muestra; "más pesada" es más kilos o, con los mismos, más reps.
+export function deAPoco(metas, { base = null, repRange = null, salto = 2.5 } = {}) {
+  const r = rangoDeReps(repRange);
+  const s = salto > 0 ? salto : 2.5;
+  const paso = (p) => siguientePaso(p.kg, p.reps, repRange, s) || { kg: p.kg, reps: p.reps + 1 };
+  const redondo = (x) => redondearAlSalto(x, s);
+  const igual = (a, b) => Math.abs(a - b) < 0.01;
+  const out = [];
+  let prev = null, prevIA = null;
+  metas.forEach((m) => {
+    let kg = m.kg, reps = m.reps;
+    if (prev) {
+      const sube = m.kg > prevIA.kg + 0.01 || (igual(m.kg, prevIA.kg) && m.reps > prevIA.reps);
+      ({ kg, reps } = sube ? paso(prev) : prev);
+    } else if (base) {
+      // En saltos enteros desde lo que hiciste.
+      kg = redondo(base.kg + Math.round((kg - base.kg) / s) * s);
+      const tope = paso(base);
+      const piso = Math.max(0, redondo(base.kg - s * Math.ceil((base.kg * 0.1) / s)));
+      if (kg > tope.kg + 0.01) { kg = tope.kg; reps = tope.reps; }
+      else if (igual(kg, tope.kg)) reps = Math.min(reps, tope.reps);
+      else if (igual(kg, base.kg)) reps = Math.min(reps, base.reps);
+      else {
+        if (kg < piso) kg = piso;
+        reps = Math.min(reps, r ? r[1] : base.reps + 1);
+      }
+    } else {
+      // Sin historia, el primer peso de la IA a lo que se puede cargar con el
+      // salto del ejercicio (21/12: 42 kg en una máquina de 2,5 quedaba 42).
+      if (kg > 0) kg = Math.max(s, Math.round(kg / s) * s);
+      if (r) reps = Math.min(Math.max(reps, r[0]), r[1]);
+    }
+    const sig = { ...m, kg: redondo(kg), reps };
+    out.push(sig);
+    prev = sig;
+    prevIA = m;
+  });
+  return out;
+}
