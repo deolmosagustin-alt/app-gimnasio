@@ -76,6 +76,8 @@ export function normalizarAccion(datos, tipos) {
   let out = arreglar(datos);
   const suelta = Object.keys(out).filter((k) => tipos.test(k) && out[k] && typeof out[k] === "object" && !Array.isArray(out[k]));
   if (!out.type && suelta.length === 1) out = { ...arreglar(out[suelta[0]]), type: suelta[0] };
+  // Una rutina entera sin "type" (22/12): antes se la volvía a pedir a la IA.
+  if (!out.type && typeof out.name === "string" && Array.isArray(out.days) && out.days.length && tipos.test("crear_rutina")) out = { ...out, type: "crear_rutina" };
   return typeof out.type === "string" && out.type ? out : null;
 }
 // Lo que el modelo completa por su cuenta al corregir o borrar y la persona no

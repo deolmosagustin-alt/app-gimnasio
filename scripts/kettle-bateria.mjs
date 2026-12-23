@@ -54,8 +54,10 @@ if (que === "correr") { // node scripts/kettle-bateria.mjs correr <salida> <vuel
   const [vueltas = "1", ids = ""] = resto; const { createServer } = await import("vite");
   const srv = await createServer({ root: join(AQUI, ".."), logLevel: "silent", cacheDir: join(SAL, ".vite"), appType: "custom", server: { middlewareMode: true } });
   const { consultaKettle, leerConsulta } = await srv.ssrLoadModule("/src/kettle.js"); const { ejerciciosNombrados } = await srv.ssrLoadModule("/src/kettle-pregunta.js");
-  const { logs, lista } = JSON.parse(readFileSync(join(SAL, "perfil.json"), "utf8")); const info = (id) => { const e = lista.find((x) => x.id === id); return e ? { nombre: e.nombre } : null; };
+  const { logs, lista } = JSON.parse(readFileSync(join(SAL, "perfil.json"), "utf8")); const { EXERCISE_LIBRARY } = await srv.ssrLoadModule("/src/data.js"); for (const e of lista) e.nombre = EXERCISE_LIBRARY.find((x) => x.id === e.id)?.name || e.nombre; const info = (id) => { const e = lista.find((x) => x.id === id); return e ? { nombre: e.nombre } : null; };
   const P = { antes: JSON.parse(readFileSync(join(SAL, "antes-pedidos.json"), "utf8")), ahora: JSON.parse(readFileSync(join(SAL, "ahora-pedidos.json"), "utf8")) };
+  // "rutina" sale de la encuesta, no de escribir: el pedido es el mismo, con ese mensaje.
+  for (const v of Object.values(P)) if (!v.rutina?.cuerpo) v.rutina = { cuerpo: { ...v.plan.cuerpo, history: [{ role: "user", parts: [{ text: PREGUNTAS.find((q) => q.id === "rutina").p }] }] } };
   const f = join(SAL, `${etiqueta}.json`), out = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : []; let pedidos = 0;
   const mandar = async (cuerpo, version) => { pedidos++; const t0 = Date.now(); let primera = null, fin = null;
     const r = await fetch("https://app-gimnasio-two.vercel.app/api/ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cuerpo, enVivo: true, probar: { cadena: version === "ahora" ? "nueva" : "vieja" } }) });
@@ -63,15 +65,15 @@ if (que === "correr") { // node scripts/kettle-bateria.mjs correr <salida> <vuel
     for (;;) { const { done, value } = await lector.read(); if (done) break; b += dec.decode(value, { stream: true }); const ls = b.split("\n"); b = ls.pop(); for (const l of ls) { if (!l.trim()) continue; const o = JSON.parse(l); if (o.t === "texto") primera ??= Date.now() - t0; if (o.t === "borrar") primera = null; if (o.t === "fin" || o.t === "error") fin = o; } }
     return { primera, total: Date.now() - t0, fin }; };
   for (let v = 1; v <= +vueltas; v++) for (const q of PREGUNTAS) { if (ids && !ids.split(",").includes(q.id)) continue;
-    for (const version of v % 2 ? ["antes", "ahora"] : ["ahora", "antes"]) { const x = P[version][q.id]; let u;
+    for (const version of process.env.SOLO ? [process.env.SOLO] : v % 2 ? ["antes", "ahora"] : ["ahora", "antes"]) { const x = P[version][q.id]; let u;
       if (x.local) u = { local: true, primera: x.ms, total: x.ms, texto: x.local };
-      else { const a = await mandar(x.cuerpo, version); let texto = a.fin?.text || `ERROR ${a.fin?.error}`, primera = a.primera, total = a.total, dos = false; const c = leerConsulta(texto).consulta;
-        if (c) { dos = true; const datos = consultaKettle(c, { logs, hoy: "2026-12-14", info, buscar: (n) => ejerciciosNombrados(n, lista)[0]?.id || null });
+      else { const a = await mandar(x.cuerpo, version); let texto = a.fin?.text || `ERROR ${a.fin?.error}`, primera = a.primera, total = a.total, dos = null; const c = leerConsulta(texto).consulta;
+        if (c) { dos = c; const datos = consultaKettle(c, { logs, hoy: "2026-12-14", info, buscar: (n) => ejerciciosNombrados(n, lista)[0]?.id || null });
           const s2 = await mandar({ ...x.cuerpo, history: [...x.cuerpo.history, { role: "model", parts: [{ text: texto }] }, { role: "user", parts: [{ text: `(La app te manda lo que pediste; no vuelvas a consultar. Ahora contestá la pregunta.)\n${datos.slice(0, 12000)}` }] }] }, version);
           primera = s2.primera == null ? null : total + s2.primera; total += s2.total; texto = s2.fin?.text || `ERROR ${s2.fin?.error}`; }
         u = { primera, total, dos, modelo: a.fin?.modelo, tiempos: a.fin?.tiempos, texto }; await new Promise((r) => setTimeout(r, 4500)); }
       u = { id: q.id, tipo: q.tipo, version, vuelta: v, ...u, bien: q.ok(u.texto) }; out.push(u); writeFileSync(f, JSON.stringify(out));
-      console.log(version, q.id.padEnd(10), `1.ª ${u.primera} · fin ${u.total}`, u.local ? "AL INSTANTE" : u.modelo, u.dos ? "2 vueltas" : "", u.bien ? "ok" : `MAL ${u.texto.slice(0, 400)}`, u.local ? "" : `razonó ${u.tiempos?.tokens?.razono} caché ${u.tiempos?.tokens?.cache} | ${(u.tiempos?.intentos || []).map((i) => `${i.modelo.replace("gemini-", "")}:${i.estado}:${i.ms}`).join(" ")}`); } }
+      console.log(version, q.id.padEnd(10), `1.ª ${u.primera} · fin ${u.total}`, u.local ? "AL INSTANTE" : u.modelo, u.dos ? `2 vueltas ${JSON.stringify(u.dos)}` : "", u.bien ? "ok" : `MAL ${u.texto.slice(0, 400)}`, u.local ? "" : `razonó ${u.tiempos?.tokens?.razono} caché ${u.tiempos?.tokens?.cache} | ${(u.tiempos?.intentos || []).map((i) => `${i.modelo.replace("gemini-", "")}:${i.estado}:${i.ms}`).join(" ")}`); } }
   console.log("consultas usadas:", pedidos); await srv.close(); process.exit(0);
 }
 if (que === "ver") { const xs = JSON.parse(readFileSync(join(SAL, `${etiqueta}.json`), "utf8")); const s1 = (n) => (n == null ? "-" : (n / 1000).toFixed(1)); const med = (l) => { const s = l.filter((v) => v != null).sort((a, b) => a - b), n = s.length; return n ? s1(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : "-"; };

@@ -108,3 +108,7 @@
 - `loQueDiriaKettle(profile, pantalla, { cycleStart })`, en `src/App.jsx`: lo más útil que Kettle tendría para decir en esa pantalla (`rutina`, `progreso`, `rutinas`, `perfil`, `entrenador_ia`), o `null`. Devuelve `{ id, texto, etiqueta, accion, pregunta, prioridad }`. No llama a la IA ni gasta cupo. `accion` se aplica con `planDeKettle(accion, ctx)`, igual que en el chat; `pregunta` es lo que conviene dejar escrito si hace falta hablarlo; `id` cambia con el hallazgo y sirve para no repetir uno cerrado. Todavía no se muestra en ninguna pantalla.
 
 La recomendación de que corregir sea fácil viene de la guía 9 de Microsoft para interacción con IA ("Support efficient correction", CHI 2019).
+
+## Lo que contesta sin IA
+
+`respuestaExacta` (`src/kettle-pregunta.js`): el récord de un ejercicio, la última vez que lo hizo, qué toca hoy, con cuánto peso arranca hoy, cuántos días entrenó (esta semana, la pasada, un mes, el año) y el último pesaje. No gasta cupo y anda sin señal. Si la pregunta tiene algo más, va a la IA.

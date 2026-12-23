@@ -75,6 +75,7 @@ import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, esSemanaDeAdaptacion, semanasDelCiclo, ultimasSemanas, cambioDeDescargas, apagarDescargas, cicloEnDatos, corregirInicio } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
+import { detalleDeLaPregunta, respuestaExacta } from "./kettle-pregunta.js";
 import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
@@ -3677,8 +3678,8 @@ button.chip-reloj { cursor: pointer; }
 .burbuja.escribiendo { position: relative; }
 .cursor-ia { display: inline-block; width: .5em; height: 1em; margin-left: 2px; vertical-align: -0.15em; border-radius: 2px; background: color-mix(in oklab, var(--tono, #6fc9b6) 80%, white); animation: cursorIA 1s steps(2) infinite; }
 @keyframes cursorIA { 50% { opacity: 0; } }
-.ia-pensando { display: flex; align-items: center; gap: 10px; padding: 8px 2px; }
-.ia-pensando-texto { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.ia-pensando { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 2px; }
+.ia-pensando-texto { flex: 1 1 9em; min-width: 0; font-size: 13px; font-weight: 650; color: var(--text-muted); }
 .ia-detener { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); transition: transform .1s ease; }
 .ia-detener:active { transform: scale(.95); }
 .pizarra-ia-saludo .avatar-profe.en-pizarra { margin-right: 8px; vertical-align: -0.3em; }
@@ -7413,8 +7414,6 @@ label.ajuste-rotulo { display: block; }
     linear-gradient(170deg, #5a5046, #4b4239 55%, #423a32);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 0 6px rgba(0,0,0,.16), 0 12px 30px -18px rgba(0,0,0,.8); }
 .ciclo-cajones.en-pared .escalera-cabeza { color: #f2f3f5; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-.ciclo-cajones.en-pared .escalera-cabeza .ciclo-antes b { color: #f2f3f5; }
-.light-mode .ciclo-cajones.en-pared .escalera-cabeza .ciclo-antes b { color: #1d2433; }
 .ciclo-cajones.en-pared .escalera-cabeza :is(p, span):not(.num-display) { color: rgba(242,243,245,.8); }
 .ciclo-cajones.en-pared .cajones-pizarra.en-chapa { background: none; box-shadow: none; padding: 6px 0 0; margin-top: 10px; border-radius: 0; }
 .ciclo-cajones.en-pared .cajones-pizarra.en-chapa::after { display: none; }
@@ -9144,9 +9143,22 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .cajones-pizarra::after { content: ""; display: block; height: 10px; margin: 0 -12px; border-radius: 0 0 12px 12px; background: linear-gradient(#7c6349, #4e3f30); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 -1px 0 rgba(0,0,0,.5); }
 .light-mode .cajon.futura .cajon-numero { color: rgba(58,61,67,.6); }
 .cajones { position: relative; display: flex; align-items: stretch; gap: 6px; }
-/* Qué es la semana distinta (22/12): escrito con tiza en la pared, parado
-   arriba de su cajón, que es más bajo. Es parte del dibujo: no crece con la letra. */
-.cajon-nombre { align-self: center; margin-bottom: 7px; writing-mode: vertical-rl; rotate: 180deg; font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: calc(16px * 1); line-height: 1; font-weight: 600; white-space: nowrap; color: var(--tiza); }
+/* La semana distinta (22/12): se reconoce por el objeto, sin escribir en la pared. */
+.semana-pieza { position: relative; flex: none; }
+.semana-pieza svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 3px rgba(0,0,0,.45)); }
+.semana-pieza svg * { vector-effect: non-scaling-stroke; }
+.semana-pieza.pasada svg { opacity: .82; }
+.semana-pieza .borde { fill: none; stroke: rgba(255,255,255,.3); stroke-width: 1px; stroke-linejoin: round; }
+.semana-pieza.actual .borde { stroke: color-mix(in oklab, var(--tono) 45%, white); stroke-width: 2.5px; }
+.light-mode .semana-pieza.actual .borde { stroke: var(--tono); }
+.semana-pieza.futura svg { filter: none; }
+.semana-pieza.futura .cajon-agarre { background: none; box-shadow: inset 0 0 0 1.3px var(--tiza-suave); }
+.semana-pieza.futura .cuerpo { display: none; }
+.semana-pieza.futura .borde { stroke: var(--tiza-suave); stroke-width: 1.5px; stroke-dasharray: 4 3; }
+.semana-pieza .cajon-numero { position: absolute; bottom: 5px; margin: 0; }
+.semana-pieza.actual .cajon-numero { background: #f4f3ee; }
+.semana-pieza.futura .cajon-numero { bottom: 2px; padding: 0; font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 17px; font-weight: 600; font-stretch: normal; line-height: 1; color: var(--tiza); background: none; box-shadow: none; }
+.semana-pieza.sube { transform-origin: bottom; animation: cajonSube .5s var(--sale, ease-out) backwards; }
 /* Sin descarga: la raya de tiza es lo que te propusiste por semana. Los cajones
    que llegan van en el tono; los que no, en gris, sin nada que los rete. */
 .cajones-raya { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--tiza-suave); }
@@ -9172,11 +9184,6 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
    como su etiqueta. */
 .cajon-numero { margin-bottom: 5px; min-width: 15px; padding: 1px 3px; border-radius: 3px; font-size: 11px; line-height: 1.15; font-weight: 800; font-stretch: 78%; text-align: center; color: #2a2b30; background: #c6c9cf; box-shadow: inset 0 0 0 1px rgba(0,0,0,.22), 0 1px 1px rgba(0,0,0,.45); }
 .cajon.actual .cajon-numero { background: #f4f3ee; }
-/* La descarga: un cajón bajo de goma espuma negra, rayado. */
-.cajon.descarga { --cuerpo: #2c2e33; background: repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 3px, transparent 3px 7px), linear-gradient(rgba(255,255,255,.08), rgba(0,0,0,.2)), var(--cuerpo); }
-/* La adaptación, de chapa sin pintar: más baja que las que siguen. */
-.cajon.adaptacion { --pintura: #a9b4bf; }
-.cajon.descarga.actual, .cajon.adaptacion.actual { outline: 2px solid color-mix(in oklab, var(--tono) 62%, white); outline-offset: 1px; }
 /* Los que vienen, dibujados con tiza en la pizarra. */
 .cajon.futura { background: none; box-shadow: none; border: 1.5px dashed var(--tiza-suave); }
 .cajon.futura .cajon-agarre { background: none; box-shadow: inset 0 0 0 1.3px var(--tiza-suave); }
@@ -9193,12 +9200,6 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .ciclo-semana { display: flex; align-items: baseline; margin-top: 3px; line-height: .9; }
 .ciclo-semana b { font-size: 3rem; font-weight: 800; color: var(--text-strong); }
 .ciclo-semana span { font-size: 1.6rem; font-weight: 700; color: var(--text-faint); }
-.ciclo-esta-semana { display: flex; align-items: center; gap: 8px; padding-bottom: 6px; font-size: 13px; color: var(--text-faint); text-align: right; }
-.ciclo-antes { display: grid; padding-bottom: 5px; font-size: 13px; line-height: 1.3; text-align: right; }
-.ciclo-antes b { font-weight: 700; }
-.ciclo-esta-semana .marcas { color: var(--text-strong); }
-.ciclo-esta-semana.cumplida .marcas { color: color-mix(in oklab, var(--tono) 72%, white); }
-.light-mode .ciclo-esta-semana.cumplida .marcas { color: var(--tono); }
 .ciclo-perfil .cajones-pizarra { margin-top: 2px; }
 .guia-cajones { width: 100%; max-width: 290px; }
 .guia-cajones .cajones-pizarra { margin-top: 0; }
@@ -9316,7 +9317,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .burbuja.ia a { color: #fbfaf5; }
 .guia-chat .propia { border-radius: 2px 2px 12px 2px; color: #2b2a24; background: #ebe4bc; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
-@media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube, .semana-pieza.sube { animation: none !important; } }
 ${CSS_PROGRESO}
 `);
 
@@ -18300,12 +18301,81 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
 // una botella) eligió "B, los cajones": los de siempre, parados sobre el piso
 // liso. No vuelvas a la pared, al piso de goma ni a un gráfico.
 const PINTURA_CAJON = ["#ECECE6", "#2BA35F", "#F4C430", "#2F6FED", "#E5383B"];
-const NOMBRE_DE_SEMANA = { adaptacion: "adaptación", descarga: "descarga" };
+// LAS DOS SEMANAS DISTINTAS, SIN ESCRIBIR (22/12, pedido: "busquemos ponerlo,
+// pero de otra manera"). Tres propuestas, a la espera de que elija; las otras
+// dos se borran. En desarrollo, `modusfit_manera` las cambia.
+//   objeto: la adaptación es el step (el escalón previo al cajón) y la
+//     descarga, dos colchonetas apiladas.
+//   silueta: la adaptación son escalones que suben y la descarga, la rampa
+//     de espuma que baja.
+//   pintura: el cajón de siempre, de madera, pintado hasta donde llega el
+//     trabajo de esa semana: tres cuartos de las series y la mitad.
+const MANERA_DE_SEMANA = (import.meta.env.DEV && localStorage.getItem("modusfit_manera")) || "silueta";
+const ALTO_DE_PIEZA = { objeto: { adaptacion: 0.26, descarga: 0.3 }, silueta: { adaptacion: 0.42, descarga: 0.46 }, pintura: { adaptacion: 0.5, descarga: 1 } };
+function PiezaDeSemana({ tipo, n, estado, alto, animar, demora, manera = MANERA_DE_SEMANA }) {
+  const sube = tipo === "adaptacion";
+  let dibujo;
+  if (manera === "objeto") dibujo = sube ? (<>
+    <g className="cuerpo">
+      <path d="M5 38H35L38 100H26L24 74H16L14 100H2Z" fill="#59606b" />
+      <rect x="0" y="0" width="40" height="42" rx="3" fill="#a9b4bf" />
+      <path d="M4 12H36M4 21H36M4 30H36" stroke="rgba(0,0,0,.28)" strokeWidth="1.5" />
+    </g>
+    <path className="borde" d="M2 0H38Q40 0 40 4V42H35.500L38 100H26L24 74H16L14 100H2L4.500 42H0V4Q0 0 2 0Z" />
+  </>) : (<>
+    <g className="cuerpo">
+      <rect x="2" y="0" width="37" height="48" rx="5" fill="#4d7fb8" />
+      <rect x="0" y="50" width="38" height="50" rx="5" fill="#3b6799" />
+      <path d="M3 24H38M1 75H37" stroke="rgba(0,0,0,.35)" strokeWidth="1.5" />
+      <path d="M5 7H36M3 57H35" stroke="rgba(255,255,255,.35)" strokeWidth="1.5" />
+    </g>
+    <path className="borde" d={estado === "futura" ? "M2 0H38V48H2ZM0 52H36V100H0Z" : "M7 -3H34Q40 -3 40 8V40Q40 50 38 52V90Q38 100 33 100H5Q-1 100 -1 90V60Q-1 52 1 48V8Q1 -3 7 -3Z"} />
+  </>);
+  else if (manera === "silueta") dibujo = sube ? (<>
+    <g className="cuerpo">
+      <path d="M0 100V68H13.3V34H26.6V0H40V100Z" fill="#a9b4bf" />
+      <path d="M0 100V86L40 18V100Z" fill="rgba(0,0,0,.16)" />
+      <path d="M0 72H14.5M13.3 38H27.8M26.6 4H40" stroke="#1d1f24" strokeWidth="4" />
+    </g>
+    <path className="borde" d="M0 100V68H13.3V34H26.6V0H40V100Z" />
+  </>) : (<>
+    <g className="cuerpo">
+      <path d="M0 100V0L40 78V100Z" fill="#33363c" />
+      <path d="M0 26L40 92M0 52L40 98" stroke="rgba(255,255,255,.14)" strokeWidth="1.5" />
+      <path d="M0 3L40 81" stroke="rgba(255,255,255,.5)" strokeWidth="2.5" />
+    </g>
+    <path className="borde" d="M0 100V0L40 78V100Z" />
+  </>);
+  else {
+    const y = sube ? 25 : 50;
+    dibujo = (<>
+      <g className="cuerpo">
+        <rect width="40" height="100" rx="2" fill="#c9a878" />
+        <path d="M7 0V100M15 0V100M24 0V100M33 0V100" stroke="rgba(92,62,28,.3)" strokeWidth="1" />
+        <rect y={y} width="40" height={100 - y} fill={sube ? "#a9b4bf" : estado === "actual" ? "#E5383B" : "#b95b5d"} />
+        <path d={`M6 ${y}V100M13 ${y}V100M20 ${y}V100M27 ${y}V100M34 ${y}V100`} stroke="rgba(255,255,255,.1)" strokeWidth="2" />
+        <rect y={y} width="40" height={100 - y} fill="url(#sombra-cajon)" />
+        <path d={`M0 ${y}H40`} stroke="rgba(255,255,255,.8)" strokeWidth="2" />
+      </g>
+      <path className="borde" d={`M0 0H40V100H0Z${estado === "futura" ? `M0 ${y}H40` : ""}`} />
+    </>);
+  }
+  const lado = manera !== "silueta" ? { left: "50%", translate: "-50% 0" } : sube ? { right: 4 } : { left: 4 };
+  return (
+    <div className={`semana-pieza ${estado} ${tipo} ${animar ? "sube" : ""}`} style={{ height: alto, ...(animar ? { animationDelay: demora } : null) }}>
+      <svg viewBox="0 0 40 100" preserveAspectRatio="none">
+        <defs><linearGradient id="sombra-cajon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".14" /><stop offset="1" stopColor="#000" stopOpacity=".24" /></linearGradient></defs>
+        {dibujo}
+      </svg>
+      {manera === "pintura" && <i className="cajon-agarre" style={sube ? { top: 4, height: 5 } : undefined} />}
+      {manera !== "objeto" && <b className="cajon-numero" style={lado}>{n}</b>}
+    </div>
+  );
+}
 function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, animar = false, meta = null }) {
   const conTiza = semanas.some((s) => s.sesiones != null);
   const lugar = alto - (conTiza ? 16 : 0);
-  // Los dos cajones distintos son más bajos, así arriba entra su nombre.
-  const altura = (wi, tipo) => Math.round(lugar * (tipo === "descarga" ? 0.28 : tipo === "adaptacion" ? 0.32 : 0.45 + (Math.min(wi, trainWeeks - 1) / Math.max(1, trainWeeks - 1)) * 0.55));
+  const altura = (wi, tipo) => Math.round(lugar * (ALTO_DE_PIEZA[MANERA_DE_SEMANA]?.[tipo] ?? 0.45 + (Math.min(wi, trainWeeks - 1) / Math.max(1, trainWeeks - 1)) * 0.55));
   const pintura = (wi) => PINTURA_CAJON[Math.round((trainWeeks > 1 ? Math.min(wi, trainWeeks - 1) / (trainWeeks - 1) : 1) * (PINTURA_CAJON.length - 1))];
   return (
     <div className={`cajones-pizarra en-chapa ${conTiza ? "con-tiza" : ""}`} aria-hidden="true">
@@ -18315,14 +18385,14 @@ function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, anim
           const cumplida = !!meta && !distinta && s.estado !== "futura" && (s.sesiones || 0) >= meta;
           return (
             <div key={s.n} className="cajon-lugar">
-              {/* Con varias semanas de descarga, el nombre va una sola vez. */}
-              {distinta && semanas[wi - 1]?.tipo !== tipo && alto >= 96 && <span className="cajon-nombre">{NOMBRE_DE_SEMANA[tipo]}</span>}
               {conTiza && <span className={`cajon-tiza ${cumplida ? "cumplida" : ""}`}>{s.estado !== "futura" && s.sesiones > 0 && <MarcasTiza dias={s.sesiones} max={7} alto={10} decorativa />}</span>}
-              <div className={`cajon ${s.estado} ${distinta ? tipo : ""} ${animar ? "sube" : ""}`}
-                style={{ height: altura(wi, tipo), ...(distinta ? null : { "--pintura": pintura(wi) }), ...(animar ? { animationDelay: `${wi * 70}ms` } : null) }}>
-                {!distinta && <i className="cajon-agarre" />}
-                <b className="cajon-numero">{tipo === "descarga" ? "D" : tipo === "adaptacion" ? "A" : s.n}</b>
-              </div>
+              {distinta ? <PiezaDeSemana tipo={tipo} n={s.n} estado={s.estado} alto={altura(wi, tipo)} animar={animar} demora={`${wi * 70}ms`} /> : (
+                <div className={`cajon ${s.estado} ${animar ? "sube" : ""}`}
+                  style={{ height: altura(wi, tipo), "--pintura": pintura(wi), ...(animar ? { animationDelay: `${wi * 70}ms` } : null) }}>
+                  <i className="cajon-agarre" />
+                  <b className="cajon-numero">{s.n}</b>
+                </div>
+              )}
             </div>
           );
         })}
@@ -18513,7 +18583,6 @@ function TusSemanas({ logs, sessions, metaSemanal = null }) {
           <p className="ciclo-rotulo">Esta semana</p>
           <p className="ciclo-semana num-display"><b>{esta}</b>{metaSemanal ? <span>/{metaSemanal}</span> : null}</p>
         </div>
-        {antes && <div className="ciclo-antes"><b>{cuenta}</b><span>{enAntes}</span></div>}
       </div>
       <CajonesSemanas semanas={semanas} meta={metaSemanal} alto={118} animar={!yaAnimado && cajonesHoy} />
       <PisoGoma>
@@ -18539,22 +18608,17 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
   const falta = textoDelCiclo(weekInfo);
   const tipo = semanas[weekInfo.weekInCycle - 1]?.tipo;
   const estaSemana = semanas[weekInfo.weekInCycle - 1]?.sesiones || 0;
-  const cumplida = !!metaSemanal && estaSemana >= metaSemanal;
   return (
-    <section className="tarjeta-tonal escalera-ciclo ciclo-cajones en-pared" aria-label={`Ciclo ${weekInfo.cycleNumber}, semana ${weekInfo.weekInCycle} de ${cycleWeeks}${tipo === "adaptacion" ? ", de adaptación" : tipo === "descarga" && !weekInfo.isDeload ? ", de descarga" : ""}: ${falta}. ${estaSemana} ${estaSemana === 1 ? "sesión" : "sesiones"} esta semana.`}>
+    <section className="tarjeta-tonal escalera-ciclo ciclo-cajones en-pared" aria-label={`Ciclo ${weekInfo.cycleNumber}, semana ${weekInfo.weekInCycle} de ${cycleWeeks}${tipo === "adaptacion" ? ", de adaptación" : tipo === "descarga" && !weekInfo.isDeload ? ", de descarga" : ""}: ${falta}. ${estaSemana}${metaSemanal ? ` de ${metaSemanal}` : ""} ${estaSemana === 1 && !metaSemanal ? "sesión" : "sesiones"} esta semana.`}>
       <div className="escalera-cabeza" aria-hidden="true">
         <div className="min-w-0">
-          <p className="ciclo-rotulo">{tipo === "adaptacion" ? "Semana de adaptación" : tipo === "descarga" ? "Semana de descarga" : "Tu ciclo"}</p>
+          <p className="ciclo-rotulo">{tipo === "adaptacion" ? "Adaptación" : tipo === "descarga" ? "Descarga" : "Tu ciclo"}</p>
           <p className="ciclo-semana num-display"><b>{weekInfo.weekInCycle}</b><span>/{cycleWeeks}</span></p>
-        </div>
-        <div className={`ciclo-esta-semana ${cumplida ? "cumplida" : ""}`}>
-          <MarcasTiza dias={estaSemana} max={7} alto={16} decorativa />
-          <span>{metaSemanal ? `${estaSemana} de ${metaSemanal}` : estaSemana} esta semana</span>
         </div>
       </div>
       <CajonesCiclo semanas={semanas} trainWeeks={trainWeeks} meta={metaSemanal} alto={118} animar={!yaAnimado && cajonesHoy} />
       <PisoGoma>
-        <button onClick={() => pedirResumenDeCiclo()} className="enlace-suave escalera-enlace"><Trophy size={13} /> Mis marcas del ciclo</button>
+        <button onClick={() => pedirResumenDeCiclo()} className="enlace-suave escalera-enlace"><Trophy size={13} /> Mis marcas</button>
         <button onClick={onGoToDeload} className="enlace-suave escalera-enlace"><Zap size={13} /> Mi descarga</button>
       </PisoGoma>
     </section>
@@ -32407,6 +32471,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   const [sendingConvIds, setSendingConvIds] = useState(() => new Set());
   // Lo que la IA va escribiendo mientras contesta (en vivo, ver api/ia.js).
   const [borrador, setBorrador] = useState(null);
+  // Qué datos eligió la app para esta pregunta: se ve mientras contesta.
+  const [mirando, setMirando] = useState(null);
   // Cupo de IA que le queda a la persona hoy (ver IA_CUPO_DIARIO). Sólo se
   // muestra cuando queda poco: avisar "te quedan 24" en cada mensaje sería
   // ruido, enterarse recién cuando ya no queda es una sorpresa fea.
@@ -32641,6 +32707,28 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         ...cicloEnDatos(cycleStart, settings, logs),
         ...(seriesDeHoy ? { series: seriesDeHoy } : {}),
       };
+      // LO EXACTO, AL INSTANTE (22/12): una pregunta con una sola respuesta la
+      // contesta el teléfono, sin IA y sin cupo. Y si la pregunta nombra un
+      // ejercicio o unas fechas, su historia viaja con ella (kettle-pregunta.js).
+      const conMarcas = Object.values(ejerciciosConMarcas(profile)).map((e) => ({ id: e.id, nombre: e.name }));
+      if (!opciones.rutina) {
+        let exacta = null;
+        try {
+          const pesada = [...(profile?.measurements?.weight || [])].filter((x) => x?.date && x.value > 0).sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
+          exacta = respuestaExacta(userText, {
+            logs, sesiones: profile?.trainingSessions || [], hoy: todayStr(), lista: conMarcas, hoyIA: hoyCtx, marca: (h) => marcaTexto(h, settings),
+            peso: pesada ? { fecha: pesada.date, valor: `${numeroEsAR(kgToDisplay(pesada.value, unidadIA), 1)} ${unidadIA === "lbs" ? "lb" : "kg"}` } : null,
+          });
+        } catch (e) { console.warn("[IA] respuesta exacta:", e); }
+        if (exacta) {
+          setMessages((prev) => [...prev, { role: "assistant", text: exacta, date: new Date().toISOString(), local: true }], targetConvId);
+          setSendingConvIds((prev) => { const next = new Set(prev); next.delete(targetConvId); return next; });
+          return;
+        }
+      }
+      let detalle = null;
+      try { if (!opciones.rutina) detalle = detalleDeLaPregunta(userText, { logs, hoy: todayStr(), lista: conMarcas, unidad: unidadIA, anterior: [...base].reverse().find((m) => m.role === "user")?.text || "" }); } catch (e) { console.warn("[IA] detalle:", e); }
+      setMirando({ conv: targetConvId, texto: detalle?.mirando || "Mirando tus datos" });
       const nombreDeEjercicio = {};
       Object.entries(logs || {}).forEach(([k, v]) => { if (Array.isArray(v) && v[0]?.exName) nombreDeEjercicio[k.slice(0, k.lastIndexOf("_"))] = v[0].exName; });
       const infoEj = (id) => { const lib = EXERCISE_LIBRARY_BY_ID[id]; return lib ? { nombre: lib.name, grupo: lib.group } : nombreDeEjercicio[id] ? { nombre: nombreDeEjercicio[id] } : null; };
@@ -32693,6 +32781,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const ultimos = newMessages.slice(-10);
       while (ultimos.length > 1 && ultimos[0].role === "assistant") ultimos.shift();
       const history = ultimos.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text || "…" }] }));
+      // Va con la pregunta y no en los datos: así las instrucciones y los datos
+      // quedan iguales de un mensaje a otro y Gemini los reusa.
+      if (detalle) history[history.length - 1].parts[0].text += `\n\n(Datos de la app para esta pregunta, no menciones que te los mandó:\n${detalle.texto})`;
       // Qué pasó con lo último que propuso (22/12): los bloques no quedan en el
       // texto, así que a "dale, pero cambiale un ejercicio" no sabía de qué le
       // hablaban ni si ya estaba aplicado.
@@ -33343,7 +33434,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           // actionCtx, más arriba).
           const livePlan = m.planStatus === "unresolved" ? m.plan : m.action && m.planStatus === "pending" ? planVivo(m.action, actionCtx) : null;
           return (
-          <div key={i} className="msg-in" data-mensaje={i}>
+          <div key={i} className="msg-in" data-mensaje={i} data-local={m.local ? "" : undefined}>
             <div className={`group flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start ia-fila"}`}>
               {m.role === "assistant" && (messages[i - 1]?.role === "assistant" ? <span className="avatar-hueco" aria-hidden="true" /> : <AvatarProfe tam={24} asiente={i === messages.length - 1} />)}
               {/* Antes acá iba un cuadradito con una estrellita (ícono de la
@@ -33553,7 +33644,8 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         ) : (
           <div className="ia-pensando" role="status">
             <AvatarProfe tam={28} pensando />
-            <span className="ia-pensando-puntos" aria-label={`${NOMBRE_IA} está pensando`}><i /><i /><i /></span>
+            <span className="ia-pensando-puntos" aria-hidden="true"><i /><i /><i /></span>
+            <span className="ia-pensando-texto">{mirando?.conv === activeConversationId ? mirando.texto : `${NOMBRE_IA} está pensando`}</span>
             <button onClick={handleStopGenerating} className="ia-detener"><X size={12} /> Detener</button>
           </div>
         ))}
