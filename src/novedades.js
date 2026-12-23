@@ -33,7 +33,7 @@ export const HISTORIAL = [
   { n: 16, fecha: "2026-12-22", clave: "corregir", peso: 3, f: "pedidos", t: "Kettle corrige tus marcas", di: "¿Anotaste mal una serie, aunque sea de otro día? Decímelo y la corrijo." },
   { n: 17, fecha: "2026-12-22", clave: "privacidad", peso: 2, f: "privacidad", para: (c) => c.google, t: "Elegís qué ven tus amigos", di: "Acá elegís qué comparto con tus amigos y qué me guardo." },
   { n: 18, fecha: "2026-12-22", clave: "alinstante", peso: 2, tab: "entrenador_ia", sel: '[data-recorrido="escribir"]', t: "Kettle contesta al instante", di: "Preguntame tu récord o tu última vez en un ejercicio: te lo digo en el momento." },
-  { n: 19, fecha: "2026-12-22", clave: "antesahora", peso: 1, f: "chequeo", t: "Tus fotos, antes y ahora", di: "Con dos fotos o más, las comparás deslizando el dedo. No salen de tu teléfono." },
+  { n: 19, fecha: "2026-12-22", clave: "antesahora", peso: 1, f: "chequeo", t: "Tus fotos, antes y ahora", di: "Antes de cada foto te recuerdo cómo sacarla igual. Con dos o más, las comparás deslizando el dedo." },
   { n: 20, fecha: "2026-12-23", clave: "ayuda", peso: 1, tab: "rutina", t: "Kettle te explica la app", di: "Tocá el signo de pregunta en cualquier pantalla y te muestro cada cosa en su lugar." },
 ];
 
