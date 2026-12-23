@@ -92,6 +92,20 @@ const PAUSA_SIN_CUPO_MS = 10 * 60 * 1000;
 const PAUSA_COLGADO_MS = 3 * 60 * 1000;
 const pausado = (m) => (enPausa.get(m) || 0) > Date.now();
 
+// LA CADENA RÁPIDA DEL CHAT (22/12/2026, "respuestas rápidas"). Medido ese día:
+// Flash gratis casi nunca contesta (503, 429 o colgado) y, cuando también
+// Flash-Lite estaba caído, se esperaban 8 s a cada modelo descubierto: 34 s
+// hasta la primera palabra. Para el chat se empieza por el que contesta
+// (Flash-Lite), después uno con cupo propio que contestó bien, y recién ahí
+// Flash; el primero tiene 6 s para la primera letra, los demás 4, y entre todos
+// 20: después, Groq. Las fotos y la importación siguen con la cadena de antes.
+const RESPALDO_MODEL = "gemini-3-flash-preview"; // si Google lo retira, da 404 en 60 ms y sigue
+const RAPIDA = { primera: 6000, otras: 4000, entreTodos: 20000 };
+// El nivel más bajo primero (ai.google.dev/gemini-api/docs/thinking): Flash-Lite
+// no acepta el presupuesto en cero y con "low" a veces razonaba de más.
+const PENSAR_RAPIDO = [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, { thinkingLevel: "low" }];
+const PENSAR_RAPIDO_DE = new Map();
+
 // Lista de modelos vigentes, descubierta en vivo contra la API de Google
 // (no hardcodeada) — cacheada en memoria mientras el lambda esté caliente
 // para no pagar esta consulta extra en cada mensaje del chat.
@@ -340,7 +354,7 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alText
 const TOTAL_TIME_BUDGET_MS = 55000;
 const MIN_USEFUL_ATTEMPT_MS = 8000;
 
-async function callGemini(body, { soloRespaldo = false, alTexto = null, alReiniciar = null, probar = null } = {}) {
+async function callGemini(body, { soloRespaldo = false, alTexto = null, alReiniciar = null, probar = null, rapida = false } = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     const e = new Error("Falta GEMINI_API_KEY en las variables de entorno de Vercel.");
@@ -354,7 +368,8 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
   // discoverModels() para sumar el resto de los modelos vigentes reales,
   // en vez de pagar esa consulta de más en cada mensaje del chat.
   const chain = [];
-  if (preferredModel) chain.push(preferredModel);
+  if (rapida) chain.push(LITE_MODEL, RESPALDO_MODEL);
+  if (preferredModel && !chain.includes(preferredModel)) chain.push(preferredModel);
   if (!chain.includes(PRIMARY_MODEL)) chain.push(PRIMARY_MODEL);
   if (!chain.includes(LITE_MODEL)) chain.push(LITE_MODEL);
   // Los que están en pausa van al final (no se sacan: si todos lo están, se
@@ -362,6 +377,8 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
   chain.sort((a, b) => Number(pausado(a)) - Number(pausado(b)));
   let discoveryTried = false;
   const deadline = Date.now() + TOTAL_TIME_BUDGET_MS;
+  const topeRapido = Date.now() + RAPIDA.entreTodos;
+  const MODOS = rapida ? PENSAR_RAPIDO : MODOS_DE_PENSAR, RECORDADOS = rapida ? PENSAR_RAPIDO_DE : PENSAR_DE;
 
   // BUG FIX (reporte: "cuando apretás el chatbot da error" / "la IA falla a
   // veces y es lenta"). "gemini-flash-latest" apunta hoy a un modelo de la
@@ -381,9 +398,9 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
   // (ai.google.dev/gemini-api/docs/thinking). Lo que acepta cada modelo se
   // recuerda mientras la función siga caliente (PENSAR_DE): antes cada mensaje
   // volvía a chocar contra el mismo 400.
-  const modos = new Map(PENSAR_DE);
-  const conPensar = (modo) => (MODOS_DE_PENSAR[modo]
-    ? { ...body, generationConfig: { ...(body.generationConfig || {}), thinkingConfig: MODOS_DE_PENSAR[modo] } }
+  const modos = new Map(RECORDADOS);
+  const conPensar = (modo) => (MODOS[modo]
+    ? { ...body, generationConfig: { ...(body.generationConfig || {}), thinkingConfig: MODOS[modo] } }
     : body);
 
   // BUG FIX (diagnóstico): antes el mensaje final sólo miraba el status del
@@ -424,14 +441,15 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     // margen para el primer byte vuelve a ser un techo razonable. Si hubo que
     // caer al pedido CON razonamiento (el modelo no acepta el campo), se le
     // da mucho más aire: ahí el silencio inicial es normal, no un cuelgue.
+    if (rapida && Date.now() > topeRapido - 1000) { ranOutOfTime = true; break; }
     const gemma = esGemma(model);
     const modo = modos.get(model) || 0;
-    const sinPensar = modo < MODOS_DE_PENSAR.length;
+    const sinPensar = modo < MODOS.length;
     const cuerpo = (gemma ? paraGemma : (b) => b)(probar?.pensar ? { ...body, generationConfig: { ...(body.generationConfig || {}), thinkingConfig: probar.pensar } } : conPensar(modo));
     // Con otro modelo detrás, 8 s sin la primera letra ya es un cuelgue: con el
     // pedido de Kettle (unos 20 KB) un Flash sano la manda en 1 a 3 s.
     const hayOtro = i < chain.length - 1;
-    const ttfb = Math.min(gemma ? 20000 : sinPensar ? (hayOtro ? 8000 : 12000) : 40000, remaining);
+    const ttfb = rapida ? Math.min(i ? RAPIDA.otras : RAPIDA.primera, topeRapido - Date.now()) : Math.min(gemma ? 20000 : sinPensar ? (hayOtro ? 8000 : 12000) : 40000, remaining);
     let res = null;
     // EL TEXTO EN VIVO (03/12): lo que llega se le pasa al teléfono a medida
     // que se escribe. Si este modelo se cae a mitad, se avisa para borrar lo
@@ -460,7 +478,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
       if (model !== LITE_MODEL && !gemma) preferredModel = model;
       enPausa.delete(model);
       // Sólo si contestó: un 400 por otra cosa no dice nada de este campo.
-      if (modo) PENSAR_DE.set(model, modo);
+      if (modo) RECORDADOS.set(model, modo);
       return { ...res.data, modelo: model, tiempos: { ...res.tiempos, intentos } };
     }
     // 400 con el campo de razonamiento puesto: este modelo no lo conoce. Se
@@ -468,7 +486,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     // eslabón de la cadena ni el presupuesto de descubrimiento.
     if (res && res.status === 400 && sinPensar && !probar?.pensar) {
       modos.set(model, modo + 1);
-      console.error(`[ia] ${model}: no acepta ${JSON.stringify(MODOS_DE_PENSAR[modo])}, probando ${modo + 1 < MODOS_DE_PENSAR.length ? "el siguiente" : "sin él"}`);
+      console.error(`[ia] ${model}: no acepta ${JSON.stringify(MODOS[modo])}, probando ${modo + 1 < MODOS.length ? "el siguiente" : "sin él"}`);
       continue;
     }
     let stopEntirely = false;
@@ -601,7 +619,7 @@ async function callGroq(body, tiempoMs) {
 }
 // Gemini primero; si no pudo por cupo, caída o cuelgue, Groq con lo que
 // queda de los 60 s de Vercel.
-async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = null, alReiniciar = null, probar = null } = {}) {
+async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = null, alReiniciar = null, probar = null, rapida = false } = {}) {
   const inicio = Date.now();
   if (soloGroq) {
     const r = await callGroq(body, 50000);
@@ -609,7 +627,7 @@ async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = 
     return r;
   }
   try {
-    return await callGemini(body, { soloRespaldo, alTexto, alReiniciar, probar });
+    return await callGemini(body, { soloRespaldo, alTexto, alReiniciar, probar, rapida });
   } catch (err) {
     const recuperable = err.sinCupoGlobal || err.seAcaboElTiempo || /fallaron \(último: (0|429|500|503)\)/.test(err.message || "");
     const quedan = 57000 - (Date.now() - inicio);
@@ -706,7 +724,7 @@ export default async function handler(req, res) {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: history,
         }, {
-          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true, probar: queProbar(body.probar),
+          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true, probar: queProbar(body.probar), rapida: enVivo && body.probar?.cadena !== "vieja",
           ...(enVivo ? { alTexto: (v) => escribir({ t: "texto", v }), alReiniciar: () => escribir({ t: "borrar" }) } : {}),
         });
       } catch (err) {
