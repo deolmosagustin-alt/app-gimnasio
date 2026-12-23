@@ -69,9 +69,11 @@ const s = (date, kg = 80) => ({ date, kg, reps: 8 });
 async function dosTelefonos() {
   const nube = nuevaNube();
   // Lo de B, subido con otra marca y una hora MENOR que la última de A.
-  nube.docs.set("users/u1", { ...perfil({ logs: { ...MUESTRA.logs, [CLAVE]: [s("2026-12-05")] }, measurements: { ...MUESTRA.measurements, weight: [...(MUESTRA.measurements.weight || []), { date: "2026-12-19", value: 77 }] } }), _syncedAt: "2026-12-19T10:00:00.000Z" });
+  nube.docs.set("users/u1", { ...perfil({ logs: { ...MUESTRA.logs, [CLAVE]: [s("2026-12-05")] }, measurements: { ...MUESTRA.measurements, weight: [...(MUESTRA.measurements.weight || []), { date: "2026-12-19", value: 77 }] } }), cycleStart: "2026-11-30T15:00:00.000Z", _syncedAt: "2026-12-19T10:00:00.000Z" });
   const a = await telefono(nube, { p: perfil({ logs: { ...MUESTRA.logs, [CLAVE]: [s("2026-12-06")] } }), extra: { modusfit_subido_u1: JSON.stringify(["2027-01-01T00:00:00.000Z"]) } });
   ok("A sube la unión aunque su reloj esté adelantado", await hasta(() => fechas(nube.usuario(), CLAVE).join() === "2026-12-05,2026-12-06"), fechas(nube.usuario(), CLAVE).join());
+  // B prendió las descargas: sus ajustes van con su inicio del ciclo (22/12).
+  ok("el inicio del ciclo de B llega con sus ajustes", await hasta(async () => (await a.page.evaluate(() => localStorage.getItem("gym_cycle_start_v2")))?.slice(0, 10) === "2026-11-30" && nube.usuario().cycleStart.slice(0, 10) === "2026-11-30"), `${nube.usuario().cycleStart}`);
   ok("la medida de B sigue en la nube", nube.usuario().measurements.weight.some((x) => x.value === 77));
   ok("y lo de B queda en el teléfono A", await hasta(async () => fechas(await a.local(), CLAVE).length === 2));
   // B sube otra vez con A en segundo plano; A vuelve a los 20 minutos.

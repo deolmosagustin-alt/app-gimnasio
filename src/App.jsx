@@ -635,9 +635,10 @@ async function subirPerfil(uid, profile, requireAuth) {
           SOLO_PARA_SUBIR.forEach((k) => delete paraElTelefono[k]);
           const antes = { ...profile };
           SOLO_PARA_SUBIR.forEach((k) => delete antes[k]);
-          alUnirConNube?.(uid, paraElTelefono, antes);
+          // El inicio del ciclo va con los ajustes que ganaron (22/12): sueltos, daban otra semana.
+          alUnirConNube?.(uid, paraElTelefono, antes, unido.cycleStart && unido.cycleStart !== profile.cycleStart ? unido.cycleStart : null);
         }
-        profile = { ...unido, ...Object.fromEntries(SOLO_PARA_SUBIR.filter((k) => k in profile).map((k) => [k, profile[k]])) };
+        profile = { ...unido, ...Object.fromEntries(SOLO_PARA_SUBIR.filter((k) => k in profile).map((k) => [k, k === "cycleStart" ? unido[k] || profile[k] : profile[k]])) };
       }
     }
     const data = profileToCloud(profile);
@@ -38210,10 +38211,9 @@ export default function App() {
   // queda en el teléfono: lo de afuera (las series de otro dispositivo) se
   // suma sin pisar lo que cambiaste mientras tanto.
   useEffect(() => {
-    registrarUnionConNube((uid, unido, antes) => {
-      // El inicio del ciclo va con los ajustes del otro teléfono (apagar, prender
-      // o saltear la descarga lo corren): sueltos daban otra semana.
-      if (unido.cycleStart && unido.cycleStart !== antes.cycleStart) { const d = new Date(unido.cycleStart); if (!isNaN(d)) { setCycleStartState(d); saveCycleStart(d); } }
+    registrarUnionConNube((uid, unido, antes, inicioDeCiclo) => {
+      const inicio = inicioDeCiclo ? new Date(inicioDeCiclo) : null;
+      if (inicio && !isNaN(inicio)) { setCycleStartState(inicio); saveCycleStart(inicio); }
       setProfiles((prev) => {
         const nombre = Object.keys(prev).find((k) => prev[k]?.googleUid === uid);
         if (!nombre) return prev;
