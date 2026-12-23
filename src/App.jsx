@@ -20416,7 +20416,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
     if (r.series > 0) setTicket(r);
   };
   // PROPUESTA 22/12 (sólo en la rama previa-progreso): el dibujo del mes.
-  const propuesta = useMesPropuesto(ROUTINE, weekSchedule);
+  const propuesta = useMesPropuesto(ROUTINE);
   const muestraMes = propuesta.muestra;
   const sessions = useMemo(() => muestraMes || buildSessionsIndex(logs, trainingSessions), [logs, trainingSessions, muestraMes]);
   // Días entrenados y racha — mudados acá desde el hero de Progreso,
