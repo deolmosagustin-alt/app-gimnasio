@@ -8327,6 +8327,19 @@ label.ajuste-rotulo { display: block; }
 .widgets-renglon + .widgets-renglon { box-shadow: inset 0 1px 0 var(--hairline); }
 .widgets-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); }
 .widgets-nombre small { display: block; font-size: 12px; font-weight: 600; color: var(--text-faint); }
+.mini-widget { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; width: 58px; height: 30px; }
+.mini-widget i { flex: 1; align-self: stretch; border-radius: 4px; background: #0A0A0F; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
+.mini-widget i:first-child { border-top-left-radius: 9px; border-bottom-left-radius: 9px; }
+.mini-widget i:last-child { border-top-right-radius: 9px; border-bottom-right-radius: 9px; }
+.mini-widget i.verde { background: #1D9371; box-shadow: none; }
+.mini-widget i.ancha { flex: 2.4; }
+.mini-widget i.lleno { background: linear-gradient(to top, #1D9371 62%, #0A0A0F 62%); }
+.mini-widget i.play { display: grid; place-items: center; }
+.mini-widget i.play::after { content: ""; border: 5px solid transparent; border-left: 8px solid #0A0A0F; border-right: 0; }
+.mini-descanso i.a { margin: 6px 0; } .mini-descanso i.b { margin: 4px 0; } .mini-descanso i.c { margin: 2px 0; }
+.mini-widget i.cara { display: grid; place-items: center; }
+.guia-widgets { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 16px 18px; }
+.guia-widgets > span { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .widgets-renglon .boton-tonal { flex: none; min-height: 44px; }
 .sup-agregar { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .sup-editor { display: grid; gap: 12px; padding: 14px; }
@@ -15847,6 +15860,11 @@ function capitulosGuia() {
           texto: "Cada mes que entrenaste te deja una medalla con los días que fuiste, colgada en tu perfil. Tocá una para ver el resumen de ese mes.",
           dibujo: <div className="guia-medallas" style={{ "--tono": verde }}>{[12, 9, 14].map((n, i) => <MedallaMes key={i} chica numero={n} />)}</div>,
         },
+        ...(VERSION_WIDGETS >= 5 ? [{
+          titulo: "Los widgets",
+          texto: "Cinco para la pantalla de inicio: empezar el día, arrancar el descanso, anotar un suplemento, tu semana y lo que dice Kettle. Agregalos desde Perfil, La app, Widgets. Si ya tenías alguno de los de antes, pasa solo al nuevo.",
+          dibujo: <div className="guia-widgets">{LOS_CINCO_WIDGETS.map((w) => <span key={w.cual}><MiniWidget tipo={w.tipo} />{w.nombre}</span>)}</div>,
+        }] : []),
       ],
     },
   ];
@@ -23584,6 +23602,9 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
       sigue = { ej: String(q.ex.name || "").slice(0, 40), n: q.i + 1, de: q.ex.sets.length, meta: pide && pide !== "primera vez" ? pide.replace(/^meta /, "") : "" };
     }
   }
+  // Cuántas series van en cada ejercicio de la lista de hoy: si los hacés en otro orden, el widget no se confunde.
+  const deHoy = agenda[0].key ? (comoHoy(ROUTINE[agenda[0].key], agenda[0].key)?.exercises || []).slice(0, 12) : [];
+  const por = deHoy.map((ex) => (ex.cardio ? 0 : (ex.sets || []).filter((_, i) => ((logs || {})[`${ex.id}_${i}`] || []).some((h) => h.date === hoyStr && !!h.deload === enDescarga)).length));
   let dichoDeKettle = null;
   try { dichoDeKettle = loQueDiriaKettle({ ...profile, logs: logs || {} }, "entrenador_ia", { cycleStart })?.texto || null; } catch (e) { console.warn("[widgets] Kettle", e?.message || e); }
   const tiempos = [...new Set([descansos.corto, descansos.largo, 60, 90, 120, 180, 240])].filter((x) => x > 0).slice(0, 4).sort((a, b) => a - b);
@@ -23594,7 +23615,7 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
     mes: { ym, dias: diasDelMes, ses: delMes.length, series: delMes.reduce((t, x) => t + (x.items || []).length, 0), antes: idx.filter((x) => x.date.startsWith(ymAntes)).length },
     semanas: { lunes: localDateStr(lunes), v: volumenes, u: unidadW === "lbs" ? "lb" : "kg" },
     record,
-    ahora: { hechas, listo: hoyW.estado === "hecho", sesion: !!sesion, sigue },
+    ahora: { hechas, listo: hoyW.estado === "hecho", sesion: !!sesion, sigue, por },
     kettle: dichoDeKettle ? { texto: dichoDeKettle.slice(0, 160) } : null,
     tira: { lunes: localDateStr(lunes), dias: dias.map((x) => ({ s: x.series, c: x.color })), racha, hechos, planeados },
     sup: suplementosParaWidget(profile.suplementos, profile.suplementosTomas, hoyStr),
@@ -24239,18 +24260,31 @@ const WIDGETS_NUEVOS = [
 ];
 // Desde el plugin v5 (22/12) son cinco, y cada uno cambia con su tamaño.
 const LOS_CINCO_WIDGETS = [
-  { cual: 4, nombre: "Hoy", tam: "Lo que toca y empezar" },
-  { cual: 5, nombre: "Descanso", tam: "El reloj, sin abrir la app" },
-  { cual: 1, nombre: "Suplementos", tam: "Un toque y queda tomado" },
-  { cual: 7, nombre: "La semana", tam: "Tus días, tu racha y tus kilos" },
-  { cual: 14, nombre: "Kettle", tam: "Lo que te conviene hoy" },
+  { cual: 4, tipo: "hoy", nombre: "Hoy", tam: "Lo que toca y empezar" },
+  { cual: 5, tipo: "descanso", nombre: "Descanso", tam: "El reloj, sin abrir la app" },
+  { cual: 1, tipo: "sup", nombre: "Suplementos", tam: "Un toque y queda tomado" },
+  { cual: 7, tipo: "semana", nombre: "La semana", tam: "Tus días, tu racha y tus kilos" },
+  { cual: 14, tipo: "kettle", nombre: "Kettle", tam: "Lo que te conviene hoy" },
 ];
+// Cada uno en chico, con las piezas del widget (WidgetDiscos.java) y los dos
+// colores del ícono, iguales en claro y en oscuro.
+const PIEZAS_DE_WIDGET = { hoy: ["ancha", "verde play"], descanso: ["a", "b", "c", "verde"], sup: ["verde", "verde", ""], semana: ["lleno", "", "lleno", "", "lleno", "", ""], kettle: ["cara", "ancha"] };
+function MiniWidget({ tipo }) {
+  return (
+    <span className={`mini-widget mini-${tipo}`} aria-hidden="true">
+      {(PIEZAS_DE_WIDGET[tipo] || []).map((c, i) => <i key={i} className={c}>{c === "cara" && <AvatarProfe tam={22} />}</i>)}
+    </span>
+  );
+}
+// Qué widgets trae este APK (0 en la web): lo pregunta App al abrir. La guía
+// habla de los cinco sólo si están.
+let VERSION_WIDGETS = import.meta.env.DEV && typeof localStorage !== "undefined" ? Number(localStorage.getItem("modusfit_demo_widgets")) || 0 : 0;
 const A_MANO_AL_INICIO = "Tu teléfono no deja agregarlo desde acá. Mantené apretado un lugar vacío de la pantalla de inicio, Widgets, Modus Fit.";
 async function fijarWidget(cual) {
   try { return !!(await TodayWidget.fijar({ cual }))?.pedido; } catch { return false; }
 }
 function WidgetsDeInicio() {
-  const [version, setVersion] = useState(0);
+  const [version, setVersion] = useState(VERSION_WIDGETS);
   const [aviso, setAviso] = useState(null);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -24262,12 +24296,13 @@ function WidgetsDeInicio() {
       <div className="widgets-lista">
         {(version >= 5 ? LOS_CINCO_WIDGETS : [...WIDGETS_DE_INICIO, ...(version >= 4 ? WIDGETS_NUEVOS : [])]).map((w) => (
           <div key={w.cual} className="widgets-renglon">
+            {w.tipo && <MiniWidget tipo={w.tipo} />}
             <span className="widgets-nombre">{w.nombre}<small className="num-display">{w.tam}</small></span>
             <button onClick={async () => setAviso((await fijarWidget(w.cual)) ? null : A_MANO_AL_INICIO)} className="boton-tonal" aria-label={`Agregar ${w.nombre} a la pantalla de inicio`}>Agregar</button>
           </div>
         ))}
       </div>
-      {version >= 5 && <p className="sup-nota mt-3">Mantené apretado un widget para cambiarle el tamaño o el aspecto.</p>}
+      {version >= 5 && <p className="sup-nota mt-3">Mantené apretado un widget para cambiarle el tamaño: cada uno muestra más cuanto más grande. Ahí mismo, en Configurar, elegís el estilo y el fondo.</p>}
       {aviso && <p className="sup-nota mt-3" role="status">{aviso}</p>}
     </CollapsibleSection>
   );
@@ -37658,6 +37693,11 @@ export default function App() {
     return () => { vivo = false; handle?.remove(); };
   }, []);
 
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    TodayWidget.info().then((x) => { VERSION_WIDGETS = Number(x?.version) || 0; }).catch(() => {});
+  }, []);
+
   // WIDGET "HOY TOCA" (pantalla de inicio, solo Android nativo): le mandamos
   // el texto ya armado — el widget en sí no sabe nada de rutinas, solo
   // muestra lo último que le mandamos (ver TodayWidgetPlugin). Se reenvía
@@ -37668,15 +37708,22 @@ export default function App() {
     if (!Capacitor.isNativePlatform() || !profile) return undefined;
     // Un momento después del último cambio: anotar una serie cambia `logs`, y
     // no hace falta redibujar los widgets en cada toque.
-    const t = setTimeout(() => {
+    let mandado = false;
+    const mandar = () => {
+      if (mandado) return;
+      mandado = true;
       try {
         const estado = estadoDeWidgets({ profile, logs, cycleStart });
         const h = estado.hoy;
         const label = h.estado === "descansa" ? "Hoy descansás" : h.estado === "hecho" ? "Ya entrenaste hoy" : `Hoy toca ${h.titulo}`;
         TodayWidget.updateToday({ label, estado }).catch(() => {});
       } catch (e) { console.warn("[widgets]", e?.message || e); }
-    }, 1500);
-    return () => clearTimeout(t);
+    };
+    const t = setTimeout(mandar, 1500);
+    // Si salís de la app antes, se manda en el momento: en segundo plano Android la congela.
+    const alSalir = () => { if (document.visibilityState === "hidden") mandar(); };
+    document.addEventListener("visibilitychange", alSalir);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", alSalir); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.routines, profile?.activeRoutineId, profile?.trainingSessions, profile?.suplementos, profile?.suplementosTomas, profile?.activeSession, profile?.settings, activeProfile, logs, cycleStart]);
 

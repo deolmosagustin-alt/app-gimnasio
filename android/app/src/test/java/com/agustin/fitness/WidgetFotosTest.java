@@ -59,6 +59,8 @@ public class WidgetFotosTest {
             case "viejo": e.put("fecha", "2026-12-05"); e.put("agenda", new JSONArray()); e.getJSONObject("tira").put("lunes", "2026-11-30"); e.getJSONObject("semanas").put("lunes", "2026-11-30"); return e;
             case "descansa": a.put(0, new JSONObject("{\"f\":\"" + HOY + "\",\"dia\":\"jueves\"}")); e.remove("kettle"); return e;
             case "sesion": e.put("ahora", new JSONObject("{\"hechas\":6,\"sesion\":true,\"sigue\":{\"ej\":\"Remo con barra\",\"n\":4,\"de\":4,\"meta\":\"9 × 72,5 kg\"}}")); return e;
+            case "desorden": e.put("ahora", new JSONObject("{\"hechas\":7,\"sesion\":true,\"por\":[0,4,1,2,0],\"sigue\":{\"ej\":\"Jalón al pecho\",\"n\":2,\"de\":3,\"meta\":\"9 × 60 kg\"}}")); return e;
+            case "ultimo": e.put("ahora", new JSONObject("{\"hechas\":15,\"sesion\":true,\"por\":[3,4,3,3,2],\"sigue\":{\"ej\":\"Curl martillo\",\"n\":3,\"de\":3,\"meta\":\"12 × 16 kg\"}}")); return e;
             case "sesionvieja": e.put("ahora", new JSONObject("{\"hechas\":6,\"sesion\":true}")); return e;
             case "listo":
                 e.put("ahora", new JSONObject("{\"hechas\":16,\"listo\":true}")); e.remove("kettle");
@@ -109,7 +111,7 @@ public class WidgetFotosTest {
 
     @Test public void todos() throws Exception {
         for (String s : ESTILOS) for (int[] t : TAM) {
-            for (String tipo : TIPOS) for (String e : new String[]{"normal", "vacio", "viejo", "descansa", "sesion", "sesionvieja", "listo", "largo"}) dibujar(e, tipo, t[0], t[1], estado(e), null, s, false);
+            for (String tipo : TIPOS) for (String e : new String[]{"normal", "vacio", "viejo", "descansa", "sesion", "desorden", "ultimo", "sesionvieja", "listo", "largo"}) dibujar(e, tipo, t[0], t[1], estado(e), null, s, false);
             for (String v : new String[]{"corre", "pausa", "fin"}) dibujar(v, "descanso", t[0], t[1], base(), vivo(v), s, false);
             for (String f : new String[]{"record", "racha", "volumen"}) dibujar(f, "semana:" + f, t[0], t[1], estado("normal"), null, s, false);
             for (String tipo : TIPOS) dibujar("trasluz", tipo, t[0], t[1], base(), null, s, true);

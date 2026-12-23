@@ -53,10 +53,10 @@ final class WidgetDiscos {
         if (s.length == 0) return 0;
         int max = 1;
         for (int x : s) max = Math.max(max, x);
-        float paso = an + 3, total = s.length * paso - 3, x = xDer - total, faltan = e.avance() * e.series;
-        for (int v : s) {
-            float a = Math.max(an, alto * v / max), lleno = v <= 0 ? 0 : Math.max(0, Math.min(1, faltan / v));
-            faltan -= v;
+        float paso = an + 3, total = s.length * paso - 3, x = xDer - total;
+        for (int i = 0; i < s.length; i++) {
+            int v = s[i];
+            float a = Math.max(an, alto * v / max), lleno = v <= 0 ? 0 : (float) e.van(i) / v;
             RectF rr = new RectF(x, base - a, x + an, base);
             l.c.drawRoundRect(rr, 2.5f, 2.5f, pincel(NEGRO3));
             if (lleno > 0) {
@@ -77,7 +77,10 @@ final class WidgetDiscos {
         if (l.uno()) {
             float corte = h - Math.max(36, h * 0.48f);
             pieza(l, 0, 0, w, corte - CORTE, NEGRO);
-            texto(l, e.vacio ? "Hoy" : e.descansa ? "Descanso" : e.titulo, w / 2f, (corte - CORTE) / 2f + 6, 17, fuerte, ANGOSTA, 0, w - 14);
+            String que = e.vacio ? "Hoy" : e.descansa ? "Descanso" : e.titulo;
+            float tapa = corte - CORTE;
+            if (ancho(que, 13, ANGOSTA) <= w - 14) texto(l, que, w / 2f, tapa / 2f + 6, 17, fuerte, ANGOSTA, 0, w - 14);
+            else if (parrafo(l, que, w / 2f, 4, w - 12, tapa - 8, 14, 12, fuerte, ANGOSTA, 0, 0) == 0) texto(l, que.split(",")[0], w / 2f, tapa / 2f + 6, 17, fuerte, ANGOSTA, 0, w - 14);
             if (e.descansa) {
                 pieza(l, 0, corte, w, h, NEGRO);
                 texto(l, e.viene, w / 2f, (corte + h) / 2f + 5, 14, CLARO, ANGOSTA, 0, w - 14);
@@ -140,11 +143,16 @@ final class WidgetDiscos {
         float x1 = conBoton ? w - an - CORTE : w;
         pieza(l, 0, 0, x1, ch, NEGRO);
         float b = e.sesion || e.listo ? barras(l, e, x1 - M, 43, 28, 6) + 10 : 0;
-        texto(l, e.sesion ? e.titulo : e.grande(), M, 31, 25, fuerte, ANGOSTA, -1, x1 - 2 * M - b);
-        texto(l, e.descansa ? "Hoy, " + e.dia : e.sesion ? e.hechas + " de " + e.series + " series" : e.chico(false), M, 48, 12.5f, SUAVE, TEXTO, -1, x1 - 2 * M - b);
+        // Entrenando manda la serie que sigue; abajo quedan los que faltan.
+        texto(l, e.grande(), M, 31, 25, fuerte, ANGOSTA, -1, x1 - 2 * M - b);
+        texto(l, e.descansa ? "Hoy, " + e.dia : e.chico(x1 - 2 * M - b), M, 48, 12.5f, SUAVE, TEXTO, -1, x1 - 2 * M - b);
         if (conBoton) {
             if (e.listo) { pieza(l, w - an, 0, w, ch, NEGRO); icono(l.c, "tilde", w - an / 2f, ch / 2f, 26, VERDE); }
-            else botonIcono(l, w - an, 0, w, ch, "play", 26, true);
+            else if (e.sesion) {
+                pieza(l, w - an, 0, w, ch, VERDE);
+                icono(l.c, "play", w - an / 2f + 1, 20, 20, NEGRO);
+                texto(l, e.hechas + "/" + e.series, w - an / 2f, 47, 15, NEGRO, ANGOSTA, 0, an - 10);
+            } else botonIcono(l, w - an, 0, w, ch, "play", 26, true);
         }
         float y0 = ch + CORTE, libre = h - y0;
         if (e.vacio) {
@@ -152,31 +160,34 @@ final class WidgetDiscos {
             parrafo(l, "Tu rutina de hoy, con sus series y sus kilos, aparece acá.", M, y0 + 12, w - 2 * M, libre - 24, 15, 11, SUAVE, TEXTO, -1, 0);
             return;
         }
-        int total = e.descansa ? e.vienen.size() : e.lista == null ? 0 : e.lista.length();
-        if (total == 0) { pieza(l, 0, y0, w, h, NEGRO); return; }
+        java.util.List<Integer> quedan = e.sesion ? e.faltan() : null;
+        int total = quedan != null ? quedan.size() : e.descansa ? e.vienen.size() : e.lista == null ? 0 : e.lista.length();
+        if (total == 0) {
+            pieza(l, 0, y0, w, h, NEGRO);
+            texto(l, e.sesion ? "Es lo último de hoy." : e.descansa ? "Sin días cargados en tu semana." : "Este día no tiene ejercicios.", M, y0 + libre / 2f + 5, 14, SUAVE, TEXTO, -1, w - 2 * M);
+            return;
+        }
         int caben = Math.max(1, (int) ((libre + 3) / 29)), n = Math.min(total, caben);
-        int desde = 0;
-        // Entrenando, la lista arranca en el ejercicio que sigue.
-        if (e.sesion && !e.sigueEj.isEmpty()) for (int i = 0; i < total; i++) { JSONObject x = e.lista.optJSONObject(i); if (x != null && e.sigueEj.equals(x.optString("n"))) desde = Math.min(i, total - n); }
         float fh = (libre - 3 * (n - 1)) / n;
         for (int i = 0; i < n; i++) {
             float y = y0 + i * (fh + 3), cy = y + fh / 2f + 4.6f;
             pieza(l, 0, y, w, y + fh, NEGRO);
-            JSONObject x = e.descansa ? e.vienen.get(i) : e.lista.optJSONObject(desde + i);
+            int cual = quedan != null ? quedan.get(i) : i;
+            JSONObject x = e.descansa ? e.vienen.get(i) : e.lista.optJSONObject(cual);
             if (x == null) continue;
             if (e.descansa) {
                 texto(l, x.optString("_cuando"), M, cy, 13, SUAVE, TEXTO, -1, 90);
                 texto(l, x.optString("titulo"), w - M, cy + 0.5f, 16, i == 0 ? CLARO : SUAVE, ANGOSTA, 1, w - 2 * M - 100);
                 continue;
             }
-            if (!e.sesion && i == n - 1 && total > n) { texto(l, "y " + (Math.max(total, e.descansa ? 0 : e.ej) - n + 1) + " más", M, cy, 13, SUAVE, TEXTO, -1, w - 2 * M); continue; }
-            boolean sigue = e.sesion && e.sigueEj.equals(x.optString("n"));
+            if (i == n - 1 && total > n) { texto(l, "y " + ((e.sesion ? total : Math.max(total, e.ej)) - n + 1) + " más", M, cy, 13, SUAVE, TEXTO, -1, w - 2 * M); continue; }
+            int van = e.van(cual);
             float xr = w - M, ap = texto(l, x.optString("p", ""), xr, cy + 0.5f, 15.5f, CLARO, ANGOSTA, 1, 80);
             xr -= Math.max(ap, 52) + 12;
             int ss = entre(x.optInt("s", 0), 0, 8);
-            for (int k = 0; k < ss; k++) l.c.drawRoundRect(new RectF(xr - (ss - k) * 6.5f, y + fh / 2f - 5.5f, xr - (ss - k) * 6.5f + 4, y + fh / 2f + 5.5f), 1.5f, 1.5f, pincel(sigue || e.listo ? VERDE : NEGRO3));
+            for (int k = 0; k < ss; k++) l.c.drawRoundRect(new RectF(xr - (ss - k) * 6.5f, y + fh / 2f - 5.5f, xr - (ss - k) * 6.5f + 4, y + fh / 2f + 5.5f), 1.5f, 1.5f, pincel(k < van ? VERDE : NEGRO3));
             xr -= ss * 6.5f + 10;
-            texto(l, x.optString("n", ""), M, cy, 13, sigue || !e.sesion ? CLARO : SUAVE, TEXTO, -1, xr - M);
+            texto(l, x.optString("n", ""), M, cy, 13, CLARO, TEXTO, -1, xr - M);
         }
     }
 
@@ -397,7 +408,6 @@ final class WidgetDiscos {
                 l.c.clipPath(q);
                 l.c.drawRect(x, y1 - Math.max(24, (al - 22) * (0.45f + 0.55f * s.series[i] / s.max)), x + an, y1, pincel(VERDE));
                 l.c.restore();
-                texto(l, String.valueOf(s.series[i]), cx, y1 - 8, Math.min(16, an * 0.6f), NEGRO, ANGOSTA, 0, an - 2);
             } else if (s.planeado[i]) {
                 float g = Math.min(12, an * 0.42f);
                 l.c.drawRoundRect(new RectF(cx - g / 2f, y1 - 14, cx + g / 2f, y1 - 9.5f), 2.2f, 2.2f, pincel(VERDE));
@@ -442,7 +452,7 @@ final class WidgetDiscos {
         l.p.dice = s.dice();
         String abajo = s.racha >= 2 ? "racha " + s.racha : "días";
         if (s.delFoco() != null && (l.media() || !l.alto())) { foco(l, s); return; }
-        if (l.uno()) { cuenta(l, s, 0, 0, w, h, 30, s.cumplida() ? "cumplida" : "semana"); return; }
+        if (l.uno()) { cuenta(l, s, 0, 0, w, h, 30, s.cumplida() ? "cumplida" : s.rotulo()); return; }
         if (!l.alto()) {
             if (l.media()) { dias(l, s, 0, 0, w, h); return; }
             float an = 76;
@@ -481,7 +491,7 @@ final class WidgetDiscos {
             libre -= tot + 7;
             texto(l, s.volumen, x, cy + 2, 21, CLARO, ANGOSTA, -1, libre);
             texto(l, s.unidad, x, cy + 18, 11.5f, SUAVE, TEXTO, -1, libre);
-        } else texto(l, "Sin volumen todavía", x, cy + 4, 11.5f, SUAVE, TEXTO, -1, libre);
+        } else parrafo(l, "Tus kilos van acá", x, y + 8, libre, h - y - 16, 12.5f, 10.5f, SUAVE, TEXTO, -1, 0);
         pieza(l, b + CORTE, y, w, h, NEGRO);
         x = b + CORTE + 12; libre = w - x - 10;
         if (s.record.isEmpty()) parrafo(l, "Tu próximo récord va acá", x, y + 8, libre, h - y - 16, 12.5f, 10.5f, SUAVE, TEXTO, -1, 0);
@@ -507,16 +517,16 @@ final class WidgetDiscos {
         float w = l.w, h = l.h;
         if (l.uno()) { asoma(l, pieza(l, 0, 0, w, h, NEGRO), w / 2f, h, Math.min(w, h) * 1.02f, k.cara); return; }
         if (l.alto() && l.media()) {
-            float corte = h * 0.5f;
+            float corte = h * 0.46f;
             Path q = pieza(l, 0, corte + CORTE, w, h, NEGRO);
             pieza(l, 0, 0, w, corte, NEGRO);
             if (parrafo(l, k.texto, M, 11, w - 2 * M, corte - 22, 17, 12, CLARO, TEXTO, -1, 0) == 0) parrafo(l, k.corto, M, 11, w - 2 * M, corte - 22, 22, 13, CLARO, ANGOSTA, -1, 0);
-            asoma(l, q, w / 2f, h, (h - corte) * 1.14f, k.cara);
+            asoma(l, q, w / 2f, h, (h - corte) * 1.06f, k.cara);
             return;
         }
-        float an = l.media() ? 58 : l.alto() ? w * 0.36f : Math.min(88, h * 1.05f);
+        float an = l.media() ? 58 : l.alto() ? Math.min(w * 0.42f, h * 0.9f) : Math.min(88, h * 1.05f);
         Path q = pieza(l, 0, 0, an, h, NEGRO);
-        asoma(l, q, an / 2f, h, Math.min(an * 1.02f, h * 1.02f), k.cara);
+        asoma(l, q, an / 2f, h, Math.min(an * (l.alto() ? 1.16f : 1.02f), h * 1.02f), k.cara);
         pieza(l, an + CORTE, 0, w, h, NEGRO);
         float x = an + CORTE + M, libre = w - x - 12;
         if (l.media() || parrafo(l, k.texto, x, 10, libre, h - 20, l.alto() ? 20 : 16, 12, CLARO, TEXTO, -1, 0) == 0)

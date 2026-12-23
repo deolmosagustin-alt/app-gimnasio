@@ -185,9 +185,12 @@ public final class WidgetDibujo {
         if (ancho(grande, Math.max(17, tam * 0.68f), ANGOSTA) > libre && l.h >= 66 && grande.indexOf(' ') > 0) {
             float alto = parrafo(l, grande, x, cy - 31, libre, 37, 17.5f, 13, color, ANGOSTA, -1, 0);
             if (alto > 0) { texto(l, chico, x, cy + 25, 12, SUAVE, TEXTO, -1, libre); return; }
+            // En tres renglones, el nombre va solo.
+            float caja = Math.min(l.h - 14, 70);
+            if (parrafo(l, grande, x, cy - caja / 2f, libre, caja, 17, 13, color, ANGOSTA, -1, 0) > 0) return;
         }
-        texto(l, grande, x, cy + 4, tam, color, ANGOSTA, -1, libre);
-        texto(l, chico, x, cy + 22, 12.5f, SUAVE, TEXTO, -1, libre);
+        texto(l, grande, x, cy + 2, tam, color, ANGOSTA, -1, libre);
+        texto(l, chico, x, cy + 20, 12.5f, SUAVE, TEXTO, -1, libre);
     }
 
     /** Lo que no se separa al cambiar de renglón ("9 × 72,5 kg", "4 de 4"), con espacios duros. */
@@ -328,7 +331,7 @@ public final class WidgetDibujo {
         int faltanDias = 0;
         int ej, min, series, hechas;           // ej: todos, aunque "lista" traiga doce
         String sigueEj = "", sigueSerie = "", sigueMeta = "";
-        JSONArray lista;
+        JSONArray lista, por;                 // por: las series que van en cada uno
         List<JSONObject> vienen = new ArrayList<>();
 
         Dia(JSONObject estado, String hoy) {
@@ -358,6 +361,7 @@ public final class WidgetDibujo {
             sesion = ahora != null && ahora.optBoolean("sesion", false);
             listo = ahora != null && ahora.optBoolean("listo", false) && !sesion;
             hechas = ahora == null ? 0 : ahora.optInt("hechas", 0);
+            por = ahora == null ? null : ahora.optJSONArray("por");
             JSONObject s = sesion ? ahora.optJSONObject("sigue") : null;
             if (s != null) {
                 sigueEj = s.optString("ej", "");
@@ -391,7 +395,25 @@ public final class WidgetDibujo {
             for (int i = 0; i < n; i++) { JSONObject x = lista.optJSONObject(i); out[i] = x == null ? 0 : entre(x.optInt("s", 0), 0, 9); }
             return out;
         }
-        float avance() { return listo ? 1 : series <= 0 ? 0 : Math.min(1f, (float) hechas / series); }
+        /** Las que van en el ejercicio i; sin el detalle (una web anterior), se reparten en orden. */
+        int van(int i) {
+            int[] s = seriesPorEjercicio();
+            if (i < 0 || i >= s.length) return 0;
+            if (listo) return s[i];
+            if (por != null) return entre(por.optInt(i, 0), 0, s[i]);
+            int q = hechas;
+            for (int k = 0; k < i; k++) q -= s[k];
+            return entre(q, 0, s[i]);
+        }
+        /** Entrenando: después del que sigue, los que faltan (de ahí en adelante y después los de antes). */
+        List<Integer> faltan() {
+            List<Integer> out = new ArrayList<>();
+            int n = lista == null ? 0 : lista.length(), ahora = -1;
+            for (int i = 0; i < n; i++) { JSONObject x = lista.optJSONObject(i); if (x != null && sigueEj.equals(x.optString("n"))) { ahora = i; break; } }
+            int[] s = seriesPorEjercicio();
+            for (int k = 1; k <= n; k++) { int i = (Math.max(ahora, -1) + k + n) % n; if (i != ahora && van(i) < s[i]) out.add(i); }
+            return out;
+        }
     }
 
     /** Los suplementos: cada uno con sus tomas de hoy y las de los últimos siete días. */
@@ -533,6 +555,7 @@ public final class WidgetDibujo {
         }
         /** El récord sin la unidad si entero no entra con esa letra. */
         String recordEn(float tam, float max) { return ancho(record, tam, ANGOSTA) <= max ? record : record.replaceAll("[\\s\u00a0](kg|lb)$", ""); }
+        String rotulo() { return planeados > 0 ? "semana" : hechos == 1 ? "día" : "días"; }
         String cuenta() { return planeados > 0 ? hechos + "/" + planeados : String.valueOf(hechos); }
         String rachaTexto() { return racha >= 2 ? racha + " semanas seguidas" : cumplida() ? "Semana cumplida" : "Esta semana"; }
         String dice() { String[] f = delFoco(); return f != null ? mayuscula(foco) + ": " + f[0] + ", " + f[1] : "Esta semana, " + hechos + (planeados > 0 ? " de " + planeados : "") + " días" + (racha >= 2 ? ", " + racha + " semanas seguidas" : ""); }

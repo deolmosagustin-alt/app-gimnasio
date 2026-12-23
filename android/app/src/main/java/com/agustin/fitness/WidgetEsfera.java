@@ -35,14 +35,18 @@ final class WidgetEsfera {
     }
 
     /** Un aro en tramos, cada uno tan largo como su peso; "parte" es cuánto va lleno, de corrido. */
-    private static void tramos(Lienzo l, float cx, float cy, float r, float grosor, int[] pesos, float parte) {
+    private static void tramos(Lienzo l, float cx, float cy, float r, float grosor, int[] pesos, float parte) { tramos(l, cx, cy, r, grosor, pesos, parte, null); }
+
+    /** Con "e", cada tramo se llena con las series que van en su ejercicio. */
+    private static void tramos(Lienzo l, float cx, float cy, float r, float grosor, int[] pesos, float parte, Dia e) {
         int total = 0;
         for (int p : pesos) total += Math.max(0, p);
         if (total == 0) { arco(l, cx, cy, r, grosor, 0, 360, PISTA); return; }
         float corte = pesos.length > 1 ? (float) Math.toDegrees(3.2 / r) : 0, a = -90, van = total * parte;
-        for (int p : pesos) {
+        for (int i = 0; i < pesos.length; i++) {
+            int p = pesos[i];
             if (p <= 0) continue;
-            float g = 360f * p / total, lleno = Math.max(0, Math.min(1, van / p)), util = g - corte;
+            float g = 360f * p / total, lleno = e != null ? (float) e.van(i) / p : Math.max(0, Math.min(1, van / p)), util = g - corte;
             arco(l, cx, cy, r, grosor, a + corte / 2f, util, PISTA);
             if (lleno > 0) arco(l, cx, cy, r, grosor, a + corte / 2f, util * lleno, VERDE);
             van -= p;
@@ -58,7 +62,8 @@ final class WidgetEsfera {
     // ══ HOY ═════════════════════════════════════════════════════════════
     /** El aro de la sesión con lo que se toca en el medio. */
     private static void sesion(Lienzo l, Dia e, float cx, float cy, float r, float grosor) {
-        tramos(l, cx, cy, r, grosor, e.descansa || e.vacio ? new int[]{1} : e.seriesPorEjercicio(), e.descansa || e.vacio ? 0 : e.avance());
+        boolean nada = e.descansa || e.vacio;
+        tramos(l, cx, cy, r, grosor, nada ? new int[]{1} : e.seriesPorEjercicio(), 0, nada ? null : e);
         float dentro = r - grosor / 2f - Math.max(3, r * 0.12f);
         if (e.descansa) icono(l.c, "luna", cx, cy, dentro * 1.15f, SUAVE);
         else if (e.listo) icono(l.c, "tilde", cx, cy, dentro * 1.4f, VERDE);
@@ -93,27 +98,25 @@ final class WidgetEsfera {
             parrafo(l, "Tu rutina de hoy, con sus series y sus kilos, aparece acá.", x, 14, libre, h - 28, 15, 11, SUAVE, TEXTO, -1, 0);
             return;
         }
-        int total = e.descansa ? e.vienen.size() : e.lista == null ? 0 : e.lista.length();
+        java.util.List<Integer> quedan = e.sesion ? e.faltan() : null;
+        int total = quedan != null ? quedan.size() : e.descansa ? e.vienen.size() : e.lista == null ? 0 : e.lista.length();
         if (total == 0) return;
         float paso = 27, util = h - 24;
-        int n = Math.min(total, Math.max(1, (int) (util / paso))), desde = 0;
-        if (e.sesion && !e.sigueEj.isEmpty()) for (int i = 0; i < total; i++) { JSONObject o = e.lista.optJSONObject(i); if (o != null && e.sigueEj.equals(o.optString("n"))) desde = Math.min(i, total - n); }
+        int n = Math.min(total, Math.max(1, (int) (util / paso)));
         paso = Math.min(36, util / n);
         float y0 = (h - paso * n) / 2f;
         for (int i = 0; i < n; i++) {
             float cy = y0 + paso * (i + 0.5f), b = cy + 4.5f;
-            JSONObject o = e.descansa ? e.vienen.get(i) : e.lista.optJSONObject(desde + i);
+            JSONObject o = e.descansa ? e.vienen.get(i) : e.lista.optJSONObject(quedan != null ? quedan.get(i) : i);
             if (o == null) continue;
             if (e.descansa) {
                 float a = texto(l, o.optString("titulo"), w - M, b + 0.5f, 16, i == 0 ? CLARO : SUAVE, ANGOSTA, 1, libre * 0.55f);
                 texto(l, o.optString("_cuando"), x, b, 13, SUAVE, TEXTO, -1, libre - a - 8);
                 continue;
             }
-            boolean sigue = e.sesion && e.sigueEj.equals(o.optString("n"));
-            if (!e.sesion && i == n - 1 && total > n) { texto(l, "y " + (Math.max(total, e.ej) - n + 1) + " más", x, b, 13, SUAVE, TEXTO, -1, libre); continue; }
-            if (sigue) l.c.drawCircle(x - 8, cy, 3, pincel(VERDE));
+            if (i == n - 1 && total > n) { texto(l, "y " + ((e.sesion ? total : Math.max(total, e.ej)) - n + 1) + " más", x, b, 13, SUAVE, TEXTO, -1, libre); continue; }
             float a = texto(l, o.optString("p", ""), w - M, b + 0.5f, 15.5f, CLARO, ANGOSTA, 1, 64);
-            texto(l, o.optString("n", ""), x, b, 13, sigue ? CLARO : SUAVE, TEXTO, -1, libre - a - 10);
+            texto(l, o.optString("n", ""), x, b, 13, SUAVE, TEXTO, -1, libre - a - 10);
         }
     }
 
@@ -121,7 +124,8 @@ final class WidgetEsfera {
     private static void esferaGrande(Lienzo l, Dia e, float cx, float cy, float R) {
         boolean conBoton = !e.descansa && !e.listo;
         float g = 9, r = R - g / 2f, br = conBoton ? 24 : 0, an = 2 * r - 34;
-        tramos(l, cx, cy, r, g, e.descansa || e.vacio ? new int[]{1} : e.seriesPorEjercicio(), e.descansa || e.vacio ? 0 : e.avance());
+        boolean nada = e.descansa || e.vacio;
+        tramos(l, cx, cy, r, g, nada ? new int[]{1} : e.seriesPorEjercicio(), 0, nada ? null : e);
         float sube = conBoton ? 13 : 2;
         String abajo = e.sesion ? (e.sigueMeta.isEmpty() ? e.hechas + " de " + e.series : mayuscula(e.sigueMeta)) : e.listo ? "Listo por hoy" : e.descansa ? (e.viene.isEmpty() ? "" : e.cuando) : e.vacio ? "y ves tu día" : e.cuantoCorto();
         float alto = parrafo(l, e.grande(), cx, cy - sube - 29, an, 44, conBoton ? 27 : 28, 12.5f, e.descansa ? SUAVE : CLARO, ANGOSTA, 0, 0);
