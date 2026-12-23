@@ -189,7 +189,7 @@ async function propuesta() {
     "users/profe/public/basic": { name: "Profe Luis" },
     "routineProposals/p1": { trainerUid: "profe", studentUid: "ana", proposedRoutine: { ...rutina, name: "La del profe" }, progressionPlan: null, note: "", status: "pending", createdAt: "2026-12-20" },
   });
-  const t = await telefono(nube, { Ana: deAna }, { activo: "Ana", pestana: "social", ls: { prueba_uid: "ana" } });
+  const t = await telefono(nube, { Ana: { ...deAna, settings: { ...deAna.settings, terminosSocial: { v: 1, en: "2026-12-20T10:00:00.000Z" } } } }, { activo: "Ana", pestana: "social", ls: { prueba_uid: "ana" } });
   await t.page.locator(".pestanas-internas").getByText("Entrenador").first().click({ timeout: 25000 }).catch(async (e) => { await t.foto("propuesta-falla"); throw e; });
   await t.page.getByText(/te propuso una rutina/).click();
   nube.negar = (op, path) => op === "update" && path.startsWith("routineProposals/");

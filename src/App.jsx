@@ -6592,6 +6592,7 @@ label.ajuste-rotulo { display: block; }
   .balanza-pesa { transition: none; }
 }
 /* La fila de una persona (amigos, solicitudes, alumnos). */
+.amigo-acciones { flex: none; display: flex; align-items: center; gap: 8px; }
 .sumar-amigos .amigo, .vincular-profe .amigo { flex-wrap: wrap; justify-content: flex-end; }
 .sumar-amigos .amigo-cuerpo, .vincular-profe .amigo-cuerpo { flex: 1 1 calc(130px * var(--escala-letra, 1)); }
 .amigo { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 22px; background: var(--surface-2); }
@@ -24879,7 +24880,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
       {resultados.length > 0 && state !== "searching" && (
         <div className="lista-placa" aria-live="polite">
           {resultados.map((r) => (
-            <PublicUserCard key={r.uid} uid={r.uid} basic={r.basic}>
+            <PublicUserCard key={r.uid} uid={r.uid} basic={r.basic}><span className="amigo-acciones">
               {(() => {
                 const st = friendStatus(r.uid);
                 if (st === "accepted") return <span className="chip-plan shrink-0"><UserCheck size={12} /> Amigos</span>;
@@ -24891,7 +24892,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
                   </button>
                 );
               })()}
-              <MenuPersona uid={r.uid} miUid={myUid} nombre={r.basic?.name} origen="buscador" />
+              <MenuPersona uid={r.uid} miUid={myUid} nombre={r.basic?.name} origen="buscador" /></span>
             </PublicUserCard>
           ))}
         </div>
@@ -25369,9 +25370,9 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
             {searchState === "elegir" && (
               <div className="lista-placa">
                 {opciones.map((o) => (
-                  <PublicUserCard key={o.uid} uid={o.uid} basic={o.basic}>
+                  <PublicUserCard key={o.uid} uid={o.uid} basic={o.basic}><span className="amigo-acciones">
                     <button onClick={() => { setFound(o); setSearchState("found"); }} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 44, paddingInline: 14 }}>Elegir</button>
-                    <MenuPersona uid={o.uid} miUid={myUid} nombre={o.basic?.name} origen="buscador" />
+                    <MenuPersona uid={o.uid} miUid={myUid} nombre={o.basic?.name} origen="buscador" /></span>
                   </PublicUserCard>
                 ))}
               </div>
@@ -25404,11 +25405,11 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
                 return <PublicUserCard uid={found.uid} basic={found.basic}><span className="text-[11px] font-bold text-slate-500 shrink-0">Invitación enviada</span></PublicUserCard>;
               }
               return (
-                <PublicUserCard uid={found.uid} basic={found.basic}>
+                <PublicUserCard uid={found.uid} basic={found.basic}><span className="amigo-acciones">
                   <button onClick={() => { onSendLink(found.uid, role); setFound(null); setRaw(""); setSearchState("idle"); }} className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[11px] font-bold hover:bg-blue-500/25 transition">
                     <UserPlus size={12} /> Invitar
                   </button>
-                  <MenuPersona uid={found.uid} miUid={myUid} nombre={found.basic?.name} origen="buscador" />
+                  <MenuPersona uid={found.uid} miUid={myUid} nombre={found.basic?.name} origen="buscador" /></span>
                 </PublicUserCard>
               );
             })()}
