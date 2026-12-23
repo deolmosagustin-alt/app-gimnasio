@@ -2,7 +2,8 @@
 // React. Casos de la auditoría de la planificación (21/12).
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { siguientePaso, redondearConReps, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia } from "./entrenamiento.js";
+import { propuestaDeSerie, marcasDeLaSerie, esDelDia, ladosDeMeta, huboParon, menosReps, vueltaDeParon, ultimaVezDe, fechasDelEjercicio, siguientePaso, redondearConReps, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia } from "./entrenamiento.js";
+import { juntarSeries } from "./kettle-acciones.js";
 import { estimate1RM, todayStr, displayToKg, kgToDisplay } from "./utils.js";
 
 const src = fs.readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
@@ -17,7 +18,7 @@ const codigo = [
   tomar("function applyProgressionToRoutine(", "/* ===="),
   "return { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan, applyWeeklyPlanToRoutine };",
 ].join("\n");
-const deps = { siguientePaso, redondearConReps, estimate1RM, todayStr, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, displayToKg, kgToDisplay };
+const deps = { ladosDeMeta, huboParon, menosReps, vueltaDeParon, ultimaVezDe, fechasDelEjercicio, siguientePaso, redondearConReps, estimate1RM, todayStr, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, displayToKg, kgToDisplay };
 const { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan, applyWeeklyPlanToRoutine } = new Function(...Object.keys(deps), codigo)(...Object.values(deps));
 
 const plan = { repRange: "8-10", plannedAt: 1, plannedProgression: [{ week: 1, kg: 60, reps: 8 }, { week: 2, kg: 60, reps: 9 }] };
@@ -48,13 +49,61 @@ describe("metaDeHoy después de un parón", () => {
   it("una semana sin venir: avanza como siempre", () => {
     expect(m([h("2026-12-01", 60, 8, { kg: 60, reps: 8 }, 1)], 3, "2026-12-15")).toMatchObject({ reps: 9, ajuste: "sigue" });
   });
-  it("más de tres semanas: repite la última meta", () => {
-    expect(m([h("2026-11-01", 60, 8, { kg: 60, reps: 8 }, 1)], 6, "2026-12-01")).toMatchObject({ kg: 60, reps: 8, ajuste: "vuelta" });
+  const antes = h("2026-11-10", 60, 8, { kg: 60, reps: 8 }, 1);
+  const rebajada = { week: 1, kg: 52.5, reps: 9, paso: 1, ajuste: "vuelta" };
+  it("a los 20 días sigue; desde los 21, un 10 % menos", () => {
+    expect(m([antes], 4, "2026-11-30")).toMatchObject({ kg: 60, reps: 9, ajuste: "sigue" });
+    expect(m([antes], 4, "2026-12-01")).toEqual(rebajada);
+    expect(m([antes], 8, "2027-01-20")).toEqual(rebajada);
   });
-  it("más de seis semanas: un 10 % menos", () => {
-    const r = m([h("2026-10-01", 60, 8, { kg: 60, reps: 8 }, 1)], 8, "2026-12-01");
-    expect(r.ajuste).toBe("vuelta");
-    expect(r.kg).toBeLessThan(60);
+  const vuelta = (date, kg, reps) => ({ ...h(date, kg, reps, { kg: 52.5, reps: 9 }, 1), vuelta: true });
+  it("una sola vez: volvió y cumplió, retoma la meta que tenía; y de ahí, el plan", () => {
+    expect(m([antes, vuelta("2026-12-01", 52.5, 9)], 5, "2026-12-08")).toMatchObject({ kg: 60, reps: 8, paso: 1, ajuste: "sigue" });
+    expect(m([antes, vuelta("2026-12-01", 52.5, 9), h("2026-12-08", 60, 8, { kg: 60, reps: 8 }, 1)], 6, "2026-12-15")).toMatchObject({ kg: 60, reps: 9 });
+  });
+  it("si al volver ya hizo la meta de antes, avanza; si no cumplió, repite la rebajada", () => {
+    expect(m([antes, vuelta("2026-12-01", 60, 8)], 5, "2026-12-08")).toMatchObject({ kg: 60, reps: 9, paso: 2 });
+    expect(m([antes, vuelta("2026-12-01", 52.5, 7)], 5, "2026-12-08")).toMatchObject({ kg: 52.5, reps: 9, ajuste: "repite" });
+  });
+  it("no se saltea la meta que había quedado pendiente", () => {
+    const fallada = h("2026-11-10", 60, 7, { kg: 60, reps: 9 }, 2);
+    const v = { ...h("2026-12-01", 52.5, 10, { kg: 52.5, reps: 10 }, 2), vuelta: true };
+    expect(m([fallada, v], 6, "2026-12-08")).toMatchObject({ kg: 60, reps: 9, paso: 2 });
+  });
+  it("si hizo el ejercicio en otro día o en la descarga, no hubo parón", () => {
+    expect(metaDeHoy(larga, [antes], 4, "planned", { hoy: "2026-12-01", fechas: ["2026-11-10", "2026-11-24"] })).toMatchObject({ kg: 60, reps: 9 });
+    expect(m([antes, { date: "2026-11-24", kg: 55, reps: 5, deload: true }], 4, "2026-12-01")).toMatchObject({ kg: 60, reps: 9 });
+  });
+  it("un plan sin estrenar también vuelve de a poco, y sin historia no", () => {
+    const hecha = { date: "2026-10-01", kg: 60, reps: 7 };
+    expect(m([hecha], 1, "2026-12-01")).toMatchObject({ kg: 52.5, ajuste: "vuelta" });
+    expect(m([{ ...hecha, kg: 80 }], 1, "2026-12-01")).toMatchObject({ kg: 60, reps: 8, ajuste: null });
+    expect(m([], 1, "2026-12-01")).toMatchObject({ kg: 60, reps: 8, ajuste: null });
+  });
+  it("en cardio, menos minutos", () => {
+    const p = { plannedAt: 1, plannedProgression: [{ week: 1, minutes: 30 }] };
+    expect(metaDeHoy(p, [{ date: "2026-11-01", minutes: 30, meta: { minutes: 30 }, paso: 1, planDe: 1 }], 1, "planned", { hoy: "2026-12-01" })).toMatchObject({ minutes: 27, ajuste: "vuelta" });
+  });
+});
+
+describe("metaDeHoy, cada lado con lo suyo", () => {
+  const p = { repRange: "6-10", plannedAt: 1, plannedProgression: [{ week: 1, kg: 20, reps: 8 }, { week: 2, kg: 20, reps: 9 }, { week: 3, kg: 22.5, reps: 6 }] };
+  const l = (date, i, d, meta, paso, mas = {}) => ({ ...h(date, 20, Math.min(i, d), { kg: 20, reps: meta }, paso), lados: { i, d }, ...mas });
+  const m = (historia, semana, hoy = "2026-12-08", porLado = true) => metaDeHoy(p, historia, semana, "planned", { hoy, porLado });
+  it("7 y 5 con meta de 8: pide 7 y 6, sin perder la meta", () => {
+    expect(m([l("2026-12-01", 7, 5, 8, 1)], 2)).toMatchObject({ kg: 20, reps: 8, lados: { i: 7, d: 6 }, sube: "d" });
+    expect(m([l("2026-12-01", 7, 5, 8, 1)], 2, "2026-12-08", false).lados).toBeUndefined();
+  });
+  it("al fallo, lo mismo de cada lado", () => {
+    expect(m([l("2026-12-01", 7, 5, 8, 1, { rpe: 9.5 })], 2)).toMatchObject({ lados: { i: 7, d: 5 } });
+  });
+  it("el fuerte no baja aunque la meta sea menor, y el peso sube con los dos", () => {
+    expect(m([l("2026-12-01", 11, 8, 8, 1)], 2)).toMatchObject({ kg: 20, lados: { i: 11, d: 9 } });
+    expect(m([l("2026-12-01", 11, 9, 9, 2)], 3)).toMatchObject({ kg: 22.5, reps: 6 });
+    expect(m([l("2026-12-01", 11, 8, 9, 2)], 3)).toMatchObject({ kg: 20, lados: { i: 11, d: 9 } });
+  });
+  it("al volver de un parón bajan los dos, y la meta es la del débil", () => {
+    expect(m([l("2026-11-01", 7, 5, 8, 1)], 2)).toMatchObject({ kg: 17.5, reps: 5, lados: { i: 7, d: 5 }, ajuste: "vuelta" });
   });
 });
 
@@ -180,5 +229,34 @@ describe("la semana de Kettle, por día (22/12)", () => {
       expect(metas(r, "a")[1]).toHaveLength(1);
       expect(metas(r, "b")[1]).toHaveLength(1);
     });
+  });
+});
+
+// Lo que lee Kettle ("hoy.series") sale de las mismas cuentas que la serie.
+describe("Kettle dice lo mismo que Rutina", () => {
+  const codigoKettle = [
+    "const saltoDe = () => 2.5, seAnotaPorLado = (s, ex) => typeof s?.entreLados?.[ex?.id] === 'number' && !ex?.cardio;",
+    "const modeloActivo = (p) => ({ model: p.model }), getWeekInfo = () => ({ weekInCycle: 2 }), esSemanaDeAdaptacion = () => false, todayStr = () => '2026-12-22';",
+    tomar("function seriesDeHoyParaIA(", "// Los ajustes que le sirven"),
+    "return seriesDeHoyParaIA;",
+  ].join("\n");
+  const d = { ...deps, metaDeHoy: (st, hist, w, modo, o) => metaDeHoy(st, hist, w, modo, { hoy: "2026-12-22", ...o }), propuestaDeSerie, marcasDeLaSerie, esDelDia, juntarSeries };
+  delete d.todayStr;
+  const series = new Function(...Object.keys(d), codigoKettle)(...Object.values(d));
+  const decir = (st, marca, settings = {}) => {
+    const model = { dayOrder: ["a"], days: { a: { exercises: [{ id: "x", name: "X", sets: [st] }] } } };
+    return series({ profile: { model }, logs: { x_0: [marca] }, settings: { trainingMode: "planned", ...settings }, dayKey: "a" }).X;
+  };
+  const lados = { entreLados: { x: 0 } }, l = { lados: { i: 7, d: 5 } };
+  const conPlan = { repRange: "8-10", plannedAt: 1, plannedProgression: [{ week: 1, kg: 20, reps: 8 }, { week: 2, kg: 20, reps: 9 }] };
+  it("cada lado, sin plan y con plan", () => {
+    const dicho = "1 serie de 7 reps el izquierdo y 6 el derecho con 20 kg";
+    expect(decir({ repRange: "8-10" }, { date: "2026-12-15", kg: 20, reps: 5, ...l }, lados)).toBe(dicho);
+    expect(decir(conPlan, { ...h("2026-12-15", 20, 5, { kg: 20, reps: 8 }, 1), ...l }, lados)).toBe(dicho);
+  });
+  it("la vuelta de un parón, sin plan y con plan", () => {
+    const dicho = "1 serie de 8 reps con 90 kg";
+    expect(decir({ repRange: "8-10" }, { date: "2026-11-15", kg: 100, reps: 8 })).toBe(dicho);
+    expect(decir(conPlan, h("2026-11-15", 100, 8, { kg: 100, reps: 8 }, 1))).toBe(dicho);
   });
 });

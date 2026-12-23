@@ -58,6 +58,7 @@
 | Pausar o reanudar, entero o de un ejercicio | No | `gestionar_plan` |
 | Quitar el plan | No | `gestionar_plan` (`quitar`) |
 | Seguir el plan en el ciclo nuevo | No | `gestionar_plan` (`seguir`) |
+| Volver de un parón (10 % menos desde las 3 semanas) y la progresión de cada lado | Lo hace la app sola | No lleva acción: lo explica, y `hoy.series` le llega con las mismas cuentas de Rutina (`propuestaDeSerie`, `metaDeHoy`) |
 
 ## Progreso
 
