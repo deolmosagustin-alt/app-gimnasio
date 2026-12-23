@@ -90,6 +90,7 @@ import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
+import { MesHistorial, Evolucion, CSS_HISTORIAL_EVOLUCION } from "./historial-y-evolucion.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
@@ -5912,46 +5913,6 @@ button.carrera-carril:active { background: var(--velo); }
 .selector-ejercicio-dia { display: block; font-size: 12px; font-weight: 650; color: var(--text-strong); }
 .light-mode .selector-ejercicio-dia { color: var(--text-strong); }
 .selector-ejercicio-nombre { display: block; font-size: 1rem; font-weight: 700; line-height: 1.2; color: var(--text-strong); text-wrap: balance; }
-.records-pie { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; line-height: 1.4; color: var(--text-muted); }
-.records-pie.alerta { color: var(--record); }
-.records-pie.fuego { color: var(--text-strong); }
-.grafica-globo {
-  position: absolute; z-index: 10; pointer-events: none; transform: translate(-50%, -100%);
-  min-width: 132px; padding: 9px 12px; border-radius: 16px;
-  background: var(--surface-3); box-shadow: 0 12px 28px -10px rgba(0,0,0,0.6);
-}
-.grafica-globo-fecha { font-size: 12px; color: var(--text-muted); }
-.grafica-globo-serie { margin-top: 2px; font-size: 1.05rem; font-weight: 750; color: var(--text-strong); }
-.grafica-globo-dato { margin-top: 2px; font-size: 12px; color: var(--text-muted); }
-/* LA GRÁFICA DEL TIEMPO (GraficaTiempo). La escala a la izquierda en gris
-   chico, rayas de 1px, la de abajo un poco más marcada, una línea de 2px que
-   se traza al aparecer y un relleno que no pasa del 16%. */
-.grafica-tiempo { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.grafica-tiempo svg { display: block; overflow: visible; outline: none; cursor: crosshair; }
-.grafica-tiempo svg:focus-visible { outline: 2px solid var(--hairline-fuerte); outline-offset: 6px; border-radius: 12px; }
-.grafica-raya { stroke: var(--chart-grid); stroke-width: 1; }
-.grafica-base { stroke: var(--hairline-fuerte); stroke-width: 1; }
-.grafica-eje { fill: var(--text-faint); font-size: 11px; font-weight: 550; }
-.grafica-linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; animation: graficaTraza .9s cubic-bezier(.3,.7,.2,1) both; }
-@keyframes graficaTraza { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.grafica-relleno { animation: graficaAparece .6s .35s ease-out both; }
-@keyframes graficaAparece { from { opacity: 0; } }
-.grafica-ref { stroke: var(--record); stroke-width: 1; stroke-dasharray: 3 4; opacity: .8; }
-.grafica-ref-texto { fill: var(--record); font-size: 11px; font-weight: 650; }
-.grafica-record { fill: var(--record); stroke: var(--surface-1); stroke-width: 1.5; }
-.grafica-descarga { fill: var(--surface-1); stroke: var(--text-muted); stroke-width: 1.8; }
-.grafica-franja-raya { fill: var(--text-faint); opacity: .32; }
-.grafica-franja-d { fill: var(--text-muted); font-size: 11px; font-weight: 800; }
-.grafica-franja { animation: graficaAparece .5s .3s ease-out both; }
-.grafica-franja.adaptacion rect { opacity: .5; }
-.grafica-marca-banda { fill: var(--text-faint); opacity: .13; }
-.grafica-marca-asta { fill: var(--text-muted); stroke: var(--text-muted); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
-.grafica-globo-marca { font-size: 12px; font-weight: 650; color: var(--text-strong); }
-.grafica-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin-top: 2px !important; font-size: 12px; color: var(--text-muted); }
-.grafica-leyenda li { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; }
-.grafica-leyenda b { font-weight: 800; color: var(--text-strong); }
-.grafica-leyenda button { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 28px; color: inherit; font: inherit; text-align: left; }
-.grafica-leyenda button::after { content: ""; position: absolute; inset: -8px -4px; }
 /* MARCAR UNA SEMANA (MarcaSemanaModal). */
 .marca-modal { width: 100%; max-width: 380px; max-height: 86vh; overflow-y: auto; padding: 20px 18px 16px; border-radius: 28px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 24px 60px -20px rgba(0,0,0,.6); display: grid; gap: 14px; }
 .marca-modal > * { min-width: 0; }
@@ -5984,16 +5945,6 @@ button.carrera-carril:active { background: var(--velo); }
 .marca-campo { width: 100%; height: 46px; padding: 0 14px; border-radius: 14px; font-size: 15px; color: var(--text-strong); background: var(--panel-sunken, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--hairline); outline: none; }
 .marca-campo:focus { box-shadow: inset 0 0 0 1.5px var(--tono); }
 .marca-campo::placeholder { color: var(--text-faint); }
-.grafica-ultimo, .grafica-tocado { stroke: var(--surface-1); stroke-width: 2; }
-.grafica-guia { stroke: var(--hairline-fuerte); stroke-width: 1; }
-.grafica-tiempo .grafica-globo { --gx: -50%; --gy: calc(-100% - 14px); transform: translate(var(--gx), var(--gy)); min-width: 0; max-width: 190px; white-space: nowrap; }
-.grafica-tiempo .grafica-globo.izq { --gx: -16px; }
-.grafica-tiempo .grafica-globo.der { --gx: calc(-100% + 16px); }
-.grafica-tiempo .grafica-globo.abajo { --gy: 16px; }
-/* El último punto (y el récord) aparece cuando la línea termina de dibujarse. */
-.grafica-ultimo, .grafica-record { transform-box: fill-box; transform-origin: center; animation: graficaPunto .32s var(--resorte, ease-out) .82s backwards; }
-@keyframes graficaPunto { from { transform: scale(0); } }
-@media (prefers-reduced-motion: reduce) { .grafica-linea, .grafica-relleno, .grafica-ultimo, .grafica-record { animation: none; } }
 /* Las métricas de la evolución, como pestañas: cada una dice su último valor
    y cuánto cambió en el período. La elegida es la que dibuja la gráfica. */
 /* La elegida, tonal en el color de la línea (03/11: llevaba arriba una
@@ -6012,13 +5963,7 @@ button.carrera-carril:active { background: var(--velo); }
 .sesion-renglon-1rm { font-size: 1.05rem; font-weight: 750; color: var(--text-strong); }
 .sesion-renglon-1rm small { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
 
-/* La tarjeta perforada (Historial). */
-.tarjeta-perforada { border-radius: 26px; padding: 14px; background: var(--surface-1); }
-.perforada { display: grid; gap: 6px; }
-.perforada-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 26px; gap: 6px; align-items: center; }
-.perforada-cabeza span { text-align: center; font-size: 11px; font-weight: 650; color: var(--text-faint); }
-/* Cada día, un cuadrado con las puntas redondeadas (pedido: "a lo de antes,
-   que eran más como cuadrados"; fueron círculos desde la tarjeta perforada). */
+/* El día en el índice del cuaderno: un cuadrado de puntas redondeadas. */
 .hueco-dia {
   aspect-ratio: 1; width: 100%; max-width: 44px; justify-self: center; border-radius: 11px;
   display: flex; align-items: center; justify-content: center;
@@ -6033,21 +5978,7 @@ button.carrera-carril:active { background: var(--velo); }
   background: color-mix(in oklab, var(--dia) 82%, white);
   box-shadow: inset 0 2px 4px rgba(0,0,0,0.25);
 }
-.hueco-dia.picado[style*="--dia2"] { background: linear-gradient(135deg, color-mix(in oklab, var(--dia) 82%, white) 50%, color-mix(in oklab, var(--dia2) 82%, white) 50%); }
 .light-mode .hueco-dia.picado { background: var(--dia); }
-/* En el calendario de Historial, los días hechos van apagados con gris (el
-   color de un día como relleno grande, la regla de Grafito) y entero sólo el
-   que mirás: era la pantalla con más color de Progreso (03/11). */
-.tarjeta-perforada .hueco-dia.picado:not(.elegido) { color: var(--text-strong); background: color-mix(in oklab, var(--dia) 60%, #8a8c92); }
-.tarjeta-perforada .hueco-dia.picado:not(.elegido)[style*="--dia2"] { background: linear-gradient(135deg, color-mix(in oklab, var(--dia) 60%, #8a8c92) 50%, color-mix(in oklab, var(--dia2) 60%, #8a8c92) 50%); }
-.light-mode .tarjeta-perforada .hueco-dia.picado:not(.elegido) { color: var(--tinta-oscura); background: color-mix(in oklab, var(--dia) 70%, #a7a9ae); }
-.hueco-dia.picado:active { transform: scale(.9); }
-.hueco-dia.hoy { outline: 2px solid color-mix(in oklab, var(--text-strong) 55%, transparent); outline-offset: 2px; }
-.hueco-dia.elegido { outline: 2.5px solid var(--text-strong); outline-offset: 2px; }
-.hueco-dia:disabled { cursor: default; }
-.perforada-total { text-align: center; font-size: 13px; font-weight: 750; color: var(--text-muted); font-stretch: 82%; font-variant-numeric: tabular-nums; }
-.perforada-total.cero { opacity: .35; }
-
 /* Rutinas: la tarjeta de tu rutina y la lista. */
 .rutina-activa-nombre { margin-top: 2px; font-size: 1.7rem; font-weight: 800; font-stretch: 80%; line-height: 1; letter-spacing: -0.02em; color: var(--text-strong); text-wrap: balance; }
 .rutina-activa-linea { font-size: 0.8125rem; color: var(--text-muted); }
@@ -7058,12 +6989,7 @@ label.ajuste-rotulo { display: block; }
 .cinta-marca.fantasma { width: 0; background: none; box-shadow: none; border-left: 2px dashed rgba(20,20,22,0.6); top: -2px; bottom: -2px; }
 .balanza-leyenda i.cinta-fantasma { width: 0; background: none; border: 0; border-left: 2px dashed var(--text-muted); border-radius: 0; }
 .balanza-leyenda i.cinta-hoy { width: 3px; background: var(--text-strong); border-radius: 2px; }
-.perforada-fila.sin-total { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.hueco-dia.comparable { outline: 2px solid rgba(251,113,133,0.7); outline-offset: 2px; animation: hueco-latido 1.6s ease-in-out infinite; }
-@keyframes hueco-latido { 50% { opacity: .55; } }
-.hueco-dia.apagado { opacity: .3; }
-.hueco-estrella { position: absolute; top: -3px; right: -3px; color: #fbbf24; fill: #fbbf24; }
-@media (prefers-reduced-motion: reduce) { .cinta-marca { transition: none; } .hueco-dia.comparable { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cinta-marca { transition: none; } }
 /* EL DESAFÍO DE LA SEMANA: la barra del grupo, un disco por sesión. */
 /* LA PIZARRA DEL GRUPO: el récord de cada ejercicio, renglón por renglón
    como en la pizarra del gimnasio, separados con tiza. El tuyo, en dorado. */
@@ -8001,34 +7927,6 @@ label.ajuste-rotulo { display: block; }
 .sumar-amigos-boton:active { transform: scale(.95); }
 .sumar-amigos-boton:disabled { opacity: .5; }
 
-/* ── LA TARJETA DE ASISTENCIA (04/11, pedido: "mejoremos la estética del
-   historial y de medidas") ── Cartón impreso, claro también en oscuro (un
-   poco apagado, como el resto del papel): cada día en su casillero, el
-   número impreso en la punta, y el día que fuiste, perforado, con el aro de
-   tinta del color del día. Las veces por semana, a mano. */
-.tarjeta-perforada.carton { position: relative; padding: 14px 14px 16px; border-radius: 14px; color: #2c2924;
-  background: radial-gradient(rgba(120,100,70,.05) .7px, transparent 1px) 0 0 / 5px 5px, linear-gradient(#ece7da, #e2dccc);
-  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 10px 18px -12px rgba(0,0,0,.7), 0 2px 4px rgba(0,0,0,.25); filter: brightness(.93); }
-.light-mode .tarjeta-perforada.carton { filter: none; box-shadow: 0 8px 18px -12px rgba(0,0,0,.35), 0 1px 3px rgba(0,0,0,.14); }
-.carton-rotulo { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #8a7f6a; text-align: center; margin-bottom: 2px; }
-.carton-mes { font-size: 17px; font-weight: 800; font-stretch: 85%; color: #2c2924; }
-.tarjeta-perforada.carton .boton-redondo { background: transparent; color: #4a443a; box-shadow: inset 0 0 0 1.5px rgba(60,52,40,.3); }
-.tarjeta-perforada.carton .perforada-cabeza span { color: #8a7f6a; font-weight: 700; }
-.tarjeta-perforada.carton .hueco-dia, .light-mode .tarjeta-perforada.carton .hueco-dia { position: relative; align-items: flex-start; justify-content: flex-start; padding: 3px 0 0 5px; border-radius: 6px; font-size: 11px; font-weight: 650; color: #8a7f6a; background: transparent; box-shadow: inset 0 0 0 1px rgba(80,68,50,.22); }
-.tarjeta-perforada.carton .hueco-dia.picado, .tarjeta-perforada.carton .hueco-dia.picado:not(.elegido), .light-mode .tarjeta-perforada.carton .hueco-dia.picado, .light-mode .tarjeta-perforada.carton .hueco-dia.picado:not(.elegido) { color: #3a352c; background: rgba(255,255,255,.18); }
-/* El aro de tinta (con dos días, mitad y mitad) y el agujero. */
-.tarjeta-perforada.carton .hueco-dia.picado::before { content: ""; position: absolute; left: 60%; top: 63%; width: 52%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
-  --anillo: color-mix(in oklab, var(--dia) 62%, #8a8c92); background: conic-gradient(from -45deg, var(--anillo) 0 50%, color-mix(in oklab, var(--dia2, var(--dia)) 62%, #8a8c92) 50% 100%); }
-.tarjeta-perforada.carton .hueco-dia.picado::after { content: ""; position: absolute; left: 60%; top: 63%; width: 31%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #16171a; box-shadow: inset 0 2px 2px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.55); }
-.light-mode .tarjeta-perforada.carton .hueco-dia.picado::after { background: #c3c5ca; box-shadow: inset 0 2px 2px rgba(0,0,0,.3), 0 1px 0 rgba(255,255,255,.7); }
-.tarjeta-perforada.carton .hueco-dia.elegido { outline: 2px solid #2c2924; outline-offset: 1px; }
-.tarjeta-perforada.carton .hueco-dia.elegido::before { --anillo: color-mix(in oklab, var(--dia) 80%, white); background: conic-gradient(from -45deg, var(--anillo) 0 50%, color-mix(in oklab, var(--dia2, var(--dia)) 80%, white) 50% 100%); }
-.tarjeta-perforada.carton .hueco-dia.hoy { outline: 1.5px dashed #6b6252; outline-offset: 1px; }
-.tarjeta-perforada.carton .hueco-dia.hoy.elegido { outline-style: solid; }
-.tarjeta-perforada.carton .hueco-estrella { position: absolute; top: 3px; right: 3px; color: #b0892d; }
-.tarjeta-perforada.carton .perforada-total { font-size: 24px; font-weight: 700; line-height: 1; color: #2f5d8f; font-stretch: normal; }
-.tarjeta-perforada.carton .perforada-total.cero { opacity: .35; color: #6b6252; }
-
 /* Medidas: anotá lo de hoy con el visor de la serie. */
 
 /* ── PLANIFICAR CON IA, POR PASOS (04/11) ── */
@@ -8067,19 +7965,6 @@ label.ajuste-rotulo { display: block; }
 .descarga-salto .plan-salto { display: flex; align-items: center; gap: 5px; }
 .giro-dorso .foco-ajustes-fila { grid-template-columns: minmax(0, 1fr); }
 .descarga-saltos { margin: 0 0 10px; }
-
-/* EL INDICADOR DE COLOR (05/11, pedido: "cambiar el indicador de color en el
-   historial"): el agujero lleva un ojalillo de metal, neutro, y el color del
-   día tiñe el casillero entero, suave sobre el cartón (en diagonal si ese día
-   hubo dos); el que mirás, más fuerte. Antes era un aro de tinta del color. */
-.tarjeta-perforada.carton .hueco-dia.picado, .tarjeta-perforada.carton .hueco-dia.picado:not(.elegido), .light-mode .tarjeta-perforada.carton .hueco-dia.picado, .light-mode .tarjeta-perforada.carton .hueco-dia.picado:not(.elegido) {
-  background: linear-gradient(135deg, color-mix(in oklab, var(--dia) 34%, #ece7da) 0 50%, color-mix(in oklab, var(--dia2, var(--dia)) 34%, #ece7da) 50% 100%);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--dia) 40%, rgba(80,68,50,.3)); }
-.tarjeta-perforada.carton .hueco-dia.picado.elegido {
-  background: linear-gradient(135deg, color-mix(in oklab, var(--dia) 62%, #ece7da) 0 50%, color-mix(in oklab, var(--dia2, var(--dia)) 62%, #ece7da) 50% 100%); }
-.tarjeta-perforada.carton .hueco-dia.picado::before, .tarjeta-perforada.carton .hueco-dia.picado.elegido::before {
-  --anillo: none; background: radial-gradient(circle at 35% 30%, #f4f5f6, #a9acb1 55%, #7d8086); box-shadow: 0 1px 1px rgba(0,0,0,.35); width: 46%; }
-.tarjeta-perforada.carton .hueco-dia.picado::after { width: 26%; }
 
 /* La descarga explicada en la bienvenida: los cajones y la nota del profe. */
 .bienvenida-descarga { display: grid; justify-items: center; gap: 4px; width: 100%; }
@@ -8240,12 +8125,6 @@ label.ajuste-rotulo { display: block; }
 .anuario-progreso-marcas i { font-style: normal; opacity: .7; }
 /* El ciclo: sus cajones en la pizarra, arriba de las marcas. */
 
-/* ── SIN EL CÍRCULO (13/11, pedido: "deshacete de esa marquita que le ponés a
-   los días del resumen semanal y del historial, el círculo ese"): el día que
-   fuiste es el casillero teñido con su color, sin perforación. No lo vuelvas a poner. */
-.tarjeta-perforada.carton .hueco-dia.picado::before, .tarjeta-perforada.carton .hueco-dia.picado.elegido::before, .tarjeta-perforada.carton .hueco-dia.picado::after, .light-mode .tarjeta-perforada.carton .hueco-dia.picado::after { content: none; }
-.tarjeta-perforada.carton .hueco-dia, .light-mode .tarjeta-perforada.carton .hueco-dia { align-items: center; justify-content: center; padding: 0; font-size: 13px; }
-.tarjeta-perforada.carton .hueco-dia.picado, .light-mode .tarjeta-perforada.carton .hueco-dia.picado { font-weight: 750; }
 /* Los cuatro números del resumen, en una sola placa con sus rayas (antes, cuatro cajas). */
 .resumen-kpis { gap: 0; border-radius: 22px; background: var(--surface-2); overflow: hidden; }
 .resumen-periodo .resumen-kpi { border-radius: 0; background: transparent; box-shadow: none; }
@@ -8451,8 +8330,7 @@ label.ajuste-rotulo { display: block; }
 .rango-cabeza-rotulo { font-size: 13px; font-weight: 600; color: var(--text-muted); line-height: 1.2; }
 .rango-cabeza-rango { font-size: 24px; font-weight: 800; line-height: 1.1; font-stretch: 88%; letter-spacing: -.01em; }
 .rango-cabeza-rango.sin { font-size: 16px; font-weight: 700; color: var(--text-strong); font-stretch: normal; }
-.rango-escena { display: grid; gap: 6px; padding: 14px 8px 12px; border-radius: 22px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-.light-mode .rango-escena { box-shadow: inset 0 1px 2px rgba(20,24,34,.06); }
+.rango-escena { display: grid; gap: 6px; padding: 14px 8px 12px; background: var(--panel-sunken); }
 .rango-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .rango-acciones .boton-tonal { min-height: 44px; padding-inline: 10px; font-size: 13px; text-wrap: balance; }
 .rango-ayuda { text-align: center; font-size: 12px; color: var(--text-faint); }
@@ -9304,6 +9182,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
 @media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
+${CSS_HISTORIAL_EVOLUCION}
 `);
 
 // La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
@@ -13150,21 +13029,13 @@ const WELCOME_SLIDES = [
   { key: "descarga", color: "#A855F7", title: "¿Sabés qué es una semana de descarga?", text: "Es parte de cómo se organiza tu entrenamiento en la app.", interactive: "deload" },
 ];
 
-// Seis sesiones de muestra de un ejercicio, una por semana hasta hoy, con
-// sus récords: la gráfica de la bienvenida y de la guía.
-function evolucionDeMuestra() {
-  const hoy = new Date();
-  hoy.setHours(12, 0, 0, 0);
-  const valores = [60, 60, 62.5, 62.5, 65, 67.5];
-  let maximo = 0;
-  return valores.map((v, i) => {
-    const d = new Date(hoy);
-    d.setDate(d.getDate() - (valores.length - 1 - i) * 7);
-    const record = i > 0 && v > maximo;
-    maximo = Math.max(maximo, v);
-    return { fecha: localDateStr(d), v, record };
-  });
-}
+// Seis sesiones de muestra de un ejercicio, una por semana hasta hoy: la
+// evolución de la bienvenida y de la guía, con la misma pieza de Progreso.
+const EVOLUCION_DE_MUESTRA = [[8, 47.5], [8, 47.5], [8, 50], [7, 50], [8, 52.5], [9, 52.5]].map(([reps, kg], i, l) => {
+  const d = new Date();
+  d.setDate(d.getDate() - (l.length - 1 - i) * 7);
+  return { fecha: localDateStr(d), reps, kg, e1rm: Math.round(estimate1RM(kg, reps) * 10) / 10 };
+});
 
 function dibujoBienvenida(key, color) {
   if (key === "serie") {
@@ -13182,9 +13053,8 @@ function dibujoBienvenida(key, color) {
   }
   if (key === "progreso") {
     return (
-      <div className="guia-ancho">
-        <GraficaTiempo puntos={evolucionDeMuestra()} color={`color-mix(in oklab, ${color} 72%, white)`} alto={150} formato={(v) => numeroAR(v)}
-          referencia={{ v: 67.5, etiqueta: "récord 67,5" }} etiqueta="Una gráfica de muestra: de 60 a 67,5 kg en seis semanas" />
+      <div className="guia-ancho" style={{ "--c": color }}>
+        <Evolucion filas={EVOLUCION_DE_MUESTRA} nombre="un ejercicio de muestra" alto={120} fija />
       </div>
     );
   }
@@ -13858,6 +13728,20 @@ const REGION_DE_GRUPO = {
 const regionDe = (exerciseId) => REGION_DE_GRUPO[EXERCISE_LIBRARY_BY_ID[exerciseId]?.group] || null;
 // Un volumen corto para los ejes: 18.400 → "18 mil".
 const volCorto = (v) => (v >= 1000 ? `${numeroAR(v / 1000, v >= 10000 ? 0 : 1)} mil` : numeroAR(v, 0));
+
+// Las rayas de una escala, en números redondos.
+function marcasRedondas(min, max, cuantas = 4) {
+  if (max === min) { min -= 1; max += 1; }
+  const crudo = (max - min) / cuantas;
+  const mag = 10 ** Math.floor(Math.log10(crudo));
+  const paso = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= crudo) || 10 * mag;
+  const lo = Math.floor(min / paso) * paso;
+  let hi = Math.ceil(max / paso) * paso;
+  if (hi <= max) hi += paso;
+  const out = [];
+  for (let v = lo; v <= hi + paso / 2; v += paso) out.push(Math.round(v * 1e6) / 1e6);
+  return out;
+}
 
 // COLUMNAS POR PERÍODO: cuánto hubo en cada día, semana o mes. Escala desde
 // cero con tres rayas, columnas rectas (apenas redondeadas arriba) y la que
@@ -15795,11 +15679,10 @@ function capitulosGuia() {
         },
         {
           titulo: "Tu evolución, ejercicio por ejercicio",
-          texto: "En Ejercicios, el 1RM, el peso o el volumen de cada sesión, con su escala y las fechas de verdad. Deslizá el dedo por la gráfica para ver cada sesión; los puntos dorados son tus récords. Abajo, tu mejor serie y su 1RM estimado.",
+          texto: "En Ejercicios, cada punto es una sesión y el dorado, tu récord. Tocá uno para ver qué hiciste ese día. Tocando “1RM estimado” cambiás al peso o al volumen.",
           dibujo: (
-            <div className="guia-ancho">
-              <GraficaTiempo puntos={evolucionDeMuestra()} color={`color-mix(in oklab, ${azul} 72%, white)`} alto={150} formato={(v) => numeroAR(v)}
-                referencia={{ v: 67.5, etiqueta: "récord 67,5" }} etiqueta="Una gráfica de muestra: de 60 a 67,5 kg en seis semanas" />
+            <div className="guia-ancho" style={{ "--c": azul }}>
+              <Evolucion filas={EVOLUCION_DE_MUESTRA} nombre="un ejercicio de muestra" alto={120} fija />
             </div>
           ),
         },
@@ -20538,10 +20421,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
   useEffect(() => { STREAK_VISTO = miniStats.streak; }, [miniStats.streak]);
   const sessionByDate = useMemo(() => { const m = {}; sessions.forEach((s) => { m[s.date] = s; }); return m; }, [sessions]);
   const [view, setView] = useState("calendar");
-  const now = new Date();
-  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [selectedDate, setSelectedDate] = useState(null);
-  const weeks = useMemo(() => getMonthMatrix(cursor.y, cursor.m), [cursor]);
   const selectedSession = selectedDate ? sessionByDate[selectedDate] : null;
   const handleDeleteDay = (date) => { onDeleteDay?.(date); if (selectedDate === date) setSelectedDate(null); };
   // Qué días de tu rutina aparecen en el mes que estás mirando — para la
@@ -20566,7 +20446,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
             (ya inequívoco: grilla vs. lista) sobra espacio de sobra para que
             los chips crezcan sin que la fila necesite partirse en dos. */}
         <div className="segmentado !w-auto shrink-0" role="tablist" aria-label="Cómo ver el historial">
-          {[{ k: "calendar", icon: <LayoutGrid size={15} />, l: "Tarjeta" }, { k: "list", icon: <List size={15} />, l: "Lista" }].map((opt) => (
+          {[{ k: "calendar", icon: <LayoutGrid size={15} />, l: "Calendario" }, { k: "list", icon: <List size={15} />, l: "Lista" }].map((opt) => (
             <button key={opt.k} role="tab" aria-selected={view === opt.k} onClick={() => setView(opt.k)} aria-label={opt.l} title={opt.l} className={`!px-3.5 ${view === opt.k ? "activo" : ""}`}>{opt.icon}</button>          ))}
         </div>
         {/* Días entrenados y racha — compactos, acoplados al historial.
@@ -20585,53 +20465,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
 
       {view === "calendar" ? (
         <div key="calendar" className="space-y-3 tab-fade-in">
-          {/* LA TARJETA PERFORADA. Como la tarjeta de socio del gimnasio:
-              cada día que entrenaste queda "picado" con el color de lo que
-              hiciste, y al final de cada semana, cuántas veces fuiste. Se
-              lee de un vistazo si venís constante, sin contar casilleros. */}
-          <div className="tarjeta-perforada carton">
-            <p className="carton-rotulo" aria-hidden="true">Tarjeta de asistencia</p>
-            <div className="flex items-center justify-between mb-3">
-              <button onClick={() => setCursor((c) => { const m = c.m === 0 ? 11 : c.m - 1; const y = c.m === 0 ? c.y - 1 : c.y; return { y, m }; })} aria-label="Mes anterior" className="boton-redondo !w-9 !h-9"><ChevronLeft size={17} /></button>
-              <p className="carton-mes">{MONTH_LABELS[cursor.m]} {cursor.y}</p>
-              <button onClick={() => setCursor((c) => { const m = c.m === 11 ? 0 : c.m + 1; const y = c.m === 11 ? c.y + 1 : c.y; return { y, m }; })} aria-label="Mes siguiente" className="boton-redondo !w-9 !h-9"><ChevronRight size={17} /></button>
-            </div>
-            <div className="perforada">
-              <div className="perforada-fila perforada-cabeza" aria-hidden="true">
-                {WEEKDAY_LABELS.map((l, i) => <span key={i}>{l}</span>)}
-                <span title="Veces que fuiste esa semana">#</span>
-              </div>
-              {weeks.map((semana, wi) => {
-                const veces = semana.filter((d) => d && sessionByDate[d]).length;
-                return (
-                  <div key={wi} className="perforada-fila">
-                    {semana.map((d, i) => {
-                      if (!d) return <span key={i} />;
-                      const s = sessionByDate[d];
-                      const isToday = d === todayStr();
-                      const isSelected = d === selectedDate;
-                      const dayNum = parseInt(d.slice(8, 10), 10);
-                      // Un día viejo puede ser de una rutina que ya no está
-                      // (ROUTINE es la activa de hoy): con un color de reserva,
-                      // en el peor caso el agujero queda gris en vez de romper.
-                      const FALLBACK_DAY_COLOR = "#6e7379";
-                      const c1 = s ? (ROUTINE[s.dayKeys[0]]?.color || FALLBACK_DAY_COLOR) : null;
-                      const c2 = s && s.dayKeys.length > 1 ? (ROUTINE[s.dayKeys[1]]?.color || c1) : null;
-                      return (
-                        <button key={i} onClick={() => s && setSelectedDate(isSelected ? null : d)} disabled={!s}
-                          aria-label={s ? `${dayNum}: ${s.dayKeys.map((dk) => ROUTINE[dk]?.label || "entrenamiento").join(" y ")}` : String(dayNum)}
-                          className={`hueco-dia cell-pop ${s ? "picado" : ""} ${isToday ? "hoy" : ""} ${isSelected ? "elegido" : ""}`}
-                          style={{ ...(s ? { "--dia": c1, ...(c2 ? { "--dia2": c2 } : null) } : null), animationDelay: `${Math.min(wi * 7 + i, 34) * 12}ms` }}>
-                          {dayNum}
-                        </button>
-                      );
-                    })}
-                    <span className={`perforada-total a-mano ${veces ? "" : "cero"}`}>{veces || "–"}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <MesHistorial sesiones={sessions} rutina={ROUTINE} onAbrir={setSelectedDate} hoy={todayStr()} />
           {/* Los resúmenes salen una sola vez, cuando les toca (10/12): ya
           no se vuelven a abrir desde el calendario. */}
         </div>
@@ -20641,8 +20475,8 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
           <IndiceCuaderno sesiones={sessions} onAbrir={setSelectedDate} />
         </div>
       )}
-      {/* El día elegido, como una hoja del cuaderno (desde la tarjeta o desde
-          el índice). */}
+      {/* El día elegido, como una hoja del cuaderno (desde el calendario o
+          desde el índice). */}
       {selectedSession && (
         <CuadernoDelDia
           sesiones={sessions}
@@ -20896,76 +20730,10 @@ function SeriesDescarga({ exercise, descarga, accent, logs, logsGenerales = null
   );
 }
 
-/* ============================================================================
-   LA GRÁFICA DEL TIEMPO (GraficaTiempo): la de Evolución y la de Medidas.
-   Una línea recta de sesión a sesión (una curva suavizada inventa valores
-   entre dos días que no existieron) sobre una escala de tiempo de verdad: dos
-   semanas sin entrenar se ven como un hueco, no como dos puntos pegados. A la
-   izquierda, su escala en números redondos con cuatro o cinco rayas tenues;
-   un relleno apenas; los récords en dorado y la última sesión con su aro. Se
-   lee tocando o deslizando el dedo de costado (lo vertical sigue siendo
-   scroll): una raya marca la sesión y el globo dice qué hiciste. Con el
-   teclado, las flechas. Reemplaza a Recharts, que se usaba sólo para esto.
-============================================================================ */
-const DIA_MS = 864e5;
 const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const fechaMs = (iso) => new Date(`${iso}T12:00:00`).getTime();
 const numeroAR = (v, dec = 1) => numeroEsAR(v, dec);
 // Con signo de verdad: +2,5 / −1 (el menos tipográfico, no el guion).
 const conSigno = (v, dec = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${numeroAR(Math.abs(v), dec)}`;
-// Marcas redondas (pasos de 1, 2, 2,5 o 5 por una potencia de 10) y la más
-// alta por encima del valor más alto: la línea nunca toca el techo.
-function marcasRedondas(min, max, cuantas = 4) {
-  if (max === min) { min -= 1; max += 1; }
-  const crudo = (max - min) / cuantas;
-  const mag = 10 ** Math.floor(Math.log10(crudo));
-  const paso = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= crudo) || 10 * mag;
-  const lo = Math.floor(min / paso) * paso;
-  let hi = Math.ceil(max / paso) * paso;
-  if (hi <= max) hi += paso;
-  const out = [];
-  for (let v = lo; v <= hi + paso / 2; v += paso) out.push(Math.round(v * 1e6) / 1e6);
-  return out;
-}
-// Las fechas de abajo: el mismo paso de punta a punta (días, los lunes, dos o
-// cuatro semanas, o meses), el más fino que entra en el ancho.
-function marcasDeTiempo(t0, t1, ancho) {
-  const cabe = Math.max(2, Math.floor(ancho / 56));
-  const diaMes = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
-  if (t1 <= t0) return [{ t: t0, texto: diaMes(new Date(t0)) }];
-  const porDias = (paso, lunes) => {
-    const out = [];
-    const d = new Date(t0);
-    d.setHours(12, 0, 0, 0);
-    if (d.getTime() < t0) d.setDate(d.getDate() + 1);
-    if (lunes) while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
-    while (d.getTime() <= t1 + 1 && out.length <= cabe) { out.push({ t: d.getTime(), texto: diaMes(d) }); d.setDate(d.getDate() + paso); }
-    return out;
-  };
-  const porMeses = (paso) => {
-    const out = [];
-    const d = new Date(t0);
-    d.setDate(1); d.setHours(12, 0, 0, 0);
-    if (d.getTime() < t0) d.setMonth(d.getMonth() + 1);
-    while (d.getMonth() % paso !== 0) d.setMonth(d.getMonth() + 1);
-    while (d.getTime() <= t1 + 1 && out.length <= cabe) {
-      out.push({ t: d.getTime(), texto: d.getMonth() === 0 ? `ene ${String(d.getFullYear()).slice(2)}` : MESES_CORTOS[d.getMonth()] });
-      d.setMonth(d.getMonth() + paso);
-    }
-    return out;
-  };
-  const dias = (t1 - t0) / DIA_MS;
-  const pruebas = [
-    ...(dias <= 130 ? [() => porDias(1, false), () => porDias(2, false), () => porDias(7, true), () => porDias(14, true), () => porDias(28, true)] : []),
-    () => porMeses(1), () => porMeses(2), () => porMeses(3), () => porMeses(6), () => porMeses(12),
-  ];
-  for (const probar of pruebas) {
-    const m = probar();
-    if (m.length >= 2 && m.length <= cabe) return m;
-  }
-  return [{ t: t0, texto: diaMes(new Date(t0)) }, { t: t1, texto: diaMes(new Date(t1)) }];
-}
-
 // MARCAR UNA SEMANA: qué semana (las últimas doce, la más nueva primero) y qué
 // pasó (cuatro motivos comunes o lo que escribas). Una marca por semana;
 // guardar sin nada elegido la quita.
@@ -20994,7 +20762,7 @@ function MarcaSemanaModal({ marcas = {}, lunesInicial, onGuardar, onClose }) {
       <div className="marca-modal modal-pop-in" role="dialog" aria-modal="true" aria-label="Marcar una semana" onClick={(e) => e.stopPropagation()}>
         <div>
           <p className="marca-modal-titulo">Marcar una semana</p>
-          <p className="marca-modal-bajada">Queda señalada en la gráfica de todos tus ejercicios.</p>
+          <p className="marca-modal-bajada">La ves al tocar una sesión de esa semana, en todos tus ejercicios.</p>
         </div>
         <div>
           <p className="marca-rotulo" id="marca-semana">Qué semana</p>
@@ -21022,211 +20790,6 @@ function MarcaSemanaModal({ marcas = {}, lunesInicial, onGuardar, onClose }) {
       </div>
     </div>,
     capaDeVentanas()
-  );
-}
-
-// `puntos`: [{ fecha: "2026-10-14", v, record?, descarga? , ...lo que use el
-// globo }], en orden. `referencia`: { v, etiqueta } (la raya punteada del
-// récord), con su rótulo donde la línea no pasa. `globo(punto)`: lo que dice
-// el globo de la sesión tocada. Para que se olvide de la sesión tocada al
-// cambiar de ejercicio o de métrica, quien la usa le cambia la `key`.
-function GraficaTiempo({ puntos, color = "var(--tono)", alto = 200, formato = (v) => numeroAR(v), referencia = null, globo = null, etiqueta = "", semanas = [], onActivo = null }) {
-  const cajaRef = useRef(null);
-  const svgRef = useRef(null);
-  const [ancho, setAncho] = useState(0);
-  useLayoutEffect(() => {
-    const el = cajaRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver((entradas) => setAncho(Math.round(entradas[0].contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const [activo, setActivo] = useState(null);
-  // Quien la usa puede seguir el punto tocado (Evolución pone el número
-  // grande de arriba en ese punto, 21/12).
-  const avisarActivo = useRef(onActivo);
-  useEffect(() => { avisarActivo.current = onActivo; });
-  useEffect(() => { avisarActivo.current?.(activo); }, [activo]);
-  const arrastre = useRef(null);
-  const uid = `gt${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const n = puntos.length;
-  if (!n) return null;
-
-  const valores = puntos.map((p) => p.v);
-  if (referencia) valores.push(referencia.v);
-  const marcasY = marcasRedondas(Math.min(...valores), Math.max(...valores), 4);
-  const yMin = marcasY[0], yMax = marcasY[marcasY.length - 1];
-  const textosY = marcasY.map((v) => formato(v));
-  const padL = Math.round(Math.max(...textosY.map((t) => t.length)) * 6.4 + 12);
-  const padR = 12, padT = 14, padB = 26;
-  const plotW = Math.max(40, ancho - padL - padR), plotH = alto - padT - padB;
-  const base = padT + plotH;
-  const ts = puntos.map((p) => fechaMs(p.fecha));
-  const t0 = ts[0], t1 = ts[n - 1];
-  const xDe = (t) => (t1 === t0 ? padL + plotW / 2 : padL + ((t - t0) / (t1 - t0)) * plotW);
-  const yDe = (v) => padT + (1 - (v - yMin) / (yMax - yMin)) * plotH;
-  const xs = ts.map(xDe), ys = puntos.map((p) => yDe(p.v));
-  const trazo = xs.map((x, i) => `${i ? "L" : "M"}${x.toFixed(1)} ${ys[i].toFixed(1)}`).join(" ");
-  const relleno = `${trazo} L${xs[n - 1].toFixed(1)} ${base} L${xs[0].toFixed(1)} ${base} Z`;
-  const marcasX = ancho ? marcasDeTiempo(t0, t1, plotW) : [];
-
-  // El rótulo de la raya del récord, en la primera esquina libre de línea.
-  let ref = null;
-  if (referencia && ancho) {
-    const yr = yDe(referencia.v);
-    const w = referencia.etiqueta.length * 6.3 + 6;
-    const yEnX = (x) => {
-      if (x <= xs[0]) return ys[0];
-      for (let i = 1; i < n; i++) if (x <= xs[i]) return ys[i - 1] + ((x - xs[i - 1]) / (xs[i] - xs[i - 1] || 1)) * (ys[i] - ys[i - 1]);
-      return ys[n - 1];
-    };
-    const libre = (x0, arriba) => [x0 - 6, x0, x0 + w / 2, x0 + w, x0 + w + 6].every((x) => { const y = yEnX(x); return y < arriba - 5 || y > arriba + 17; });
-    const der = padL + plotW - w;
-    const opciones = [{ x: der, y: yr - 16, fin: true }, { x: padL, y: yr - 16 }, { x: der, y: yr + 4, fin: true }, { x: padL, y: yr + 4 }];
-    ref = { yr, ...(opciones.find((o) => o.y >= 0 && o.y + 12 <= base && libre(o.x, o.y)) || opciones[0]) };
-  }
-
-  const indiceEn = (clientX) => {
-    const r = svgRef.current?.getBoundingClientRect();
-    if (!r) return null;
-    const x = clientX - r.left;
-    let mejor = 0;
-    for (let i = 1; i < n; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[mejor] - x)) mejor = i;
-    return mejor;
-  };
-  const tocar = (e) => {
-    arrastre.current = { x: e.clientX };
-    const i = indiceEn(e.clientX);
-    if (i != null) setActivo((a) => (a === i && e.pointerType !== "mouse" ? null : i));
-  };
-  const mover = (e) => {
-    const lejos = arrastre.current && Math.abs(e.clientX - arrastre.current.x) > 6;
-    if (e.pointerType !== "mouse" && !lejos) return;
-    const i = indiceEn(e.clientX);
-    if (i != null) setActivo(i);
-  };
-  const soltar = () => { arrastre.current = null; };
-  const salir = (e) => { arrastre.current = null; if (e.pointerType === "mouse") setActivo(null); };
-  const teclas = (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); setActivo((a) => (a == null ? n - 1 : Math.min(n - 1, a + 1))); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); setActivo((a) => (a == null ? n - 1 : Math.max(0, a - 1))); }
-    else if (e.key === "Escape") setActivo(null);
-  };
-  const pa = activo != null && activo < n ? { x: xs[activo], y: ys[activo], p: puntos[activo] } : null;
-  const ultimoRecord = !!puntos[n - 1].record;
-
-  return (
-    <div ref={cajaRef} className="grafica-tiempo" style={{ height: alto }}>
-      {ancho > 0 && (
-        <svg ref={svgRef} width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} tabIndex={0}
-          onPointerDown={tocar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerLeave={salir} onKeyDown={teclas} onBlur={() => setActivo(null)}>
-          <defs>
-            <linearGradient id={`${uid}-r`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: color, stopOpacity: 0.16 }} />
-              <stop offset="1" style={{ stopColor: color, stopOpacity: 0 }} />
-            </linearGradient>
-            <pattern id={`${uid}-d`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-              <rect width="2.4" height="6" className="grafica-franja-raya" />
-            </pattern>
-          </defs>
-          {/* Las sesiones de descarga (16/11, pedido: "algún detalle que te
-              muestre cuándo fue una sesión de descarga"): una franja rayada,
-              como el cajón de la descarga, con su D arriba. */}
-          {/* Las semanas marcadas a mano (`semanas`: [{ lunes, texto }]): una
-              banda lisa de lunes a domingo con un banderín arriba. La A es
-              una sesión de la semana de adaptación, la que sigue a la descarga. */}
-          {semanas.map((m) => {
-            const a = fechaMs(m.lunes) - DIA_MS / 2, b = a + 7 * DIA_MS;
-            if (b < t0 || a > t1) return null;
-            let x0 = xDe(Math.max(a, t0)), x1 = xDe(Math.min(b, t1));
-            if (x1 - x0 < 16) { const c = (x0 + x1) / 2; x0 = Math.max(padL, c - 8); x1 = Math.min(padL + plotW, x0 + 16); }
-            const xm = (x0 + x1) / 2;
-            return (
-              <g key={`m${m.lunes}`} className="grafica-franja">
-                <rect x={x0} y={padT} width={x1 - x0} height={plotH} rx="4" className="grafica-marca-banda" />
-                <path d={`M${xm - 2.5} ${padT - 1}V${padT - 11}l7 2.6l-7 2.6`} className="grafica-marca-asta" />
-              </g>
-            );
-          })}
-          {puntos.map((p, i) => (p.descarga || p.adaptacion ? (
-            <g key={`d${i}`} className={`grafica-franja ${p.descarga ? "" : "adaptacion"}`}>
-              <rect x={xs[i] - 8} y={padT} width={16} height={plotH} rx="4" fill={`url(#${uid}-d)`} />
-              <text x={xs[i]} y={padT - 3} textAnchor="middle" className="grafica-franja-d">{p.descarga ? "D" : "A"}</text>
-            </g>
-          ) : null))}
-          {marcasY.map((v, i) => (
-            <g key={v}>
-              <line x1={padL} x2={padL + plotW} y1={yDe(v)} y2={yDe(v)} className={i === 0 ? "grafica-base" : "grafica-raya"} />
-              <text x={padL - 8} y={yDe(v) + 4} textAnchor="end" className="grafica-eje">{textosY[i]}</text>
-            </g>
-          ))}
-          {marcasX.map((m) => {
-            const x = xDe(m.t);
-            return <text key={m.t} x={x} y={alto - 7} textAnchor={x - padL < 16 ? "start" : padL + plotW - x < 16 ? "end" : "middle"} className="grafica-eje">{m.texto}</text>;
-          })}
-          {n > 1 && <path d={relleno} fill={`url(#${uid}-r)`} className="grafica-relleno" />}
-          {ref && (
-            <>
-              <line x1={padL} x2={padL + plotW} y1={ref.yr} y2={ref.yr} className="grafica-ref" />
-              <text x={ref.fin ? padL + plotW : padL + 2} y={ref.y + 10} textAnchor={ref.fin ? "end" : "start"} className="grafica-ref-texto">{referencia.etiqueta}</text>
-            </>
-          )}
-          {n > 1 && <path d={trazo} pathLength="1" style={{ stroke: color }} className="grafica-linea" />}
-          {puntos.map((p, i) => (i === n - 1 ? null : p.record
-            ? <circle key={i} cx={xs[i]} cy={ys[i]} r={3.6} className="grafica-record" />
-            : p.descarga ? <circle key={i} cx={xs[i]} cy={ys[i]} r={3} className="grafica-descarga" /> : null))}
-          {/* La última sesión, con su aro. */}
-          <circle cx={xs[n - 1]} cy={ys[n - 1]} r={8.5} style={{ fill: ultimoRecord ? "var(--record)" : color }} opacity=".2" />
-          <circle cx={xs[n - 1]} cy={ys[n - 1]} r={4} style={{ fill: ultimoRecord ? "var(--record)" : color }} className="grafica-ultimo" />
-          {pa && (
-            <>
-              <line x1={pa.x} x2={pa.x} y1={padT} y2={base} className="grafica-guia" />
-              <circle cx={pa.x} cy={pa.y} r={5.5} style={{ fill: pa.p.record ? "var(--record)" : color }} className="grafica-tocado" />
-            </>
-          )}
-        </svg>
-      )}
-      {pa && globo && (
-        <div className={`grafica-globo ${pa.x < 84 ? "izq" : pa.x > ancho - 84 ? "der" : ""} ${pa.y < 78 ? "abajo" : ""}`} style={{ left: pa.x, top: pa.y }}>
-          {globo(pa.p)}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// LA LECTURA de Evolución (21/12, elegida: "el concepto A, más limpio, sin
-// lo de última sesión"): el número grande sigue al dedo por la gráfica, con
-// cuánto cambió desde el principio del período; debajo, la serie de ese día
-// sólo mientras tocás. Tiene su propio estado (GraficaTiempo le avisa por
-// `registrar`), así arrastrar el dedo no redibuja todo Progreso. El lector de
-// pantalla dice el punto cuando te quedás quieto en él, no cada uno que pasás.
-function LecturaEvo({ registrar, visibles, met, decimales, esPuntaje, esCardio, sinPeso, uLabel, marcas }) {
-  const [activo, setActivo] = useState(null);
-  useEffect(() => registrar(setActivo), [registrar]);
-  const primeroV = visibles[0], ultimoV = visibles[visibles.length - 1];
-  const pt = activo != null && visibles[activo] ? visibles[activo] : ultimoV;
-  const [dicho, setDicho] = useState("");
-  const dif = visibles.length > 1 ? met.v(pt) - met.v(primeroV) : null;
-  const esRec = esPuntaje && pt.esRecord;
-  const lunes = localDateStr(lunesDe(new Date(`${pt.fecha}T12:00:00`)));
-  const serie = esCardio ? `${pt.minutos} min${pt.km ? ` · ${numeroAR(pt.km)} km` : ""}` : sinPeso || !pt.kg ? `${pt.reps} reps` : `${pt.reps} × ${numeroAR(pt.kg)} ${uLabel}`;
-  const dia = activo == null ? "" : `${pt.fechaCorta} · ${serie}${pt.deload ? " · descarga" : ""}${pt.adapt ? " · adaptación" : ""}${marcas[lunes] ? ` · ${marcas[lunes]}` : ""}`;
-  const lectura = dia && `${numeroAR(met.v(pt), decimales)} ${met.u}${esRec ? ", récord" : ""}, ${dia}`;
-  useEffect(() => { const t = setTimeout(() => setDicho(lectura), 500); return () => clearTimeout(t); }, [lectura]);
-  // Con una semana marcada, el renglón puede ocupar dos: el lugar queda
-  // reservado, así la gráfica no se corre debajo del dedo.
-  const conMarca = visibles.some((d) => marcas[localDateStr(lunesDe(new Date(`${d.fecha}T12:00:00`)))]);
-  return (
-    <div className="evo-lectura">
-      <span className="sr-only" aria-live="polite">{dicho}</span>
-      <div className="evo-lectura-fila">
-        <p className="evo-lectura-valor"><b className="num-display">{numeroAR(met.v(pt), decimales)}</b><small>{met.u}</small></p>
-        {esRec ? <span className="evo-lectura-cambio record">récord</span>
-          : dif != null && pt !== primeroV ? <span className={`evo-lectura-cambio ${dif > 0 ? "sube" : ""}`} aria-label={`${conSigno(dif, decimales)} ${met.u} desde el ${primeroV.fechaCorta}`}>{Math.abs(dif) < 0.05 ? "=" : `${conSigno(dif, decimales)} ${met.u}`}</span> : null}
-      </div>
-      <p className={`evo-lectura-dia ${conMarca ? "dos" : ""}`}>{dia}</p>
-    </div>
   );
 }
 
@@ -23056,13 +22619,6 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
   }, [allExercises]);
 
   const [selId, setSelId] = useState(allExercises[0]?.id);
-  // Qué dibuja la gráfica (el 1RM, el peso o el volumen; en cardio, los
-  // minutos), de qué período y si se ve la lista de sesiones.
-  const [metrica, setMetrica] = useState("e1rm");
-  // La lectura de Evolución escucha el punto tocado sin redibujar Progreso.
-  const lecturaRef = useRef(null);
-  const registrarLectura = useCallback((fn) => { lecturaRef.current = fn; return () => { if (lecturaRef.current === fn) lecturaRef.current = null; }; }, []);
-  const [rango, setRango] = useState("todo");
   // La semana que se está marcando (ver MarcaSemanaModal), o null.
   const [marcando, setMarcando] = useState(null);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
@@ -23146,53 +22702,12 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
       <div key={activeSection} className="tab-fade-in space-y-3">
         {activeSection === "chart" && (() => {
           const colorEj = selEx?.color || EVOLUTION_CHART_COLOR;
-          // Qué es "mejor" en este ejercicio: el 1RM estimado; si es sin peso
-          // (dominadas, fondos), las repeticiones; en cardio, los minutos.
-          const esCardio = !!selEx?.cardio;
-          const sinPeso = !esCardio && chartData.length > 0 && chartData.every((d) => !d.kg);
-          const puntaje = (d) => (esCardio ? d.minutos || 0 : sinPeso ? d.reps || 0 : d.e1rm);
-          // LA ESCALERA DE RÉCORDS: cada sesión que superó a todas las de
-          // antes (las de descarga no cuentan) es un escalón, en dorado.
-          let maximo = -Infinity;
-          const escalera = chartData.map((d) => {
-            const p = puntaje(d);
-            const esRecord = !d.deload && p > maximo;
-            if (!d.deload) maximo = Math.max(maximo, p);
-            return { ...d, esRecord };
-          });
-          const n = escalera.length;
-          const iMejor = escalera.reduce((b, d, i) => (!d.deload && puntaje(d) >= puntaje(escalera[b]) ? i : b), 0);
-          const mejor = escalera[iMejor];
-          const sesionesDesde = n - 1 - iMejor;
-          const diasDesde = n ? daysSince(mejor.fecha) : null;
-          // LAS MÉTRICAS, como pestañas: cada una con su último valor y
-          // cuánto cambió en el período. La elegida es la que se dibuja.
-          const metricas = esCardio
-            ? [{ k: "min", l: "Minutos", v: (d) => d.minutos || 0, u: "min" }, ...(escalera.some((d) => d.km) ? [{ k: "km", l: "Distancia", v: (d) => d.km || 0, u: "km" }] : [])]
-            : sinPeso
-              ? [{ k: "reps", l: "Mejor serie", v: (d) => d.reps || 0, u: "reps" }, { k: "repsDia", l: "Reps totales", v: (d) => d.repsDia || 0, u: "reps" }]
-              : [{ k: "e1rm", l: "1RM", v: (d) => d.e1rm, u: uLabel }, { k: "kg", l: "Peso", v: (d) => d.kg, u: uLabel }, { k: "vol", l: "Volumen", v: (d) => d.volDia, u: uLabel }];
-          const met = metricas.find((x) => x.k === metrica) || metricas[0];
-          const esPuntaje = met === metricas[0];
-          // EL PERÍODO: sólo las opciones que recortan algo, y "Todo".
-          const ultimaMs = n ? fechaMs(escalera[n - 1].fecha) : 0;
-          const spanDias = n > 1 ? (ultimaMs - fechaMs(escalera[0].fecha)) / DIA_MS : 0;
-          const RANGOS = [{ k: "4s", l: "4 semanas", dias: 28 }, { k: "3m", l: "3 meses", dias: 91 }, { k: "1a", l: "1 año", dias: 365 }].filter((r) => spanDias > r.dias + 6);
-          const rangoSel = RANGOS.find((r) => r.k === rango) || null;
-          const visibles = rangoSel ? escalera.filter((d) => fechaMs(d.fecha) >= ultimaMs - rangoSel.dias * DIA_MS) : escalera;
-          const primeroV = visibles[0], ultimoV = visibles[visibles.length - 1];
-          const decimales = met.k === "vol" || met.k === "repsDia" ? 0 : 1;
           // LAS MARCAS DE LA SEMANA (16/11, pedido: "poder agregar marcadores
           // como el de la descarga, o personalizables: si tuve una semana de
           // mucho estrés, anotarlo para leer mejor la gráfica"). Una por
           // semana, por su lunes, en settings.marcasSemana; son de todos los
           // ejercicios.
           const marcas = settings.marcasSemana || {};
-          const lunesIso = (fecha) => localDateStr(lunesDe(new Date(`${fecha}T12:00:00`)));
-          const desdeV = primeroV ? lunesIso(primeroV.fecha) : "", hastaV = ultimoV ? ultimoV.fecha : "";
-          const semanasMarcadas = Object.keys(marcas).filter((l) => l >= desdeV && l <= hastaV).sort().map((l) => ({ lunes: l, texto: marcas[l] }));
-          const hayD = visibles.some((d) => d.deload), hayA = visibles.some((d) => d.adapt);
-          const diaMes = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
           const guardarMarca = (lunes, texto) => {
             const sig = { ...marcas };
             if (texto) sig[lunes] = texto; else delete sig[lunes];
@@ -23224,7 +22739,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                 />
               )}
 
-              {n === 0 ? (
+              {!chartData.length ? (
                 <div className="text-center text-slate-500 py-8">
                   <span className="galleta icono-galleta mx-auto mb-3" aria-hidden="true"><Activity size={17} /></span>
                   <p className="text-[14px] font-semibold text-slate-300">Todavía no hay series de este ejercicio</p>
@@ -23232,68 +22747,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                 </div>
               ) : (
                 <>
-                  {/* LA LECTURA (21/12, elegida de la propuesta: "más limpio,
-                      tiene mucha cosa; el concepto A sin lo de última sesión"):
-                      un número grande que sigue al dedo por la gráfica, con
-                      cuánto cambió desde el principio del período; abajo, la
-                      serie de ese día sólo mientras tocás. Las métricas y el
-                      período van en rieles debajo. Antes: tres cajas con
-                      número y cambio, un globo sobre la gráfica y el ritmo. */}
-                  <LecturaEvo key={`lectura-${selId}-${met.k}-${rangoSel?.k || "todo"}`} registrar={registrarLectura} visibles={visibles} met={met} decimales={decimales} esPuntaje={esPuntaje} esCardio={esCardio} sinPeso={sinPeso} uLabel={uLabel} marcas={marcas} />
-
-                  <GraficaTiempo
-                    key={`${selId}-${met.k}-${rangoSel?.k || "todo"}`}
-                    puntos={visibles.map((d) => ({ fecha: d.fecha, v: met.v(d), record: esPuntaje && d.esRecord, descarga: d.deload, adaptacion: d.adapt, d }))}
-                    semanas={semanasMarcadas}
-                    color={colorEj}
-                    alto={204}
-                    formato={(v) => numeroAR(v, decimales)}
-                    referencia={esPuntaje && n > 1 ? { v: puntaje(mejor), etiqueta: `récord ${numeroAR(Math.round(puntaje(mejor) * 10) / 10)}` } : null}
-                    etiqueta={`${met.l} de ${selEx?.name || "este ejercicio"}: de ${numeroAR(met.v(primeroV), decimales)} a ${numeroAR(met.v(ultimoV), decimales)} ${met.u} en ${visibles.length} ${visibles.length === 1 ? "sesión" : "sesiones"}`}
-                    onActivo={(i) => lecturaRef.current?.(i)}
-                  />
-
-                  <div className="evo-rieles">
-                    {metricas.length > 1 && (
-                      <div className="segmentado chico" role="tablist" aria-label="Qué ver en la gráfica">
-                        {metricas.map((m) => <button key={m.k} role="tab" aria-selected={m === met} onClick={() => setMetrica(m.k)} className={m === met ? "activo" : ""}>{m.l}</button>)}
-                      </div>
-                    )}
-                    {RANGOS.length > 0 && (
-                      <div className="segmentado chico" role="tablist" aria-label="Período">
-                        {[...RANGOS, { k: "todo", l: "Todo" }].map((r) => {
-                          const elegido = (rangoSel?.k || "todo") === r.k;
-                          return <button key={r.k} role="tab" aria-selected={elegido} onClick={() => setRango(r.k)} className={elegido ? "activo" : ""}>{r.l}</button>;
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Qué quiere decir cada marca de la gráfica, sólo las que hay. */}
-                  {(hayD || hayA || semanasMarcadas.length > 0) && (
-                    <ul className="grafica-leyenda" aria-label="Marcas de la gráfica">
-                      {hayD && <li><b>D</b> descarga</li>}
-                      {hayA && <li><b>A</b> adaptación</li>}
-                      {semanasMarcadas.slice(-3).map((m) => (
-                        <li key={m.lunes}><button onClick={() => setMarcando({ lunes: m.lunes })} aria-label={`Semana del ${diaMes(m.lunes)}: ${m.texto}. Cambiar`}><Flag size={11} aria-hidden="true" /> {diaMes(m.lunes)} {m.texto}</button></li>
-                      ))}
-                      {semanasMarcadas.length > 3 && <li>y {semanasMarcadas.length - 3} más</li>}
-                    </ul>
-                  )}
-
-                  {/* El récord con su 1RM y la lista de sesiones se sacaron
-                      (16/11, pedido: "sacar esa parte"): el récord es la raya
-                      punteada de la gráfica y cada sesión se lee tocándola.
-                      Queda el aviso, sólo cuando hay algo que hacer: tres
-                      sesiones o más sin superar el récord. */}
-                  {n >= 2 && sesionesDesde >= 3 && (
-                    <p className="records-pie alerta">
-                      <AlertTriangle size={15} className="shrink-0" />
-                      <span>{sesionesDesde} sesiones sin superar tu récord{diasDesde != null ? `, ${haceCuanto(diasDesde)}` : ""}.</span>
-                    </p>
-                  )}
-
-                  <button onClick={() => setMarcando({ lunes: lunesIso(ultimoV.fecha) })} className="enlace-suave mx-auto"><Flag size={13} /> Marcar una semana</button>
+                  <Evolucion key={selId} filas={chartData} cardio={!!selEx?.cardio} uLabel={uLabel} marcas={marcas} nombre={selEx?.name || "este ejercicio"} onMarcar={(lunes) => setMarcando({ lunes })} />
                   {marcando && <MarcaSemanaModal marcas={marcas} lunesInicial={marcando.lunes} onGuardar={guardarMarca} onClose={() => setMarcando(null)} />}
                 </>
               )}
@@ -31924,7 +31378,7 @@ function buildActionPlan(action, ctx) {
     const claves = Object.keys(sig).sort();
     claves.slice(0, Math.max(0, claves.length - 80)).forEach((k) => delete sig[k]);
     const dm = `${Number(lunes.slice(8, 10))}/${Number(lunes.slice(5, 7))}`;
-    return { kind: "list", title: texto ? "Marcar la semana" : "Sacar la marca de la semana", items: [texto ? `Semana del ${dm}: ${texto}` : `Semana del ${dm}: sin marca`, "Se ve en la gráfica de Progreso › Ejercicios."], confirmLabel: texto ? "Marcar" : "Sacar marca", confirm: () => onUpdateSettings({ marcasSemana: sig }) };
+    return { kind: "list", title: texto ? "Marcar la semana" : "Sacar la marca de la semana", items: [texto ? `Semana del ${dm}: ${texto}` : `Semana del ${dm}: sin marca`, "La ves al tocar una sesión de esa semana en Progreso › Ejercicios."], confirmLabel: texto ? "Marcar" : "Sacar marca", confirm: () => onUpdateSettings({ marcasSemana: sig }) };
   }
   // El descanso entre lados de un ejercicio a un brazo o una pierna (0 lo apaga).
   if (action.type === "descanso_entre_lados") {
