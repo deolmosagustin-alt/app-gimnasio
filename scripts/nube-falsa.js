@@ -15,13 +15,6 @@ export const getDocFromServer = getDoc;
 export const setDoc = (r, d) => nube("set", r.path, d);
 export const updateDoc = (r, d) => nube("update", r.path, d);
 export const deleteDoc = (r) => nube("delete", r.path);
-// Sin choques: lee y escribe derecho, que para una prueba alcanza.
-export const runTransaction = async (_db, f) => {
-  const pendientes = [];
-  const r = await f({ get: getDoc, set: (d, x) => pendientes.push(() => setDoc(d, x)), update: (d, x) => pendientes.push(() => updateDoc(d, x)), delete: (d) => pendientes.push(() => deleteDoc(d)) });
-  for (const p of pendientes) await p();
-  return r;
-};
 export const addDoc = async (c, d) => { const path = `${c.path}/${Math.random().toString(36).slice(2)}`; await nube("set", path, d); return { id: path.split("/").pop(), path }; };
 // Las consultas, con lo justo: igualdad y array-contains, en documentos de esa
 // colección. Una prueba que no atiende "list" las recibe vacías.
