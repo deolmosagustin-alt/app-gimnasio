@@ -57,7 +57,7 @@
     return Promise.race([borrar, espera(1500)]);
   }
   function inicio() {
-    m.innerHTML = '<div class="centro"><h1>Medir cómo abre Modus Fit en este teléfono</h1><p>Tocá Empezar y no toques nada más. La app se abre y se cierra sola unas quince veces, con datos de muestra, durante unos dos minutos.</p><p>Después te va a pedir cerrar y abrir Chrome tres veces. Al final queda un cuadro con los números: sacale una captura.</p><button id="b">Empezar</button><p class="chico">No usa tu cuenta ni tus datos, y los números no se mandan a ningún lado.</p></div>';
+    m.innerHTML = '<div class="centro"><h1>Medir cómo abre Modus Fit en este teléfono</h1><p>Tocá Empezar y no toques nada más. La app se abre y se cierra sola unas quince veces, con datos de muestra, durante unos dos minutos.</p><p>Después puede pedirte cerrar y abrir Chrome tres veces. Al final queda un cuadro con los números: sacale una captura.</p><button id="b">Empezar</button><p class="chico">No usa tu cuenta ni tus datos, y los números no se mandan a ningún lado.</p></div>';
     document.getElementById("b").onclick = async function () {
       this.disabled = true; this.textContent = "Preparando…"; luz();
       // Los archivos ya bajados: se mide el teléfono, no la conexión.
@@ -105,8 +105,10 @@
     if (!otras.some(function (d) { return d.v === "publicada"; })) otras = frias;
     var seg_ = e.datos.filter(function (d) { return !d.fria; }), frio = valores(otras), cal = valores(seg_);
     var ua = navigator.userAgent, chrome = (ua.match(/Chrome\/(\d+)/) || [])[1], van = frias.length - 1;
-    m.innerHTML = "<h1>" + (van >= FRIAS.length ? "Listo: sacá una captura" : "Falta en frío: van " + van + " de " + FRIAS.length) + "</h1>" +
-      (van >= FRIAS.length ? "" : '<p style="margin:6px 0 10px">Cerrá Chrome del todo (sacalo de las apps recientes), volvé a abrirlo y tocá:</p><button id="f">Ya lo cerré y lo abrí</button>') +
+    // Si ya tardan de más abriendo seguido, en frío no puede cambiar el resultado.
+    var listo = van >= FRIAS.length || ["tope", "todas"].every(function (o) { return cal[o].aparece - cal.publicada.aparece > 2000; });
+    m.innerHTML = "<h1>" + (listo ? "Listo: sacá una captura" : "Falta en frío: van " + van + " de " + FRIAS.length) + "</h1>" +
+      (listo ? "" : '<p style="margin:6px 0 10px">Andá al inicio, mantené apretado el ícono de Chrome › Información › Forzar detención. Abrí de nuevo este link y tocá:</p><button id="f">Ya lo cerré y lo abrí</button>') +
       "<h2>En frío, como abre la app</h2>" + tabla(frio) +
       "<h2>Abriendo seguido (mediana de " + Math.floor(seg_.length / 3) + ")</h2>" + tabla(cal) +
       '<div class="fallo"><b>Tope 2 s:</b> ' + cumple(frio, cal, "tope") + "<br><b>Las 4 listas:</b> " + cumple(frio, cal, "todas") + "</div>" +
