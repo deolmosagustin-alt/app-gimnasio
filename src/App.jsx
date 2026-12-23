@@ -15691,13 +15691,14 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // Lo que tocaste se ve al instante (vivo) y el resto de la pantalla se pone
   // al día después, en una transición: así el + no se traba (27/11).
   const [vivo, setVivo] = useState(null);
-  const [draftVisto, setDraftVisto] = useState(draftGuardado);
   // Cuando lo guardado alcanza a lo que tocaste, se suelta lo vivo; si en el
   // medio llegó otra cosa (al guardar la serie se limpia), manda lo guardado.
-  if (draftVisto !== draftGuardado) {
-    setDraftVisto(draftGuardado);
-    if (vivo && (Object.keys(draftGuardado).length === 0 || Object.keys(vivo).every((k) => draftGuardado[k] === vivo[k]))) setVivo(null);
-  }
+  // En un efecto y no al dibujar (23/12): si React descartaba ese dibujo porque
+  // tocabas otro número, lo vivo ya estaba suelto y se guardaba el peso viejo.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sólo corre con el dibujo ya confirmado
+    setVivo((v) => (v && (Object.keys(draftGuardado).length === 0 || Object.keys(v).every((k) => draftGuardado[k] === v[k])) ? null : v));
+  }, [draftGuardado]);
   const draft = vivo ? { ...draftGuardado, ...vivo } : draftGuardado;
   // SERIE PRECARGADA. Los dos campos arrancaban VACÍOS en cada serie de cada
   // ejercicio de cada sesión: para anotar 8×70 había que abrir el teclado dos
