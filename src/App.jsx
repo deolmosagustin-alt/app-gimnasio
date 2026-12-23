@@ -13723,6 +13723,20 @@ const regionDe = (exerciseId) => REGION_DE_GRUPO[EXERCISE_LIBRARY_BY_ID[exercise
 // Un volumen corto para los ejes: 18.400 → "18 mil".
 const volCorto = (v) => (v >= 1000 ? `${numeroAR(v / 1000, v >= 10000 ? 0 : 1)} mil` : numeroAR(v, 0));
 
+// Las rayas de una escala, en números redondos.
+function marcasRedondas(min, max, cuantas = 4) {
+  if (max === min) { min -= 1; max += 1; }
+  const crudo = (max - min) / cuantas;
+  const mag = 10 ** Math.floor(Math.log10(crudo));
+  const paso = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= crudo) || 10 * mag;
+  const lo = Math.floor(min / paso) * paso;
+  let hi = Math.ceil(max / paso) * paso;
+  if (hi <= max) hi += paso;
+  const out = [];
+  for (let v = lo; v <= hi + paso / 2; v += paso) out.push(Math.round(v * 1e6) / 1e6);
+  return out;
+}
+
 // COLUMNAS POR PERÍODO: cuánto hubo en cada día, semana o mes. Escala desde
 // cero con tres rayas, columnas rectas (apenas redondeadas arriba) y la que
 // importa entera. Un tramo sin entrenar queda vacío: el hueco es lo que hay
