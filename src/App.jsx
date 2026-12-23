@@ -38236,7 +38236,12 @@ export default function App() {
   // Quien recién empieza arranca al día, y desde acá se le cuenta sólo lo que
   // salga después (hastaDonde, en novedades.js).
   const sinInicio = EN_PREVIA && !!profile && profile.settings?.novedadVista == null && !profile.settings?.novedadInicio;
-  useEffect(() => { if (sinInicio && PARA_NOVEDADES.sesiones < 3) handleUpdateSettings({ novedadInicio: { n: ULTIMA_NOVEDAD, dia: todayStr() } }); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [sinInicio]);
+  useEffect(() => {
+    if (!sinInicio || PARA_NOVEDADES.sesiones >= 3) return undefined;
+    const t = setTimeout(() => handleUpdateSettings({ novedadInicio: { n: ULTIMA_NOVEDAD, dia: todayStr() } }), 0);
+    return () => clearTimeout(t);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [sinInicio]);
   // Único camino por el que la app guarda metas en la rutina propia (a mano,
   // con IA, o desde el chat). Además de escribir el plan, deja el modo en
   // "planned": planificar y que después no se vea nada porque el interruptor
