@@ -8324,8 +8324,7 @@ label.ajuste-rotulo { display: block; }
 .rango-cabeza-rotulo { font-size: 13px; font-weight: 600; color: var(--text-muted); line-height: 1.2; }
 .rango-cabeza-rango { font-size: 24px; font-weight: 800; line-height: 1.1; font-stretch: 88%; letter-spacing: -.01em; }
 .rango-cabeza-rango.sin { font-size: 16px; font-weight: 700; color: var(--text-strong); font-stretch: normal; }
-.rango-escena { display: grid; gap: 6px; padding: 14px 8px 12px; border-radius: 22px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
-.light-mode .rango-escena { box-shadow: inset 0 1px 2px rgba(20,24,34,.06); }
+.rango-escena { display: grid; gap: 6px; padding: 14px 8px 12px; background: var(--panel-sunken); }
 .rango-acciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .rango-acciones .boton-tonal { min-height: 44px; padding-inline: 10px; font-size: 13px; text-wrap: balance; }
 .rango-ayuda { text-align: center; font-size: 12px; color: var(--text-faint); }

@@ -29,9 +29,19 @@ export function MesHistorial({ sesiones, rutina, onAbrir, hoy }) {
     const hay = new Set(lista.flatMap((d) => (porFecha[d] ? cuales(porFecha[d], rutina) : [])));
     return { dias: lista, claves: [...Object.keys(rutina), "otra"].filter((k) => hay.has(k)) };
   }, [mes, y, m, porFecha, rutina]);
+  // Un deslizamiento rápido de costado le dejaba impulso al navegador, que se
+  // comía el primer toque a un día: ese gesto es nuestro, no del scroll.
+  const caja = useRef(null);
+  useEffect(() => {
+    const el = caja.current; let de = null;
+    const empieza = (e) => { de = e.touches[0]; };
+    const sigue = (e) => { const t = e.touches[0]; if (de && e.cancelable && Math.abs(t.clientX - de.clientX) > Math.abs(t.clientY - de.clientY)) e.preventDefault(); };
+    el.addEventListener("touchstart", empieza, { passive: true }); el.addEventListener("touchmove", sigue, { passive: false });
+    return () => { el.removeEventListener("touchstart", empieza); el.removeEventListener("touchmove", sigue); };
+  }, []);
   const info = (k) => ({ nombre: rutina[k]?.label || "Otra rutina", color: rutina[k]?.color || "#8a8c92" });
   return (
-    <div className="mes" onPointerDown={(e) => { dedo.current = [e.clientX, e.clientY]; }} onPointerUp={(e) => { const [x, v] = dedo.current || []; dedo.current = null; if (x != null && Math.abs(e.clientX - x) > 60 && Math.abs(e.clientY - v) < 50) mover(e.clientX > x ? -1 : 1); }}>
+    <div ref={caja} className="mes" onPointerDown={(e) => { dedo.current = [e.clientX, e.clientY]; }} onPointerUp={(e) => { const [x, v] = dedo.current || []; dedo.current = null; if (x != null && Math.abs(e.clientX - x) > 60 && Math.abs(e.clientY - v) < 50) mover(e.clientX > x ? -1 : 1); }}>
       <div className="mes-cabeza">
         <button className="boton-redondo" onClick={() => mover(-1)} disabled={mes <= primera} aria-label="Mes anterior"><Flecha /></button>
         <p aria-live="polite">{mayus(MESES_LARGOS[m - 1])} {y}</p>
@@ -59,7 +69,7 @@ function Flecha({ der }) { return <svg width="18" height="18" viewBox="0 0 16 16
    Queda marcado hasta tocar otra cosa. Sin leyenda: la descarga, la
    adaptación y tus semanas marcadas se dicen al tocar esa sesión.
    ========================================================================== */
-const DIA = 86400000, LADO = 14, ARRIBA = 28, ABAJO = 14;
+const DIA = 86400000, LADO = 10, ARRIBA = 28, ABAJO = 14;
 const PERIODOS = [{ k: "4s", l: "4 sem", largo: "4 semanas", dias: 28 }, { k: "3m", l: "3 meses", dias: 91 }, { k: "1a", l: "1 año", dias: 365 }];
 
 // Dónde va cada punto. La descarga no entra en la escala ni en la línea.
@@ -75,9 +85,7 @@ function medir(puntos, w, alto) {
   const ys = puntos.map((p, i) => (p.descarga ? enLinea(xs[i]) : y(p.v)));
   const d = lista.map((p, k) => `${k ? "L" : "M"}${xs[p.i].toFixed(1)} ${ys[p.i].toFixed(1)}`).join("");
   let r = -1; lista.forEach((p) => { if (p.record) r = p.i; });
-  // El relleno llega a los dos bordes del panel; la línea, sólo a tus sesiones.
-  const y0 = ys[lista[0].i].toFixed(1), y1 = ys[lista[lista.length - 1].i].toFixed(1);
-  const area = `M0 ${y0}${d.replace("M", "L")}L${w} ${y1}L${w} ${alto}L0 ${alto}Z`;
+  const area = `${d}L${xs[lista[lista.length - 1].i].toFixed(1)} ${alto}L${xs[lista[0].i].toFixed(1)} ${alto}Z`;
   return { w, alto, xs, ys, d, area, r, puntos, entran: (w - LADO * 2) / puntos.length >= 9 };
 }
 const Dibujo = memo(function Dibujo({ m, decimales, id }) {
@@ -171,10 +179,15 @@ export function Evolucion({ filas, cardio, uLabel = "kg", marcas = SIN_MARCAS, n
 }
 
 export const CSS_HISTORIAL_EVOLUCION = `
+/* EL RECUADRO DE PROGRESO (23/12, pedido: "una especie de borde, de una manera
+   similar a la del muñeco"): el muñeco, el mes y la evolución comparten las
+   esquinas, el hundido y el canto. Lo de adentro no toca el borde. */
+.rango-escena, .mes, .ev-escena { border-radius: 22px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25), inset 0 0 0 1px var(--hairline); }
+.light-mode .rango-escena, .light-mode .mes, .light-mode .ev-escena { box-shadow: inset 0 1px 2px rgba(20, 24, 34, .06), inset 0 0 0 1px var(--hairline); }
 /* EL MES. Un gris más claro que las tarjetas (--mes-fondo), con los
    casilleros vacíos hundidos: ni negro ni blanco, a pedido. */
-.mes { --mes-fondo: #3e4045; --mes-hueco: #2d2e32; --mes-tinta: #f4f4f1; --mes-suave: #c0c2c7; padding: 14px 14px 16px; border-radius: 22px; background: var(--mes-fondo); box-shadow: var(--placa-canto); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.light-mode .mes { --mes-fondo: #d3d5da; --mes-hueco: #e6e7ea; --mes-tinta: #131315; --mes-suave: #4b4d52; }
+.mes { --mes-fondo: #33353a; --mes-hueco: #242529; --mes-tinta: #f4f4f1; --mes-suave: #c0c2c7; padding: 14px 14px 16px; background: var(--mes-fondo); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.light-mode .mes { --mes-fondo: #dadce0; --mes-hueco: #ebecef; --mes-tinta: #131315; --mes-suave: #4b4d52; }
 .mes-cabeza { display: flex; align-items: center; justify-content: space-between; }
 .mes-cabeza p { flex: 1; text-align: center; white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--mes-tinta); }
 .mes-cabeza button { width: 44px; height: 44px; color: var(--mes-tinta); background: var(--mes-hueco); } .mes-cabeza button:disabled { opacity: .35; }
@@ -195,8 +208,7 @@ button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active
 .mes-colores .mes-dia { width: 18px; height: 18px; border-radius: 5px; }
 
 /* LA EVOLUCIÓN, en su panel hundido, como el del muñeco. */
-.ev-escena { --ev: color-mix(in oklab, var(--c, var(--tono)) 82%, #8a8c92); width: 100%; text-align: left; border-radius: 22px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); overflow: hidden; contain: layout paint style; }
-.light-mode .ev-escena { box-shadow: inset 0 1px 2px rgba(20, 24, 34, .06); }
+.ev-escena { --ev: color-mix(in oklab, var(--c, var(--tono)) 82%, #8a8c92); width: 100%; text-align: left; background: var(--panel-sunken); overflow: hidden; contain: layout paint style; }
 .ev-vacio { padding: 26px 18px; font-size: 14px; color: var(--text-muted); }
 .ev-lectura { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; padding: 16px 18px 0; }
 .ev-numero { display: flex; align-items: baseline; gap: 5px; color: var(--text-strong); }
@@ -211,7 +223,7 @@ button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active
 .ev-detalle button::after { content: ""; position: absolute; inset: -14px -10px; }
 .ev-sola .ev-lectura { padding-bottom: 12px; }
 .ev-metrica { display: inline-flex; align-items: center; gap: 5px; }
-.ev-plano { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.ev-plano { position: relative; margin: 0 8px; clip-path: inset(-20px -20px 0); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .ev-plano svg { position: absolute; left: 0; top: 0; display: block; outline: none; cursor: pointer; touch-action: pan-y; }
 .ev-plano svg:focus-visible { outline: 2px solid var(--text-muted); outline-offset: -3px; border-radius: 14px; }
 .ev-oro { fill: var(--record); font-weight: 750; font-size: 13px; }
@@ -227,7 +239,7 @@ button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active
 .ev-dedo.tocado::after { left: -10px; top: -10px; width: 20px; height: 20px; background: var(--text-strong); }
 .ev-dedo.oro::after { background: var(--record); }
 .ev-dedo.hueco::after { background: var(--panel-sunken); border-color: var(--text-strong); }
-.ev-fechas { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 18px; font-size: 12px; color: var(--text-faint); background: var(--panel-sunken); }
+.ev-fechas { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 18px; font-size: 12px; color: var(--text-faint); }
 .ev-periodo { display: flex; }
 .ev-periodo button { min-width: 44px; min-height: 44px; padding: 0 5px; font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .ev-periodo button[aria-selected="true"] { font-weight: 800; color: var(--text-strong); }
