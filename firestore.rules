@@ -32,10 +32,21 @@ service cloud.firestore {
     function friendshipPath(a, b) {
       return /databases/$(database)/documents/friendships/$(friendshipId(a, b));
     }
+    // BLOQUEOS (23/12). ID = "<quien bloquea>_<bloqueado>" (ver bloqueos más
+    // abajo). Con uno en cualquiera de los dos sentidos no hay solicitudes,
+    // vínculos, aplausos, retos ni rutinas, y nadie lee el perfil del otro.
+    function bloqueoPath(de, a) {
+      return /databases/$(database)/documents/bloqueos/$(de + '_' + a);
+    }
+    function hayBloqueo(a, b) {
+      return exists(bloqueoPath(a, b)) || exists(bloqueoPath(b, a));
+    }
+
     function isAcceptedFriend(otherUid) {
       return isSignedIn()
         && exists(friendshipPath(request.auth.uid, otherUid))
-        && get(friendshipPath(request.auth.uid, otherUid)).data.status == 'accepted';
+        && get(friendshipPath(request.auth.uid, otherUid)).data.status == 'accepted'
+        && !hayBloqueo(request.auth.uid, otherUid);
     }
 
     function trainerLinkPath(trainerUid, studentUid) {
@@ -49,7 +60,7 @@ service cloud.firestore {
          get(trainerLinkPath(request.auth.uid, otherUid)).data.status == 'accepted') ||
         (exists(trainerLinkPath(otherUid, request.auth.uid)) &&
          get(trainerLinkPath(otherUid, request.auth.uid)).data.status == 'accepted')
-      );
+      ) && !hayBloqueo(request.auth.uid, otherUid);
     }
 
     // ============================== PERFIL PRINCIPAL ==============================
@@ -64,7 +75,9 @@ service cloud.firestore {
       // solicitud pendiente ANTES de ser amigos — visible para cualquier
       // usuario autenticado. Nunca contiene datos de entrenamiento.
       match /public/basic {
-        allow read: if isSignedIn();
+        // Salvo a quien bloqueaste: sin tu ficha, ni la búsqueda por nombre ni
+        // tu link le muestran nada.
+        allow read: if isOwner(uid) || (isSignedIn() && !exists(bloqueoPath(uid, request.auth.uid)));
         // BUG FIX (encontrado auditando): topRank lo calcula el CLIENTE a
         // partir de su propio historial, y hasta ahora se podía escribir
         // cualquier valor acá — cualquiera podía mandar un levelIdx
@@ -192,7 +205,8 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         // 12/11 (revision de seguridad): solo los campos que escribe la app.
         // Sin esto, un documento aceptaba cualquier campo de hasta 1 MiB.
-        && request.resource.data.keys().hasOnly(['users', 'status', 'requestedBy', 'createdAt', 'respondedAt']);
+        && request.resource.data.keys().hasOnly(['users', 'status', 'requestedBy', 'createdAt', 'respondedAt'])
+        && !hayBloqueo(request.resource.data.users[0], request.resource.data.users[1]);
       // Solo quien NO mandó la solicitud puede aceptarla (evita
       // auto-aceptarse la propia).
       allow update: if isSignedIn()
@@ -202,7 +216,8 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.status == 'accepted'
         && request.resource.data.users == resource.data.users
-        && request.resource.data.requestedBy == resource.data.requestedBy;
+        && request.resource.data.requestedBy == resource.data.requestedBy
+        && !hayBloqueo(resource.data.users[0], resource.data.users[1]);
       // Cualquiera de los dos: rechazar/cancelar una pendiente, o
       // terminar una amistad ya aceptada.
       allow delete: if isSignedIn() && request.auth.uid in resource.data.users;
@@ -222,7 +237,8 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         // 12/11 (revision de seguridad): solo los campos que escribe la app.
         // Sin esto, un documento aceptaba cualquier campo de hasta 1 MiB.
-        && request.resource.data.keys().hasOnly(['trainerUid', 'studentUid', 'status', 'requestedBy', 'createdAt', 'respondedAt']);
+        && request.resource.data.keys().hasOnly(['trainerUid', 'studentUid', 'status', 'requestedBy', 'createdAt', 'respondedAt'])
+        && !hayBloqueo(request.resource.data.trainerUid, request.resource.data.studentUid);
       allow update: if isSignedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
         && (request.auth.uid == resource.data.trainerUid || request.auth.uid == resource.data.studentUid)
@@ -230,7 +246,8 @@ service cloud.firestore {
         && resource.data.status == 'pending'
         && request.resource.data.status == 'accepted'
         && request.resource.data.trainerUid == resource.data.trainerUid
-        && request.resource.data.studentUid == resource.data.studentUid;
+        && request.resource.data.studentUid == resource.data.studentUid
+        && !hayBloqueo(resource.data.trainerUid, resource.data.studentUid);
       allow delete: if isSignedIn()
         && (request.auth.uid == resource.data.trainerUid || request.auth.uid == resource.data.studentUid);
     }
@@ -250,7 +267,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['trainerUid', 'studentUid', 'proposedRoutine', 'progressionPlan', 'note', 'status', 'createdAt', 'respondedAt'])
         && request.resource.data.get('note', '') is string && request.resource.data.get('note', '').size() <= 4000
         && exists(trainerLinkPath(request.resource.data.trainerUid, request.resource.data.studentUid))
-        && get(trainerLinkPath(request.resource.data.trainerUid, request.resource.data.studentUid)).data.status == 'accepted';
+        && get(trainerLinkPath(request.resource.data.trainerUid, request.resource.data.studentUid)).data.status == 'accepted'
+        && !hayBloqueo(request.resource.data.trainerUid, request.resource.data.studentUid);
       // BUG FIX (encontrado auditando): esto sólo fijaba proposedRoutine
       // sin tocar — una propuesta de PROGRESIÓN (proposedRoutine: null,
       // progressionPlan: {...}, ver createProgressionProposal en
@@ -277,7 +295,8 @@ service cloud.firestore {
         && request.resource.data.get('progressionPlan', null) == resource.data.get('progressionPlan', null)
         && (request.resource.data.status == 'rejected' ||
             (exists(trainerLinkPath(resource.data.trainerUid, resource.data.studentUid)) &&
-             get(trainerLinkPath(resource.data.trainerUid, resource.data.studentUid)).data.status == 'accepted'));
+             get(trainerLinkPath(resource.data.trainerUid, resource.data.studentUid)).data.status == 'accepted' &&
+             !hayBloqueo(resource.data.trainerUid, resource.data.studentUid)));
       // El entrenador puede retirar una propuesta que sigue pendiente.
       allow delete: if isSignedIn()
         && request.auth.uid == resource.data.trainerUid
@@ -381,6 +400,49 @@ service cloud.firestore {
         && request.resource.data.respuesta is string && request.resource.data.respuesta.size() <= 4000
         && request.resource.data.pregunta is string && request.resource.data.pregunta.size() <= 2000
         && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // ============================== BLOQUEOS ==============================
+    // Lo pide Google Play a las apps con contenido de usuarios (23/12). ID =
+    // "<de>_<a>": quien bloquea y a quién. Sólo lo ve, lo crea y lo borra quien
+    // bloqueó: al otro no se le avisa. El get mira el nombre del documento y no
+    // su contenido, así preguntar por uno ajeno da lo mismo exista o no.
+    // `nombre` es el que tenía al bloquearlo, para la lista de Bloqueados.
+    match /bloqueos/{bloqueoId} {
+      allow get: if isSignedIn() && bloqueoId.split('_')[0] == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.de == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['de', 'a', 'nombre', 'creadoEn'])
+        && request.resource.data.de == request.auth.uid
+        && request.resource.data.a is string && request.resource.data.a.matches('^[A-Za-z0-9]{1,128}$')
+        && request.resource.data.a != request.auth.uid
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80
+        && request.resource.data.creadoEn == request.time
+        && bloqueoId == request.auth.uid + '_' + request.resource.data.a;
+      allow update: if false;
+      allow delete: if isSignedIn() && resource.data.de == request.auth.uid;
+    }
+
+    // ============================== REPORTES DE SOCIAL ==============================
+    // Reportar a una persona o lo que mandó. Como reportes_ia: sólo se crean,
+    // en tu nombre y con la hora del servidor; se revisan en la consola. Uno
+    // por persona, motivo y día (el nombre del documento lo fija).
+    match /reportes_social/{reporteId} {
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['de', 'sobre', 'nombre', 'origen', 'motivo', 'detalle', 'propuesta', 'dia', 'creadoEn'])
+        && request.resource.data.de == request.auth.uid
+        && request.resource.data.sobre is string && request.resource.data.sobre.matches('^[A-Za-z0-9]{1,128}$')
+        && request.resource.data.sobre != request.auth.uid
+        && request.resource.data.nombre is string && request.resource.data.nombre.size() <= 80
+        && request.resource.data.origen in ['perfil', 'buscador', 'link', 'solicitud', 'entrenador', 'propuesta']
+        && request.resource.data.motivo in ['ofensivo', 'acoso', 'suplantacion', 'spam', 'rutina', 'otro']
+        && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 500
+        && (request.resource.data.get('propuesta', null) == null
+            || (request.resource.data.propuesta is string && request.resource.data.propuesta.size() <= 60))
+        && request.resource.data.dia is string && esDiaCercano(request.resource.data.dia)
+        && request.resource.data.creadoEn == request.time
+        && reporteId == request.auth.uid + '_' + request.resource.data.sobre + '_' + request.resource.data.motivo + '_' + request.resource.data.dia;
       allow read, update, delete: if false;
     }
 
