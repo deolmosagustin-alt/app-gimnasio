@@ -453,6 +453,9 @@ export async function createRoutineProposal(trainerUid, studentUid, proposedRout
   const ref = await addDoc(collection(db, "routineProposals"), {
     trainerUid, studentUid,
     proposedRoutine: JSON.parse(JSON.stringify(proposedRoutine)),
+    // En null y no ausente: la regla compara este campo al aceptar o rechazar,
+    // y sin él rechazaba las dos cosas (23/12).
+    progressionPlan: null,
     note,
     status: "pending",
     createdAt: new Date().toISOString(),

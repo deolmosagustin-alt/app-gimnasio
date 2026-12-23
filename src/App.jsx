@@ -19,7 +19,7 @@ import {
   Minus, Ellipsis, Undo2, ArrowLeftRight, ReceiptText, ClipboardList, Minimize2, BellRing,
   FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2, Lock,
 } from "lucide-react";
-import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser } from "firebase/auth";
+import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential } from "firebase/auth";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 // Lado JS del plugin nativo del cronómetro. CLAVE: en Capacitor 5/6,
 // window.Capacitor.Plugins solo contiene plugins registrados desde JS con
@@ -83,6 +83,7 @@ import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, fil
 import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
+import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
@@ -11257,6 +11258,57 @@ async function googleSignIn() {
   return result.user;
 }
 
+// Entró con una cuenta que no va con este perfil: se suelta, para que no quede
+// una sesión ajena abierta.
+async function soltarGoogle() {
+  await signOut(auth).catch(() => {});
+  if (Capacitor.isNativePlatform()) FirebaseAuthentication.signOut().catch(() => {});
+}
+// Antes de borrar la cuenta, Google de nuevo: Firebase rechaza deleteUser si
+// el inicio de sesión no es reciente. Con otra cuenta da auth/user-mismatch.
+async function confirmarConGoogle(user) {
+  if (Capacitor.isNativePlatform()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result?.credential?.idToken;
+    if (!idToken) throw new Error("Google no devolvió la credencial.");
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+    return;
+  }
+  const proveedor = new GoogleAuthProvider();
+  if (user.email) proveedor.setCustomParameters({ login_hint: user.email });
+  await reauthenticateWithPopup(user, proveedor);
+}
+
+// La pregunta antes de juntar un perfil con una cuenta. `conPin`: el PIN del
+// perfil del teléfono, si tiene; se pide después del sí.
+function PreguntaDeCuenta({ titulo, children, si, no, onSi, onNo, onCerrar, conPin = null, ocupado = false }) {
+  const [pidePin, setPidePin] = useState(false); const [errorPin, setErrorPin] = useState("");
+  const cerrar = () => { if (!ocupado) onCerrar(); };
+  useAndroidBack(cerrar);
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] bg-black/70 flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={cerrar}>
+      <div className="modal-rutina modal-pop-in !max-w-sm confirmar-sello" role="alertdialog" aria-modal="true" aria-labelledby="pregunta-cuenta-titulo" aria-describedby="pregunta-cuenta-texto" onKeyDown={(e) => { if (e.key === "Escape") cerrar(); }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-rutina-cabeza">
+          <div className="min-w-0">
+            <h3 id="pregunta-cuenta-titulo" className="ficha-titulo break-words">{titulo}</h3>
+            <div id="pregunta-cuenta-texto" className="ficha-bajada break-words">{children}</div>
+          </div>
+        </div>
+        {pidePin ? (
+          <PinInput label="El PIN de este perfil" error={errorPin} onCancel={() => { setPidePin(false); setErrorPin(""); }}
+            onComplete={(pin) => { if (pin === conPin) onSi(); else { haptic([30, 40, 30]); setErrorPin("PIN incorrecto."); setTimeout(() => setErrorPin(""), 1500); } }} />
+        ) : (
+          <div className="modal-rutina-pie !border-t-0">
+            <button autoFocus disabled={ocupado} onClick={() => { if (conPin) setPidePin(true); else onSi(); }} className="boton-pildora w-full">{ocupado ? "Un momento…" : si}</button>
+            <button disabled={ocupado} onClick={onNo} className="boton-tonal w-full">{no}</button>
+          </div>
+        )}
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
+
 function LoginScreen({ onLogin, allowAutoLogin = true }) {
   const [invitacion] = useState(() => {
     const h = typeof window !== "undefined" ? window.location.hash : "";
@@ -11271,6 +11323,7 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
   const [regName, setRegName] = useState(""); const [regMail, setRegMail] = useState(""); const [regPin, setRegPin] = useState("");
   const [regStep, setRegStep] = useState(1); const [regError, setRegError] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [esTuyo, setEsTuyo] = useState(null); // { uid, email, nombreGoogle, nombre }: una cuenta nueva y un solo perfil sin Google
   const deviceId = getDeviceId();
   const profileList = Object.keys(profiles).filter((n) => !profiles[n].archived);
   const archivedList = Object.keys(profiles).filter((n) => profiles[n].archived);
@@ -11333,6 +11386,32 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
   const handleRegister = () => { if (validateRegForm()) finishRegister(); };
   const handleWantsPin = () => { if (validateRegForm()) setRegStep(2); };
 
+  // El perfil que ya estaba en el teléfono pasa a tener esta cuenta.
+  const quedarmeConEse = async ({ uid, email, nombre }) => {
+    const finalProfile = { ...profiles[nombre], archived: false, googleUid: uid, email };
+    const updated = { ...profiles, [nombre]: finalProfile };
+    saveProfiles(updated); setProfilesState(updated); saveActive(nombre);
+    await syncProfileToCloud(uid, { ...finalProfile, name: nombre });
+    onLogin(nombre, updated);
+  };
+  // Uno nuevo, con un nombre libre por si ya hay un perfil que se llama igual
+  // que esta cuenta de Google.
+  const crearConGoogle = async ({ uid, email, nombreGoogle }) => {
+    const finalName = uniqueProfileName(nombreGoogle, profiles);
+    const profileToSave = { pin: null, logs: {}, email, joinedAt: new Date().toISOString(), deviceId, tutorialSeen: false, googleUid: uid };
+    const updated = { ...profiles, [finalName]: profileToSave };
+    saveProfiles(updated); setProfilesState(updated); saveActive(finalName);
+    await syncProfileToCloud(uid, { ...profileToSave, name: finalName });
+    onLogin(finalName, updated);
+  };
+  const contestarEsTuyo = async (hacer) => {
+    const datos = esTuyo;
+    setEsTuyo(null); setGoogleLoading(true);
+    try { await hacer(datos); }
+    catch (e) { console.error("Error al entrar con Google:", e); setRegError("Error al conectar con Google. Intentá de nuevo."); }
+    finally { setGoogleLoading(false); }
+  };
+
   // --- FUNCIÓN PARA INICIAR SESIÓN CON GOOGLE ---
   const handleGoogleLogin = async () => {
     if (googleLoading) return;
@@ -11355,7 +11434,8 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
       // 3. Siempre consultamos Firestore al hacer login con Google — aunque
       // haya un perfil local con este uid, puede estar vacío (si fue creado
       // en una sesión anterior antes de que los datos llegaran a Firestore).
-      const matchEntry = Object.entries(profiles).find(([, p]) => p.googleUid === uid);
+      const mio = perfilDeLaCuenta(profiles, uid);
+      const matchEntry = mio ? [mio, profiles[mio]] : null;
       let cloudProfile;
       try { cloudProfile = await fetchProfileFromCloud(uid); }
       catch (e) {
@@ -11388,30 +11468,14 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
         return;
       }
 
-      // No hay perfil en Firestore ni local con este googleUid.
-      // Antes de crear uno nuevo, buscamos si hay UN SOLO perfil local sin
-      // googleUid (creado offline) — si es así, es casi seguro que es el
-      // mismo usuario. Lo fusionamos en vez de crear un duplicado.
-      const localProfiles = Object.entries(profiles).filter(([, p]) => !p.googleUid && !p.archived);
-      if (localProfiles.length === 1) {
-        const [localName, localProfile] = localProfiles[0];
-        const finalProfile = { ...localProfile, archived: false, googleUid: uid, email };
-        const updated = { ...profiles, [localName]: finalProfile };
-        saveProfiles(updated); setProfilesState(updated); saveActive(localName);
-        await syncProfileToCloud(uid, { ...finalProfile, name: localName });
-        onLogin(localName, updated);
-        return;
-      }
-
-      // Primera vez real: no hay ningún perfil local. Crear uno nuevo — con
-      // un nombre libre, por si ya existe un perfil local no relacionado
-      // que casualmente se llama igual que esta cuenta de Google.
-      const finalName = uniqueProfileName(name, profiles);
-      const profileToSave = { pin: null, logs: {}, email, joinedAt: new Date().toISOString(), deviceId, tutorialSeen: false, googleUid: uid };
-      const updated = { ...profiles, [finalName]: profileToSave };
-      saveProfiles(updated); setProfilesState(updated); saveActive(finalName);
-      await syncProfileToCloud(uid, { ...profileToSave, name: finalName });
-      onLogin(finalName, updated);
+      // No hay perfil en Firestore ni local con este googleUid. Si hay UN
+      // solo perfil local sin Google (creado sin cuenta), suele ser el mismo
+      // usuario, pero puede ser de otra persona del mismo teléfono: se
+      // pregunta (23/12; antes se le daba a cualquier cuenta nueva, sin pedir
+      // su PIN, y subía su historial).
+      const sigue = comoEntrar(profiles, uid, cloudProfile);
+      if (sigue.paso === "preguntar") { setEsTuyo({ uid, email, nombreGoogle: name, nombre: sigue.nombre }); return; }
+      await crearConGoogle({ uid, email, nombreGoogle: name });
     } catch (error) {
       console.error("Error al iniciar sesión con Google:", error);
       setRegError(error?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "Error al conectar con Google. Intentá de nuevo.");
@@ -11556,6 +11620,12 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
         )}
         <button onClick={() => setPhase("register")} className="w-full h-14 rounded-full bg-white/[0.07] text-slate-200 hover:text-white transition-all text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98]"><Plus size={17} /> Crear perfil sin Google</button>
         <p className="text-[12px] text-slate-500 text-center mt-3 leading-snug">Sin cuenta también funciona: tus datos quedan en este teléfono.</p>
+        {esTuyo && (
+          <PreguntaDeCuenta titulo={`¿El perfil ${esTuyo.nombre} es tuyo?`} si="Sí, es mío" no="No, crear otro" conPin={profiles[esTuyo.nombre]?.pin || null}
+            onSi={() => contestarEsTuyo(quedarmeConEse)} onNo={() => contestarEsTuyo(crearConGoogle)} onCerrar={() => { setEsTuyo(null); soltarGoogle(); }}>
+            Ya estaba en este teléfono, sin Google. Si es tuyo, su historial pasa a la cuenta {esTuyo.email || esTuyo.nombreGoogle}.
+          </PreguntaDeCuenta>
+        )}
         {regError && <p className="text-rose-400 text-xs mt-3 text-center">{regError}</p>}
       </div>
     </div>
@@ -24400,6 +24470,8 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
   // hubieras entrado.
   const [showPlanificadorIA, setShowPlanificadorIA] = useState(false);
   const [googleLinkError, setGoogleLinkError] = useState("");
+  const [juntar, setJuntar] = useState(null); // { uid, email, copia }: la cuenta ya tiene historial en la nube
+  const [vinculando, setVinculando] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null); // null | "syncing" | "ok" | "error"
   // El mes de alta alcanza: "desde octubre de 2026" entra en una línea.
   const mesDeAlta = profile?.joinedAt ? mesAnioAR(profile.joinedAt) : null;
@@ -24581,29 +24653,50 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
   // nube por primera vez — así, si después entrás con esta misma cuenta
   // desde otro dispositivo, la encuentra (ver fetchProfileFromCloud en
   // handleGoogleLogin).
+  const errorDeVincular = (err) => {
+    console.error("Error al vincular con Google:", err);
+    setGoogleLinkError(err?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "No se pudo vincular con Google. Intentá de nuevo.");
+  };
+  const vincular = async (uid, email, cloudProfile) => {
+    const updatedFields = { ...unirConLaNube(uid, profile, cloudProfile), googleUid: uid, email };
+    // Sobre el perfil de ahora: una serie guardada mientras se leía la nube
+    // no se pierde.
+    onUpdateProfile((actual) => ({ ...unirConLaNube(uid, actual, cloudProfile), googleUid: uid, email }));
+    await syncProfileToCloud(uid, { ...updatedFields, name: profileName });
+  };
+  // 23/12: una cuenta que ya usa otro perfil del teléfono se rechaza, y si la
+  // nube tiene un perfil de esa cuenta se pregunta antes de juntarlos (dos
+  // historiales mezclados no se separan).
   const handleLinkGoogle = async () => {
-    setGoogleLinkError("");
+    if (vinculando) return;
+    setGoogleLinkError(""); setVinculando(true);
+    const antes = auth.currentUser?.uid || null;
     try {
       const pluginUser = await googleSignIn();
       const firebaseUser = auth.currentUser || pluginUser;
       const uid = firebaseUser.uid;
       const email = firebaseUser.email || pluginUser.email || profile?.email;
-      // BUG FIX: si esta cuenta de Google YA tiene datos en la nube (subidos
-      // desde OTRO dispositivo), hay que fusionarlos con los de este perfil
-      // antes de subir — antes esto pisaba la nube entera con un setDoc sin
-      // merge, así que un perfil local casi vacío podía borrar de un saque
-      // todo el historial que ya estaba sincronizado desde otro dispositivo.
-      const cloudProfile = await fetchProfileFromCloud(uid);
-      const updatedFields = { ...unirConLaNube(uid, profile, cloudProfile), googleUid: uid, email };
-      // Sobre el perfil de ahora: una serie guardada mientras se leía la nube
-      // no se pierde.
-      onUpdateProfile((actual) => ({ ...unirConLaNube(uid, actual, cloudProfile), googleUid: uid, email }));
-      await syncProfileToCloud(uid, { ...updatedFields, name: profileName });
-    } catch (err) {
-      console.error("Error al vincular con Google:", err);
-      setGoogleLinkError(err?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "No se pudo vincular con Google. Intentá de nuevo.");
-    }
+      const otro = perfilDeLaCuenta(loadProfiles(), uid, profileName);
+      if (otro) {
+        // Si el otro perfil ya tenía su sesión abierta, se le deja como estaba.
+        if (antes !== uid) await soltarGoogle();
+        setGoogleLinkError(`Esa cuenta ya es del perfil ${otro} en este teléfono. Elegí otra.`);
+        return;
+      }
+      const copia = await fetchProfileFromCloud(uid);
+      if (copia) { setJuntar({ uid, email, copia: resumenDeCopia(copia) }); return; }
+      await vincular(uid, email, null);
+    } catch (err) { errorDeVincular(err); }
+    finally { setVinculando(false); }
   };
+  const confirmarJuntar = async () => {
+    setVinculando(true);
+    // Se lee de nuevo: pudo cambiar mientras estaba la pregunta.
+    try { await vincular(juntar.uid, juntar.email, await fetchProfileFromCloud(juntar.uid)); }
+    catch (err) { errorDeVincular(err); }
+    finally { setVinculando(false); setJuntar(null); }
+  };
+  const noJuntar = () => { setJuntar(null); soltarGoogle(); };
 
   return (
     <div className="space-y-4">
@@ -24707,7 +24800,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
           )}
         </div>
       ) : (
-        <button onClick={handleLinkGoogle} className="ajuste-renglon boton">
+        <button onClick={handleLinkGoogle} disabled={vinculando} className="ajuste-renglon boton">
           <svg className="w-4 h-4 shrink-0 mx-0.5" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
             <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -24728,7 +24821,16 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
       )}
       {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
         </div>
-        {googleLinkError && <p className="text-rose-400 text-xs text-center pt-2">{googleLinkError}</p>}
+        {googleLinkError && <p role="alert" className="text-rose-400 text-xs text-center py-2 px-3 break-words">{googleLinkError}</p>}
+        {juntar && (
+          <PreguntaDeCuenta titulo="Esa cuenta ya tiene un perfil. ¿Es tuyo?" si="Sí, juntarlos" no="No, usar otra cuenta" ocupado={vinculando}
+            onSi={confirmarJuntar} onNo={noJuntar} onCerrar={noJuntar}>
+            <p><b>{juntar.copia.nombre || juntar.email}</b>{juntar.copia.nombre && juntar.email ? `, ${juntar.email}` : ""}. {juntar.copia.dias
+              ? `${juntar.copia.dias} ${juntar.copia.dias === 1 ? "día entrenado" : "días entrenados"}, el último el ${fechaLargaAR(new Date(`${juntar.copia.ultimo}T12:00:00`))}.`
+              : "Todavía sin entrenamientos."}</p>
+            <p className="mt-2">Se suma al historial de {profileName}, y después no se pueden separar.</p>
+          </PreguntaDeCuenta>
+        )}
       </section>
 
       <section className="grupo-ajustes tablero" aria-label="Tu entrenamiento">
@@ -25095,7 +25197,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         <button onClick={() => setShowDeletePin(true)} className="ajuste-renglon boton peligro"><span className="icono-suelto"><Trash2 size={15} /></span><span className="ajuste-renglon-nombre">Eliminar el perfil de {profileName}</span></button>
       ) : (
         <div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-4 bounce-in">
-          <div className="flex items-start gap-2.5 mb-4"><AlertTriangle size={16} className="text-rose-400 mt-0.5 shrink-0" /><p className="text-xs text-rose-400 font-semibold">{profile?.pin ? "Esto borra el perfil y todo el historial de forma permanente. Ingresá tu PIN para confirmar." : "Esto borra el perfil y todo el historial de forma permanente. No se puede deshacer."}</p></div>
+          <div className="flex items-start gap-2.5 mb-4"><AlertTriangle size={16} className="text-rose-400 mt-0.5 shrink-0" /><p className="text-xs text-rose-400 font-semibold">{profile?.pin ? "Esto borra el perfil y todo el historial de forma permanente. Ingresá tu PIN para confirmar." : "Esto borra el perfil y todo el historial de forma permanente. No se puede deshacer."}{profile?.googleUid ? " Antes, Google te pide confirmar tu cuenta." : ""}</p></div>
           {profile?.pin ? <PinInput label="PIN para confirmar" onComplete={handleDeleteConfirm} error={deleteError} onCancel={() => setShowDeletePin(false)} /> : (
             <div className="flex gap-2"><button onClick={() => setShowDeletePin(false)} className="flex-1 py-3 rounded-xl bg-slate-800 text-slate-400 text-sm font-semibold">Cancelar</button><button onClick={borrar} disabled={borrando} className="flex-1 py-3 rounded-xl bg-rose-500 !text-white text-sm font-bold">{borrando ? "Borrando…" : "Eliminar perfil"}</button></div>
           )}
@@ -25639,7 +25741,14 @@ function RoutineProposalCard({ proposal, basic, onRespond }) {
   // El alumno lee el plan en SU unidad; viaja en kg, como siempre.
   const unitProp = useWeightUnit();
   const [expanded, setExpanded] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  // Si falla se dice y se puede volver a tocar (23/12: los botones quedaban
+  // apagados, sin explicación).
+  const responder = async (acepta) => {
+    setBusy(true); setError("");
+    try { await onRespond(acepta); }
+    catch (e) { console.warn("[propuesta] no se pudo responder:", e?.code || e?.message || e); setError(errorAlResponder(e)); setBusy(false); }
+  };
   // Dos tipos de propuesta comparten esta misma tarjeta/colección (ver
   // createProgressionProposal en social.js): reemplazo de rutina completa
   // (proposedRoutine) o meta semanal de un solo ejercicio/serie
@@ -25715,9 +25824,10 @@ function RoutineProposalCard({ proposal, basic, onRespond }) {
             <p className="ficha-aviso"><AlertTriangle size={15} />No pudimos leer esta rutina. Pedile a tu entrenador que te la mande de nuevo.</p>
           )}
           <div className="flex gap-2">
-            <button disabled={busy} onClick={async () => { setBusy(true); await onRespond(false); }} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold disabled:opacity-50">Rechazar</button>
-            <button disabled={busy} onClick={async () => { setBusy(true); await onRespond(true); }} className="flex-1 py-2.5 rounded-xl !text-white text-xs font-bold disabled:opacity-50" style={{ backgroundColor: accentColor }}>{isProgression ? "Aceptar metas" : "Aceptar y activar"}</button>
+            <button disabled={busy} onClick={() => responder(false)} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold disabled:opacity-50">Rechazar</button>
+            <button disabled={busy} onClick={() => responder(true)} className="flex-1 py-2.5 rounded-xl !text-white text-xs font-bold disabled:opacity-50" style={{ backgroundColor: accentColor }}>{isProgression ? "Aceptar metas" : "Aceptar y activar"}</button>
           </div>
+          {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
         </div>
       )}
     </div>
@@ -28974,6 +29084,8 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             onRespondLink={doRespondTrainer}
             onRemoveLink={doRemoveTrainerLink}
             onRespondProposal={async (p, accept) => {
+              // Sin señal, Firestore deja la respuesta en cola y no contesta.
+              if (!navigator.onLine) throw new Error("sin señal");
               await respondToRoutineProposal(p.id, accept);
               if (accept) {
                 // BUG FIX: antes, si no tenías rutina activa o el
@@ -38100,6 +38212,14 @@ export default function App() {
       const uid = p.googleUid;
       const u = await Promise.race([getCurrentUser(), new Promise((r) => setTimeout(() => r(null), 5000))]);
       if (!u || u.uid !== uid) return "Para borrar tus datos de la nube, primero volvé a entrar con Google (el aviso de arriba) y probá de nuevo.";
+      // Google de nuevo, antes de borrar nada (23/12): con un inicio de sesión
+      // viejo Firebase rechaza deleteUser, y la app decía que había terminado
+      // con la cuenta viva. Si se cancela o falla, no se borra nada.
+      try { await confirmarConGoogle(u); }
+      catch (e) {
+        console.warn("[borrar] Google no confirmó:", e?.code || e?.message || e);
+        return errorAlConfirmar(e);
+      }
       BORRADOS.add(uid);
       SUBIENDO.delete(uid);
       ULTIMA_SUBIDA.delete(uid);
@@ -38119,10 +38239,14 @@ export default function App() {
         await cleanupSocialData(uid, p.username || null, hash);
       } catch (e) { console.warn("[borrar] la limpieza de Social quedó a medias:", e?.message || e); }
       // Para Google Play, borrar el perfil borra la cuenta: después de la
-      // limpieza (que necesita la sesión), la cuenta de Firebase. Si Firebase
-      // pide haber entrado hace poco, se cierra la sesión y queda el pedido
-      // por mail (/eliminar-cuenta.html).
-      try { await deleteUser(u); } catch { await signOut(auth).catch(() => {}); }
+      // limpieza (que necesita la sesión), la cuenta de Firebase. Si falla no
+      // se dice que terminó: el perfil queda, sin subir nada (BORRADOS), y
+      // tocar de nuevo termina lo que falta.
+      try { await deleteUser(u); }
+      catch (e) {
+        console.warn("[borrar] no se pudo borrar la cuenta:", e?.code || e?.message || e);
+        return "Borramos tus datos de la nube, pero falta cerrar tu cuenta. Tocá Eliminar de nuevo, con señal, para terminar.";
+      }
       if (Capacitor.isNativePlatform()) FirebaseAuthentication.signOut().catch(() => {});
       try { localStorage.removeItem(claveSubido(uid)); } catch { /* ignorado a propósito */ }
       // Las subidas pendientes (el debounce de 4 s) ya pasaron; si después
