@@ -5,7 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
 import { LazyMotion, m, MotionConfig } from "motion/react";
 import { despuesDelArranque } from "./arranque.js";
-import { medir, iniciarMedicion, quiereSerMedido, noMedir } from "./medicion.js";
+import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
   Play, Pause, RotateCcw, TrendingUp, TrendingDown, Dumbbell, History,
@@ -1007,7 +1007,7 @@ async function leerRespuestaEnVivo(response, alTexto) {
 // que el cupo sea uno solo y no haya que acordarse de descontarlo en cada
 // una de las seis pantallas que usan IA — si mañana aparece una séptima, el
 // cupo la cubre sola.
-async function fetchIA(payload, { gratis = false, ...opts } = {}) {
+async function fetchIA(payload, { gratis = false, tipo = null, reintento = false, ...opts } = {}) {
   // `gratis`: el segundo pedido automático cuando a una rutina le faltó su
   // bloque (ver enviarMensajeIA): no es otra pregunta de la persona.
   if (!gratis) actualizarUsoIA({ sumarme: true });
@@ -1017,7 +1017,8 @@ async function fetchIA(payload, { gratis = false, ...opts } = {}) {
     e.sinCupo = true;
     throw e;
   }
-  if (!gratis) medir("kettle_consulta", { tipo: payload?.image || payload?.images ? "foto" : "chat" });
+  // `reintento`: la misma pregunta otra vez, se mide una sola.
+  if (!gratis && !reintento) medir("kettle_consulta", { tipo: tipo || (payload?.images?.length ? "foto" : payload?.action === "detect" ? "importar" : "chat") });
   const res = await fetch(apiUrl("/api/ia"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1817,7 +1818,7 @@ async function generateWarmupWithAI(dayExercises, dayLabel) {
   // estaban el chat y el asistente de rutinas.
   const timeoutId = setTimeout(() => controller.abort(), 65000);
   try {
-    const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal });
+    const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal, tipo: "calentamiento" });
     if (!res.ok) {
       const errBody = await res.json().catch(() => null);
       throw new Error(errBody?.error || `Error ${res.status}`);
@@ -18876,7 +18877,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
     try {
       const res = await fetchIA(
         { action: "chat", systemPrompt: "Sos un entrenador de fuerza experto en periodización. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] },
-        { signal: controller.signal },
+        { signal: controller.signal, tipo: "planificar" },
       );
       if (!res.ok) {
         const errBody = await res.json().catch(() => null);
@@ -25593,7 +25594,7 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
   }, [username, myUid]);
   const agregar = async () => {
     if (!persona) return;
-    try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); medir("amigo_agregado", { canal: "buscador" }); }
+    try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); medir("amigo_agregado", { canal: "link" }); }
     catch { setEstado("ya"); }
   };
   const nombre = persona?.basic?.name?.split(" ")[0] || `@${username}`;
@@ -25642,6 +25643,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
   const [raw, setRaw] = useState("");
   const [state, setState] = useState("idle"); // idle|searching|done|qr_error|qr_ajeno
   const [resultados, setResultados] = useState([]);
+  const [porQr, setPorQr] = useState(false); // de dónde salió la lista (la medición)
   const [scanning, setScanning] = useState(false);
   const [camara, setCamara] = useState(false);
   const hayCamara = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
@@ -25655,7 +25657,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
     setState("searching");
     const lista = await buscarPorNombre(q, myUid);
     if (yo !== pedido.current) return;
-    setResultados(lista);
+    setResultados(lista); setPorQr(false);
     setState("done");
   };
   // Busca solo, un rato después de que dejás de escribir.
@@ -25673,7 +25675,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
       if (hit && hit.uid !== myUid) {
         const basic = await getPublicBasic(hit.uid);
         setRaw(""); pedido.current++;
-        setResultados([{ uid: hit.uid, basic }]); setState("done");
+        setResultados([{ uid: hit.uid, basic }]); setPorQr(true); setState("done");
       } else setState(hit ? "idle" : "qr_ajeno");
       return;
     }
@@ -25725,7 +25727,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
                 if (st === "pending_sent") return <span className="chip-plan shrink-0">Enviada</span>;
                 if (st === "pending_received") return <span className="chip-plan sigue shrink-0">Te escribió</span>;
                 return (
-                  <button onClick={() => onSendFriendRequest(r.uid)} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 40, paddingInline: 14 }} aria-label={`Agregar a ${r.basic?.name || "esta persona"}`}>
+                  <button onClick={() => onSendFriendRequest(r.uid, porQr ? "qr" : "buscador")} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 40, paddingInline: 14 }} aria-label={`Agregar a ${r.basic?.name || "esta persona"}`}>
                     <UserPlus size={15} /> Agregar
                   </button>
                 );
@@ -28679,8 +28681,8 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   // entrenador/alumno, que sí tiene su propio mensaje): quedaba como si el
   // botón "Agregar" no hubiera hecho nada.
   const [friendSendError, setFriendSendError] = useState("");
-  const doSendFriendRequest = async (otherUid) => {
-    try { await sendFriendRequest(uid, otherUid); setFriendSendError(""); refresh(); }
+  const doSendFriendRequest = async (otherUid, canal = "buscador") => {
+    try { await sendFriendRequest(uid, otherUid); medir("amigo_agregado", { canal }); setFriendSendError(""); refresh(); }
     catch (err) {
       console.warn("[social] No se pudo enviar la solicitud de amistad:", err?.message || err);
       setFriendSendError("Esa persona ya tiene una solicitud pendiente o aceptada con vos. Revisá más abajo.");
@@ -32817,7 +32819,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
             const response = await fetchIA(
               { action: "chat", systemPrompt, history, enVivo: true },
               // El reintento es la misma pregunta: no se descuenta de nuevo.
-              { signal: controller.signal, gratis: attempt > 1 },
+              { signal: controller.signal, gratis: attempt > 1, tipo: opciones.rutina ? "rutina" : "chat" },
             );
 
             if (!response.ok) {
@@ -33998,7 +34000,7 @@ function ImportRoutineModal({ onImport, onEditar = null, onClose, inicial = null
       // Un reintento ante una falla de red o un corte puntual.
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          const response = await fetchIA({ action: "detect", text: texto, images: fotos.map(({ mimeType, data }) => ({ mimeType, data })) }, { signal: control.signal });
+          const response = await fetchIA({ action: "detect", text: texto, images: fotos.map(({ mimeType, data }) => ({ mimeType, data })) }, { signal: control.signal, reintento: attempt > 1 });
           if (!response.ok) {
             const errBody = await response.json().catch(() => null);
             const serverMsg = errBody?.error;
@@ -34731,7 +34733,7 @@ function PersonalizedRoutineWizard({ profile, onUpdateProfile, onCreateRoutine, 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 65000);
         try {
-          const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal });
+          const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal, tipo: "rutina", reintento: attempt > 1 });
           clearTimeout(timeoutId);
           if (!res.ok) {
             // BUG FIX: antes se tiraba un Error("server") genérico sin leer
@@ -37013,9 +37015,12 @@ export default function App() {
   // guardado (lo usa scripts/probar-flujos.mjs).
   // La medición (src/medicion.js): se carga cuando se fue la pantalla de
   // carga. Apagada sin VITE_MEDICION_ACTIVA.
-  useEffect(() => despuesDelArranque(() => { iniciarMedicion(); }), []);
+  useEffect(() => despuesDelArranque(empezarMedicionConCalma), []);
   const [tab, setTab] = useState(() => (import.meta.env.DEV && (new URLSearchParams(window.location.search).get("demo") || new URLSearchParams(window.location.search).get("pestana"))) || "rutina");
-  useEffect(() => { medir("screen_view", { firebase_screen: tab }); }, [tab]);
+  // Con un perfil abierto: en la pantalla de entrada todavía no hay pestañas.
+  const hayPerfilAbierto = !!activeProfile;
+  const sesionMedida = useRef(null); // la entrada de la última sesión medida al finalizar
+  useEffect(() => { if (hayPerfilAbierto) medir("screen_view", { firebase_screen: tab }); }, [tab, hayPerfilAbierto]);
   // La semana de descarga mirada antes de tiempo (ver RoutineView, `descargaPrevia`).
   const [descargaPrevia, setDescargaPrevia] = useState(false);
 
@@ -38713,7 +38718,9 @@ export default function App() {
   // el ticket"): al finalizar pasás por el molinete con la hora de salida, y
   // recién después sale el ticket. La barra al rack se sacó.
   const salirPorElMolinete = (resumen) => {
-    medir("entrenamiento_finalizado", { minutos: resumen?.minutos, series: Array.isArray(resumen?.series) ? resumen.series.length : resumen?.series, es_descarga: resumen?.descarga });
+    // Dos toques seguidos en "Sí, finalizar" son una sola sesión.
+    if (!resumen?.entrada || sesionMedida.current !== resumen.entrada) medir("entrenamiento_finalizado", { minutos: resumen?.minutos, series: Array.isArray(resumen?.series) ? resumen.series.length : resumen?.series, es_descarga: resumen?.descarga });
+    sesionMedida.current = resumen?.entrada || null;
     if (getProfileSettings(profile).alertType !== "vibration") sonarMolinete();
     haptic([0, 30, 50, 60]);
     setSalidaPendiente(resumen);
