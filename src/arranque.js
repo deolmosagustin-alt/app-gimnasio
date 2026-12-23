@@ -74,14 +74,18 @@ if (typeof window !== "undefined") {
 // pinta detrás, y acá se espera a que los cuadros vuelvan a salir seguidos:
 // SEGUIDOS cuadros de menos de CUADRO_MS. Cada cuadro cambia apenas la
 // opacidad: sin un cambio, el navegador contesta aunque la GPU siga ocupada.
-// Tope: TOPE_PINTADO_MS (y siempre los 6 s de abajo).
-const SEGUIDOS = 3, CUADRO_MS = 50, TOPE_PINTADO_MS = 3000;
+// Tope corto, para no demorar a un teléfono con cuadros lentos pero parejos:
+// si la GPU está trabada no llega ningún cuadro, así que el primero que llega
+// pasado el tope ya es después del pintado.
+const SEGUIDOS = 3, CUADRO_MS = 50, TOPE_PINTADO_MS = 1200;
 function cuandoEstePintada(cb) {
   const el = document.getElementById("arranque");
   if (!el) { cb(); return; }
   const inicio = performance.now();
   let antes = 0, bien = 0, n = 0;
   const cuadro = (ahora) => {
+    // Si ya la sacó el reloj de los 6 s, no volver a ponerle opacidad.
+    if (arranqueQuitado) return;
     bien = antes && ahora - antes < CUADRO_MS ? bien + 1 : 0;
     antes = ahora;
     if (bien >= SEGUIDOS || performance.now() - inicio > TOPE_PINTADO_MS) { cb(); return; }
