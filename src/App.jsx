@@ -18477,8 +18477,8 @@ function PiezaDeSemana({ tipo, n, estado, alto, animar, demora, manera = MANERA_
     </div>
   );
 }
-// Vista previa (23/12): `modusfit_objeto` en sacos, mancuernas o vallas.
-const OBJETO_DEL_CICLO = (() => { try { const o = localStorage.getItem("modusfit_objeto"); return ["sacos", "mancuernas", "vallas"].includes(o) ? o : null; } catch { return null; } })();
+// Vista previa (23/12): `modusfit_objeto` en piedras, sacos o mancuernas.
+const OBJETO_DEL_CICLO = (() => { try { const o = localStorage.getItem("modusfit_objeto"); return ["piedras", "sacos", "mancuernas"].includes(o) ? o : null; } catch { return null; } })();
 function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, animar = false, meta = null }) {
   if (OBJETO_DEL_CICLO) return <PiezasCiclo objeto={OBJETO_DEL_CICLO} semanas={semanas.map((s) => ({ ...s, tipo: s.tipo || (s.descarga ? "descarga" : "entrenamiento") }))} trainWeeks={trainWeeks} meta={meta} animar={animar} />;
   const conTiza = semanas.some((s) => s.sesiones != null);
