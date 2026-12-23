@@ -74,33 +74,49 @@ export const PLANES = [
 ];
 export const PLAN_ELEGIDO = "anual";
 
-// Qué es de Premium. El cupo de la IA: gratis, 5 consultas por día (un tope
-// que se siente en el hábito, no a fin de mes); con Premium, 25, el tope de
-// siempre.
+// Qué es de Premium: el cupo de la IA por día. Se pueden cambiar desde Remote
+// Config (cupo_ia_gratis y cupo_ia_premium, ver src/medicion.js), así que los
+// textos los piden con cupoGratis() y cupoPremium(), nunca escritos a mano.
 export const CUPO_IA_GRATIS = 15;
 export const CUPO_IA_PREMIUM = 40;
-export const FUNCIONES = {
-  ia_cupo: { titulo: "Seguí hablando con tu entrenador", bajada: `Llegaste a las ${CUPO_IA_GRATIS} consultas de hoy. Con Premium tenés ${CUPO_IA_PREMIUM} por día.` },
-  primer_entrenamiento: { titulo: "Entrenaste. Así, sin interrupciones.", bajada: "Todo sigue gratis. Premium saca los anuncios y te da más consultas a tu entrenador." },
-  perfil: { titulo: "Lo mismo, sin interrupciones", bajada: "Todas las funciones son gratis. Premium saca los anuncios y te da más IA." },
-};
+export const cupoGratis = () => Number(config("cupo_ia_gratis")) || CUPO_IA_GRATIS;
+export const cupoPremium = () => Number(config("cupo_ia_premium")) || CUPO_IA_PREMIUM;
+// "Sin anuncios" se dice sólo cuando hay anuncios que sacar: prometerlo sin
+// anuncios sería engañoso (Play: los beneficios tienen que ser verdaderos). En
+// el modo de prueba se ve, para revisar el paywall como va a quedar.
+export const sacaAnuncios = () => ANUNCIOS_ACTIVOS || modoPrueba();
+// Lo que hace Premium, en una frase que sirve en el paywall y en Perfil.
+export const queHacePremium = () => `Premium ${sacaAnuncios() ? "saca los anuncios y " : ""}te da ${cupoPremium()} consultas por día a Kettle, en vez de ${cupoGratis()}.`;
+export function textoDelPaywall(motivo) {
+  // El de la IA se abre también cuando todavía quedan consultas ("Más con
+  // Premium" sale desde las cinco últimas): no dice que se terminaron.
+  if (motivo === "ia_cupo") return { titulo: "Seguí hablando con Kettle", bajada: `Gratis son ${cupoGratis()} consultas por día. Con Premium tenés ${cupoPremium()}.` };
+  const titulo = motivo === "primer_entrenamiento"
+    ? (sacaAnuncios() ? "Entrenaste. Así, sin interrupciones." : "Entrenaste. Que Kettle te siga.")
+    : (sacaAnuncios() ? "Lo mismo, sin interrupciones" : "Lo mismo, con más Kettle");
+  return { titulo, bajada: queHacePremium() };
+}
 // Lo que suma Premium, en el paywall.
-// "Sin anuncios" va sólo cuando hay anuncios que sacar: prometerlo sin
-// anuncios sería engañoso. En el modo de prueba se ve, para revisar el paywall
-// como va a quedar.
-export const BENEFICIOS = [
-  ...(ANUNCIOS_ACTIVOS || modoPrueba() ? [{ titulo: "Sin anuncios", bajada: "En ninguna pantalla." }] : []),
-  { titulo: `${CUPO_IA_PREMIUM} consultas por día al Entrenador IA`, bajada: `Gratis son ${CUPO_IA_GRATIS}. Planificar con IA e importar con foto también usan consultas.` },
+export const beneficios = () => [
+  ...(sacaAnuncios() ? [{ titulo: "Sin anuncios", bajada: "En ninguna pantalla." }] : []),
+  { titulo: `${cupoPremium()} consultas por día a Kettle`, bajada: `Gratis son ${cupoGratis()}. Planificar con IA e importar con foto también usan consultas.` },
 ];
 
 // ── El formato de los precios ───────────────────────────────────────────────
+// Con los decimales de cada moneda (el peso chileno no tiene).
+const formatoDe = (moneda) => new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda });
 export function precioEscrito(monto, moneda = "USD") {
-  try { return new Intl.NumberFormat("es-AR", { style: "currency", currency: moneda, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(monto); } catch { return `${moneda} ${monto.toFixed(2)}`; }
+  try { return formatoDe(moneda).format(monto); } catch { return `${moneda} ${monto.toFixed(2)}`; }
 }
 
 // Lo que da por mes un plan largo, redondeado para arriba: la cuenta nunca
 // puede mostrarlo más barato de lo que es.
-export const porMesHaciaArriba = (monto, meses) => Math.ceil((monto / meses) * 100 - 1e-9) / 100;
+export function porMesHaciaArriba(monto, meses, moneda = "USD") {
+  let decimales = 2;
+  try { decimales = formatoDe(moneda).resolvedOptions().maximumFractionDigits; } catch { /* moneda rara: dos */ }
+  const u = 10 ** decimales;
+  return Math.ceil((monto / meses) * u - 1e-6) / u;
+}
 // Cuánto se ahorra contra pagar mes a mes, redondeado para abajo (nunca de más).
 export function ahorroContraMensual(oferta, mensual) {
   if (!oferta || !mensual || oferta.meses <= 1 || !(mensual.monto > 0) || oferta.moneda !== mensual.moneda) return 0;
@@ -117,22 +133,40 @@ const OYENTES = new Set();
 // mientras esté vigente, cuenta como Premium aunque la tienda diga que no.
 let REGALO = null;
 let ULTIMO = {};
-const regaloVigente = () => !!REGALO && (!REGALO.hasta || REGALO.hasta >= todayStr());
+export const regaloVigente = (r) => !!r?.codigo && (!r.hasta || r.hasta >= todayStr());
+// Lo que deja un código canjeado: corre desde el día (del teléfono) en que se
+// canjeó, no desde hoy, así volver a escribirlo no lo alarga. `dias` null o
+// inválido es para siempre.
+export function regaloDeCodigo(codigo, { dias, usadoEn } = {}) {
+  const aDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  let d = new Date(usadoEn || Date.now());
+  if (Number.isNaN(d.getTime())) d = new Date();
+  const desde = aDia(d);
+  if (!(Number.isFinite(dias) && dias > 0)) return { codigo, desde, hasta: null };
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + Math.round(dias));
+  return { codigo, desde, hasta: aDia(d) };
+}
+function calcular() {
+  const conRegalo = !ULTIMO.activo && regaloVigente(REGALO) ? { activo: true, plan: "regalo", vence: REGALO.hasta || null, regalo: true, codigo: REGALO.codigo || null } : {};
+  return { ...VACIO, ...ULTIMO, ...conRegalo, cargado: true };
+}
 function publicar(e) {
   ULTIMO = e || {};
-  const conRegalo = !ULTIMO.activo && regaloVigente() ? { activo: true, plan: "regalo", vence: REGALO.hasta || null, regalo: true, codigo: REGALO.codigo || null } : {};
-  ESTADO = { ...VACIO, ...ULTIMO, ...conRegalo, cargado: true };
+  ESTADO = calcular();
   OYENTES.forEach((f) => f());
 }
 export function aplicarRegalo(regalo) { REGALO = regalo && regalo.codigo ? regalo : null; publicar(ULTIMO); }
 export function suscribirPremium(f) { OYENTES.add(f); return () => OYENTES.delete(f); }
-export function estadoPremium() { return ESTADO; }
-export const esPremium = () => ESTADO.activo;
+export function estadoPremium() {
+  // Un regalo que venció con la app abierta deja de contar sin reabrirla.
+  if (ESTADO.regalo && !regaloVigente(REGALO)) ESTADO = calcular();
+  return ESTADO;
+}
+export const esPremium = () => estadoPremium().activo;
 // Si una función le pide Premium a esta persona ahora.
-export const necesitaPremium = () => suscripcionVisible() && !ESTADO.activo;
-// Los cupos se pueden cambiar desde Remote Config (cupo_ia_gratis y
-// cupo_ia_premium, ver src/medicion.js); sin medición, los de fábrica.
-export const cupoDiarioIA = () => (necesitaPremium() ? Number(config("cupo_ia_gratis")) || CUPO_IA_GRATIS : Number(config("cupo_ia_premium")) || CUPO_IA_PREMIUM);
+export const necesitaPremium = () => suscripcionVisible() && !esPremium();
+export const cupoDiarioIA = () => (necesitaPremium() ? cupoGratis() : cupoPremium());
 
 // ── El paywall se pide desde cualquier pantalla; lo dibuja App ──────────────
 export const EVENTO_PAYWALL = "modusfit:paywall";
@@ -145,7 +179,9 @@ export function pedirPaywall(motivo = "perfil") {
 // dos en menos de tres días (la skill de paywalls: "respetar el no").
 const CLAVE_AUTOMATICO = "modusfit_paywall_automatico";
 export function paywallAutomatico(motivo) {
-  if (!necesitaPremium()) return false;
+  // Sin tienda (la web o un APK sin el plugin) no se ofrece algo que no se
+  // puede comprar.
+  if (!necesitaPremium() || !proveedor()) return false;
   try {
     const visto = JSON.parse(localStorage.getItem(CLAVE_AUTOMATICO) || "{}");
     if (visto[motivo]) return false;
@@ -161,7 +197,7 @@ export function paywallAutomatico(motivo) {
 const deMentira = {
   nombre: "prueba",
   async iniciar() {
-    try { publicar(JSON.parse(localStorage.getItem(CLAVE_ESTADO_PRUEBA) || "null") || {}); } catch { publicar({}); }
+    try { return JSON.parse(localStorage.getItem(CLAVE_ESTADO_PRUEBA) || "null") || {}; } catch { return {}; }
   },
   async ofertas() {
     return PLANES.map((p) => ({ ...p, precio: precioEscrito(p.precioUSD), monto: p.precioUSD, moneda: "USD", porMes: p.meses > 1 ? precioEscrito(porMesHaciaArriba(p.precioUSD, p.meses)) : null, dias: p.prueba || 0 }));
@@ -176,7 +212,7 @@ const deMentira = {
     publicar(e);
     return e;
   },
-  async restaurar() { await this.iniciar(); return ESTADO; },
+  async restaurar() { publicar(await this.iniciar()); return ULTIMO; },
   gestionar() {
     try { localStorage.removeItem(CLAVE_ESTADO_PRUEBA); } catch { /* sin almacenamiento */ }
     publicar({});
@@ -192,19 +228,33 @@ const deMentira = {
 const Purchases = registerPlugin("Purchases");
 const hayRevenueCat = () => !!CLAVE_REVENUECAT && Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Purchases");
 let PAQUETES = {};
-function desdeCliente(info) {
+let CUENTA; // la cuenta con la que quedó el SDK (undefined: sin configurar)
+export function desdeCliente(info) {
   const e = info?.entitlements?.active?.[DERECHO];
   if (!e) return { activo: false };
-  const id = String(e.productIdentifier || "");
-  const plan = PLANES.find((p) => id.endsWith(`:${p.basePlan}`))?.id || null;
+  // En Google Play el plan base viene aparte (`productPlanIdentifier`);
+  // `productIdentifier` es sólo el producto.
+  const base = e.productPlanIdentifier || String(e.productIdentifier || "").split(":")[1];
+  const plan = PLANES.find((p) => p.basePlan === base)?.id || null;
   return { activo: true, plan, enPrueba: e.periodType === "TRIAL", vence: e.expirationDate || null, seRenueva: e.willRenew ?? null };
 }
 const deLaTienda = {
   nombre: "revenuecat",
   async iniciar(uid) {
-    await Purchases.configure({ apiKey: CLAVE_REVENUECAT, appUserID: uid || null });
+    // El SDK se configura una sola vez; después, al cambiar de cuenta, se
+    // entra o se sale (configurarlo de nuevo deja la compra en la anterior).
+    if (CUENTA === undefined) {
+      await Purchases.configure({ apiKey: CLAVE_REVENUECAT, appUserID: uid || null });
+      CUENTA = uid || null;
+      // Una renovación, una baja o un pago pendiente que se acredita.
+      Promise.resolve(Purchases.addCustomerInfoUpdateListener((info) => { if (info) publicar(desdeCliente(info)); })).catch(() => {});
+    } else if ((uid || null) !== CUENTA) {
+      const { customerInfo } = uid ? await Purchases.logIn({ appUserID: uid }) : await Purchases.logOut();
+      CUENTA = uid || null;
+      return desdeCliente(customerInfo);
+    }
     const { customerInfo } = await Purchases.getCustomerInfo();
-    publicar(desdeCliente(customerInfo));
+    return desdeCliente(customerInfo);
   },
   async ofertas() {
     const { current } = await Purchases.getOfferings();
@@ -219,7 +269,7 @@ const deLaTienda = {
       // la fase gratis, no se promete.
       const gratis = prod.defaultOption?.freePhase?.billingPeriod;
       const dias = gratis ? (gratis.unit === "WEEK" ? gratis.value * 7 : gratis.unit === "DAY" ? gratis.value : gratis.unit === "MONTH" ? gratis.value * 30 : 0) : 0;
-      return { ...p, precio: prod.priceString, monto: prod.price, moneda: prod.currencyCode, porMes: p.meses > 1 ? precioEscrito(porMesHaciaArriba(prod.price, p.meses), prod.currencyCode) : null, dias };
+      return { ...p, precio: prod.priceString, monto: prod.price, moneda: prod.currencyCode, porMes: p.meses > 1 ? precioEscrito(porMesHaciaArriba(prod.price, p.meses, prod.currencyCode), prod.currencyCode) : null, dias };
     }).filter(Boolean);
   },
   async comprar(planId) {
@@ -233,7 +283,7 @@ const deLaTienda = {
   async restaurar() {
     const { customerInfo } = await Purchases.restorePurchases();
     publicar(desdeCliente(customerInfo));
-    return ESTADO;
+    return ULTIMO; // lo de la tienda: un regalo no es una compra restaurada
   },
   gestionar() {
     window.open(`https://play.google.com/store/account/subscriptions?sku=${PRODUCTO}&package=${PAQUETE}`, "_blank");
@@ -246,8 +296,40 @@ export function proveedor() {
   return null;
 }
 // Al abrir la app (y al cambiar de cuenta): lee si esta persona es Premium.
+let TURNO = 0, LEIDA; // LEIDA: la última cuenta que se leyó bien
 export async function iniciarSuscripcion(uid = null) {
+  const turno = ++TURNO;
   const p = proveedor();
   if (!p) { publicar({}); return; }
-  try { await p.iniciar(uid); } catch (e) { console.warn("[premium] no se pudo leer la suscripción:", e?.message || e); publicar({}); }
+  try {
+    const e = await p.iniciar(uid);
+    if (turno !== TURNO) return; // ya se cambió a otra cuenta
+    LEIDA = uid;
+    publicar(e);
+  } catch (e) {
+    console.warn("[premium] no se pudo leer la suscripción:", e?.message || e);
+    // Sin señal no se le saca Premium a quien ya se sabía que lo tenía.
+    if (turno === TURNO) publicar(LEIDA === uid ? ULTIMO : {});
+  }
+}
+
+// ── Lo que se dice cuando algo no sale ──────────────────────────────────────
+// null: la persona canceló en la hoja de Google Play, no es un error. Nunca
+// se afirma que no se cobró: si se cortó la conexión después de pagar, sí.
+export function errorDeCompra(err) {
+  const codigo = String(err?.code ?? "");
+  if (err?.userCancelled || codigo === "1" || /cancel/i.test(String(err?.message || ""))) return null;
+  if (codigo === "20" || /pending/i.test(String(err?.message || ""))) return "Tu pago quedó pendiente. Premium se activa solo cuando Google Play lo acredite.";
+  return "No se pudo completar la compra. Si Google Play te la muestra como hecha, tocá “Restaurar compras”.";
+}
+export function sinPlanes() {
+  if (proveedor()) return "No pudimos traer los planes. Probá de nuevo en un rato.";
+  return Capacitor.isNativePlatform() ? "Para suscribirte, actualizá Modus Fit desde Google Play." : "La suscripción se hace desde la app de Android.";
+}
+export const NADA_QUE_RESTAURAR = "No encontramos una suscripción activa en esta cuenta de Google Play.";
+// Restaurar, con la respuesta para la persona (null si quedó activo).
+export async function restaurarCompras() {
+  const p = proveedor();
+  if (!p) return sinPlanes();
+  try { return (await p.restaurar())?.activo ? null : NADA_QUE_RESTAURAR; } catch { return "No pudimos revisar tus compras. Probá de nuevo en un rato."; }
 }

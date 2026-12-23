@@ -7,6 +7,7 @@ import { X, ChevronRight } from "lucide-react";
 import { haptic, kgToDisplay, weightLabel, localDateStr, todayStr } from "./utils";
 import { MUSCLE_GROUPS, EXERCISE_LIBRARY } from "./data";
 import { resumenDeCiclo, notasDelAnio } from "./entrenamiento.js";
+import { numeroDeSemana, rachaDeSemanas, pesoGrande } from "./resumen-datos.js";
 import {
   ANTERIOR_POLY_ORDER, ANTERIOR_POLY_POINTS, POSTERIOR_POLY_ORDER, POSTERIOR_POLY_POINTS, MUJER_ANTERIOR_POLY_POINTS, MUJER_POSTERIOR_POLY_POINTS,
   BODY_HIGHLIGHTER_SLUG_MAP, MarcaPesa, NOMBRES_MES, capaDeVentanas, capitalizar, computePrefixRecap,
@@ -291,16 +292,6 @@ function DorsoCarta({ nivel, className = "" }) {
     </div>
   );
 }
-function rachaDeSemanasDelAnio(sesiones, anio) {
-  const semanas = new Set((sesiones || []).filter((x) => String(x?.date || "").startsWith(String(anio))).map((x) => localDateStr(lunesDe(new Date(`${x.date}T12:00:00`)))));
-  let mejor = 0, actual = 0;
-  const d = lunesDe(new Date(anio, 0, 1, 12));
-  for (let k = 0; k < 54; k++) {
-    if (semanas.has(localDateStr(d))) { actual++; mejor = Math.max(mejor, actual); } else actual = 0;
-    d.setDate(d.getDate() + 7);
-  }
-  return mejor;
-}
 // ============ TU AÑO: EL SOBRE, LA CARTA DEL AÑO Y LAS HISTORIAS ============
 // (18/12, pedido: "el paquete como del FIFA, meterlo en el resumen anual y que
 // el semanal sea algo más simple"). El año abre con el sobre: lo rompés con el
@@ -314,7 +305,7 @@ function posicionDe(musculo) {
   const m = String(musculo || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   return (POSICIONES.find(([k]) => m.includes(k)) || [null, "Gym"])[1];
 }
-function cartaDelAnio({ anio, data, logs, trainingSessions }) {
+function cartaDelAnio({ anio, data, logs, racha }) {
   if (!data) return null;
   const fechas = (data.diasVolumen || []).map((d) => d.date).sort();
   if (!fechas.length) return null;
@@ -325,16 +316,17 @@ function cartaDelAnio({ anio, data, logs, trainingSessions }) {
   const filas = resumenDeCiclo(logs || {}, localDateStr(primera), `${anio + 1}-01-01`).filas;
   const hoy = todayStr();
   const hasta = hoy.startsWith(String(anio)) ? hoy : `${anio}-12-31`;
-  const racha = rachaDeSemanasDelAnio(trainingSessions, anio);
   const r = notasDelAnio({ fechas, hasta, volumenPorMes, filas, racha });
-  if (r.nota == null) return null;
+  // Con dos notas (asistencia y constancia) cinco semanas daban un 99 y la carta
+  // más alta: hacen falta tres.
+  if (r.nota == null || r.cuantas < 3) return null;
   const v = (x) => (x == null ? "–" : Math.min(99, Math.round(x * 10)));
   const activas = new Set(fechas.map((f) => localDateStr(lunesDe(new Date(`${f}T12:00:00`))))).size;
   return {
     ...r, racha, activas,
     media: mediaDe(r.nota),
     atributos: [
-      { k: "asistencia", largo: "Asistencia", n: r.notas.asistencia, v: v(r.notas.asistencia), dato: `${activas} semanas con entrenamiento` },
+      { k: "asistencia", largo: "Asistencia", n: r.notas.asistencia, v: v(r.notas.asistencia), dato: `${activas} ${activas === 1 ? "semana" : "semanas"} con entrenamiento` },
       { k: "mejor", largo: "Rendimiento", n: r.notas.mejor, v: v(r.notas.mejor), dato: `${r.subieron} de ${r.ejercicios} ejercicios superaron su marca` },
       { k: "carga", largo: "Carga", n: r.notas.carga, v: v(r.notas.carga), dato: "Tus últimos meses contra los primeros" },
       { k: "constancia", largo: "Constancia", n: r.notas.constancia, v: v(r.notas.constancia), dato: `${racha} ${racha === 1 ? "semana seguida" : "semanas seguidas"}, tu mejor racha` },
@@ -368,9 +360,22 @@ function useCuenta(hasta, activo = true, dura = 1100) {
 const LETRAS = ["L", "M", "M", "J", "V", "S", "D"];
 const NOMBRES_DIA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 const pastel = (c) => `color-mix(in oklab, ${c || "#8a8c92"} 78%, white)`;
-function numeroDeSemana(lunes) {
-  const jueves = new Date(lunes); jueves.setDate(lunes.getDate() + 3);
-  return Math.ceil(((jueves - new Date(jueves.getFullYear(), 0, 1)) / 86400000 + 1) / 7);
+// Un número enorme que entra siempre: la letra se achica según cuántos
+// caracteres tiene (--n), y se mide con el valor final para que no salte.
+const enormeEstilo = (texto) => ({ "--n": Math.max(3, String(texto).length) });
+const veces = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const marcaEnTexto = (m, unit) => (m.kg > 0 ? `${m.reps} × ${conComa(Math.round(kgToDisplay(m.kg, unit) * 10) / 10)} ${weightLabel(unit)}` : `${m.reps} reps`);
+// Las flechas del teclado pasan las pantallas, y el foco entra a la ventana.
+function useVentana(ref, irA) {
+  const ir = useRef(irA);
+  useEffect(() => { ir.current = irA; });
+  useEffect(() => {
+    const antes = document.activeElement;
+    ref.current?.focus({ preventScroll: true });
+    const tecla = (e) => { if (e.key === "ArrowRight") ir.current(1); else if (e.key === "ArrowLeft") ir.current(-1); };
+    window.addEventListener("keydown", tecla);
+    return () => { window.removeEventListener("keydown", tecla); if (antes?.isConnected) antes.focus?.({ preventScroll: true }); };
+  }, [ref]);
 }
 
 // DIAL: la semana es la esfera del reloj de pared, en siete gajos; los días
@@ -401,28 +406,36 @@ function SemanaNueva({ data, onClose }) {
   const [i, setI] = useState(0);
   const vol = Math.round(kgToDisplay(data?.volumen || 0, unit));
   const cuenta = useCuenta(vol, i === 1);
+  const caja = useRef(null);
+  const marca = (data?.marcas || [])[0];
+  // Sin kilos (peso corporal o cardio) no hay "Levantaste 0": van las series o los minutos.
+  const pantallas = ["semana", vol > 0 ? "volumen" : "series", ...(marca ? ["marca"] : vol > 0 ? ["series"] : [])];
+  const ultima = i === pantallas.length - 1;
+  const mover = (n) => setI((k) => Math.max(0, Math.min(pantallas.length - 1, k + n)));
+  useVentana(caja, mover);
   if (!data || typeof document === "undefined") return null;
   const lunes = data.lunes ? new Date(`${data.lunes}T12:00:00`) : lunesDe(new Date());
   const porFecha = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
   const dias = LETRAS.map((l, k) => { const d = new Date(lunes); d.setDate(lunes.getDate() + k); const f = localDateStr(d); return { l, f, nombre: NOMBRES_DIA[k], ...(porFecha[f] || {}) }; });
-  const planeados = data.puntajes?.asistencia?.planeados || 0;
+  const planeados = data.planeados || 0;
+  const deMas = planeados > 0 ? data.dias - planeados : 0;
+  const subDial = !planeados ? (data.dias === 1 ? "día" : "días") : deMas > 0 ? `días, ${deMas} de más` : `de ${planeados} ${planeados === 1 ? "día" : "días"}`;
+  const soloCardio = data.series > 0 && data.seriesCardio === data.series && data.minutosCardio > 0;
+  const contra = data.anterior?.soloDescarga ? "la semana de descarga" : "la semana pasada";
   const historia = data.historia || [];
   const maxH = Math.max(1, ...historia.map((h) => h.volumen));
-  const marca = (data.marcas || [])[0];
   const domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
   const fechas = `${lunes.getDate()}/${lunes.getMonth() + 1} al ${domingo.getDate()}/${domingo.getMonth() + 1}`;
-  const pantallas = ["semana", "volumen", marca ? "marca" : "series"];
-  const ultima = i === pantallas.length - 1;
   const tocar = (e) => {
     if (e.target.closest("button")) return;
     const r = e.currentTarget.getBoundingClientRect();
-    if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
-    else if (!ultima) { haptic(6); setI((n) => n + 1); }
+    if (e.clientX - r.left < r.width * 0.3) mover(-1);
+    else if (!ultima) { haptic(6); mover(1); }
   };
   const p = pantallas[i];
   const tono = pastel(dias.find((d) => d.series)?.color || "#7aa2ff");
   return createPortal(
-    <div className="ws" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono }}>
+    <div ref={caja} tabIndex={-1} className="ws" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono }}>
       <div className="ws-arriba">
         <span className="ws-chip">Semana {numeroDeSemana(lunes)} · {fechas}</span>
         <button onClick={onClose} aria-label="Cerrar" className="ws-redondo"><X size={18} /></button>
@@ -431,12 +444,13 @@ function SemanaNueva({ data, onClose }) {
         <div key={p} className={`ws-pantalla de-${p}`} aria-live="polite">
           {p === "semana" && (<>
             <p className="ws-frase">Tu semana</p>
-            <SemanaDial dias={dias} centro={data.dias} sub={planeados ? `de ${planeados} días` : data.dias === 1 ? "día" : "días"} />
+            <SemanaDial dias={dias} centro={data.dias} sub={subDial} />
           </>)}
           {p === "volumen" && (<>
             <p className="ws-frase">Levantaste</p>
-            <p className="ws-enorme">{numeroAR(Math.round(cuenta), 0)}<small>{u}</small></p>
-            {typeof data.vsAnterior === "number" && <p className={`ws-pildora ${data.vsAnterior > 0 ? "sube" : ""}`}>{data.vsAnterior >= 0 ? "+" : "−"}{Math.abs(data.vsAnterior)} % que la semana pasada</p>}
+            <p className="ws-enorme" style={enormeEstilo(numeroAR(vol, 0))}><span className="sr-only">{numeroAR(vol, 0)} {u}</span><b aria-hidden="true">{numeroAR(Math.round(cuenta), 0)}</b><small aria-hidden="true">{u}</small></p>
+            {data.soloDescarga ? <p className="ws-pildora">Semana de descarga: menos, a propósito</p>
+              : typeof data.vsAnterior === "number" && <p className={`ws-pildora ${data.vsAnterior > 0 ? "sube" : ""}`}>{data.vsAnterior === 0 ? `Igual que ${contra}` : `${Math.abs(data.vsAnterior)} % ${data.vsAnterior > 0 ? "más" : "menos"} que ${contra}`}</p>}
             {historia.length > 1 && (
               <div className="ws-historia" aria-hidden="true">
                 {historia.map((h, k) => <i key={k} className={h.actual ? "actual" : ""} style={{ "--f": h.volumen / maxH, "--i": k }} />)}
@@ -446,20 +460,22 @@ function SemanaNueva({ data, onClose }) {
           {p === "marca" && (<>
             <p className="ws-frase">Tu mejor marca</p>
             <p className="ws-nombre">{marca.exercise}</p>
-            <p className="ws-enorme oro">{marca.reps}<span>×</span>{conComa(Math.round(kgToDisplay(marca.kg, unit) * 10) / 10)}<small>{u}</small></p>
+            {marca.kg > 0
+              ? <p className="ws-enorme oro" style={enormeEstilo(`${marca.reps}×${conComa(Math.round(kgToDisplay(marca.kg, unit) * 10) / 10)}`)}>{marca.reps}<span>×</span>{conComa(Math.round(kgToDisplay(marca.kg, unit) * 10) / 10)}<small>{u}</small></p>
+              : <p className="ws-enorme oro">{marca.reps}<small>reps</small></p>}
             {data.records > 1 && <p className="ws-sub">y {data.records - 1} {data.records === 2 ? "récord más" : "récords más"} esta semana</p>}
           </>)}
           {p === "series" && (<>
             <p className="ws-frase">Hiciste</p>
-            <p className="ws-enorme">{data.series || 0}<small>series</small></p>
-            <p className="ws-sub">Sin récords esta semana: la que viene, por uno.</p>
+            <p className="ws-enorme">{soloCardio ? data.minutosCardio : data.series || 0}<small>{soloCardio ? "min de cardio" : data.series === 1 ? "serie" : "series"}</small></p>
+            {!marca && !soloCardio && <p className="ws-sub">{data.soloDescarga ? "Descargaste: la que viene, con todo." : data.primera ? "Son tus primeras marcas: desde acá se compara." : "Sin récords esta semana: la que viene, por uno."}</p>}
           </>)}
         </div>
       </div>
       <div className="ws-abajo">
         <span className="ws-puntos" aria-hidden="true">{pantallas.map((x, k) => <i key={x} className={k === i ? "on" : ""} />)}</span>
         {ultima ? <button onClick={onClose} className="ws-boton">Listo</button>
-          : <button onClick={() => { haptic(6); setI((n) => n + 1); }} className="ws-redondo blanco" aria-label="Siguiente"><ChevronRight size={20} /></button>}
+          : <button onClick={() => { haptic(6); mover(1); }} className="ws-redondo blanco" aria-label="Siguiente"><ChevronRight size={20} /></button>}
       </div>
     </div>,
     capaDeVentanas()
@@ -471,11 +487,11 @@ function SemanaNueva({ data, onClose }) {
 // los conceptos iguales"). En vez del sobre que se rompe, una funda de
 // grafito con la carta adentro: la subís con el dedo (o tocás) y sale, gira
 // en 3D y queda de frente (el giro de carta del Wrapped 2026).
-function FundaCarta({ carta, nivel, data, nombre, mujer, anio, onFuera }) {
-  const [estado, setEstado] = useState("adentro"); // adentro | tirando | fuera
+function FundaCarta({ carta, nivel, data, nombre, mujer, anio, yaFuera, onFuera }) {
+  const [estado, setEstado] = useState(yaFuera ? "fuera" : "adentro"); // adentro | tirando | fuera
   const [y, setY] = useState(0);
   const desde = useRef(null);
-  const afuera = useRef(false);
+  const afuera = useRef(!!yaFuera);
   const sacar = () => { if (afuera.current) return; afuera.current = true; haptic([0, 25, 40, 50]); setEstado("fuera"); setY(0); onFuera?.(); };
   const bajar = (e) => { if (estado === "fuera") return; desde.current = e.clientY; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sin captura */ } };
   const mover = (e) => {
@@ -492,7 +508,7 @@ function FundaCarta({ carta, nivel, data, nombre, mujer, anio, onFuera }) {
         <div className="wr-cara dorso"><DorsoCarta nivel={nivel} /></div>
         <div className="wr-cara frente"><CartaSemana sello="Equipo del año" media={carta.media} nivel={nivel} posicion={posicionDe(musculo)} nombre={nombre} musculos={data.musculos || []} mujer={mujer} fechas={String(anio)} atributos={carta.atributos} chica /></div>
       </div>
-      <button type="button" className="wr-funda" onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={() => { if (y < 6) sacar(); }} aria-label="Sacar tu carta del año">
+      <button type="button" className="wr-funda" tabIndex={estado === "fuera" ? -1 : 0} aria-hidden={estado === "fuera"} onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={() => { if (y < 6) sacar(); }} aria-label="Sacar tu carta del año">
         <span className="wr-funda-ranura" aria-hidden="true" />
         <span className="wr-funda-marca"><MarcaPesa />Carta del año</span>
         <b className="wr-funda-anio">{anio}</b>
@@ -502,61 +518,61 @@ function FundaCarta({ carta, nivel, data, nombre, mujer, anio, onFuera }) {
 }
 
 // ---------- TU AÑO ----------
-// Historias a pantalla entera, como el Wrapped: una frase corta, un número
-// enorme y el movimiento que dice el dato. Dos direcciones:
-// - "cinetica": la letra se estira (Mona Sans va de ancha a angosta), los
-//   días caen como puntos, los números cuentan.
-// - "barra": lo mismo, y abajo una barra que suma un disco por historia; en
-//   la última, la levantás.
+// Historias a pantalla entera, como el Wrapped, en letra cinética: una frase
+// corta, un número enorme que se estira o cuenta y el movimiento que dice el dato.
+const leyendoOQuieto = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const LUCES = { tapa: "#c9ccd4", dias: "#8fb4ff", kilos: "#f2b36b", carta: "#e8c56f", ejercicio: "#8fe0c4", mes: "#c7a6ff", racha: "#ff9b8a", final: "#e9eaee" };
 function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", onClose }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const { nombre: nombrePerfil, mujer } = useFotoDelPerfil();
   const data = useMemo(() => computePrefixRecap(logs || {}, trainingSessions || [], String(anio)), [anio, logs, trainingSessions]);
-  const carta = useMemo(() => cartaDelAnio({ anio, data, logs, trainingSessions }), [anio, data, logs, trainingSessions]);
-  const racha = useMemo(() => rachaDeSemanasDelAnio(trainingSessions, anio), [trainingSessions, anio]);
+  const racha = useMemo(() => rachaDeSemanas((data?.diasVolumen || []).map((d) => d.date)), [data]);
+  const carta = useMemo(() => cartaDelAnio({ anio, data, logs, racha }), [anio, data, logs, racha]);
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
   const [cartaFuera, setCartaFuera] = useState(false);
-  const toneladas = (data?.volumen || 0) / 1000;
+  const peso = pesoGrande(data?.volumen || 0, unit);
+  const elefantes = Math.round((data?.volumen || 0) / 6000);
+  const caja = useRef(null);
+  const apreto = useRef(0);
   const top = (data?.topEjercicios || [])[0];
   const meses = data?.meses || [];
   const mesTop = meses.length ? meses.reduce((m, x) => (x.dias > m.dias ? x : m), meses[0]) : null;
-  const pantallas = data ? ["tapa", "dias", "kilos", ...(carta ? ["carta"] : []), ...(top ? ["ejercicio"] : []), ...(mesTop?.dias ? ["mes"] : []), ...(racha >= 2 ? ["racha"] : []), "final"] : [];
+  const pantallas = data ? ["tapa", "dias", ...(data.volumen > 0 ? ["kilos"] : []), ...(carta ? ["carta"] : []), ...(top ? ["ejercicio"] : []), ...(mesTop?.dias ? ["mes"] : []), ...(racha >= 2 ? ["racha"] : []), "final"] : [];
   const p = pantallas[i];
   const ultima = i === pantallas.length - 1;
   const espera = p === "carta" && !cartaFuera;
   const diasCuenta = useCuenta(data?.dias || 0, p === "dias", 1300);
-  const tonCuenta = useCuenta(toneladas, p === "kilos", 1300);
-  useEffect(() => {
-    if (pausa || ultima || espera || !pantallas.length) return undefined;
-    const t = setTimeout(() => setI((n) => Math.min(n + 1, pantallas.length - 1)), p === "carta" ? 7000 : 5200);
-    return () => clearTimeout(t);
-  }, [i, pausa, ultima, espera, pantallas.length, p]);
+  const tonCuenta = useCuenta(peso.valor, p === "kilos", 1300);
+  // Con "reducir movimiento" no pasan solas: las pasás vos.
+  const [solas] = useState(() => !leyendoOQuieto());
+  const mover = (n) => { if (n > 0 && espera) return; setPausa(false); setI((k) => Math.max(0, Math.min(pantallas.length - 1, k + n))); };
+  useVentana(caja, mover);
   if (!data || typeof document === "undefined") return null;
   const nivel = carta ? nivelDeCarta(carta.media) : null;
   const nombre = nombreProp || nombrePerfil;
   const tocar = (e) => {
     if (e.target.closest("button, .wr-funda-escena")) return;
+    // Mantener apretado es para frenar y leer: al soltar no pasa de historia.
+    if (performance.now() - apreto.current > 350) return;
     const r = e.currentTarget.getBoundingClientRect();
-    if (e.clientX - r.left < r.width * 0.3) setI((n) => Math.max(0, n - 1));
-    else if (!ultima && !espera) setI((n) => n + 1);
+    mover(e.clientX - r.left < r.width * 0.3 ? -1 : 1);
   };
   const nombreMes = (m) => capitalizar(NOMBRES_MES[m]);
   const maxMes = Math.max(1, ...meses.map((m) => m.dias));
   const puntos = Math.min(366, data.dias || 0);
   return createPortal(
-    <div className="wr" role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": LUCES[p] || "#c9ccd4" }}>
+    <div ref={caja} tabIndex={-1} className="wr" role="dialog" aria-modal="true" aria-label={`Tu ${anio} en el gimnasio`} style={{ "--luz": LUCES[p] || "#c9ccd4" }}>
       <span className="wr-luz" aria-hidden="true" />
       <div className="wr-barras" aria-hidden="true">
-        {pantallas.map((x, k) => <span key={x} className={k < i ? "llena" : k === i ? (pausa || espera ? "corre pausa" : "corre") : ""} style={k === i ? { animationDuration: p === "carta" ? "7s" : "5.2s" } : undefined} />)}
+        {pantallas.map((x, k) => <span key={x} onAnimationEnd={() => { if (k === i && !ultima && !espera) mover(1); }} className={k < i || (k === i && (ultima || !solas)) ? "llena" : k === i ? (pausa || espera ? "corre pausa" : "corre") : ""} style={k === i ? { animationDuration: p === "carta" ? "7s" : "5.2s" } : undefined} />)}
       </div>
       <div className="wr-arriba">
         <span className="ws-chip">Tu {anio}</span>
         <button onClick={onClose} aria-label="Cerrar" className="ws-redondo"><X size={18} /></button>
       </div>
-      <div className="wr-escena" onClick={tocar} onPointerDown={(e) => { if (!e.target.closest("button, .wr-funda-escena")) setPausa(true); }} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
+      <div className="wr-escena" onClick={tocar} onPointerDown={(e) => { if (!e.target.closest("button, .wr-funda-escena")) { apreto.current = performance.now(); setPausa(true); } }} onPointerCancel={() => setPausa(false)} onPointerUp={() => setPausa(false)} onPointerLeave={() => setPausa(false)}>
         <div key={p} className={`wr-historia de-${p}`} aria-live="polite">
           {p === "tapa" && (<>
             <p className="wr-frase">{nombre ? `${nombre}, esto fue` : "Esto fue"}</p>
@@ -565,32 +581,32 @@ function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", on
           </>)}
           {p === "dias" && (<>
             <p className="wr-frase">Fuiste</p>
-            <p className="wr-enorme">{Math.round(diasCuenta)}</p>
-            <p className="wr-sub">días</p>
-            <div className="wr-lluvia" aria-hidden="true">{Array.from({ length: puntos }, (_, k) => <i key={k} style={{ "--d": `${Math.round(k * (1400 / Math.max(1, puntos)))}ms` }} />)}</div>
+            <p className="wr-enorme"><span className="sr-only">{data.dias}</span><b aria-hidden="true">{Math.round(diasCuenta)}</b></p>
+            <p className="wr-sub">{data.dias === 1 ? "día" : "días"}</p>
+            <div className={`wr-lluvia ${puntos > 160 ? "tupida" : ""}`} aria-hidden="true">{Array.from({ length: puntos }, (_, k) => <i key={k} style={{ "--d": `${Math.round(k * (1400 / Math.max(1, puntos)))}ms` }} />)}</div>
           </>)}
           {p === "kilos" && (<>
             <p className="wr-frase">Levantaste</p>
-            <p className="wr-enorme">{numeroAR(tonCuenta, toneladas < 10 ? 1 : 0)}</p>
-            <p className="wr-sub">toneladas</p>
-            {toneladas >= 6 && <p className="wr-nota">Como {numeroAR(Math.round(toneladas / 6), 0)} {Math.round(toneladas / 6) === 1 ? "elefante" : "elefantes"}, de a una serie</p>}
+            <p className="wr-enorme" style={enormeEstilo(numeroAR(peso.valor, peso.dec))}><span className="sr-only">{numeroAR(peso.valor, peso.dec)}</span><b aria-hidden="true">{numeroAR(tonCuenta, peso.dec)}</b></p>
+            <p className="wr-sub">{peso.unidad}</p>
+            {data.volumen >= 6000 && <p className="wr-nota">Como {numeroAR(elefantes, 0)} {elefantes === 1 ? "elefante" : "elefantes"}, de a una serie</p>}
           </>)}
           {p === "carta" && (<>
             <p className="wr-frase">{cartaFuera ? (nivel.k === "especial" ? "Equipo del año" : `Carta de ${nivel.nombre.toLowerCase()}`) : "Tu año, en una carta"}</p>
-            <FundaCarta carta={carta} nivel={nivel} data={data} nombre={nombre} mujer={mujer} anio={anio} onFuera={() => setCartaFuera(true)} />
+            <FundaCarta carta={carta} nivel={nivel} data={data} nombre={nombre} mujer={mujer} anio={anio} yaFuera={cartaFuera} onFuera={() => setCartaFuera(true)} />
             <p className="wr-ayuda">{cartaFuera ? `Media ${carta.media}: asistencia, rendimiento, carga y constancia` : "Subila con el dedo"}</p>
           </>)}
           {p === "ejercicio" && (<>
             <p className="wr-frase">Tu ejercicio</p>
             <p className="wr-ejercicio">{top.nombre}</p>
-            <p className="wr-sub">{top.dias} días{top.mejor?.kg ? ` · mejor ${top.mejor.reps} × ${conComa(Math.round(kgToDisplay(top.mejor.kg, unit) * 10) / 10)} ${weightLabel(unit)}` : ""}</p>
+            <p className="wr-sub">{veces(top.dias, "día", "días")}{top.mejor?.kg ? ` · mejor ${marcaEnTexto(top.mejor, unit)}` : ""}</p>
             <ol className="wr-lista">{(data.topEjercicios || []).slice(1, 5).map((e, k) => <li key={e.nombre} style={{ "--i": k }}><b>{k + 2}</b>{e.nombre}</li>)}</ol>
           </>)}
           {p === "mes" && (<>
-            <p className="wr-frase">Tu mes más fuerte</p>
+            <p className="wr-frase">El mes que más fuiste</p>
             <p className="wr-ejercicio">{nombreMes(mesTop.mes)}</p>
             <div className="wr-meses" aria-hidden="true">{meses.map((m, k) => <span key={k} className={m === mesTop ? "top" : ""} style={{ "--f": m.dias / maxMes, "--i": k }}><i /><small>{NOMBRES_MES[m.mes].slice(0, 1).toUpperCase()}</small></span>)}</div>
-            <p className="wr-sub">{mesTop.dias} días</p>
+            <p className="wr-sub">{veces(mesTop.dias, "día", "días")}</p>
           </>)}
           {p === "racha" && (<>
             <p className="wr-frase">Tu mejor racha</p>
@@ -604,7 +620,7 @@ function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", on
               {nombre && <b className="wr-final-nombre">{nombre}</b>}
               <dl>
                 <div><dt>Días</dt><dd>{data.dias}</dd></div>
-                <div><dt>Toneladas</dt><dd>{numeroAR(toneladas, toneladas < 10 ? 1 : 0)}</dd></div>
+                {data.volumen > 0 ? <div><dt>{capitalizar(peso.unidad)}</dt><dd>{numeroAR(peso.valor, peso.dec)}</dd></div> : <div><dt>Series</dt><dd>{numeroAR(data.series, 0)}</dd></div>}
                 <div><dt>Récords</dt><dd>{data.records || 0}</dd></div>
                 {carta && <div><dt>Tu carta</dt><dd>{carta.media}</dd></div>}
               </dl>
@@ -616,7 +632,7 @@ function TuAnioNuevo({ anio, logs, trainingSessions, nombre: nombreProp = "", on
       <div className="wr-abajo">
         <span />
         {ultima ? <button onClick={onClose} className="ws-boton">Vamos por {anio + 1}</button>
-          : espera ? <span /> : <button onClick={() => setI((n) => n + 1)} className="ws-redondo blanco" aria-label="Siguiente"><ChevronRight size={20} /></button>}
+          : espera ? <span /> : <button onClick={() => mover(1)} className="ws-redondo blanco" aria-label="Siguiente"><ChevronRight size={20} /></button>}
       </div>
     </div>,
     capaDeVentanas()
@@ -644,9 +660,11 @@ const CSS_NUEVO = letraEscalable(`
 @keyframes wsSube { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } }
 .ws-frase, .wr-frase { margin: 0; font-size: 22px; font-weight: 750; color: var(--suave); }
 .ws-num { font-size: 88px; line-height: .9; font-weight: 850; font-stretch: 75%; color: var(--tinta); }
-.ws-enorme, .wr-enorme { margin: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: clamp(84px, 30vw, 150px); line-height: .85; font-weight: 900; font-stretch: 75%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ws-enorme, .wr-enorme { margin: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: min(150px, 30vw, calc(150vw / var(--n, 3))); line-height: .85; font-weight: 900; font-stretch: 75%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ws-enorme b, .wr-enorme b { font-weight: inherit; }
+.ws:focus, .wr:focus { outline: none; }
 .ws-enorme small { font-size: 22px; font-weight: 750; font-stretch: 100%; letter-spacing: 0; color: var(--suave); }
-.ws-enorme span { font-size: .5em; color: var(--suave); }
+.ws-enorme > span:not(.sr-only) { font-size: .5em; color: var(--suave); }
 .ws-enorme.oro { color: #f0cd78; }
 .ws-nombre, .wr-ejercicio { margin: 0; max-width: 92%; font-size: clamp(30px, 10vw, 52px); line-height: .95; font-weight: 850; font-stretch: 125%; text-wrap: balance; }
 .ws-sub, .wr-sub { margin: 0; font-size: 17px; font-weight: 650; color: var(--suave); }
@@ -661,7 +679,7 @@ const CSS_NUEVO = letraEscalable(`
 .ws-dial .gajo { fill: none; stroke: var(--tenue); stroke-width: 22; }
 .ws-dial .gajo.on { stroke: var(--c); animation: wsGajo .5s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.3s + var(--i) * 110ms); }
 @keyframes wsGajo { from { stroke: rgba(242,242,238,.14); stroke-width: 10; } }
-.ws-dial .letra { font: 700 13px "Mona Sans", sans-serif; fill: var(--suave); text-anchor: middle; }
+.ws-dial .letra { font-weight: 700; font-size: 13px; fill: var(--suave); text-anchor: middle; }
 .ws-dial .letra.on { fill: var(--tinta); }
 .ws-dial-centro { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; }
 .ws-dial-centro small { font-size: 15px; font-weight: 700; color: var(--suave); }
@@ -677,10 +695,12 @@ const CSS_NUEVO = letraEscalable(`
 @keyframes wrEstira { from { font-stretch: 125%; opacity: 0; transform: translateY(30%) scaleY(.6); } 60% { font-stretch: 75%; } }
 .wr-lluvia { display: grid; grid-template-columns: repeat(20, 8px); gap: 4px; justify-content: center; max-width: 92%; margin-top: 8px; }
 .wr-lluvia i { width: 8px; height: 8px; border-radius: 999px; background: var(--luz); animation: wrCae .7s cubic-bezier(.34, 1.3, .64, 1) both; animation-delay: calc(.4s + var(--d)); }
+.wr-lluvia.tupida { grid-template-columns: repeat(26, 6px); gap: 3px; }
+.wr-lluvia.tupida i { width: 6px; height: 6px; }
 @keyframes wrCae { from { opacity: 0; transform: translateY(-46vh); } }
 .wr-nota, .wr-ayuda { margin: 0; font-size: 15px; font-weight: 650; color: var(--suave); }
 .wr-lista { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.wr-lista li { display: flex; gap: 10px; align-items: baseline; justify-content: center; font-size: 17px; font-weight: 700; color: var(--suave); animation: wsSube .5s ease both; animation-delay: calc(.5s + var(--i) * 90ms); }
+.wr-lista li { text-align: left; display: flex; gap: 10px; align-items: baseline; justify-content: start; font-size: 17px; font-weight: 700; color: var(--suave); animation: wsSube .5s ease both; animation-delay: calc(.5s + var(--i) * 90ms); }
 .wr-lista b { font-stretch: 75%; color: var(--luz); }
 .wr-meses { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px; width: min(92%, 340px); height: 150px; align-items: end; }
 .wr-meses span { display: grid; grid-template-rows: 1fr auto; gap: 6px; height: 100%; }
@@ -692,8 +712,8 @@ const CSS_NUEVO = letraEscalable(`
 .wr-final { display: grid; gap: 14px; width: min(88%, 330px); padding: 22px; border-radius: 22px; text-align: left; background: linear-gradient(160deg, #1c1e24, #121317); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09), 0 30px 60px rgba(0,0,0,.5); }
 .wr-final-marca { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 750; color: var(--suave); }
 .wr-final-marca svg { width: 14px; height: 15px; }
-.wr-final-nombre { font-size: 40px; line-height: 1; font-weight: 850; font-stretch: 125%; }
-.wr-final dl { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
+.wr-final-nombre { overflow-wrap: anywhere; font-size: 40px; line-height: 1; font-weight: 850; font-stretch: 125%; }
+.wr-final dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
 .wr-final dt { font-size: 12px; font-weight: 700; color: var(--suave); }
 .wr-final dd { margin: 0; font-size: 40px; line-height: 1; font-weight: 900; font-stretch: 75%; }
 .wr-final-pie { margin: 0; font-size: 14px; font-weight: 650; color: var(--suave); }

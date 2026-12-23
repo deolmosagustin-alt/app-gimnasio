@@ -93,6 +93,8 @@ function unirAjustes(base, otro) {
   ["exerciseNotes", "marcasSemana"].forEach((k) => {
     if (esMapa(base[k]) && esMapa(otro[k])) out[k] = { ...otro[k], ...base[k] };
   });
+  // Tu año sale una sola vez, aunque uses dos teléfonos.
+  if (base.tuAnioVisto || otro.tuAnioVisto) out.tuAnioVisto = Math.max(base.tuAnioVisto || 0, otro.tuAnioVisto || 0);
   // La privacidad va entera y manda la última vez que se tocó, no el lado más
   // nuevo: otro teléfono que subió después sin enterarse no la desarma.
   // (Sin fecha en ninguno, son los dos interruptores de antes: lo apagado en un

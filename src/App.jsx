@@ -5,7 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
 import { LazyMotion, m, MotionConfig } from "motion/react";
 import { despuesDelArranque } from "./arranque.js";
-import { medir, iniciarMedicion, quiereSerMedido, noMedir } from "./medicion.js";
+import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
   Play, Pause, RotateCcw, TrendingUp, TrendingDown, Dumbbell, History,
@@ -19,7 +19,7 @@ import {
   Minus, Ellipsis, Undo2, ArrowLeftRight, ReceiptText, ClipboardList, Minimize2, BellRing,
   FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2, Lock,
 } from "lucide-react";
-import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser } from "firebase/auth";
+import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential } from "firebase/auth";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 // Lado JS del plugin nativo del cronómetro. CLAVE: en Capacitor 5/6,
 // window.Capacitor.Plugins solo contiene plugins registrados desde JS con
@@ -74,6 +74,7 @@ import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REG
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, esSemanaDeAdaptacion, semanasDelCiclo, ultimasSemanas, cambioDeDescargas, apagarDescargas, cicloEnDatos, corregirInicio } from "./ciclo.js";
+import { pesoGrande, resumenPendiente } from "./resumen-datos.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { detalleDeLaPregunta, respuestaExacta } from "./kettle-pregunta.js";
 import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
@@ -82,19 +83,22 @@ import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, fil
 import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
+import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
+import { PiezasCiclo, PiezasSemanas, CSS_CICLO_PIEZAS } from "./ciclo-piezas.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
-  suscripcionVisible, modoPrueba, PLAN_ELEGIDO, FUNCIONES, BENEFICIOS, CUPO_IA_PREMIUM,
+  suscripcionVisible, modoPrueba, PLAN_ELEGIDO, textoDelPaywall, beneficios, queHacePremium, sacaAnuncios, cupoPremium,
   proveedor, estadoPremium, suscribirPremium, pedirPaywall, paywallAutomatico, ahorroContraMensual,
-  necesitaPremium, cupoDiarioIA, iniciarSuscripcion, EVENTO_PAYWALL, aplicarRegalo,
+  necesitaPremium, cupoDiarioIA, iniciarSuscripcion, EVENTO_PAYWALL, aplicarRegalo, regaloVigente,
+  errorDeCompra, sinPlanes, restaurarCompras,
 } from "./suscripcion.js";
 
 /* ============================================================================
@@ -1006,7 +1010,7 @@ async function leerRespuestaEnVivo(response, alTexto) {
 // que el cupo sea uno solo y no haya que acordarse de descontarlo en cada
 // una de las seis pantallas que usan IA — si mañana aparece una séptima, el
 // cupo la cubre sola.
-async function fetchIA(payload, { gratis = false, ...opts } = {}) {
+async function fetchIA(payload, { gratis = false, tipo = null, reintento = false, ...opts } = {}) {
   // `gratis`: el segundo pedido automático cuando a una rutina le faltó su
   // bloque (ver enviarMensajeIA): no es otra pregunta de la persona.
   if (!gratis) actualizarUsoIA({ sumarme: true });
@@ -1016,7 +1020,8 @@ async function fetchIA(payload, { gratis = false, ...opts } = {}) {
     e.sinCupo = true;
     throw e;
   }
-  if (!gratis) medir("kettle_consulta", { tipo: payload?.image || payload?.images ? "foto" : "chat" });
+  // `reintento`: la misma pregunta otra vez, se mide una sola.
+  if (!gratis && !reintento) medir("kettle_consulta", { tipo: tipo || (payload?.images?.length ? "foto" : payload?.action === "detect" ? "importar" : "chat") });
   const res = await fetch(apiUrl("/api/ia"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1816,7 +1821,7 @@ async function generateWarmupWithAI(dayExercises, dayLabel) {
   // estaban el chat y el asistente de rutinas.
   const timeoutId = setTimeout(() => controller.abort(), 65000);
   try {
-    const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal });
+    const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal, tipo: "calentamiento" });
     if (!res.ok) {
       const errBody = await res.json().catch(() => null);
       throw new Error(errBody?.error || `Error ${res.status}`);
@@ -9318,7 +9323,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .guia-chat .propia { border-radius: 2px 2px 12px 2px; color: #2b2a24; background: #ebe4bc; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
 @media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube, .semana-pieza.sube { animation: none !important; } }
-${CSS_PROGRESO}
+${CSS_PROGRESO}${CSS_CICLO_PIEZAS}
 `);
 
 // La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
@@ -11281,6 +11286,57 @@ async function googleSignIn() {
   return result.user;
 }
 
+// Entró con una cuenta que no va con este perfil: se suelta, para que no quede
+// una sesión ajena abierta.
+async function soltarGoogle() {
+  await signOut(auth).catch(() => {});
+  if (Capacitor.isNativePlatform()) FirebaseAuthentication.signOut().catch(() => {});
+}
+// Antes de borrar la cuenta, Google de nuevo: Firebase rechaza deleteUser si
+// el inicio de sesión no es reciente. Con otra cuenta da auth/user-mismatch.
+async function confirmarConGoogle(user) {
+  if (Capacitor.isNativePlatform()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result?.credential?.idToken;
+    if (!idToken) throw new Error("Google no devolvió la credencial.");
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+    return;
+  }
+  const proveedor = new GoogleAuthProvider();
+  if (user.email) proveedor.setCustomParameters({ login_hint: user.email });
+  await reauthenticateWithPopup(user, proveedor);
+}
+
+// La pregunta antes de juntar un perfil con una cuenta. `conPin`: el PIN del
+// perfil del teléfono, si tiene; se pide después del sí.
+function PreguntaDeCuenta({ titulo, children, si, no, onSi, onNo, onCerrar, conPin = null, ocupado = false }) {
+  const [pidePin, setPidePin] = useState(false); const [errorPin, setErrorPin] = useState("");
+  const cerrar = () => { if (!ocupado) onCerrar(); };
+  useAndroidBack(cerrar);
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] bg-black/70 flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={cerrar}>
+      <div className="modal-rutina modal-pop-in !max-w-sm confirmar-sello" role="alertdialog" aria-modal="true" aria-labelledby="pregunta-cuenta-titulo" aria-describedby="pregunta-cuenta-texto" onKeyDown={(e) => { if (e.key === "Escape") cerrar(); }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-rutina-cabeza">
+          <div className="min-w-0">
+            <h3 id="pregunta-cuenta-titulo" className="ficha-titulo break-words">{titulo}</h3>
+            <div id="pregunta-cuenta-texto" className="ficha-bajada break-words">{children}</div>
+          </div>
+        </div>
+        {pidePin ? (
+          <PinInput label="El PIN de este perfil" error={errorPin} onCancel={() => { setPidePin(false); setErrorPin(""); }}
+            onComplete={(pin) => { if (pin === conPin) onSi(); else { haptic([30, 40, 30]); setErrorPin("PIN incorrecto."); setTimeout(() => setErrorPin(""), 1500); } }} />
+        ) : (
+          <div className="modal-rutina-pie !border-t-0">
+            <button autoFocus disabled={ocupado} onClick={() => { if (conPin) setPidePin(true); else onSi(); }} className="boton-pildora w-full">{ocupado ? "Un momento…" : si}</button>
+            <button disabled={ocupado} onClick={onNo} className="boton-tonal w-full">{no}</button>
+          </div>
+        )}
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
+
 function LoginScreen({ onLogin, allowAutoLogin = true }) {
   const [invitacion] = useState(() => {
     const h = typeof window !== "undefined" ? window.location.hash : "";
@@ -11295,6 +11351,7 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
   const [regName, setRegName] = useState(""); const [regMail, setRegMail] = useState(""); const [regPin, setRegPin] = useState("");
   const [regStep, setRegStep] = useState(1); const [regError, setRegError] = useState("");
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [esTuyo, setEsTuyo] = useState(null); // { uid, email, nombreGoogle, nombre }: una cuenta nueva y un solo perfil sin Google
   const deviceId = getDeviceId();
   const profileList = Object.keys(profiles).filter((n) => !profiles[n].archived);
   const archivedList = Object.keys(profiles).filter((n) => profiles[n].archived);
@@ -11357,6 +11414,32 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
   const handleRegister = () => { if (validateRegForm()) finishRegister(); };
   const handleWantsPin = () => { if (validateRegForm()) setRegStep(2); };
 
+  // El perfil que ya estaba en el teléfono pasa a tener esta cuenta.
+  const quedarmeConEse = async ({ uid, email, nombre }) => {
+    const finalProfile = { ...profiles[nombre], archived: false, googleUid: uid, email };
+    const updated = { ...profiles, [nombre]: finalProfile };
+    saveProfiles(updated); setProfilesState(updated); saveActive(nombre);
+    await syncProfileToCloud(uid, { ...finalProfile, name: nombre });
+    onLogin(nombre, updated);
+  };
+  // Uno nuevo, con un nombre libre por si ya hay un perfil que se llama igual
+  // que esta cuenta de Google.
+  const crearConGoogle = async ({ uid, email, nombreGoogle }) => {
+    const finalName = uniqueProfileName(nombreGoogle, profiles);
+    const profileToSave = { pin: null, logs: {}, email, joinedAt: new Date().toISOString(), deviceId, tutorialSeen: false, googleUid: uid };
+    const updated = { ...profiles, [finalName]: profileToSave };
+    saveProfiles(updated); setProfilesState(updated); saveActive(finalName);
+    await syncProfileToCloud(uid, { ...profileToSave, name: finalName });
+    onLogin(finalName, updated);
+  };
+  const contestarEsTuyo = async (hacer) => {
+    const datos = esTuyo;
+    setEsTuyo(null); setGoogleLoading(true);
+    try { await hacer(datos); }
+    catch (e) { console.error("Error al entrar con Google:", e); setRegError("Error al conectar con Google. Intentá de nuevo."); }
+    finally { setGoogleLoading(false); }
+  };
+
   // --- FUNCIÓN PARA INICIAR SESIÓN CON GOOGLE ---
   const handleGoogleLogin = async () => {
     if (googleLoading) return;
@@ -11379,7 +11462,8 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
       // 3. Siempre consultamos Firestore al hacer login con Google — aunque
       // haya un perfil local con este uid, puede estar vacío (si fue creado
       // en una sesión anterior antes de que los datos llegaran a Firestore).
-      const matchEntry = Object.entries(profiles).find(([, p]) => p.googleUid === uid);
+      const mio = perfilDeLaCuenta(profiles, uid);
+      const matchEntry = mio ? [mio, profiles[mio]] : null;
       let cloudProfile;
       try { cloudProfile = await fetchProfileFromCloud(uid); }
       catch (e) {
@@ -11412,30 +11496,14 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
         return;
       }
 
-      // No hay perfil en Firestore ni local con este googleUid.
-      // Antes de crear uno nuevo, buscamos si hay UN SOLO perfil local sin
-      // googleUid (creado offline) — si es así, es casi seguro que es el
-      // mismo usuario. Lo fusionamos en vez de crear un duplicado.
-      const localProfiles = Object.entries(profiles).filter(([, p]) => !p.googleUid && !p.archived);
-      if (localProfiles.length === 1) {
-        const [localName, localProfile] = localProfiles[0];
-        const finalProfile = { ...localProfile, archived: false, googleUid: uid, email };
-        const updated = { ...profiles, [localName]: finalProfile };
-        saveProfiles(updated); setProfilesState(updated); saveActive(localName);
-        await syncProfileToCloud(uid, { ...finalProfile, name: localName });
-        onLogin(localName, updated);
-        return;
-      }
-
-      // Primera vez real: no hay ningún perfil local. Crear uno nuevo — con
-      // un nombre libre, por si ya existe un perfil local no relacionado
-      // que casualmente se llama igual que esta cuenta de Google.
-      const finalName = uniqueProfileName(name, profiles);
-      const profileToSave = { pin: null, logs: {}, email, joinedAt: new Date().toISOString(), deviceId, tutorialSeen: false, googleUid: uid };
-      const updated = { ...profiles, [finalName]: profileToSave };
-      saveProfiles(updated); setProfilesState(updated); saveActive(finalName);
-      await syncProfileToCloud(uid, { ...profileToSave, name: finalName });
-      onLogin(finalName, updated);
+      // No hay perfil en Firestore ni local con este googleUid. Si hay UN
+      // solo perfil local sin Google (creado sin cuenta), suele ser el mismo
+      // usuario, pero puede ser de otra persona del mismo teléfono: se
+      // pregunta (23/12; antes se le daba a cualquier cuenta nueva, sin pedir
+      // su PIN, y subía su historial).
+      const sigue = comoEntrar(profiles, uid, cloudProfile);
+      if (sigue.paso === "preguntar") { setEsTuyo({ uid, email, nombreGoogle: name, nombre: sigue.nombre }); return; }
+      await crearConGoogle({ uid, email, nombreGoogle: name });
     } catch (error) {
       console.error("Error al iniciar sesión con Google:", error);
       setRegError(error?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "Error al conectar con Google. Intentá de nuevo.");
@@ -11580,6 +11648,12 @@ function LoginScreen({ onLogin, allowAutoLogin = true }) {
         )}
         <button onClick={() => setPhase("register")} className="w-full h-14 rounded-full bg-white/[0.07] text-slate-200 hover:text-white transition-all text-[15px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98]"><Plus size={17} /> Crear perfil sin Google</button>
         <p className="text-[12px] text-slate-500 text-center mt-3 leading-snug">Sin cuenta también funciona: tus datos quedan en este teléfono.</p>
+        {esTuyo && (
+          <PreguntaDeCuenta titulo={`¿El perfil ${esTuyo.nombre} es tuyo?`} si="Sí, es mío" no="No, crear otro" conPin={profiles[esTuyo.nombre]?.pin || null}
+            onSi={() => contestarEsTuyo(quedarmeConEse)} onNo={() => contestarEsTuyo(crearConGoogle)} onCerrar={() => { setEsTuyo(null); soltarGoogle(); }}>
+            Ya estaba en este teléfono, sin Google. Si es tuyo, su historial pasa a la cuenta {esTuyo.email || esTuyo.nombreGoogle}.
+          </PreguntaDeCuenta>
+        )}
         {regError && <p className="text-rose-400 text-xs mt-3 text-center">{regError}</p>}
       </div>
     </div>
@@ -14142,6 +14216,7 @@ function IlusMusculos({ musculos = [] }) {
 const DURA_HISTORIA = 4500;
 function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
   useAndroidBack(onClose);
+  const unit = useWeightUnit();
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
   const [, mes] = String(prefijo).split("-").map(Number);
@@ -14150,7 +14225,7 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
   const pantallas = [
     { k: "dias", fondo: "#1f3a34", luz: "#7fd1b9" },
     ...(marca ? [{ k: "record", fondo: "#3a2f14", luz: "#f2c45a" }] : []),
-    { k: "kilos", fondo: "#1d2747", luz: "#8fa8ff" },
+    ...(data?.volumen > 0 ? [{ k: "kilos", fondo: "#1d2747", luz: "#8fa8ff" }] : []),
     ...(data?.topMusculo ? [{ k: "musculo", fondo: "#37203d", luz: "#d59cf0" }] : []),
     { k: "medalla", fondo: "#33291a", luz: "#e9c27a" },
   ];
@@ -14167,7 +14242,7 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
     else if (!ultima) setI((n) => n + 1);
   };
   const p = pantallas[i];
-  const kilos = Math.round(data.volumen || 0);
+  const kilos = Math.round(kgToDisplay(data.volumen || 0, unit));
   return createPortal(
     <div className="historias historias-mes" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Tu ${nombreMes.toLowerCase()} en el gimnasio`} style={{ "--fondo": p.fondo, "--luz": p.luz }}>
       <div className="tu-anio-formas" aria-hidden="true" key={`f-${p.k}`}>
@@ -14184,18 +14259,18 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
             <p className="historia-ceja">Tu {nombreMes.toLowerCase()} en el gimnasio</p>
             <p className="historia-numero num-display">{data.dias} <small>{data.dias === 1 ? "día" : "días"}</small></p>
             <IlusMesGrilla prefijo={prefijo} dias={data.diasVolumen} />
-            {data.diasAnterior ? <p className="historia-texto">{data.dias >= data.diasAnterior ? `${data.dias - data.diasAnterior} más` : `${data.diasAnterior - data.dias} menos`} que el mes anterior.</p> : null}
+            {data.diasAnterior ? <p className="historia-texto">{data.dias === data.diasAnterior ? "Los mismos" : data.dias > data.diasAnterior ? `${data.dias - data.diasAnterior} más` : `${data.diasAnterior - data.dias} menos`} que el mes anterior.</p> : null}
           </>)}
           {p.k === "record" && (<>
             <div className="historia-campana"><Rayos /><CampanaDibujo /></div>
             <p className="historia-ceja">Tu mejor marca</p>
-            <p className="historia-numero chico num-display">{marca.reps} × {conComa(marca.kg)} <small>kg</small></p>
+            <p className="historia-numero chico num-display">{marca.kg > 0 ? <>{marca.reps} × {conComa(Math.round(kgToDisplay(marca.kg, unit) * 10) / 10)} <small>{weightLabel(unit)}</small></> : <>{marca.reps} <small>reps</small></>}</p>
             <p className="historia-texto">{marca.exercise}{data.records > 1 ? `, y ${data.records - 1} ${data.records === 2 ? "récord más" : "récords más"}` : ""}.</p>
           </>)}
           {p.k === "kilos" && (<>
-            <div className="historia-dibujo"><IlusPilaDiscos n={Math.round(kilos / 2500)} /></div>
+            <div className="historia-dibujo"><IlusPilaDiscos n={Math.round((data.volumen || 0) / 2500)} /></div>
             <p className="historia-ceja">Levantaste en total</p>
-            <p className="historia-numero num-display">{numeroAR(kilos, 0)} <small>kg</small></p>
+            <p className="historia-numero num-display">{numeroAR(kilos, 0)} <small>{weightLabel(unit)}</small></p>
             <p className="historia-texto">En {data.series} series{data.minutos ? ` y ${Math.round(data.minutos / 60)} h de entrenamiento` : ""}{data.vsAnterior != null ? `: ${data.vsAnterior >= 0 ? `${data.vsAnterior} % más` : `${-data.vsAnterior} % menos`} que el mes anterior` : ""}.</p>
           </>)}
           {p.k === "musculo" && (<>
@@ -14240,7 +14315,7 @@ const RECAP_ESTILOS = {
    docs/suscripcion.md). Sólo existe con el cobro prendido o en el modo de
    prueba de desarrollo; con la bandera apagada nadie lo ve. Lo abre App al
    recibir pedirPaywall(motivo) desde cualquier pantalla: el cupo de la IA,
-   un candado (Planificar con IA, importar con foto), el primer entrenamiento
+   el primer entrenamiento
    terminado o Perfil. Los tres planes, el anual elegido y con su prueba; el
    precio que se cobra en grande y lo que da por mes, aparte y en chico
    (política de suscripciones de Google Play); antes del botón, cuánto se
@@ -14274,19 +14349,37 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
   const [comprando, setComprando] = useState(false);
   const [legal, setLegal] = useState(null);
   const [recienComprado, setRecienComprado] = useState(false);
+  // Atrás cierra primero los términos, si están abiertos.
+  useAndroidBackHandler(legal ? () => setLegal(null) : null);
+  // El foco entra a la ventana (el lector de pantalla y el teclado seguían en
+  // Perfil, detrás), no sale con Tab y vuelve a donde estaba al cerrar.
+  const cajaRef = useRef(null);
+  useEffect(() => {
+    const antes = document.activeElement;
+    cajaRef.current?.focus({ preventScroll: true });
+    return () => antes?.focus?.({ preventScroll: true });
+  }, []);
+  const alTeclear = (e) => {
+    if (e.key === "Escape") { if (legal) setLegal(null); else onClose(); return; }
+    if (e.key !== "Tab" || legal) return;
+    const botones = [...cajaRef.current.querySelectorAll("button:not(:disabled)")];
+    const primero = botones[0], ultimo = botones[botones.length - 1];
+    if (e.shiftKey && (document.activeElement === primero || document.activeElement === cajaRef.current)) { e.preventDefault(); ultimo?.focus(); }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero?.focus(); }
+  };
   useEffect(() => {
     let vivo = true;
     (async () => {
       try {
         const o = await prov?.ofertas();
-        if (vivo) setOfertas(o || []);
+        if (vivo) { setOfertas(o || []); if (!o?.length) setError(sinPlanes()); }
       } catch {
-        if (vivo) { setOfertas([]); setError("No pudimos traer los planes. Probá de nuevo en un rato."); }
+        if (vivo) { setOfertas([]); setError(sinPlanes()); }
       }
     })();
     return () => { vivo = false; };
   }, [prov]);
-  const texto = FUNCIONES[motivo] || FUNCIONES.perfil;
+  const texto = textoDelPaywall(motivo);
   const mensual = ofertas?.find((o) => o.id === "mensual") || null;
   const plan = ofertas?.find((o) => o.id === elegido) || ofertas?.[0] || null;
   const conPrueba = (plan?.dias || 0) > 0;
@@ -14300,29 +14393,23 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
       if (e?.activo) {
         setRecienComprado(true);
         haptic([0, 30, 50, 30]);
-        if (e.enPrueba && e.vence) avisarFinDePrueba(e.vence);
-      }
+        // El aviso de dos días antes lo programa App (avisarFinDePrueba).
+        if (e.enPrueba) pedirPermisoDeAvisos();
+      } else setError(errorDeCompra({}));
     } catch (err) {
-      // Cancelar en la hoja de Google Play no es un error.
-      if (!(err?.userCancelled || String(err?.code) === "1" || /cancel/i.test(String(err?.message || "")))) setError("No se pudo completar la compra. No se te cobró nada: probá de nuevo.");
+      setError(errorDeCompra(err) || "");
     } finally {
       setComprando(false);
     }
   };
   const restaurar = async () => {
-    if (!prov) return;
     setError("");
-    try {
-      const e = await prov.restaurar();
-      if (!e?.activo) setError("No encontramos una suscripción activa en esta cuenta de Google Play.");
-    } catch {
-      setError("No pudimos revisar tus compras. Probá de nuevo en un rato.");
-    }
+    setError((await restaurarCompras()) || "");
   };
   const premium = estado.activo || recienComprado;
   return createPortal(
-    <div className={`fixed inset-0 z-[150] flex items-end sm:items-center justify-center modal-overlay modal-bg-in paywall-fondo ${claro ? "light-mode" : ""}`} onClick={onClose}>
-      <div className="paywall modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="paywall-titulo" onClick={(e) => e.stopPropagation()}>
+    <div className={`fixed inset-0 z-[150] flex items-end sm:items-center justify-center modal-overlay modal-bg-in paywall-fondo ${claro ? "light-mode" : ""}`} onClick={onClose} onKeyDown={alTeclear}>
+      <div ref={cajaRef} tabIndex={-1} style={{ outline: "none" }} className="paywall modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="paywall-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Cerrar" className="boton-redondo paywall-cerrar"><X size={18} /></button>
         {premium ? (
           <div className="paywall-listo">
@@ -14331,7 +14418,7 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
             <p className="paywall-bajada">
               {estado.enPrueba && estado.vence
                 ? `Tu prueba gratis termina el ${fechaCorta(estado.vence)}. Te avisamos dos días antes; si no querés seguir, la cancelás desde Google Play y no se te cobra nada.`
-                : `Sin anuncios y con ${CUPO_IA_PREMIUM} consultas por día al Entrenador IA.`}
+                : `${sacaAnuncios() ? "Sin anuncios y con" : "Con"} ${cupoPremium()} consultas por día a Kettle.`}
             </p>
             <button onClick={onClose} className="boton-pildora w-full">Listo</button>
           </div>
@@ -14342,7 +14429,7 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
             <h2 id="paywall-titulo" className="paywall-titulo">{texto.titulo}</h2>
             <p className="paywall-bajada">{texto.bajada}</p>
             <ul className="paywall-beneficios">
-              {BENEFICIOS.map((b) => (
+              {beneficios().map((b) => (
                 <li key={b.titulo}><Check size={16} strokeWidth={2.6} aria-hidden="true" /><span><b>{b.titulo}.</b> {b.bajada}</span></li>
               ))}
             </ul>
@@ -14402,8 +14489,13 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
 // El aviso de que la prueba termina: dos días antes, a las 10 (la skill de
 // paywalls: las renovaciones sorpresa traen reembolsos y malas reseñas).
 // Google Play además manda su propio mail.
-function avisarFinDePrueba(venceIso) {
-  if (!Capacitor.isNativePlatform()) return;
+// Si la prueba se canceló o ya no está, el aviso se borra: diría que empieza a
+// cobrarse algo que no se cobra.
+function avisarFinDePrueba() {
+  if (!Capacitor.isNativePlatform() || !suscripcionVisible()) return;
+  const { enPrueba, vence: venceIso, seRenueva, cargado } = estadoPremium();
+  if (!cargado) return;
+  if (!enPrueba || !venceIso || seRenueva === false) { LocalNotifications.cancel({ notifications: [{ id: 9410 }] }).catch(() => {}); return; }
   const cuando = new Date(venceIso);
   cuando.setDate(cuando.getDate() - 2);
   cuando.setHours(10, 0, 0, 0);
@@ -14414,12 +14506,14 @@ function avisarFinDePrueba(venceIso) {
 // Sólo con el cobro prendido o en el modo de prueba.
 function SeccionPremium() {
   const estado = usePremium();
-  if (!suscripcionVisible()) return null;
+  const [aviso, setAviso] = useState("");
+  // El de regalo tiene su propia tarjeta (CodigoRegalo).
+  if (!suscripcionVisible() || (estado.activo && estado.regalo)) return null;
   const prov = proveedor();
   return (
     <section className="tarjeta-tonal premium-perfil" aria-label="Tu plan">
       <p className="ajuste-rotulo">Tu plan</p>
-      {estado.activo && estado.regalo ? null : estado.activo ? (
+      {estado.activo ? (
         <>
           <p className="premium-perfil-titulo">Premium activo</p>
           <p className="premium-perfil-texto">
@@ -14432,11 +14526,12 @@ function SeccionPremium() {
       ) : (
         <>
           <p className="premium-perfil-titulo">Gratis</p>
-          <p className="premium-perfil-texto">Todo es gratis. Premium saca los anuncios y te da {CUPO_IA_PREMIUM} consultas por día al Entrenador IA.</p>
+          <p className="premium-perfil-texto">Todas las funciones son gratis. {queHacePremium()}</p>
           <div className="premium-perfil-botones">
             <button onClick={() => pedirPaywall("perfil")} className="boton-pildora flex-1">Ver los planes</button>
-            <button onClick={() => prov?.restaurar().catch(() => {})} className="boton-tonal">Restaurar</button>
+            <button onClick={async () => { setAviso("Buscando…"); setAviso((await restaurarCompras()) || ""); }} aria-label="Restaurar compras" className="boton-tonal">Restaurar</button>
           </div>
+          <p className="premium-perfil-texto" role="status">{aviso}</p>
         </>
       )}
     </section>
@@ -14451,13 +14546,14 @@ const ERRORES_DE_CODIGO = {
   sesion: "Para canjear un código, vinculá tu cuenta de Google arriba.",
   no_existe: "Ese código no existe. Revisá que esté bien escrito.",
   usado: "Ese código ya lo usó otra persona.",
+  vencido: "Ese código ya lo usaste y se venció.",
   red: "No pudimos conectarnos. Probá de nuevo con señal.",
 };
 function CodigoRegalo({ uid, regalo, onCanjeado }) {
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState({ cargando: false, error: null });
-  const vigente = regalo?.codigo && (!regalo.hasta || regalo.hasta >= todayStr());
+  const vigente = regaloVigente(regalo);
   if (vigente) {
     return (
       <section className="tarjeta-tonal codigo-regalo" aria-label="Premium de regalo">
@@ -14802,7 +14898,7 @@ function Raspadita({ children, texto = "Raspá acá", onListo, className = "" })
     ctx.globalAlpha = 1;
     const ancho = Math.min(r.width - 40, 230);
     ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.beginPath(); ctx.roundRect?.(r.width / 2 - ancho / 2, r.height / 2 - 20, ancho, 40, 20); ctx.fill();
-    ctx.fillStyle = "#3a3e46"; ctx.font = "800 15px 'Mona Sans', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#3a3e46"; ctx.font = "800 15px 'Mona Sans Variable', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(texto, r.width / 2, r.height / 2 + 1);
     ctx.globalCompositeOperation = "destination-out";
   }, [texto]);
@@ -14858,7 +14954,7 @@ function EncontraElDia({ prefijo, dias = [], pesado, unit, onListo }) {
     if (fin || intentos.includes(f)) return;
     const nuevos = [...intentos, f];
     setIntentos(nuevos);
-    if (f === pesado.date) { setFin("acierto"); haptic([0, 30, 40, 80]); setTimeout(() => onListo?.(true), 1400); }
+    if (f === pesado.date || porFecha[f]?.volumen === pesado.volumen) { setFin("acierto"); haptic([0, 30, 40, 80]); setTimeout(() => onListo?.(true), 1400); }
     else if (nuevos.length >= 3) { setFin("perdio"); haptic(30); setTimeout(() => onListo?.(false), 1800); }
     else haptic(14);
   };
@@ -14870,14 +14966,14 @@ function EncontraElDia({ prefijo, dias = [], pesado, unit, onListo }) {
     <div className="me-encontra">
       <p className="me-frase">{fin === "acierto" ? "Lo encontraste" : fin === "perdio" ? "Era éste" : "¿Cuál fue tu día más pesado?"}</p>
       <p className="me-encontra-estado" aria-live="polite">{fin ? "" : pista || `Tenés ${quedan} ${quedan === 1 ? "intento" : "intentos"}`}</p>
-      <div className="me-encontra-cal" role="grid" aria-label="Elegí un día">
+      <div className="me-encontra-cal" role="group" aria-label="Elegí un día">
         {LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}
         {Array.from({ length: vacios }, (_, i) => <span key={`v${i}`} />)}
         {Array.from({ length: total }, (_, i) => {
           const f = `${prefijo}-${String(i + 1).padStart(2, "0")}`;
           const fue = !!porFecha[f];
           const probado = intentos.includes(f);
-          const es = f === pesado.date && (fin || probado);
+          const es = (f === pesado.date || porFecha[f]?.volumen === pesado.volumen) && (fin || probado);
           return <button key={f} type="button" disabled={!fue || !!fin || probado} onClick={() => tocar(f)} aria-label={fue ? `${i + 1}` : `${i + 1}: no fuiste`}
             className={`${fue ? "fue" : ""} ${probado && !es ? "errado" : ""} ${es ? "es" : ""} ${probado && fue && !es ? (f < pesado.date ? "antes" : "despues") : ""}`}>{i + 1}</button>;
         })}
@@ -14905,7 +15001,7 @@ function delPeriodo({ trainingSessions = [], logs = {} } = {}, prefijo) {
   let volumen = 0;
   Object.entries(logs || {}).forEach(([clave, lista]) => {
     if (!Array.isArray(lista) || clave.endsWith("_pr_override")) return;
-    lista.forEach((h) => { if (h?.date?.startsWith?.(prefijo) && !h.deload && h.kg > 0 && h.reps > 0) { volumen += h.kg * h.reps; dias.add(h.date); } });
+    lista.forEach((h) => { if (!h?.date?.startsWith?.(prefijo) || h.noSession) return; dias.add(h.date); if (h.kg > 0 && h.reps > 0) volumen += h.kg * h.reps; });
   });
   return { dias: dias.size, volumen: Math.round(volumen) };
 }
@@ -14935,16 +15031,19 @@ function useAmigosDelPeriodo(prefijo, yo) {
 // EL MES: la carrera contra tus amigos. Un carril por persona; la barra crece
 // al aparecer la franja y se cambia entre días y toneladas.
 function CarreraAmigos({ gente, unit }) {
-  const [por, setPor] = useState("dias");
+  const hayPeso = gente.some((x) => !x.yo && x.volumen != null), hayDias = gente.some((x) => !x.yo && x.dias != null);
+  const [por, setPor] = useState(hayDias ? "dias" : "volumen");
   const orden = gente.filter((x) => x[por] != null).sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
   const max = Math.max(1, ...orden.map((x) => x[por]));
-  const puesto = orden.findIndex((x) => x.yo) + 1;
-  const valor = (x) => (por === "dias" ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : `${numeroAR(kgToDisplay(x.volumen, unit) / 1000, 1)} ${unit === "lbs" ? "mil lb" : "t"}`);
+  const mio = orden.find((x) => x.yo)?.[por];
+  const puesto = orden.filter((x) => x[por] > mio).length + 1;
+  const empate = orden.some((x) => !x.yo && x[por] === mio);
+  const valor = (x) => { if (por === "dias") return `${x.dias} ${x.dias === 1 ? "día" : "días"}`; const g = pesoGrande(x.volumen, unit); return `${numeroAR(g.valor, g.corta === "t" || g.corta === "mil lb" ? 1 : 0)} ${g.corta}`; };
   return (<>
-    <p className="me-frase grande">{puesto === 1 ? "Les ganaste a todos" : `Quedaste ${puesto}.º de ${orden.length}`}</p>
-    <div className="me-segmento" role="tablist" aria-label="Comparar por">
-      {[["dias", "Días"], ["volumen", "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "on" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
-    </div>
+    <p className="me-frase grande">{puesto === 1 ? (empate ? "Empataste arriba" : "Les ganaste a todos") : `Quedaste ${puesto}.º de ${orden.length}`}</p>
+    {hayPeso && hayDias && <div className="me-segmento" role="tablist" aria-label="Comparar por">
+      {[["dias", "Días"], ["volumen", unit === "lbs" ? "Libras" : "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "on" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
+    </div>}
     <ol key={por} className="me-carrera">
       {orden.map((x, k) => (
         <li key={x.uid} className={x.yo ? "yo" : ""} style={{ "--f": x[por] / max, "--d": `${120 + k * 90}ms`, "--c": x.color || "#8a8c92" }}>
@@ -14974,17 +15073,17 @@ function AutoConRuedas() {
 function ToneladasMes({ volumen, unit, autos }) {
   const [listo, setListo] = useState(false);
   const { p, props } = useMantener(2400, () => setListo(true));
-  const total = kgToDisplay(volumen, unit) / 1000;
+  const total = pesoGrande(volumen, unit);
   const n = Math.min(autos, 40);
   const llegaron = Math.round(p * n);
   return (<>
     <p className="me-frase">{listo ? "Levantaste" : p > 0 ? "Seguí apretando" : "¿Cuánto levantaste este mes?"}</p>
-    <p className="me-enorme num-display">{numeroAR(total * p, 1)}<small>{unit === "lbs" ? "mil lb" : "t"}</small></p>
-    <div className="me-estacionamiento" aria-hidden="true">
+    <p className="me-enorme num-display">{numeroAR(total.valor * p, total.dec ? 1 : 0)}<small>{total.corta}</small></p>
+    {n > 0 && <div className="me-estacionamiento" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => <span key={i} className={`me-auto ${i < llegaron ? "llego" : ""}`} style={{ "--i": i % 8 }}><AutoConRuedas /></span>)}
-    </div>
+    </div>}
     {listo
-      ? <p className="me-frase me-ton-final">Como <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
+      ? n > 0 && <p className="me-frase me-ton-final">Como <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
       : (
         <button type="button" className={`me-levantar ${p > 0 ? "apretando" : ""}`} style={{ "--p": p }} {...props} aria-label="Mantené apretado para levantar">
           <svg viewBox="0 0 120 40" className="me-levantar-barra" aria-hidden="true"><rect x="4" y="18" width="112" height="4" rx="2" /><rect x="14" y="6" width="9" height="28" rx="2.5" /><rect x="24" y="10" width="7" height="20" rx="2" /><rect x="97" y="6" width="9" height="28" rx="2.5" /><rect x="89" y="10" width="7" height="20" rx="2" /></svg>
@@ -15073,14 +15172,18 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const sel = elegido ? porFechaDia[elegido] : null;
   const mesNombre = capitalizar(NOMBRES_MES[m0]);
   const mesAntes = NOMBRES_MES[(m0 + 11) % 12];
-  const autos = Math.max(1, Math.round((data.volumen || 0) / 1500));
-  const totalRecords = (data.diasDetalle || []).reduce((t, d) => t + (d.records || 0), 0);
+  const autos = Math.round((data.volumen || 0) / 1500);
+  const totalRecords = data.records || 0;
+  const levantado = pesoGrande(data.volumen || 0, unit);
   const est = data.estrella;
   const kgEst = est?.mejor?.kg ? Math.round(kgToDisplay(est.mejor.kg, unit) * 10) / 10 : 0;
   const porDia = data.porDiaSemana || [];
   const maxDia = Math.max(1, ...porDia);
   const topDia = porDia.indexOf(maxDia);
   const nombreTop = DIAS_DE_LA_SEMANA[topDia] || "";
+  const enPlural = nombreTop.endsWith("s") ? nombreTop : `${nombreTop}s`;
+  // "No fallás" sólo si fuiste todos los de ese mes.
+  const noFalla = maxDia >= Array.from({ length: total }, (_, i) => (vacios + i) % 7).filter((d) => d === topDia).length;
   const marcas = data.todasMarcas || data.marcas || [];
   const mejorMarca = marcas.reduce((m, x) => (x?.kg > 0 && (!m || estimate1RM(x.kg, x.reps) > estimate1RM(m.kg, m.reps)) ? x : m), null);
   const pesado = (data.diasDetalle || []).reduce((m, d) => (!m || (d.volumen || 0) > (m.volumen || 0) ? d : m), null);
@@ -15097,14 +15200,16 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           <h3 className="me-titulo" style={{ "--letras": mesNombre.length }}>{mesNombre}</h3>
           <div className="me-tres">
             <span><b className="num-display">{data.dias}</b><small>{data.dias === 1 ? "día" : "días"}</small></span>
-            <span><b className="num-display">{numeroAR((data.volumen || 0) / 1000, 1)}</b><small>toneladas</small></span>
+            {data.volumen > 0
+              ? <span><b className="num-display">{numeroAR(levantado.valor, levantado.dec)}</b><small>{levantado.unidad}</small></span>
+              : <span><b className="num-display">{data.series}</b><small>{data.series === 1 ? "serie" : "series"}</small></span>}
             <span><b className="num-display">{totalRecords}</b><small>{totalRecords === 1 ? "récord" : "récords"}</small></span>
           </div>
           <p className="me-baja" aria-hidden="true"><ChevronDown size={18} /></p>
         </Franja>
 
         <Franja clase="me-dias" derecha semilla={7} etiqueta="Los días que fuiste">
-          <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{conSigno(data.dias - ant.dias, 0)} contra {mesAntes}</span></> : null}</p>
+          <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{data.dias === ant.dias ? `igual que ${mesAntes}` : `${conSigno(data.dias - ant.dias, 0)} contra ${mesAntes}`}</span></> : null}</p>
           <div className="me-cal" role="grid" aria-label={`Los días de ${NOMBRES_MES[m0]}`}>
             <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}<small aria-hidden="true" className="me-cal-veces-cab">Veces</small></div>
             {Array.from({ length: Math.ceil((vacios + total) / 7) }, (_, fila) => {
@@ -15124,7 +15229,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </div>
           {sel && (
             <div key={elegido} className="me-det" aria-live="polite">
-              <div><b>{diaSemana(elegido)} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} series · {volumenEnTexto(sel.volumen, unit)} {u}{sel.entrada ? ` · ${sel.entrada}` : ""}</small></div>
+              <div><b>{diaSemana(elegido)} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} {sel.series === 1 ? "serie" : "series"}{sel.volumen > 0 ? ` · ${volumenEnTexto(sel.volumen, unit)} ${u}` : ""}{sel.entrada ? ` · ${sel.entrada}` : ""}</small></div>
               {sel.records > 0 && <span className="rec">{sel.records === 1 ? "Récord" : `${sel.records} récords`}</span>}
             </div>
           )}
@@ -15149,7 +15254,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
-        {pesado && (
+        {pesado?.volumen > 0 && (
           <Franja clase="me-pesado" semilla={9} etiqueta="Tu día más pesado">
             {diaHallado == null && (data.diasDetalle || []).length >= 3 ? (
               <EncontraElDia prefijo={data.prefijo} dias={data.diasDetalle || []} pesado={pesado} unit={unit} onListo={(ok) => setDiaHallado(ok)} />
@@ -15201,7 +15306,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
                 return (
                   <button key={m.exercise} style={{ "--d": `${200 + i * 80}ms` }} className={ab ? "abierto" : ""} onClick={() => { haptic(8); setAbierto(ab ? null : m.exercise); }} aria-expanded={ab}>
                     <span>{m.exercise}</span>
-                    <span className="m"><b>{m.reps} × {conComa(kg)}</b><small>{m.date ? fechaCorta(m.date) : ""} · 1RM {numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} {u}</small></span>
+                    <span className="m"><b>{m.kg > 0 ? `${m.reps} × ${conComa(kg)}` : `${m.reps} reps`}</b><small>{m.date ? fechaCorta(m.date) : ""}{m.kg > 0 ? ` · 1RM ${numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} ${u}` : ""}</small></span>
                   </button>
                 );
               })}
@@ -15216,9 +15321,9 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
-        {data.dias >= 3 && porDia.length === 7 && (
+        {data.dias >= 3 && porDia.length === 7 && maxDia >= 2 && (
           <Franja clase="me-cost" semilla={13} etiqueta="Qué días vas">
-            <p className="me-frase grande">Los <b>{nombreTop.endsWith("s") ? nombreTop : `${nombreTop}s`}</b> no fallás</p>
+            <p className="me-frase grande">{noFalla ? <>Los <b>{enPlural}</b> no fallás</> : <>Tu día: los <b>{enPlural}</b></>}</p>
             <div className="me-barras7" aria-hidden="true">
               {porDia.map((v, i) => <span key={i} className={i === topDia ? "top" : ""}><i style={{ "--f": v / maxDia, "--d": `${i * 60}ms` }} /><small>{LETRAS_SEMANA[i]}</small></span>)}
             </div>
@@ -18372,7 +18477,10 @@ function PiezaDeSemana({ tipo, n, estado, alto, animar, demora, manera = MANERA_
     </div>
   );
 }
+// Vista previa (23/12): `modusfit_objeto` en sacos, mancuernas o vallas.
+const OBJETO_DEL_CICLO = (() => { try { const o = localStorage.getItem("modusfit_objeto"); return ["sacos", "mancuernas", "vallas"].includes(o) ? o : null; } catch { return null; } })();
 function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, animar = false, meta = null }) {
+  if (OBJETO_DEL_CICLO) return <PiezasCiclo objeto={OBJETO_DEL_CICLO} semanas={semanas.map((s) => ({ ...s, tipo: s.tipo || (s.descarga ? "descarga" : "entrenamiento") }))} trainWeeks={trainWeeks} meta={meta} animar={animar} />;
   const conTiza = semanas.some((s) => s.sesiones != null);
   const lugar = alto - (conTiza ? 16 : 0);
   const altura = (wi, tipo) => Math.round(lugar * (ALTO_DE_PIEZA[MANERA_DE_SEMANA]?.[tipo] ?? 0.45 + (Math.min(wi, trainWeeks - 1) / Math.max(1, trainWeeks - 1)) * 0.55));
@@ -18407,6 +18515,7 @@ function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, anim
 // meta de la semana), sin su racha que vuelve a cero; y ver el avance contra lo
 // que te propusiste ayuda a cumplirlo (metaanálisis de Harkin et al., 2016).
 function CajonesSemanas({ semanas = [], meta = null, alto = 100, animar = false }) {
+  if (OBJETO_DEL_CICLO) return <PiezasSemanas objeto={OBJETO_DEL_CICLO} semanas={semanas} meta={meta} animar={animar} />;
   const tope = Math.max(1, meta || 0, ...(meta ? [] : semanas.map((s) => s.sesiones)));
   const raya = Math.round(alto * 0.88);
   return (
@@ -18914,7 +19023,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
     try {
       const res = await fetchIA(
         { action: "chat", systemPrompt: "Sos un entrenador de fuerza experto en periodización. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] },
-        { signal: controller.signal },
+        { signal: controller.signal, tipo: "planificar" },
       );
       if (!res.ok) {
         const errBody = await res.json().catch(() => null);
@@ -23426,7 +23535,7 @@ function buildExportRows(filteredSessions, exerciseNotes = {}) {
         date: s.date, dayLabel, durationMin: s.durationMin, completionPct: s.completionPct,
         exerciseId: it.exerciseId, exercise: it.exerciseName, muscle: it.exerciseMuscle || null, set: it.setIndex + 1,
         reps: it.reps, kg: it.kg, minutes: it.minutes, km: it.km, rpe: it.rpe,
-        isImprovement: it.isImprovement, note: resolveExportNote(exerciseNotes, it.exerciseId, it.setIndex),
+        isImprovement: it.isImprovement, recordDelEjercicio: !!it.recordDelEjercicio, deload: !!it.deload, note: resolveExportNote(exerciseNotes, it.exerciseId, it.setIndex),
       });
     });
   });
@@ -23479,11 +23588,14 @@ function resumirSesiones(filtered, tramos = null) {
   // Las marcas concretas, no sólo cuántas: qué ejercicio y con cuánto. De
   // cada ejercicio se guarda la MEJOR del período (por 1RM estimado), si no
   // una progresión de cinco sesiones llenaba la lista con el mismo nombre.
+  // Récord es superar al ejercicio entero, como la copa del cuaderno (23/12):
+  // con la mejora de cada serie, la primera semana todo salía "récord" y el mes
+  // decía un número arriba y otro abajo. A peso corporal cuentan las reps.
   const mejoresPorEjercicio = {};
-  rows.filter((r) => r.isImprovement && r.kg && r.reps).forEach((r) => {
+  rows.filter((r) => r.recordDelEjercicio && r.reps > 0).forEach((r) => {
     const prev = mejoresPorEjercicio[r.exercise];
     if (!prev || prScore(r.kg, r.reps) > prScore(prev.kg, prev.reps)) {
-      mejoresPorEjercicio[r.exercise] = { exercise: r.exercise, kg: r.kg, reps: r.reps, date: r.date };
+      mejoresPorEjercicio[r.exercise] = { exercise: r.exercise, kg: r.kg || 0, reps: r.reps, date: r.date };
     }
   });
   const marcas = Object.values(mejoresPorEjercicio).sort((a, b) => prScore(b.kg, b.reps) - prScore(a.kg, a.reps));
@@ -23523,6 +23635,11 @@ function resumirSesiones(filtered, tramos = null) {
   return {
     dias: porFecha.length,
     series: rows.length,
+    // El cardio va en minutos, y una semana (o un mes) sólo de descarga no se
+    // compara con una de entrenamiento.
+    minutosCardio: Math.round(rows.reduce((t, r) => t + (r.minutes || 0), 0)),
+    seriesCardio: rows.filter((r) => r.minutes != null).length,
+    soloDescarga: rows.every((r) => r.deload),
     volumen,
     records: marcas.length,
     marcas: marcas.slice(0, 4),
@@ -23546,7 +23663,7 @@ function resumirSesiones(filtered, tramos = null) {
       const hora = (t) => { if (!t) return null; const d = new Date(t); return isNaN(d) ? null : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
       const recs = (sesion?.items || []).filter((it) => it.recordDelEjercicio);
       return { date: g.date, etiqueta: g.dayLabel || "", series: g.rows.length, minutos: g.durationMin || 0, color: ROUTINE[sesion?.dayKeys?.[0]]?.color || null, volumen: Math.round(g.rows.reduce((acc, r) => acc + vol(r.kg, r.reps), 0)),
-        entrada: hora(sesion?.startedAt), salida: hora(sesion?.endedAt), records: recs.length, recordsDe: [...new Set(recs.map((it) => it.exerciseName))].slice(0, 3),
+        entrada: hora(sesion?.startedAt), salida: hora(sesion?.endedAt), records: new Set(recs.map((it) => it.exerciseName)).size, recordsDe: [...new Set(recs.map((it) => it.exerciseName))].slice(0, 3),
         ejercicios: [...new Set((sesion?.items || []).map((it) => it.exerciseName))].slice(0, 8), descarga: !!sesion?.isDeload };
     }),
     porDiaSemana: porFecha.reduce((n, g) => { n[(new Date(`${g.date}T00:00:00`).getDay() + 6) % 7]++; return n; }, [0, 0, 0, 0, 0, 0, 0]),
@@ -23559,7 +23676,7 @@ function sumarAnterior(data, anterior) {
   if (!anterior) return;
   if (anterior.volumen > 0) data.vsAnterior = Math.round(((data.volumen - anterior.volumen) / anterior.volumen) * 100);
   data.diasAnterior = anterior.dias;
-  data.anterior = { dias: anterior.dias, series: anterior.series, volumen: anterior.volumen, minutos: anterior.minutos, regiones: anterior.regiones };
+  data.anterior = { dias: anterior.dias, series: anterior.series, volumen: anterior.volumen, minutos: anterior.minutos, regiones: anterior.regiones, soloDescarga: anterior.soloDescarga };
 }
 const volumenDeSesiones = (sesiones) => Math.round(sesiones.reduce((t, s) => t + (s.totalVolume || 0), 0));
 // El lunes (a las 0) de la semana de una fecha.
@@ -23722,17 +23839,21 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
 
 // `planeados`: cuántos días pide tu cronograma por semana (para el puntaje de
 // asistencia; ver puntajeAsistencia).
-function computeWeekRecap(logs, trainingSessions, planeados = 0) {
+// `fecha`: un día de la semana que se resume (sin ella, ésta).
+const claveDeSemana = (domingo, perfil) => `modusfit_resumen_semana_${domingo}_${perfil}`;
+function computeWeekRecap(logs, trainingSessions, planeados = 0, fecha = new Date()) {
   const idx = buildSessionsIndex(logs, trainingSessions);
-  const data = resumirSesiones(getSessionsForPeriod(idx, "week"), tramosDeSemana);
-  if (!data) return null;
   // Las sesiones de la semana que arranca en `lunes`.
   const deLaSemana = (lunes) => {
     const fin = new Date(lunes); fin.setDate(fin.getDate() + 6);
     const desde = localDateStr(lunes), hasta = localDateStr(fin);
     return idx.filter((s) => s.date >= desde && s.date <= hasta);
   };
-  const esta = lunesDe(new Date());
+  const esta = lunesDe(fecha);
+  const data = resumirSesiones(deLaSemana(esta), tramosDeSemana);
+  if (!data) return null;
+  data.planeados = planeados;
+  data.primera = !idx.some((s) => s.date < localDateStr(esta));
   const previa = new Date(esta); previa.setDate(previa.getDate() - 7);
   sumarAnterior(data, resumirSesiones(deLaSemana(previa)));
   // Esta semana y las siete de antes, para ver si venís subiendo.
@@ -24526,6 +24647,8 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
   // hubieras entrado.
   const [showPlanificadorIA, setShowPlanificadorIA] = useState(false);
   const [googleLinkError, setGoogleLinkError] = useState("");
+  const [juntar, setJuntar] = useState(null); // { uid, email, copia }: la cuenta ya tiene historial en la nube
+  const [vinculando, setVinculando] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null); // null | "syncing" | "ok" | "error"
   // El mes de alta alcanza: "desde octubre de 2026" entra en una línea.
   const mesDeAlta = profile?.joinedAt ? mesAnioAR(profile.joinedAt) : null;
@@ -24714,29 +24837,50 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
   // nube por primera vez — así, si después entrás con esta misma cuenta
   // desde otro dispositivo, la encuentra (ver fetchProfileFromCloud en
   // handleGoogleLogin).
+  const errorDeVincular = (err) => {
+    console.error("Error al vincular con Google:", err);
+    setGoogleLinkError(err?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "No se pudo vincular con Google. Intentá de nuevo.");
+  };
+  const vincular = async (uid, email, cloudProfile) => {
+    const updatedFields = { ...unirConLaNube(uid, profile, cloudProfile), googleUid: uid, email };
+    // Sobre el perfil de ahora: una serie guardada mientras se leía la nube
+    // no se pierde.
+    onUpdateProfile((actual) => ({ ...unirConLaNube(uid, actual, cloudProfile), googleUid: uid, email }));
+    await syncProfileToCloud(uid, { ...updatedFields, name: profileName });
+  };
+  // 23/12: una cuenta que ya usa otro perfil del teléfono se rechaza, y si la
+  // nube tiene un perfil de esa cuenta se pregunta antes de juntarlos (dos
+  // historiales mezclados no se separan).
   const handleLinkGoogle = async () => {
-    setGoogleLinkError("");
+    if (vinculando) return;
+    setGoogleLinkError(""); setVinculando(true);
+    const antes = auth.currentUser?.uid || null;
     try {
       const pluginUser = await googleSignIn();
       const firebaseUser = auth.currentUser || pluginUser;
       const uid = firebaseUser.uid;
       const email = firebaseUser.email || pluginUser.email || profile?.email;
-      // BUG FIX: si esta cuenta de Google YA tiene datos en la nube (subidos
-      // desde OTRO dispositivo), hay que fusionarlos con los de este perfil
-      // antes de subir — antes esto pisaba la nube entera con un setDoc sin
-      // merge, así que un perfil local casi vacío podía borrar de un saque
-      // todo el historial que ya estaba sincronizado desde otro dispositivo.
-      const cloudProfile = await fetchProfileFromCloud(uid);
-      const updatedFields = { ...unirConLaNube(uid, profile, cloudProfile), googleUid: uid, email };
-      // Sobre el perfil de ahora: una serie guardada mientras se leía la nube
-      // no se pierde.
-      onUpdateProfile((actual) => ({ ...unirConLaNube(uid, actual, cloudProfile), googleUid: uid, email }));
-      await syncProfileToCloud(uid, { ...updatedFields, name: profileName });
-    } catch (err) {
-      console.error("Error al vincular con Google:", err);
-      setGoogleLinkError(err?.message === "NUBE_ILEGIBLE" ? "No pudimos leer tu copia en la nube. Probá con señal." : "No se pudo vincular con Google. Intentá de nuevo.");
-    }
+      const otro = perfilDeLaCuenta(loadProfiles(), uid, profileName);
+      if (otro) {
+        // Si el otro perfil ya tenía su sesión abierta, se le deja como estaba.
+        if (antes !== uid) await soltarGoogle();
+        setGoogleLinkError(`Esa cuenta ya es del perfil ${otro} en este teléfono. Elegí otra.`);
+        return;
+      }
+      const copia = await fetchProfileFromCloud(uid);
+      if (copia) { setJuntar({ uid, email, copia: resumenDeCopia(copia) }); return; }
+      await vincular(uid, email, null);
+    } catch (err) { errorDeVincular(err); }
+    finally { setVinculando(false); }
   };
+  const confirmarJuntar = async () => {
+    setVinculando(true);
+    // Se lee de nuevo: pudo cambiar mientras estaba la pregunta.
+    try { await vincular(juntar.uid, juntar.email, await fetchProfileFromCloud(juntar.uid)); }
+    catch (err) { errorDeVincular(err); }
+    finally { setVinculando(false); setJuntar(null); }
+  };
+  const noJuntar = () => { setJuntar(null); soltarGoogle(); };
 
   return (
     <div className="space-y-4">
@@ -24840,7 +24984,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
           )}
         </div>
       ) : (
-        <button onClick={handleLinkGoogle} className="ajuste-renglon boton">
+        <button onClick={handleLinkGoogle} disabled={vinculando} className="ajuste-renglon boton">
           <svg className="w-4 h-4 shrink-0 mx-0.5" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
             <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -24861,7 +25005,16 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
       )}
       {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
         </div>
-        {googleLinkError && <p className="text-rose-400 text-xs text-center pt-2">{googleLinkError}</p>}
+        {googleLinkError && <p role="alert" className="text-rose-400 text-xs text-center py-2 px-3 break-words">{googleLinkError}</p>}
+        {juntar && (
+          <PreguntaDeCuenta titulo="Esa cuenta ya tiene un perfil. ¿Es tuyo?" si="Sí, juntarlos" no="No, usar otra cuenta" ocupado={vinculando}
+            onSi={confirmarJuntar} onNo={noJuntar} onCerrar={noJuntar}>
+            <p><b>{juntar.copia.nombre || juntar.email}</b>{juntar.copia.nombre && juntar.email ? `, ${juntar.email}` : ""}. {juntar.copia.dias
+              ? `${juntar.copia.dias} ${juntar.copia.dias === 1 ? "día entrenado" : "días entrenados"}, el último el ${fechaLargaAR(new Date(`${juntar.copia.ultimo}T12:00:00`))}.`
+              : "Todavía sin entrenamientos."}</p>
+            <p className="mt-2">Se suma al historial de {profileName}, y después no se pueden separar.</p>
+          </PreguntaDeCuenta>
+        )}
       </section>
 
       <section className="grupo-ajustes tablero" aria-label="Tu entrenamiento">
@@ -25233,7 +25386,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         <button onClick={() => setShowDeletePin(true)} className="ajuste-renglon boton peligro"><span className="icono-suelto"><Trash2 size={15} /></span><span className="ajuste-renglon-nombre">Eliminar el perfil de {profileName}</span></button>
       ) : (
         <div className="bg-rose-500/5 border border-rose-500/20 rounded-2xl p-4 bounce-in">
-          <div className="flex items-start gap-2.5 mb-4"><AlertTriangle size={16} className="text-rose-400 mt-0.5 shrink-0" /><p className="text-xs text-rose-400 font-semibold">{profile?.pin ? "Esto borra el perfil y todo el historial de forma permanente. Ingresá tu PIN para confirmar." : "Esto borra el perfil y todo el historial de forma permanente. No se puede deshacer."}</p></div>
+          <div className="flex items-start gap-2.5 mb-4"><AlertTriangle size={16} className="text-rose-400 mt-0.5 shrink-0" /><p className="text-xs text-rose-400 font-semibold">{profile?.pin ? "Esto borra el perfil y todo el historial de forma permanente. Ingresá tu PIN para confirmar." : "Esto borra el perfil y todo el historial de forma permanente. No se puede deshacer."}{profile?.googleUid ? " Antes, Google te pide confirmar tu cuenta." : ""}</p></div>
           {profile?.pin ? <PinInput label="PIN para confirmar" onComplete={handleDeleteConfirm} error={deleteError} onCancel={() => setShowDeletePin(false)} /> : (
             <div className="flex gap-2"><button onClick={() => setShowDeletePin(false)} className="flex-1 py-3 rounded-xl bg-slate-800 text-slate-400 text-sm font-semibold">Cancelar</button><button onClick={borrar} disabled={borrando} className="flex-1 py-3 rounded-xl bg-rose-500 !text-white text-sm font-bold">{borrando ? "Borrando…" : "Eliminar perfil"}</button></div>
           )}
@@ -25607,7 +25760,7 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
   }, [username, myUid]);
   const agregar = async () => {
     if (!persona) return;
-    try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); medir("amigo_agregado", { canal: "buscador" }); }
+    try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); medir("amigo_agregado", { canal: "link" }); }
     catch { setEstado("ya"); }
   };
   const nombre = persona?.basic?.name?.split(" ")[0] || `@${username}`;
@@ -25656,6 +25809,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
   const [raw, setRaw] = useState("");
   const [state, setState] = useState("idle"); // idle|searching|done|qr_error|qr_ajeno
   const [resultados, setResultados] = useState([]);
+  const [porQr, setPorQr] = useState(false); // de dónde salió la lista (la medición)
   const [scanning, setScanning] = useState(false);
   const [camara, setCamara] = useState(false);
   const hayCamara = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
@@ -25669,7 +25823,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
     setState("searching");
     const lista = await buscarPorNombre(q, myUid);
     if (yo !== pedido.current) return;
-    setResultados(lista);
+    setResultados(lista); setPorQr(false);
     setState("done");
   };
   // Busca solo, un rato después de que dejás de escribir.
@@ -25687,7 +25841,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
       if (hit && hit.uid !== myUid) {
         const basic = await getPublicBasic(hit.uid);
         setRaw(""); pedido.current++;
-        setResultados([{ uid: hit.uid, basic }]); setState("done");
+        setResultados([{ uid: hit.uid, basic }]); setPorQr(true); setState("done");
       } else setState(hit ? "idle" : "qr_ajeno");
       return;
     }
@@ -25739,7 +25893,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
                 if (st === "pending_sent") return <span className="chip-plan shrink-0">Enviada</span>;
                 if (st === "pending_received") return <span className="chip-plan sigue shrink-0">Te escribió</span>;
                 return (
-                  <button onClick={() => onSendFriendRequest(r.uid)} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 40, paddingInline: 14 }} aria-label={`Agregar a ${r.basic?.name || "esta persona"}`}>
+                  <button onClick={() => onSendFriendRequest(r.uid, porQr ? "qr" : "buscador")} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 40, paddingInline: 14 }} aria-label={`Agregar a ${r.basic?.name || "esta persona"}`}>
                     <UserPlus size={15} /> Agregar
                   </button>
                 );
@@ -25777,7 +25931,14 @@ function RoutineProposalCard({ proposal, basic, onRespond }) {
   // El alumno lee el plan en SU unidad; viaja en kg, como siempre.
   const unitProp = useWeightUnit();
   const [expanded, setExpanded] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  // Si falla se dice y se puede volver a tocar (23/12: los botones quedaban
+  // apagados, sin explicación).
+  const responder = async (acepta) => {
+    setBusy(true); setError("");
+    try { await onRespond(acepta); }
+    catch (e) { console.warn("[propuesta] no se pudo responder:", e?.code || e?.message || e); setError(errorAlResponder(e)); setBusy(false); }
+  };
   // Dos tipos de propuesta comparten esta misma tarjeta/colección (ver
   // createProgressionProposal en social.js): reemplazo de rutina completa
   // (proposedRoutine) o meta semanal de un solo ejercicio/serie
@@ -25853,9 +26014,10 @@ function RoutineProposalCard({ proposal, basic, onRespond }) {
             <p className="ficha-aviso"><AlertTriangle size={15} />No pudimos leer esta rutina. Pedile a tu entrenador que te la mande de nuevo.</p>
           )}
           <div className="flex gap-2">
-            <button disabled={busy} onClick={async () => { setBusy(true); await onRespond(false); }} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold disabled:opacity-50">Rechazar</button>
-            <button disabled={busy} onClick={async () => { setBusy(true); await onRespond(true); }} className="flex-1 py-2.5 rounded-xl !text-white text-xs font-bold disabled:opacity-50" style={{ backgroundColor: accentColor }}>{isProgression ? "Aceptar metas" : "Aceptar y activar"}</button>
+            <button disabled={busy} onClick={() => responder(false)} className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-400 text-xs font-bold disabled:opacity-50">Rechazar</button>
+            <button disabled={busy} onClick={() => responder(true)} className="flex-1 py-2.5 rounded-xl !text-white text-xs font-bold disabled:opacity-50" style={{ backgroundColor: accentColor }}>{isProgression ? "Aceptar metas" : "Aceptar y activar"}</button>
           </div>
+          {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
         </div>
       )}
     </div>
@@ -28689,8 +28851,8 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   // entrenador/alumno, que sí tiene su propio mensaje): quedaba como si el
   // botón "Agregar" no hubiera hecho nada.
   const [friendSendError, setFriendSendError] = useState("");
-  const doSendFriendRequest = async (otherUid) => {
-    try { await sendFriendRequest(uid, otherUid); setFriendSendError(""); refresh(); }
+  const doSendFriendRequest = async (otherUid, canal = "buscador") => {
+    try { await sendFriendRequest(uid, otherUid); medir("amigo_agregado", { canal }); setFriendSendError(""); refresh(); }
     catch (err) {
       console.warn("[social] No se pudo enviar la solicitud de amistad:", err?.message || err);
       setFriendSendError("Esa persona ya tiene una solicitud pendiente o aceptada con vos. Revisá más abajo.");
@@ -29116,6 +29278,8 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             onRespondLink={doRespondTrainer}
             onRemoveLink={doRemoveTrainerLink}
             onRespondProposal={async (p, accept) => {
+              // Sin señal, Firestore deja la respuesta en cola y no contesta.
+              if (!navigator.onLine) throw new Error("sin señal");
               await respondToRoutineProposal(p.id, accept);
               if (accept) {
                 // BUG FIX: antes, si no tenías rutina activa o el
@@ -32829,7 +32993,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
             const response = await fetchIA(
               { action: "chat", systemPrompt, history, enVivo: true },
               // El reintento es la misma pregunta: no se descuenta de nuevo.
-              { signal: controller.signal, gratis: attempt > 1 },
+              { signal: controller.signal, gratis: attempt > 1, tipo: opciones.rutina ? "rutina" : "chat" },
             );
 
             if (!response.ok) {
@@ -32966,7 +33130,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         // bitácora de fallos ni se disfraza de error de conexión.
         if (err.sinCupo) {
           const conPremium = necesitaPremium();
-          setMessages((prev) => [...prev, { role: "assistant", text: conPremium ? `${mensajeSinCupoIA()} Con Premium tenés ${CUPO_IA_PREMIUM} por día.` : mensajeSinCupoIA() }], targetConvId);
+          setMessages((prev) => [...prev, { role: "assistant", text: conPremium ? `${mensajeSinCupoIA()} Con Premium tenés ${cupoPremium()} por día.` : mensajeSinCupoIA() }], targetConvId);
           if (conPremium) pedirPaywall("ia_cupo");
           return;
         }
@@ -34010,7 +34174,7 @@ function ImportRoutineModal({ onImport, onEditar = null, onClose, inicial = null
       // Un reintento ante una falla de red o un corte puntual.
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          const response = await fetchIA({ action: "detect", text: texto, images: fotos.map(({ mimeType, data }) => ({ mimeType, data })) }, { signal: control.signal });
+          const response = await fetchIA({ action: "detect", text: texto, images: fotos.map(({ mimeType, data }) => ({ mimeType, data })) }, { signal: control.signal, reintento: attempt > 1 });
           if (!response.ok) {
             const errBody = await response.json().catch(() => null);
             const serverMsg = errBody?.error;
@@ -34743,7 +34907,7 @@ function PersonalizedRoutineWizard({ profile, onUpdateProfile, onCreateRoutine, 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 65000);
         try {
-          const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal });
+          const res = await fetchIA({ action: "chat", systemPrompt: "Sos un entrenador experto. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] }, { signal: controller.signal, tipo: "rutina", reintento: attempt > 1 });
           clearTimeout(timeoutId);
           if (!res.ok) {
             // BUG FIX: antes se tiraba un Error("server") genérico sin leer
@@ -37028,9 +37192,12 @@ export default function App() {
   // guardado (lo usa scripts/probar-flujos.mjs).
   // La medición (src/medicion.js): se carga cuando se fue la pantalla de
   // carga. Apagada sin VITE_MEDICION_ACTIVA.
-  useEffect(() => despuesDelArranque(() => { iniciarMedicion(); }), []);
+  useEffect(() => despuesDelArranque(empezarMedicionConCalma), []);
   const [tab, setTab] = useState(() => (import.meta.env.DEV && (new URLSearchParams(window.location.search).get("demo") || new URLSearchParams(window.location.search).get("pestana"))) || "rutina");
-  useEffect(() => { medir("screen_view", { firebase_screen: tab }); }, [tab]);
+  // Con un perfil abierto: en la pantalla de entrada todavía no hay pestañas.
+  const hayPerfilAbierto = !!activeProfile;
+  const sesionMedida = useRef(null); // la entrada de la última sesión medida al finalizar
+  useEffect(() => { if (hayPerfilAbierto) medir("screen_view", { firebase_screen: tab }); }, [tab, hayPerfilAbierto]);
   // La semana de descarga mirada antes de tiempo (ver RoutineView, `descargaPrevia`).
   const [descargaPrevia, setDescargaPrevia] = useState(false);
 
@@ -37427,8 +37594,6 @@ export default function App() {
     PARA_NOVEDADES.perfil = activeProfile || "";
     PARA_NOVEDADES.vistas = profile?.settings?.novedadesVistas || null;
   }, [profile?.trainingSessions?.length, activeProfile, profile?.settings?.novedadesVistas]);
-  // TU AÑO (ver TuAnio): sale solo una vez, desde la fecha del Wrapped de
-  // Spotify (fechaDelAnio) hasta fin de enero, si entrenaste al menos 5 días.
   // ARMAR LAS PESTAÑAS DE ANTEMANO (10/12, pedido: "la primera vez que paso
   // de Rutina a Progreso se traba un segundo, y lo mismo con Social"): apenas
   // abre la app, cuando no estás tocando nada, se arma oculta la que más
@@ -37464,26 +37629,13 @@ export default function App() {
     siguiente(0);
     return () => { vivo = false; window.clearTimeout(espera); cancelarOcio(ocio); };
   }, [hayPerfilParaPestanas]);
-  const [tuAnio, setTuAnio] = useState(null);
-  const sesionesParaTuAnio = profile?.trainingSessions;
-  useEffect(() => {
-    if (!activeProfile || !Array.isArray(sesionesParaTuAnio)) return undefined;
-    // Un robot de pruebas no lo ve salir solo (lo abre con el evento de desarrollo).
-    if (typeof navigator !== "undefined" && navigator.webdriver) return undefined;
-    const hoy = new Date(), hoyStr = todayStr();
-    const anio = hoyStr >= fechaDelAnio(hoy.getFullYear()) ? hoy.getFullYear() : hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : null;
-    if (!anio) return undefined;
-    const clave = `modusfit_tu_anio_${anio}_${activeProfile}`;
-    try { if (localStorage.getItem(clave)) return undefined; } catch { return undefined; }
-    if (new Set(sesionesParaTuAnio.filter((x) => String(x?.date || "").startsWith(String(anio))).map((x) => x.date)).size < 5) return undefined;
-    const t = setTimeout(() => { try { localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ } setTuAnio(anio); }, 2500);
-    return () => clearTimeout(t);
-  }, [activeProfile, sesionesParaTuAnio]);
+  const [tuAnio, setTuAnio] = useState(null); // cuándo sale: resumenPendiente, más abajo
   // Si esta cuenta es Premium (con el cobro apagado, nadie lo es ni lo
   // necesita). La cuenta de RevenueCat es la de Google (googleUid).
   useEffect(() => { iniciarSuscripcion(profile?.googleUid || null); }, [profile?.googleUid]);
   // El Premium de regalo (un código canjeado en Perfil) cuenta como Premium.
   useEffect(() => { aplicarRegalo(profile?.premiumRegalo || null); }, [profile?.premiumRegalo]);
+  useEffect(() => suscribirPremium(avisarFinDePrueba), []);
   // LA DESCARGA A PEDIDO (25/11, pedido: "no está más el sello para alternar
   // descarga y plan normal"): el sello sale todas las semanas, no sólo en la
   // de descarga del ciclo, así una mala semana la podés pasar a descarga sin
@@ -37678,6 +37830,9 @@ export default function App() {
           const [hh, mm] = String(st.reminderTime || "18:00").split(":").map(Number);
           sunday.setHours(hh || 18, mm || 0, 0, 0);
         }
+        // Si ya lo viste al finalizar, no se avisa: este efecto corre en cada
+        // apertura y volvía a programar el aviso que checkWeeklyRecap canceló.
+        try { if (localStorage.getItem(claveDeSemana(localDateStr(sunday), activeProfile))) return; } catch { /* sin almacenamiento */ }
         if (sunday.getTime() <= Date.now()) return; // ya pasó — la próxima corrida de este efecto reprograma para el domingo siguiente
         await LocalNotifications.createChannel({ id: "modusfit-recap-v1", name: "Resumen semanal", description: "Cómo te fue en la semana", importance: 3, vibration: true }).catch(() => {});
         await LocalNotifications.schedule({
@@ -37694,8 +37849,8 @@ export default function App() {
     // RESÚMENES DE MES Y AÑO: se avisan el día 1 del período nuevo a las
     // 11:00, cuando el anterior ya cerró de verdad. Tocarlos abre el resumen
     // (ver el listener de notificaciones); si no abrís la app ese día, el
-    // resumen igual te espera adentro la próxima vez que entres (ver el
-    // efecto de lastSeenMonthRecap/lastSeenYearRecap).
+    // resumen igual te espera adentro la próxima vez que entres (ver
+    // resumenPendiente).
     (async () => {
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9301 }, { id: 9302 }] }).catch(() => {});
@@ -37707,7 +37862,7 @@ export default function App() {
         await LocalNotifications.schedule({
           notifications: [
             { id: 9301, smallIcon: "ic_stat_modusfit", title: `Cerró ${MONTH_LABELS[ahora.getMonth()].toLowerCase()}`, body: "Tocá para ver tu mes: sesiones, volumen y qué días entrenaste.", channelId: "modusfit-recap-v1", schedule: { at: primeroMes, allowWhileIdle: true } },
-            { id: 9302, smallIcon: "ic_stat_modusfit", title: `Cerró tu ${ahora.getFullYear()}`, body: "Tocá para ver todo lo que entrenaste este año.", channelId: "modusfit-recap-v1", schedule: { at: primeroAnio, allowWhileIdle: true } },
+            ...(Number(st.tuAnioVisto) >= ahora.getFullYear() ? [] : [{ id: 9302, smallIcon: "ic_stat_modusfit", title: `Cerró tu ${ahora.getFullYear()}`, body: "Tocá para ver todo lo que entrenaste este año.", channelId: "modusfit-recap-v1", schedule: { at: primeroAnio, allowWhileIdle: true } }]),
           ],
         });
       } catch (e) { console.warn("[notif] resúmenes de mes/año:", e); }
@@ -37760,8 +37915,11 @@ export default function App() {
       const id = evento?.notification?.id;
       if (id === 9300) {
         const ctx = notifCtxRef.current || {};
-        const recap = computeWeekRecap(ctx.logs || {}, ctx.profile?.trainingSessions || [], diasPlaneados(ctx.profile));
-        if (recap) setWeeklyRecap(recap);
+        // El aviso sale el domingo: tocado el lunes, es de la semana que cerró.
+        const fecha = new Date();
+        if (fecha.getDay() !== 0) fecha.setDate(fecha.getDate() - fecha.getDay());
+        const recap = computeWeekRecap(ctx.logs || {}, ctx.profile?.trainingSessions || [], diasPlaneados(ctx.profile), fecha);
+        if (recap) { try { localStorage.setItem(claveDeSemana(localDateStr(fecha), loadActive()), "1"); } catch { /* sin almacenamiento */ } setWeeklyRecap(recap); }
         else setTab("progreso");
         return;
       }
@@ -38259,6 +38417,14 @@ export default function App() {
       const uid = p.googleUid;
       const u = await Promise.race([getCurrentUser(), new Promise((r) => setTimeout(() => r(null), 5000))]);
       if (!u || u.uid !== uid) return "Para borrar tus datos de la nube, primero volvé a entrar con Google (el aviso de arriba) y probá de nuevo.";
+      // Google de nuevo, antes de borrar nada (23/12): con un inicio de sesión
+      // viejo Firebase rechaza deleteUser, y la app decía que había terminado
+      // con la cuenta viva. Si se cancela o falla, no se borra nada.
+      try { await confirmarConGoogle(u); }
+      catch (e) {
+        console.warn("[borrar] Google no confirmó:", e?.code || e?.message || e);
+        return errorAlConfirmar(e);
+      }
       BORRADOS.add(uid);
       SUBIENDO.delete(uid);
       ULTIMA_SUBIDA.delete(uid);
@@ -38278,10 +38444,14 @@ export default function App() {
         await cleanupSocialData(uid, p.username || null, hash);
       } catch (e) { console.warn("[borrar] la limpieza de Social quedó a medias:", e?.message || e); }
       // Para Google Play, borrar el perfil borra la cuenta: después de la
-      // limpieza (que necesita la sesión), la cuenta de Firebase. Si Firebase
-      // pide haber entrado hace poco, se cierra la sesión y queda el pedido
-      // por mail (/eliminar-cuenta.html).
-      try { await deleteUser(u); } catch { await signOut(auth).catch(() => {}); }
+      // limpieza (que necesita la sesión), la cuenta de Firebase. Si falla no
+      // se dice que terminó: el perfil queda, sin subir nada (BORRADOS), y
+      // tocar de nuevo termina lo que falta.
+      try { await deleteUser(u); }
+      catch (e) {
+        console.warn("[borrar] no se pudo borrar la cuenta:", e?.code || e?.message || e);
+        return "Borramos tus datos de la nube, pero falta cerrar tu cuenta. Tocá Eliminar de nuevo, con señal, para terminar.";
+      }
       if (Capacitor.isNativePlatform()) FirebaseAuthentication.signOut().catch(() => {});
       try { localStorage.removeItem(claveSubido(uid)); } catch { /* ignorado a propósito */ }
       // Las subidas pendientes (el debounce de 4 s) ya pasaron; si después
@@ -38522,66 +38692,52 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [faltaSinCiclo, sobraSinCiclo, activeProfile]);
 
-  // Resúmenes de MES y AÑO: se muestran una sola vez por período, la primera
-  // vez que abrís la app con el período ya cerrado. Qué período ya viste se
-  // guarda en el perfil (lastSeenMonthRecap / lastSeenYearRecap), así
-  // sobrevive a cerrar la app y no se repite. Si en ese mes o año no
-  // entrenaste nada, no hay nada que mostrar: se marca como visto igual,
-  // para no re-chequear en cada arranque.
+  // EL RESUMEN DEL MES Y TU AÑO (23/12, los dos juntos): uno por apertura y una
+  // sola vez cada uno; cuál toca lo decide resumenPendiente (resumen-datos.js,
+  // con pruebas). Lo visto viaja a la nube (`lastSeenMonthRecap`,
+  // `settings.tuAnioVisto`), así un segundo teléfono no lo repite: con cuenta se
+  // espera un momento, para que llegue lo del otro. Antes eran dos efectos que no
+  // se miraban: en enero Tu año salía dos veces, en diciembre se abría encima del
+  // resumen del mes, y los dos podían caer en plena sesión o tapar el ticket.
   const recapMostradoRef = useRef(false);
+  const haySesion = !!profile?.activeSession;
+  const hayPerfilParaResumen = !!profile;
+  const pantallaOcupada = haySesion || !!(salidaPendiente || sessionSummary || weeklyRecap || periodRecap || tuAnio || cicloResumen || showWelcome || showHelp || novedades || recorrido || paywall);
+  const conCuenta = !!profile?.googleUid;
   useEffect(() => {
-    if (!profile) return;
-    const st = getProfileSettings(profile);
-    if (!st.weeklyRecapEnabled) return;
-    const mes = mesAnterior();
-    const anio = anioAnterior();
-    // El año manda sobre el mes: si acaba de cambiar el año, ver primero el
-    // resumen grande y el del mes queda para el siguiente arranque.
-    const pendiente = profile.lastSeenYearRecap !== anio
-      ? { clave: "lastSeenYearRecap", valor: anio, periodo: "anio", prefijo: anio }
-      : profile.lastSeenMonthRecap !== mes
-        ? { clave: "lastSeenMonthRecap", valor: mes, periodo: "mes", prefijo: mes }
-        : null;
-    if (!pendiente) return;
-    // BUG FIX (encontrado probándolo): al marcar el año como visto, el efecto
-    // se vuelve a disparar y el resumen del MES pisaba al del AÑO en el mismo
-    // arranque — sólo veías el chico, justo el 1 de enero. Se muestra UN
-    // resumen por sesión de app; el otro te espera la próxima vez que abras.
-    // El candado se echa sólo si de verdad hay algo que mostrar: un período
-    // sin entrenamientos se marca como visto y deja pasar al siguiente, en
-    // vez de gastar el turno en una ventana que nunca se abrió.
-    if (recapMostradoRef.current) return;
-    const data = computePrefixRecap(logs, profile.trainingSessions || [], pendiente.prefijo);
-    // Diferido a propósito: mostrar el modal es un efecto secundario de
-    // "ya cerró el período", no algo que deba pintarse en el mismo ciclo de
-    // render que lo detecta.
-    if (data) recapMostradoRef.current = true;
-    // Sin cleanup a propósito. Este efecto depende de `profile`, que es un
-    // objeto nuevo en cada render, así que se re-ejecuta enseguida: un
-    // `return () => clearTimeout(t)` cancelaba el timeout ANTES de que
-    // llegara a correr y el resumen no aparecía nunca (encontrado
-    // instrumentando: los datos se calculaban bien, el timer moría antes).
-    // No hace falta limpiarlo: recapMostradoRef ya garantiza que se programe
-    // una sola vez, y App no se desmonta.
-    setTimeout(() => {
-      // Tu año sale una sola vez (10/12): si ya salió en diciembre, en enero no.
-      let yaVisto = false;
-      if (pendiente.periodo === "anio") {
-        const clave = `modusfit_tu_anio_${Number(pendiente.prefijo)}_${activeProfile}`;
-        try { yaVisto = !!localStorage.getItem(clave); localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ }
+    if (!hayPerfilParaResumen || pantallaOcupada || recapMostradoRef.current) return undefined;
+    const t = setTimeout(() => {
+      const { profile: p, logs: l } = notifCtxRef.current || {};
+      if (!p || recapMostradoRef.current || getProfileSettings(p).weeklyRecapEnabled === false) return;
+      const sesiones = p.trainingSessions || [];
+      const clave = (anio) => `modusfit_tu_anio_${anio}_${activeProfile}`;
+      const hoy = todayStr();
+      const vistoAca = [Number(hoy.slice(0, 4)), Number(hoy.slice(0, 4)) - 1].find((a) => { try { return !!localStorage.getItem(clave(a)); } catch { return false; } }) || 0;
+      const enNube = Number(p.settings?.tuAnioVisto) || 0;
+      const tuAnioVisto = Math.max(vistoAca, enNube);
+      const recaps = {};
+      const recap = (prefijo) => (recaps[prefijo] ??= computePrefixRecap(l || {}, sesiones, prefijo) || { dias: 0 });
+      const que = resumenPendiente({ hoy, mesVisto: p.lastSeenMonthRecap, anioVisto: p.lastSeenYearRecap, tuAnioVisto, diasDelAnio: (a) => recap(String(a)).dias, hayMes: (m) => recap(m).dias > 0 });
+      // Un robot de pruebas no ve salir solo Tu año (lo abre con el evento de desarrollo).
+      const robot = typeof navigator !== "undefined" && navigator.webdriver;
+      const abreAnio = que.tipo === "anio" && !robot;
+      const visto = abreAnio ? que.anio : tuAnioVisto;
+      const cambios = { ...que.marcar, ...(visto > enNube ? { settings: { ...getProfileSettings(p), tuAnioVisto: visto } } : {}) };
+      if (Object.keys(cambios).length) handleUpdateProfile(cambios);
+      if (abreAnio) {
+        try { localStorage.setItem(clave(que.anio), "1"); } catch { /* sin almacenamiento */ }
+        if (Capacitor.isNativePlatform()) LocalNotifications.cancel({ notifications: [{ id: 9302 }] }).catch(() => {});
+        recapMostradoRef.current = true;
+        setTuAnio(que.anio);
+      } else if (que.tipo === "mes") {
+        recapMostradoRef.current = true;
+        setPeriodRecap({ periodo: "mes", etiqueta: etiquetaPeriodo(que.prefijo), data: recap(que.prefijo) });
       }
-      if (data && !yaVisto) setPeriodRecap({ periodo: pendiente.periodo, etiqueta: etiquetaPeriodo(pendiente.prefijo), data });
-      handleUpdateProfile({ [pendiente.clave]: pendiente.valor });
-    }, 0);
-    // Depende de `profile` entero, no sólo de los dos marcadores: el efecto
-    // corre una primera vez con el perfil todavía sin cargar y sale por el
-    // `if (!profile)`. Con las dependencias acotadas a los marcadores (que
-    // siguen en undefined antes y después de cargar) no volvía a correr
-    // nunca, y el resumen no aparecía. Re-ejecutarlo seguido no cuesta nada:
-    // sale enseguida si no hay período pendiente, y recapMostradoRef evita
-    // que se muestre dos veces.
+    }, conCuenta ? 2500 : 900);
+    return () => clearTimeout(t);
+    // Todo lo demás se lee al disparar, por notifCtxRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProfile, profile]);
+  }, [activeProfile, hayPerfilParaResumen, pantallaOcupada, conCuenta]);
 
   // Activa una rutina (preestablecida recién clonada, recién creada, o una
   // ya guardada que sólo hay que volver a marcar como activa). Si es la
@@ -38704,7 +38860,6 @@ export default function App() {
   };
   useEffect(() => { iniciarSesionRef.current = handleStartSession; });
   // El toque crea el audio sólo con una sesión en curso (ver obtenerAudioContext).
-  const haySesion = !!profile?.activeSession;
   useEffect(() => { AUDIO_EN_SESION = haySesion; }, [haySesion]);
   // Arma el resumen del entrenamiento de hoy: volumen (con factor de
   // mancuernas), series, ejercicios y los récords superados. Se calcula ANTES
@@ -38720,7 +38875,7 @@ export default function App() {
     const st = getProfileSettings(profile);
     if (!st.weeklyRecapEnabled || todayWeekdayKey() !== "sun") return;
     // Una sola vez por semana (10/12): finalizar otra sesión el domingo no lo repite.
-    const claveSemana = `modusfit_resumen_semana_${todayStr()}_${activeProfile}`;
+    const claveSemana = claveDeSemana(todayStr(), activeProfile);
     try { if (localStorage.getItem(claveSemana)) return; } catch { /* sin almacenamiento */ }
     const recap = computeWeekRecap(logs, updatedTrainingSessions, diasPlaneados(profile));
     if (recap) { setWeeklyRecap(recap); try { localStorage.setItem(claveSemana, "1"); } catch { /* sin almacenamiento */ } }
@@ -38774,7 +38929,9 @@ export default function App() {
   // el ticket"): al finalizar pasás por el molinete con la hora de salida, y
   // recién después sale el ticket. La barra al rack se sacó.
   const salirPorElMolinete = (resumen) => {
-    medir("entrenamiento_finalizado", { minutos: resumen?.minutos, series: Array.isArray(resumen?.series) ? resumen.series.length : resumen?.series, es_descarga: resumen?.descarga });
+    // Dos toques seguidos en "Sí, finalizar" son una sola sesión.
+    if (!resumen?.entrada || sesionMedida.current !== resumen.entrada) medir("entrenamiento_finalizado", { minutos: resumen?.minutos, series: Array.isArray(resumen?.series) ? resumen.series.length : resumen?.series, es_descarga: resumen?.descarga });
+    sesionMedida.current = resumen?.entrada || null;
     if (getProfileSettings(profile).alertType !== "vibration") sonarMolinete();
     haptic([0, 30, 50, 60]);
     setSalidaPendiente(resumen);
@@ -38967,7 +39124,7 @@ export default function App() {
           lo que la app hace), el paywall una sola vez: ver paywallAutomatico. */}
       {sessionSummary && <SessionSummaryModal resumen={sessionSummary} onClose={() => { setSessionSummary(null); setTimeout(() => paywallAutomatico("primer_entrenamiento"), 500); }} />}
       {paywall && <Paywall motivo={paywall.motivo} claro={themeClass === "light-mode"} onClose={() => setPaywall(null)} />}
-      {weeklyRecap && !sessionSummary && <WeeklyRecapModal data={weeklyRecap} onClose={() => setWeeklyRecap(null)} />}
+      {weeklyRecap && !sessionSummary && !salidaPendiente && <WeeklyRecapModal data={weeklyRecap} onClose={() => setWeeklyRecap(null)} />}
       {/* El año es Tu año, en historias (01/12, pedido: "en el año quedamos con el wrap, en formato de historias, como el de Spotify"). */}
       {periodRecap && periodRecap.periodo === "anio" && profile && <ResumenSinRomper onClose={() => setPeriodRecap(null)}><ResumenAparte tipo="anio" anio={Number(periodRecap.data?.prefijo) || new Date().getFullYear() - 1} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setPeriodRecap(null)} /></ResumenSinRomper>}
       {periodRecap && periodRecap.periodo !== "anio" && <WeeklyRecapModal data={periodRecap.data} periodo={periodRecap.periodo} etiqueta={periodRecap.etiqueta} onClose={() => setPeriodRecap(null)} />}

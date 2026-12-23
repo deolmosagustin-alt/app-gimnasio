@@ -80,6 +80,19 @@ await espera("pido ser entrenador", () => setDoc(doc(db, "trainerLinks", `${u}_a
 await admin(`trainerLinks/profe1_${u}`, { trainerUid: texto("profe1"), studentUid: texto(u), status: texto("pending"), requestedBy: texto("profe1") });
 await espera("no acepto al profe cambiando quién pidió", () => updateDoc(doc(db, "trainerLinks", `profe1_${u}`), { status: "accepted", requestedBy: u }), false);
 await espera("acepto al profe", () => updateDoc(doc(db, "trainerLinks", `profe1_${u}`), { status: "accepted", respondedAt: hoy }), true);
+// 23/12: las propuestas del entrenador. La regla compara proposedRoutine y
+// progressionPlan: la app escribe siempre los dos (en null el que no va).
+const propuesta = (id, campos) => admin(`routineProposals/${id}`, { trainerUid: texto("profe1"), studentUid: texto(u), note: texto(""), status: texto("pending"), createdAt: texto(hoy), respondedAt: { nullValue: null }, ...campos });
+const RUTINA = { mapValue: { fields: { name: texto("Rutina") } } }, NULO = { nullValue: null };
+const responder = (id, status, extra = {}) => updateDoc(doc(db, "routineProposals", id), { status, respondedAt: hoy, ...extra });
+await propuesta("rutina-si", { proposedRoutine: RUTINA, progressionPlan: NULO });
+await propuesta("rutina-no", { proposedRoutine: RUTINA, progressionPlan: NULO });
+await propuesta("plan-si", { proposedRoutine: NULO, progressionPlan: RUTINA });
+await espera("propuesta: no la acepto cambiando la rutina", () => responder("rutina-si", "accepted", { proposedRoutine: { name: "Otra" } }), false);
+await espera("propuesta: acepto una rutina", () => responder("rutina-si", "accepted"), true);
+await espera("propuesta: no la contesto dos veces", () => responder("rutina-si", "rejected"), false);
+await espera("propuesta: rechazo una rutina", () => responder("rutina-no", "rejected"), true);
+await espera("propuesta: acepto un plan", () => responder("plan-si", "accepted"), true);
 await espera("no reservo un @usuario con campos de más", () => setDoc(doc(db, "usernames", "prueba_1234"), { uid: u, basura: "x" }), false);
 await espera("reservo un @usuario", () => setDoc(doc(db, "usernames", "prueba_1234"), { uid: u }), true);
 console.log(`\n${ok} bien, ${mal} mal`);

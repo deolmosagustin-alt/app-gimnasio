@@ -483,9 +483,15 @@ export function notasDelAnio({ fechas = [], hasta, volumenPorMes = [], filas = [
   const conAntes = filas.filter((f) => f.antes);
   const rendimiento = conAntes.length >= 3 ? unDecimal(10 * conAntes.filter((f) => f.esRecord).length / conAntes.length) : null;
   // Los meses de calendario desde el primero con entrenamiento hasta el último
-  // (un mes parado cuenta como cero). Mantener es 9; un 10 % más, 10.
+  // (un mes parado cuenta como cero). Mantener es 9; un 10 % más, 10. El mes en
+  // curso no cuenta (23/12): Tu año sale a principios de diciembre, y dos días
+  // de diciembre contra meses enteros bajaban la nota un tercio.
   const primero = volumenPorMes.findIndex((v) => v > 0);
-  const ultimo = volumenPorMes.length - 1 - [...volumenPorMes].reverse().findIndex((v) => v > 0);
+  let ultimo = volumenPorMes.length - 1 - [...volumenPorMes].reverse().findIndex((v) => v > 0);
+  if (hasta) {
+    const [a, m, d] = hasta.split("-").map(Number);
+    if (d < new Date(a, m, 0).getDate()) ultimo = Math.min(ultimo, m - 2);
+  }
   const meses = primero < 0 ? [] : volumenPorMes.slice(primero, ultimo + 1);
   let carga = null;
   if (meses.length >= 4) {
@@ -498,7 +504,7 @@ export function notasDelAnio({ fechas = [], hasta, volumenPorMes = [], filas = [
   const meta = Math.max(4, Math.min(12, posiblesSemanas || 12));
   const constancia = ordenadas.length ? unDecimal(Math.max(0, Math.min(10, (racha / meta) * 10))) : null;
   const notas = { asistencia, mejor: rendimiento, carga, constancia };
-  return { notas, ...notaDeLaSemana(notas), subieron: conAntes.filter((f) => f.esRecord).length, ejercicios: conAntes.length };
+  return { notas, cuantas: Object.values(notas).filter((v) => v != null).length, ...notaDeLaSemana(notas), subieron: conAntes.filter((f) => f.esRecord).length, ejercicios: conAntes.length };
 }
 
 // LA CAMPANA, SERIE POR SERIE (22/12, pedido: si la primera es récord con 100 × 5
