@@ -724,7 +724,7 @@ export default async function handler(req, res) {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: history,
         }, {
-          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true, probar: queProbar(body.probar), rapida: body.probar?.cadena === "nueva",
+          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true, probar: queProbar(body.probar), rapida: enVivo && body.probar?.cadena !== "vieja",
           ...(enVivo ? { alTexto: (v) => escribir({ t: "texto", v }), alReiniciar: () => escribir({ t: "borrar" }) } : {}),
         });
       } catch (err) {
