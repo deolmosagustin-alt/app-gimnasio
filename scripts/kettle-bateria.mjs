@@ -65,7 +65,7 @@ if (que === "correr") { // node scripts/kettle-bateria.mjs correr <salida> <vuel
     for (;;) { const { done, value } = await lector.read(); if (done) break; b += dec.decode(value, { stream: true }); const ls = b.split("\n"); b = ls.pop(); for (const l of ls) { if (!l.trim()) continue; const o = JSON.parse(l); if (o.t === "texto") primera ??= Date.now() - t0; if (o.t === "borrar") primera = null; if (o.t === "fin" || o.t === "error") fin = o; } }
     return { primera, total: Date.now() - t0, fin }; };
   for (let v = 1; v <= +vueltas; v++) for (const q of PREGUNTAS) { if (ids && !ids.split(",").includes(q.id)) continue;
-    for (const version of v % 2 ? ["antes", "ahora"] : ["ahora", "antes"]) { const x = P[version][q.id]; let u;
+    for (const version of process.env.SOLO ? [process.env.SOLO] : v % 2 ? ["antes", "ahora"] : ["ahora", "antes"]) { const x = P[version][q.id]; let u;
       if (x.local) u = { local: true, primera: x.ms, total: x.ms, texto: x.local };
       else { const a = await mandar(x.cuerpo, version); let texto = a.fin?.text || `ERROR ${a.fin?.error}`, primera = a.primera, total = a.total, dos = null; const c = leerConsulta(texto).consulta;
         if (c) { dos = c; const datos = consultaKettle(c, { logs, hoy: "2026-12-14", info, buscar: (n) => ejerciciosNombrados(n, lista)[0]?.id || null });
