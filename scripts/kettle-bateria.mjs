@@ -60,7 +60,7 @@ if (que === "correr") { // node scripts/kettle-bateria.mjs correr <salida> <vuel
   for (const v of Object.values(P)) if (!v.rutina?.cuerpo) v.rutina = { cuerpo: { ...v.plan.cuerpo, history: [{ role: "user", parts: [{ text: PREGUNTAS.find((q) => q.id === "rutina").p }] }] } };
   const f = join(SAL, `${etiqueta}.json`), out = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : []; let pedidos = 0;
   const mandar = async (cuerpo, version) => { pedidos++; const t0 = Date.now(); let primera = null, fin = null;
-    const r = await fetch("https://app-gimnasio-two.vercel.app/api/ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cuerpo, enVivo: true, probar: { cadena: version === "ahora" ? "nueva" : "vieja" } }) });
+    const r = await fetch("https://app-gimnasio-two.vercel.app/api/ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cuerpo, adulto: true, enVivo: true, probar: { cadena: version === "ahora" ? "nueva" : "vieja" } }) });
     const lector = r.body.getReader(), dec = new TextDecoder(); let b = "";
     for (;;) { const { done, value } = await lector.read(); if (done) break; b += dec.decode(value, { stream: true }); const ls = b.split("\n"); b = ls.pop(); for (const l of ls) { if (!l.trim()) continue; const o = JSON.parse(l); if (o.t === "texto") primera ??= Date.now() - t0; if (o.t === "borrar") primera = null; if (o.t === "fin" || o.t === "error") fin = o; } }
     return { primera, total: Date.now() - t0, fin }; };
