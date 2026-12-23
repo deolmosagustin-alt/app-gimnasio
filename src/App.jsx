@@ -89,7 +89,7 @@ import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettl
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
 import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
-import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
+import { anotarBajas, bajasDelReseteo, unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, serieQueSigue,
@@ -440,6 +440,8 @@ const CLOUD_PROFILE_FIELDS = [
   "settings", "activeRoutineId", "routines", "weekSchedule",
   // Historial de entrenamiento completo
   "logs", "trainingSessions",
+  // Qué se borró, para que el otro teléfono no lo reviva (nube.js)
+  "bajas",
   // Medidas corporales (sin fotos de progreso — demasiado grandes para Firestore)
   "measurements",
   // Foto de perfil comprimida (chica, ~256px) — SÍ se sincroniza para que
@@ -651,7 +653,9 @@ async function subirPerfil(uid, profile, requireAuth) {
       }
     }
     const data = profileToCloud(profile);
-    const cuerpo = JSON.stringify(data);
+    let cuerpo = JSON.stringify(data);
+    // Si no entra, antes que el historial se sacrifica el registro de lo borrado.
+    if (data.bajas && tamanoEnNube(cuerpo) >= LIMITE_DOC_NUBE) { delete data.bajas; cuerpo = JSON.stringify(data); }
     // El espejo público lleva además la sesión en curso (la planilla de
     // asistencia de tus amigos), que no va en el perfil de la nube: aunque el
     // perfil no haya cambiado, el espejo se revisa (escribe sólo si cambió).
@@ -35952,7 +35956,20 @@ function CabeceraApp({ tab, children }) {
 }
 
 export default function App() {
-  const [profiles, setProfiles] = useState(loadProfiles);
+  const [profiles, setProfilesCrudo] = useState(loadProfiles);
+  // LO BORRADO NO VUELVE (23/12): todo cambio del perfil pasa por acá, que
+  // anota qué se borró y qué volvió (anotarBajas, en nube.js). Las uniones con
+  // la nube y el respaldo van con setProfilesCrudo: ahí nadie borró nada.
+  const setProfiles = useCallback((cambio) => {
+    setProfilesCrudo((prev) => {
+      const np = typeof cambio === "function" ? cambio(prev) : cambio;
+      if (np === prev) return prev;
+      let out = np;
+      Object.keys(np).forEach((n) => { const p = anotarBajas(prev[n], np[n]); if (p !== np[n]) { if (out === np) out = { ...np }; out[n] = p; } });
+      if (out !== np) saveProfiles(out);
+      return out;
+    });
+  }, []);
   const [activeProfile, setActiveProfile] = useState(() => {
     const saved = loadActive();
     const p = loadProfiles();
@@ -36320,7 +36337,7 @@ export default function App() {
       const r = respaldo?.value;
       if (r && Object.keys(r).length && copiaMasNueva(GUARDADO_EN_AL_ABRIR, respaldo.savedAt) === "idb") {
         console.warn("[guardado] el respaldo de IndexedDB es más nuevo que localStorage: se usa ése");
-        setProfiles((prev) => {
+        setProfilesCrudo((prev) => {
           const np = { ...prev };
           Object.entries(r).forEach(([name, p]) => {
             const nuevo = migrateProfile(p);
@@ -36349,7 +36366,7 @@ export default function App() {
       if (restored?.profiles && Object.keys(restored.profiles).length) {
         const migrated = {};
         Object.entries(restored.profiles).forEach(([name, p]) => { migrated[name] = migrateProfile(p); });
-        setProfiles(migrated);
+        setProfilesCrudo(migrated);
         saveProfiles(migrated);
         setRecoveredNotice(true);
         if (restored.cycleStart) setCycleStartState(new Date(restored.cycleStart));
@@ -37179,7 +37196,7 @@ export default function App() {
 
   const handleLogin = (name, updatedProfiles) => {
     const profs = updatedProfiles || profiles;
-    setProfiles(profs); setActiveProfile(name); setJustLoggedOut(false); setTab("rutina");
+    setProfilesCrudo(profs); setActiveProfile(name); setJustLoggedOut(false); setTab("rutina");
     // El login con Google puede haber restaurado cycleStart desde la nube
     // (lo escribe en localStorage) — releerlo para que el estado de React
     // lo refleje sin necesidad de recargar la app.
@@ -37266,7 +37283,7 @@ export default function App() {
   // suma sin pisar lo que cambiaste mientras tanto.
   useEffect(() => {
     registrarUnionConNube((uid, unido, antes) => {
-      setProfiles((prev) => {
+      setProfilesCrudo((prev) => {
         const nombre = Object.keys(prev).find((k) => prev[k]?.googleUid === uid);
         if (!nombre) return prev;
         const cur = prev[nombre];
@@ -37741,7 +37758,7 @@ export default function App() {
       if (!p) return prev;
       const newLogs = {};
       Object.entries(p.logs || {}).forEach(([k, v]) => { if (k.endsWith("_pr_override")) newLogs[k] = v; });
-      const np = { ...prev, [activeProfile]: { ...p, logs: newLogs, trainingSessions: [] } };
+      const np = { ...prev, [activeProfile]: { ...p, logs: newLogs, trainingSessions: [], ...(p.googleUid ? { bajas: bajasDelReseteo(p.bajas, todayStr()) } : {}) } };
       saveProfiles(np);
       return np;
     });

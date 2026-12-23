@@ -40,6 +40,7 @@ export const HISTORIAL = [
   { n: 23, fecha: "2026-12-23", clave: "calendario", peso: 1, f: "historial", t: "El calendario, más claro", di: "Cada día que fuiste queda pintado entero con el color de lo que hiciste." },
   { n: 24, fecha: "2026-12-23", clave: "paron", peso: 2, f: "progresion", t: "Volver después de un parón", di: "Si pasan tres semanas sin hacer un ejercicio, te lo dejo un 10 % más liviano para volver." },
   { n: 25, fecha: "2026-12-23", clave: "ladoprogresion", peso: 2, f: "lado", t: "Cada lado a su ritmo", di: "Si un lado hizo menos, le sumo una a ese y el otro repite hasta emparejar." },
+  { n: 26, fecha: "2026-12-23", clave: "borrado", peso: 1, f: "google", para: (c) => c.google, t: "Lo borrado, borrado en todos lados", di: "Si borrás algo en un teléfono, ya no te vuelve desde el otro." },
   { n: 27, fecha: "2026-12-23", clave: "bloquear", peso: 2, f: "bloquear", para: (c) => c.google, t: "Reportar y bloquear", di: "Si alguien te molesta, tocá los tres puntos de su perfil. No se entera." },
 ];
 
