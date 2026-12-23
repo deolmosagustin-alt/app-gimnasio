@@ -88,6 +88,7 @@ import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, n
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+  ultimaVezDe, ladosDeMeta, fechasDelEjercicio, huboParon, menosReps, vueltaDeParon, propuestaDeSerie,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { MesHistorial, Evolucion, CSS_HISTORIAL_EVOLUCION } from "./historial-y-evolucion.jsx";
@@ -2069,9 +2070,23 @@ function planTerminado(setDef, cicloActual = CICLO_ACTUAL) {
   return cicloActual != null && setDef?.plannedCycle != null && setDef.plannedCycle !== cicloActual
     && Array.isArray(setDef?.plannedProgression) && setDef.plannedProgression.length > 0;
 }
-// Un 10 % menos de reps, al menos una menos y nunca menos de una.
-const menosRepsCorporal = (reps) => Math.max(1, Math.min(reps - 1, Math.floor(reps * 0.9)));
-function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy = todayStr(), cicloActual = CICLO_ACTUAL, saltoKg = 2.5 } = {}) {
+// La meta de hoy y, si el ejercicio se anota a un lado (`porLado`), cuánto le
+// toca a cada uno (`lados`; `sube`, el que suma una: ver ladosDeMeta).
+// `fechas`: cuándo hiciste el ejercicio entero (fechasDelEjercicio), para el parón.
+function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy = todayStr(), porLado = false, saltoKg = 2.5, ...resto } = {}) {
+  const meta = metaDelPlan(setDef, history, weekInCycle, trainingMode, { hoy, saltoKg, ...resto });
+  if (!meta || !porLado || !(meta.reps > 0)) return meta;
+  const ultima = ultimaVezDe(history, hoy);
+  if (meta.ajuste !== "vuelta") return { ...meta, ...ladosDeMeta(meta, ultima) };
+  // Al volver, cada lado baja desde lo que hizo; la meta es la del que hizo menos.
+  const l = ultima?.lados?.i > 0 && ultima.lados.d > 0 && ultima.lados.i !== ultima.lados.d ? vueltaDeParon(ultima, saltoKg) : null;
+  return l && Math.abs(l.kg - meta.kg) < 0.01 ? { ...meta, reps: l.reps, lados: l.lados } : meta;
+}
+// Lo que se le pidió a la serie, para decir si la cumpliste: a un lado, lo del
+// que hace menos (si la app pidió 7 y 6, hacer 7 y 6 no es quedarse corto).
+const metaPedida = (meta) => (meta?.lados ? { ...meta, reps: Math.min(meta.lados.i, meta.lados.d) } : meta);
+const seAnotaPorLado = (settings, ex) => typeof settings?.entreLados?.[ex?.id] === "number" && !ex?.cardio;
+function metaDelPlan(setDef, history, weekInCycle, trainingMode, { hoy, cicloActual = CICLO_ACTUAL, saltoKg, fechas = null }) {
   if (planTerminado(setDef, cicloActual)) return null;
   const base = getPlannedTargetForWeek(setDef, weekInCycle, trainingMode);
   if (!base) return null;
@@ -2086,30 +2101,32 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
     if (!otra || cercaniaAMeta(h, h.meta) > cercaniaAMeta(otra, otra.meta)) porDia.set(h.date, h);
   });
   const previas = [...porDia.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const ultima = previas[0];
-  if (!ultima) return { ...base, paso: semana, ajuste: null };
+  let ultima = previas[0];
+  // LA VUELTA DE UN PARÓN (21/12; desde el 23/12, igual con plan y sin plan):
+  // desde las tres semanas sin hacer el ejercicio, un 10 % menos (ver
+  // huboParon y vueltaDeParon). Cuenta la última vez que hiciste la serie, con
+  // plan o sin él: con el plan en pausa seguiste entrenando.
+  const antesDeHoy = (history || []).filter((h) => h?.date && h.date < hoy);
+  const ultimaFecha = antesDeHoy.reduce((f, h) => (h.date > f ? h.date : f), "");
+  const vuelve = huboParon(fechas || antesDeHoy.map((h) => h.date).sort(), ultimaFecha, hoy);
+  if (!ultima) {
+    // Un plan sin estrenar: baja su primera meta, salvo que ya sea más liviana
+    // que lo que hacías antes de parar.
+    const hecha = vuelve ? ultimaVezDe(history, hoy) : null;
+    if (hecha && cercaniaAMeta(base, hecha) > 0.91) return { ...base, ...vueltaDeParon(base, saltoKg), paso: semana, ajuste: "vuelta" };
+    return { ...base, paso: semana, ajuste: null };
+  }
+  if (vuelve) return { week: ultima.paso || semana, ...vueltaDeParon(ultima.meta, saltoKg), paso: ultima.paso || semana, ajuste: "vuelta" };
+  // Volviste y cumpliste: seguís desde la meta que tenías antes de parar, no
+  // desde la rebajada ni salteándote la que habías dejado pendiente.
+  if (ultima.vuelta && cumpleMeta(ultima, ultima.meta)) {
+    const antes = previas.find((h) => !h.vuelta);
+    const paso = antes?.paso || ultima.paso || semana;
+    const pendiente = antes?.meta || entrada(paso) || base;
+    if (!cumpleMeta(ultima, pendiente)) return { ...pendiente, week: paso, paso, ajuste: "sigue" };
+    ultima = { ...ultima, meta: pendiente, paso };
+  }
   const pasoUltima = ultima.paso || semana;
-  // LA VUELTA DESPUÉS DE UN PARÓN (21/12, auditoría de la planificación):
-  // antes, si cumpliste la última meta, avanzabas un escalón aunque hubieran
-  // pasado dos meses. La fuerza se mantiene unas tres semanas sin entrenar y
-  // después baja (metaanálisis de Bosquet et al., 2013); ninguna de las apps
-  // que miramos (Fitbod, Juggernaut, RP, Boostcamp, Hevy) documenta su regla.
-  // Más de 3 semanas sin esta serie: repetís la última meta; más de 6, un 10 %
-  // menos para volver a subir.
-  // Cuenta la última vez que hiciste la serie, con plan o sin él (22/12: con el
-  // plan en pausa un mes, al reanudarlo decía "hace semanas que no la hacés").
-  const ultimaFecha = (history || []).reduce((f, h) => (h?.date && h.date < hoy && h.date > f ? h.date : f), ultima.date);
-  const diasSinEntrenar = Math.round((new Date(`${hoy}T12:00:00`) - new Date(`${ultimaFecha}T12:00:00`)) / 86400000);
-  if (diasSinEntrenar > 42 && ultima.meta.minutes == null && ultima.meta.kg > 0) {
-    const salto = saltoKg > 0 ? saltoKg : 2.5;
-    const r = redondearConReps(ultima.meta.kg * 0.9, ultima.meta.reps, salto, { hacia: "abajo" });
-    return { week: pasoUltima, kg: redondearAlSalto(Math.max(salto, r.kg), salto), reps: r.reps, paso: pasoUltima, ajuste: "vuelta" };
-  }
-  // A peso corporal (22/12) no hay kilos que bajar: bajan las reps.
-  if (diasSinEntrenar > 42 && ultima.meta.minutes == null && !(ultima.meta.kg > 0) && ultima.meta.reps > 0) {
-    return { week: pasoUltima, kg: 0, reps: menosRepsCorporal(ultima.meta.reps), paso: pasoUltima, ajuste: "vuelta" };
-  }
-  if (diasSinEntrenar > 21) return { ...ultima.meta, week: pasoUltima, paso: pasoUltima, ajuste: "vuelta" };
   // DESPUÉS DE LA ÚLTIMA SEMANA DEL PLAN (21/12, auditoría de la
   // planificación): un plan de 4 semanas en un ciclo de 8 sostenía la última
   // meta, así que al cumplirla te pedía lo mismo todas las semanas que
@@ -2150,7 +2167,7 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
     // las reps compensan hasta el mismo esfuerzo que el −10 % exacto.
     // A peso corporal, un 10 % menos de reps (al menos una): antes repetía las
     // mismas y la serie decía "−10 %" sin bajar nada.
-    if (!(m.kg > 0)) return { week: pasoUltima, kg: 0, reps: menosRepsCorporal(m.reps), paso: pasoUltima, ajuste: "baja" };
+    if (!(m.kg > 0)) return { week: pasoUltima, kg: 0, reps: menosReps(m.reps), paso: pasoUltima, ajuste: "baja" };
     const r = redondearConReps(m.kg * 0.9, m.reps, salto, { hacia: "abajo" });
     return { week: pasoUltima, kg: redondearAlSalto(Math.max(salto, r.kg), salto), reps: r.reps, paso: pasoUltima, ajuste: "baja" };
   }
@@ -2159,15 +2176,17 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
 // Una meta escrita: "8 × 80 kg", "12 reps" a peso corporal, "25 min" en cardio.
 function textoDeMeta(m, unit) {
   if (m.minutes != null) return `${m.minutes} min`;
-  return m.kg > 0 ? `${m.reps} × ${conComa(kgToDisplay(m.kg, unit))} ${weightLabel(unit)}` : `${m.reps} reps`;
+  const reps = m.lados ? `${m.lados.i}/${m.lados.d}` : m.reps;
+  return m.kg > 0 ? `${reps} × ${conComa(kgToDisplay(m.kg, unit))} ${weightLabel(unit)}` : `${reps} reps`;
 }
 // Lo que dice la serie cuando la meta se corrigió.
 const AJUSTE_DE_META = {
   repite: ": no llegaste a la meta, hoy la repetís",
   baja: ": tres veces sin llegar, bajamos un 10 % para volver a subir",
   sigue: ": seguís desde donde quedaste",
-  vuelta: ": hace semanas que no la hacés, volvés de a poco",
+  vuelta: ": hace tres semanas o más que no lo hacés, hoy un 10 % menos",
 };
+const NOTA_DE_LADO = { i: "+1 izq.", d: "+1 der." };
 const NOTA_DE_AJUSTE = { repite: "repetís", baja: "−10 %", vuelta: "volvés" };
 // SEGUIR EL PLAN EN EL CICLO NUEVO: desde donde quedaste y de a poco, como
 // un entrenador (pedido: "debería ser de 1 rep cada tanto o, una vez que
@@ -2426,7 +2445,7 @@ function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloAct
       // metaDeHoy); sin ellos, lo cargado para esta semana.
       meta: iPlan >= 0 && weekInCycle != null && !terminado
         ? (logs
-          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDeCopia(logs, ex, iPlan, fechasPorDia), weekInCycle, "planned", { cicloActual, saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
+          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDeCopia(logs, ex, iPlan, fechasPorDia), weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, ex.id, todayStr()), porLado: seAnotaPorLado(settings, ex), saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
           : getPlannedTargetForWeek({ ...sets[iPlan], plannedPaused: false }, weekInCycle))
         : null,
     };
@@ -13222,7 +13241,7 @@ function compartirAutoHoy() {
 function objetivoDeSerie(exercise, setIndex, logs, weekInCycle, settings, unit, cicloActual = CICLO_ACTUAL, logsGenerales = null) {
   const setDef = exercise?.sets?.[setIndex];
   if (!setDef || exercise.cardio) return null;
-  const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
+  const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, fechas: fechasDelEjercicio(logsGenerales || logs, exercise.id, todayStr()), porLado: seAnotaPorLado(settings, exercise), saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
   if (meta?.kg != null && meta?.reps) return `meta ${textoDeMeta(meta, unit)}`;
   const record = recordDeSerie(logs, logsGenerales, exercise.id, setIndex, todayStr(), setDef.pr);
   return record ? `récord ${textoDeMeta(record, unit)}` : "primera vez";
@@ -16011,7 +16030,14 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // plan para esta semana, corregida por cómo te fue la vez pasada.
   // (Recibe logs[key] y no `history`: pasarle a una función un valor de un
   // useMemo hace que el React Compiler no pueda conservar los de abajo.)
-  const plannedTarget = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, saltoKg: displayToKg(saltoDe(fieldSettings, exerciseId, globalUnit), globalUnit) });
+  // `fechas`: cuándo hiciste el ejercicio, en cualquier serie y día (el parón).
+  // (Memoizada a propósito: pasarle `logs` suelto a una función hace que el
+  // React Compiler no pueda conservar los useMemo de abajo.)
+  const fechas = useMemo(() => fechasDelEjercicio(logsGenerales || logs, exerciseId, today), [logsGenerales, logs, exerciseId, today]);
+  // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
+  // segundos de descanso entre lados; 0 = sin descanso, desde el 21/12).
+  const porLado = typeof fieldSettings?.entreLados?.[exerciseId] === "number" && !cardio;
+  const plannedTarget = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas, porLado, saltoKg: displayToKg(saltoDe(fieldSettings, exerciseId, globalUnit), globalUnit) });
   // Alcanza con que ESTA serie tenga una meta cargada. Antes también exigía
   // que el modo global estuviera en "planned", así que quien planificaba un
   // ejercicio suelto (o le aceptaba el plan al entrenador) seguía viendo
@@ -16067,9 +16093,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // el último tiene descanso, y a los demás el de entre lados no les arrancaba.)
   const ladoId = activa ? relojDeLado(ladoTimerId) : null;
   const lado = useRelojDescanso(ladoId || "__sin__");
-  // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
-  // segundos de descanso entre lados; 0 = sin descanso, desde el 21/12).
-  const porLado = typeof fieldSettings?.entreLados?.[exerciseId] === "number" && !cardio;
   const [ladoVisible, setLadoVisible] = useState("i");
   const [estadoLadoVisto, setEstadoLadoVisto] = useState(lado.estado);
   if (estadoLadoVisto !== lado.estado) {
@@ -16127,29 +16150,27 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pasoKg = saltoDe(fieldSettings, exerciseId, unit);
   // En la semana de adaptación (la que sigue a la descarga) no se suma nada:
   // lo de la vez pasada, tal cual.
-  // (Lo prestado de otra serie se escribe tal cual: la progresión es de cada
-  // serie.)
-  const pasoProgresion = !cardio && !isPlannedMode && lastSession && !lastSession.deSerie && lastSession.reps > 0 && fieldSettings.showProgressionSuggestion !== false
-    ? adaptacion
-      ? { kg: kgToDisplay(lastSession.kg || 0, unit), reps: lastSession.reps, motivo: "adaptacion" }
-      : siguientePaso(kgToDisplay(lastSession.kg || 0, unit), lastSession.reps, setDef.repRange, pasoKg, { rpe: lastSession.rpe ?? null })
+  // A un lado, cada uno con lo suyo; al volver de un parón, un 10 % menos (ver
+  // propuestaDeSerie, la misma cuenta que lee Kettle).
+  const pasoProgresion = !isPlannedMode && fieldSettings.showProgressionSuggestion !== false
+    ? propuestaDeSerie(lastSession, { repRange: setDef.repRange, salto: pasoKg, unit, fechas, hoy: today, adaptacion, porLado })
     : null;
   // Desde el 21/12 la serie viene escrita SIEMPRE (pedido: "la serie se tiene
   // que autorrellenar siempre con la marca de la vez pasada"): el ajuste "La
   // vez pasada, ya escrita" se sacó de Qué ves al registrar, y quien lo tenía
   // apagado veía la serie vacía.
   const escribeProgresion = !!pasoProgresion;
-  // "Lo mismo" es lo mismo de cada lado (22/12: a un lado, 7 y 5 volvían como
-  // 5 y 5).
-  const repite = pasoProgresion?.motivo === "fallo" || pasoProgresion?.motivo === "adaptacion";
-  const sugerido = isPlannedMode && !cardio && plannedTarget?.kg != null && plannedTarget?.reps
-    ? { reps: String(plannedTarget.reps), kg: String(kgToDisplay(plannedTarget.kg, unit)) }
-    : escribeProgresion && !repite
-      ? { reps: String(pasoProgresion.reps), kg: String(pasoProgresion.kg) }
-      : lastSession && !cardio && lastSession.reps > 0
-        // A un lado, cada cara con lo suyo de la vez pasada.
-        ? { reps: String(lastSession.lados?.i > 0 ? lastSession.lados.i : lastSession.reps), kg: String(kgToDisplay(lastSession.kg || 0, unit)), ...(lastSession.lados?.d > 0 ? { repsD: String(lastSession.lados.d) } : {}) }
-        : null;
+  // Con la meta, con la progresión o con lo de la vez pasada; a un lado, cada
+  // cara con lo suyo (`repsD` sólo si son distintas: si no, el derecho copia al
+  // izquierdo mientras lo tocás).
+  const enLados = (m, peso) => {
+    const l = porLado ? m.lados : null;
+    return { reps: String(l?.i > 0 ? l.i : m.reps), kg: String(peso), ...(l?.d > 0 && l.d !== l.i ? { repsD: String(l.d) } : {}) };
+  };
+  const sugerido = cardio ? null
+    : isPlannedMode && plannedTarget?.kg != null && plannedTarget?.reps ? enLados(plannedTarget, kgToDisplay(plannedTarget.kg, unit))
+      : escribeProgresion ? enLados(pasoProgresion, pasoProgresion.kg)
+        : lastSession?.reps > 0 ? enLados(lastSession, kgToDisplay(lastSession.kg || 0, unit)) : null;
   // La serie viene AUTOCOMPLETADA con lo último que hiciste en ella. El
   // intento anterior mostraba el número en gris y pedía un toque extra para
   // aceptarlo — un paso de más para un dato que la app ya sabe, y encima
@@ -16161,7 +16182,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const rpe = draft.rpe ?? null;
   // El cardio también viene escrito (22/12): los minutos de la meta o los de la
   // vez pasada. Los km no: cambian de verdad cada vez.
-  const minutosSugeridos = cardio ? plannedTarget?.minutes ?? lastSession?.minutes : null;
+  const minutosSugeridos = cardio ? plannedTarget?.minutes ?? pasoProgresion?.minutes ?? lastSession?.minutes : null;
   const minutes = draft.minutes ?? (minutosSugeridos > 0 ? String(minutosSugeridos) : ""); const km = draft.km ?? "";
   const updateDraft = (patch) => {
     if (!setDrafts) return;
@@ -16191,8 +16212,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     setVerSaltos(false);
     haptic(10);
   };
-  // Las reps del lado derecho: si no las tocaste, las mismas que el izquierdo.
-  const repsD = draft.repsD ?? (draft.reps == null ? sugerido?.repsD : null) ?? reps;
+  // Las reps del lado derecho: si no las tocaste, las que le tocan hoy o, si los
+  // dos van parejos, las mismas que el izquierdo.
+  const repsD = draft.repsD ?? sugerido?.repsD ?? reps;
   const ajustarD = (delta) => {
     const n = parseFloat(repsD || "0");
     updateDraft({ repsD: String(Math.max(0, Math.round((isNaN(n) ? 0 : n) + delta))) });
@@ -16377,10 +16399,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       if (d && !isNaN(d)) entry.km = d; if (rpe != null) entry.rpe = rpe;
       if (!hasActiveSession) entry.noSession = true;
       if (adaptacion) entry.adapt = true;
-      const metaHoyC = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual });
+      const metaHoyC = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas });
       if (metaHoyC?.minutes != null) {
         entry.meta = { minutes: metaHoyC.minutes };
         entry.paso = metaHoyC.paso || 1;
+        if (metaHoyC.ajuste === "vuelta") entry.vuelta = true;
         if (setDef.plannedAt != null) entry.planDe = setDef.plannedAt;
       }
       const newHistory = [...history.filter((h) => h.date !== today), entry];
@@ -16422,7 +16445,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null);
     // La meta que tenía esta serie hoy y en qué escalón del plan iba: con eso,
     // la próxima vez se sabe si la cumpliste (ver metaDeHoy).
-    const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, saltoKg: displayToKg(pasoKg, unit) });
+    const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas, porLado, saltoKg: displayToKg(pasoKg, unit) });
     const k = kgDeLoEscrito(kDisplay, unit, [metaHoy, ...historiaPR, lastSession, yaRegistradaHoy]);
     // Si no había ninguna marca previa, esto es la PRIMERA vez que se
     // registra esta serie — no es un "récord" todavía (no hay nada que
@@ -16448,6 +16471,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     if (metaHoy && metaHoy.kg != null && metaHoy.reps) {
       entry.meta = { kg: metaHoy.kg, reps: metaHoy.reps };
       entry.paso = metaHoy.paso || 1;
+      if (metaHoy.ajuste === "vuelta") entry.vuelta = true;
       if (setDef.plannedAt != null) entry.planDe = setDef.plannedAt;
     }
     // Drop-set / rest-pause: las filas extra son un detalle informativo de
@@ -16510,7 +16534,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // El récord del ejercicio entero, en cualquier serie: también en una serie
     // que hacés por primera vez (una cuarta serie nueva que pasa tu marca).
     const recordDelEjercicio = superaMarca(entry, mejorEjercicio);
-    const fb = describePlannedOutcome(metaHoy, { kg: k, reps: r }, recordDelEjercicio, unit)
+    const fb = describePlannedOutcome(metaPedida(metaHoy), { kg: k, reps: r }, recordDelEjercicio, unit)
       || (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : null)
       || (isFirstEver ? { type: "first", msg: "Primera marca: desde acá se cuenta." }
         : isPR ? (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : { type: "pr-serie", msg: "Tu mejor marca en esta serie." })
@@ -16688,6 +16712,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         {campana && <CampanaRecord key={campana.n} campana={campana} />}
         <div className="flex items-center gap-2 flex-wrap mb-2.5">
           <span className="serie-rotulo">Sesión</span>
+          {(plannedTarget?.ajuste === "vuelta" || pasoProgresion?.motivo === "vuelta") && <span className="foco-hoy">volvés<span className="sr-only">{AJUSTE_DE_META.vuelta}</span></span>}
           {isPlannedMode && plannedTarget?.minutes != null && (
             <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }}><ClipboardCheck size={12} /> {plannedTarget.minutes} min</span>
           )}
@@ -16793,8 +16818,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // de la rutina (que contradecía al plan).
     if (isPlannedMode && plannedTarget.kg != null && !isNaN(r)) {
       const metaKg = kgToDisplay(plannedTarget.kg, unit), hechoKg = kgToDisplay(yaRegistradaHoy.kg, unit);
-      if (cumpleMeta({ kg: yaRegistradaHoy.kg, reps: r }, plannedTarget)) {
-        return r > plannedTarget.reps || hechoKg > metaKg
+      if (cumpleMeta({ kg: yaRegistradaHoy.kg, reps: r }, metaPedida(plannedTarget))) {
+        return r > metaPedida(plannedTarget).reps || hechoKg > metaKg
           ? { icon: "📈", title: "Superaste la meta", body: `La meta era ${textoDeMeta(plannedTarget, unit)}. Si se repite, subile a la meta de la semana que viene.`, color: "#34D399" }
           : { icon: "🎯", title: "Meta cumplida", body: `Clavaste ${textoDeMeta(plannedTarget, unit)}, justo lo que pedía el plan.`, color: accent };
       }
@@ -16908,8 +16933,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pesoApp = (k) => kgToDisplay(k, unit);
   const marcaDicha = (m) => (m && m.reps > 0 && !(Number(m.kg) > 0) ? `${m.lados ? `${m.lados.i}/${m.lados.d}` : m.reps} repeticiones a peso corporal` : m ? `${m.lados ? `${m.lados.i} y ${m.lados.d}` : m.reps} por ${conComa(pesoApp(m.kg || 0))} ${u}` : "");
   const sello = escribeProgresion && !draft.editing
-    ? (pasoProgresion.motivo === "peso" ? "sube el peso" : pasoProgresion.motivo === "fallo" || pasoProgresion.motivo === "adaptacion" ? "lo mismo" : "+1 rep")
-    : null;
+    ? (pasoProgresion.motivo === "vuelta" ? "volvés" : pasoProgresion.motivo === "peso" ? "sube el peso" : ["fallo", "adaptacion", "tope"].includes(pasoProgresion.motivo) ? "lo mismo" : NOTA_DE_LADO[pasoProgresion.sube] || "+1 rep")
+    : isPlannedMode && !cardio && !draft.editing ? NOTA_DE_LADO[plannedTarget.sube] || NOTA_DE_AJUSTE[plannedTarget.ajuste] || null : null;
   return (
     <div className={`serie serie-foco ${liveBeats ? "va-record" : ""}`} style={{ "--c": accent }}>
       {campana && <CampanaRecord key={campana.n} campana={campana} />}
@@ -16926,8 +16951,13 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           <span className="foco-rango" aria-label={`${rango} repeticiones${pesada ? ", serie de fuerza" : ""}${isPlannedMode && !cardio ? ", con la meta de hoy" : ""}`}>{rango}</span>
           {setDef.type === "dropset" && <span className="foco-tipo">drop-set</span>}
           {setDef.type === "restpause" && <span className="foco-tipo">rest-pause</span>}
-          {isPlannedMode && !cardio && !draft.editing && NOTA_DE_AJUSTE[plannedTarget.ajuste] && <span className="foco-hoy" title={`La vez pasada${AJUSTE_DE_META[plannedTarget.ajuste]}`}>{NOTA_DE_AJUSTE[plannedTarget.ajuste]}</span>}
-          {sello && <span className="foco-hoy">{sello}{sello === "lo mismo" && <span className="sr-only">{pasoProgresion.motivo === "fallo" ? ": la vez pasada llegaste al fallo" : ", a dos repeticiones del fallo"}</span>}</span>}
+          {sello && (
+            <span className="foco-hoy" title={isPlannedMode && AJUSTE_DE_META[plannedTarget.ajuste] ? `La vez pasada${AJUSTE_DE_META[plannedTarget.ajuste]}` : undefined}>
+              {sello}
+              {sello === "volvés" && <span className="sr-only">{AJUSTE_DE_META.vuelta}</span>}
+              {sello === "lo mismo" && <span className="sr-only">{pasoProgresion?.motivo === "fallo" ? ": la vez pasada llegaste al fallo" : ", a dos repeticiones del fallo"}</span>}
+            </span>
+          )}
         </p>
         {draft.editing ? (
           <button onClick={cancelarEdicion} className="foco-cancelar">Cancelar</button>
@@ -18003,7 +18033,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
     // escalón de hoy es el que toca por lo que hiciste, no por el calendario.
     const iPlan = sets.indexOf(conPlan[0]);
     const terminado = planTerminado(conPlan[0], cicloActual);
-    const hoyMeta = terminado ? null : metaDeHoy({ ...conPlan[0], plannedPaused: false }, logs[`${exercise.id}_${iPlan}`], weekInCycle, "planned", { cicloActual });
+    const hoyMeta = terminado ? null : metaDeHoy({ ...conPlan[0], plannedPaused: false }, logs[`${exercise.id}_${iPlan}`], weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, exercise.id, todayStr()) });
     return { sets: conPlan.length, paused: sets.some((s) => s.plannedPaused), terminado, pasoHoy: hoyMeta?.paso ?? null, semanas };
   }, [exercise.sets, exercise.id, logs, weekInCycle, cicloActual]);
   // Si el modo general está en "Récord", ninguna serie persigue su meta
@@ -19985,7 +20015,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
         const filas = (planResumen?.planificados || [])
           // El cardio también (22/12), con sus minutos.
           .filter((e) => e.dayKey === activeDay && (e.meta?.reps > 0 || e.meta?.minutes > 0))
-          .map((e) => ({ id: e.id, nombre: e.nombre, cardio: e.cardio, meta: textoDeMeta(e.meta, unidad), nota: NOTA_DE_AJUSTE[e.meta.ajuste] || null }));
+          .map((e) => ({ id: e.id, nombre: e.nombre, cardio: e.cardio, meta: textoDeMeta(e.meta, unidad), nota: NOTA_DE_LADO[e.meta.sube] || NOTA_DE_AJUSTE[e.meta.ajuste] || null }));
         const enPausa = settings.trainingMode !== "planned";
         // En la descarga el plan no corre (sus metas son de las semanas de
         // trabajo): la hoja se pliega mientras dura.
@@ -31590,12 +31620,14 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
   const adaptacion = !descarga && esSemanaDeAdaptacion(cycleStart, settings, logs);
   const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
   const repetidos = new Set(copiasDeRutina(activa.model).filter((c) => c.repetido).map((c) => c.id));
-  const escribir = (m) => (m?.minutes != null ? `${m.minutes} min` : m?.reps > 0 ? `${m.reps} reps${m.kg > 0 ? ` con ${Math.round(m.kg * 100) / 100} ${unit === "lbs" ? "lb" : "kg"}` : ""}` : "sin marca");
+  const repsDe = (m) => (m.lados && m.lados.i !== m.lados.d ? `${m.lados.i} reps el izquierdo y ${m.lados.d} el derecho` : `${m.lados?.i ?? m.reps} reps`);
+  const escribir = (m) => (m?.minutes != null ? `${m.minutes} min` : m?.reps > 0 ? `${repsDe(m)}${m.kg > 0 ? ` con ${Math.round(m.kg * 100) / 100} ${unit === "lbs" ? "lb" : "kg"}` : ""}` : "sin marca");
   const out = {};
   ((adaptacion ? diaDeAdaptacion(entero) : entero).exercises || []).forEach((ex) => {
     const suyos = {};
     ex.sets.forEach((_, i) => { const k = `${ex.id}_${i}`; suyos[k] = (Array.isArray(logs?.[k]) ? logs[k] : []).filter((h) => !repetidos.has(ex.id) || esDelDia(h, dayKey, fechasPorDia)); });
     const salto = saltoDe(settings, ex.id, unit);
+    const fechas = fechasDelEjercicio(logs, ex.id, hoy), porLado = seAnotaPorLado(settings, ex);
     const enVista = (m) => (m ? { ...m, kg: kgToDisplay(m.kg || 0, unit) } : null);
     const n = descarga ? seriesDeDescarga(ex.sets.length, settings?.deloadSetDivisor || 2) : ex.sets.length;
     out[ex.name] = juntarSeries(ex.sets.slice(0, n).map((s, i) => {
@@ -31604,11 +31636,12 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
         const c = cargaDeDescarga(base, { pct: settings?.deloadPct || 0.9, salto, unit, cardio: ex.cardio });
         return escribir(c && { ...c, kg: c.kgVista });
       }
-      const meta = metaDeHoy(s, suyos[`${ex.id}_${i}`], info?.weekInCycle, settings?.trainingMode, { saltoKg: displayToKg(salto, unit) });
+      const meta = metaDeHoy(s, suyos[`${ex.id}_${i}`], info?.weekInCycle, settings?.trainingMode, { fechas, porLado, saltoKg: displayToKg(salto, unit) });
       if (meta) return escribir(meta.minutes != null ? meta : enVista(meta));
       const ultima = marcasDeLaSerie(suyos, logs, ex.id, i, hoy);
-      if (!ultima || ex.cardio || adaptacion || ultima.deSerie || settings?.showProgressionSuggestion === false) return escribir(enVista(ultima));
-      return escribir(siguientePaso(kgToDisplay(ultima.kg || 0, unit), ultima.reps, s.repRange, salto, { rpe: ultima.rpe ?? null }) || enVista(ultima));
+      const propuesta = settings?.showProgressionSuggestion === false ? null : propuestaDeSerie(ultima, { repRange: s.repRange, salto, unit, fechas, hoy, adaptacion, porLado });
+      if (propuesta) return escribir(propuesta);
+      return escribir(enVista(porLado || !ultima ? ultima : { ...ultima, lados: null }));
     }));
   });
   return Object.keys(out).length ? out : null;
