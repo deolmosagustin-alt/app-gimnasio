@@ -1,5 +1,5 @@
-/* La lógica (sin React) de la propuesta del 22/12: el calendario del Historial
-   y Medidas. Sólo vive en la rama previa-progreso. */
+/* La lógica (sin React) de la propuesta del 22/12: el calendario del Historial.
+   Sólo vive en la rama previa-progreso. */
 import { localDateStr } from "./utils";
 
 export const CLAVES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -31,25 +31,3 @@ export function planContraHecho({ fechas, cronograma, desde, semanas = 6, hoy })
   const plan = suma((x) => x.planeados.length);
   return { filas, plan, hechas: suma((x) => x.hechos.length), cumplidas: suma((x) => Math.min(x.planeados.length, x.hechos.length)), faltas: filas.flatMap((x) => x.faltas) };
 }
-
-// Lo que queda de esta semana: el próximo día del cronograma (hoy incluido).
-export function loQueSigue({ fechas, cronograma, hoy }) {
-  const fue = new Set(fechas);
-  for (let i = 0; i < 7; i++) {
-    const d = sumarDias(hoy, i);
-    if (cronograma?.[claveDe(d)] && !fue.has(d)) return { date: d, dayKey: cronograma[claveDe(d)] };
-  }
-  return null;
-}
-
-// Un carril por día de la rutina: sus sesiones y hace cuánto fue la última.
-export function carriles({ sesiones, cronograma, hoy, desde, hasta }) {
-  const orden = [...new Set(CLAVES.map((k) => cronograma?.[k]).filter(Boolean))];
-  sesiones.forEach((s) => { if (s.date >= desde && s.date <= hasta) (s.dayKeys.length ? s.dayKeys : ["otro"]).forEach((k) => { if (!orden.includes(k)) orden.push(k); }); });
-  return orden.map((k) => {
-    const suyas = sesiones.filter((s) => (s.dayKeys.length ? s.dayKeys : ["otro"]).includes(k) && s.date <= hoy).sort((a, b) => (a.date < b.date ? -1 : 1));
-    const ultima = suyas[suyas.length - 1]?.date || null, toca = Object.values(cronograma || {}).includes(k);
-    return { dayKey: k, toca, sesiones: suyas.filter((s) => s.date >= desde && s.date <= hasta), hace: ultima ? diasEntre(ultima, hoy) : null };
-  });
-}
-export const haceCuanto = (n) => (n == null ? "todavía no" : n === 0 ? "hoy" : n === 1 ? "ayer" : `hace ${n} días`);

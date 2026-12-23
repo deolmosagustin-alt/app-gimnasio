@@ -39,7 +39,7 @@ export const MUCHAS = 45;
 export function porSemana(puntos) {
   if (puntos.length <= MUCHAS) return puntos;
   const mejor = new Map(), l = new Date(ms(puntos[0].fecha)); l.setDate(l.getDate() - ((l.getDay() + 6) % 7));
-  puntos.forEach((p) => { if (p.descarga) return; const k = Math.floor(Math.round((ms(p.fecha) - l) / DIA) / 7); if (!mejor.has(k) || p.v >= mejor.get(k).v) mejor.set(k, p); });
+  puntos.forEach((p) => { if (p.descarga) return; const k = Math.floor(Math.round((ms(p.fecha) - l) / DIA) / 7); const q = mejor.get(k); if (!q || p.v > q.v || (p.v === q.v && !q.record)) mejor.set(k, p); });
   const quedan = new Set(mejor.values());
   return puntos.filter((p) => p.descarga || quedan.has(p));
 }
@@ -51,10 +51,19 @@ export function rotulos(puntos, xs, ancho) {
   let r = -1;
   puntos.forEach((p, i) => { if (p.record) r = i; });
   const out = [];
-  if (r > 0 && r < n - 1) out.push({ i: r, record: true });
+  if (r >= 0 && r < n - 1) out.push({ i: r, record: true });
   if (r === n - 1) out.push({ i: r, record: true, ultimo: true });
   if (r !== 0 && !(out.length && !out[0].ultimo && xs[r] - xs[0] < Math.min(96, ancho / 3))) out.push({ i: 0 });
   return out;
+}
+
+// Lo que va al pie: la descarga, la adaptación y las semanas marcadas, con su
+// palabra. Si no entran, la letra (D, A) o sólo la rayita.
+export function alPie(marcas, w, letra = 6) {
+  const orden = [...marcas].sort((a, b) => a.x - b.x);
+  const cabe = (f) => { let fin = -Infinity; return orden.every((m) => { const an = f(m).length * letra, x = Math.max(an / 2, Math.min(w - an / 2, m.x)), ok = x - an / 2 > fin + 8; fin = x + an / 2; return ok; }); };
+  const larga = cabe((m) => m.texto);
+  return orden.map((m) => ({ ...m, dice: larga ? m.texto : m.corto }));
 }
 
 // Qué sesiones superaron a todas las anteriores (la descarga no cuenta).

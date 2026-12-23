@@ -87,7 +87,7 @@ import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
-import { EvolucionPropuesta, HistorialPropuesta, MedidasPropuesta } from "./propuesta-historial-medidas.jsx";
+import { EvolucionPropuesta, useMesPropuesto } from "./propuesta-historial-medidas.jsx";
 import { CSS_PROPUESTA } from "./propuesta-css.js";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
@@ -20414,7 +20414,10 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
     const r = armarTicket({ logs, profile: { settings, trainingSessions }, fecha: s.date, dayKey: t?.dayKey || s.dayKeys?.[0] || null, inicio: t?.startedAt || null, fin: t?.endedAt || null });
     if (r.series > 0) setTicket(r);
   };
-  const sessions = useMemo(() => buildSessionsIndex(logs, trainingSessions), [logs, trainingSessions]);
+  // PROPUESTA 22/12 (sólo en la rama previa-progreso): el dibujo del mes.
+  const propuesta = useMesPropuesto(ROUTINE, weekSchedule);
+  const muestraMes = propuesta.muestra;
+  const sessions = useMemo(() => muestraMes || buildSessionsIndex(logs, trainingSessions), [logs, trainingSessions, muestraMes]);
   // Días entrenados y racha — mudados acá desde el hero de Progreso,
   // en formato compacto acoplado al calendario.
   const miniStats = useMemo(() => {
@@ -20437,16 +20440,17 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
   // sin explicación.
   if (!sessions.length) {
     return (
-      <div className="text-center py-14 text-slate-600">
+      <>{propuesta.selector}<div className="text-center py-14 text-slate-600">
         <Calendar size={28} className="mx-auto mb-3 opacity-30" />
         <p className="text-sm">Todavía no registraste ninguna sesión.</p>
         <p className="text-xs mt-1 text-slate-700">Guardá series en la rutina y van a aparecer acá.</p>
-      </div>
+      </div></>
     );
   }
 
   return (
     <div className="space-y-3">
+      {propuesta.selector}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {/* Calendario/Lista: antes tenían texto ("Calendario"/"Lista"), pero
             ese texto era justo lo que le quitaba el lugar a los chips de
@@ -20471,7 +20475,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
       </div>
       <ShareSummaryCard logs={logs} />
 
-      {view === "calendar" ? (
+      {view === "calendar" && propuesta.dibujar ? <div key="mes">{propuesta.dibujar(sessions, setSelectedDate)}</div> : view === "calendar" ? (
         <div key="calendar" className="space-y-3 tab-fade-in">
           {/* LA TARJETA PERFORADA. Como la tarjeta de socio del gimnasio:
               cada día que entrenaste queda "picado" con el color de lo que
@@ -20544,24 +20548,6 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
         />
       )}
       {ticket && typeof document !== "undefined" && createPortal(<SessionSummaryModal resumen={ticket} onClose={() => setTicket(null)} />, capaDeVentanas())}
-    </div>
-  );
-}
-
-// PROPUESTA 22/12 (sólo en la rama previa-progreso): el historial de siempre
-// adentro del selector de la vista previa.
-function SessionHistoryPropuesta(props) {
-  const { logs, trainingSessions, weekSchedule, exerciseNotes, rpeDisplayMode, onDeleteDay } = props;
-  const unit = useWeightUnit();
-  const sesiones = useMemo(() => buildSessionsIndex(logs, trainingSessions), [logs, trainingSessions]);
-  const [fecha, setFecha] = useState(null);
-  const cuaderno = (lista, f, onFecha, onBorrar) => <CuadernoDelDia sesiones={lista} fecha={f} onFecha={onFecha} onClose={() => onFecha(null)} onBorrar={onBorrar} exerciseNotes={exerciseNotes || {}} rpeDisplayMode={rpeDisplayMode} />;
-  return (
-    <div className="space-y-3">
-      <HistorialPropuesta sesiones={sesiones} cronograma={weekSchedule} rutina={ROUTINE} unidad={unit} onAbrir={setFecha} renderCuaderno={cuaderno}>
-        <SessionHistoryView {...props} />
-      </HistorialPropuesta>
-      {fecha && cuaderno(sesiones, fecha, setFecha, (d) => { onDeleteDay?.(d); setFecha(null); })}
     </div>
   );
 }
@@ -23203,14 +23189,12 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
         {activeSection === "rank" && <MuscleRankView logs={logs} settings={settings} onUpdateSettings={onUpdateSettings} onGoToProfile={onGoToProfile} onGoToRoutines={onGoToRoutines} sex={sex} age={age} />}
 
         {activeSection === "medidas" && (
-          <MedidasPropuesta measurements={measurements} onAddMeasurement={onAddMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} sexo={sex}>
-            <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} />
-          </MedidasPropuesta>
+          <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} />
         )}
 
         {activeSection === "historial" && (
           <div className="tarjeta-tonal p-4" style={{ "--c": "#06B6D4" }}>
-            <SessionHistoryPropuesta logs={logs} onDeleteDay={onDeleteDay} trainingSessions={sessions} weekSchedule={weekSchedule} exerciseNotes={settings.exerciseNotes} rpeDisplayMode={settings.rpeDisplayMode} settings={settings} />
+            <SessionHistoryView logs={logs} onDeleteDay={onDeleteDay} trainingSessions={sessions} weekSchedule={weekSchedule} exerciseNotes={settings.exerciseNotes} rpeDisplayMode={settings.rpeDisplayMode} settings={settings} />
           </div>
         )}
       </div>
