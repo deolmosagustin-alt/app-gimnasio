@@ -347,7 +347,9 @@ final class Descanso {
         long seVaEn = esFin ? Math.max(1000L, fin + 30L * 60L * 1000L - ahora) : esPausa ? 0L : Math.max(1000L, fin - ahora + 90L * 1000L);
 
         Notification n = null;
-        if (Build.VERSION.SDK_INT >= 36) {
+        boolean propia = Aviso.conDiseno(c, estado);
+        if (Aviso.diseno && !propia) icono = AvisoDibujo.discoSolo(c, color, esPausa ? "pausa" : null);
+        if (Build.VERSION.SDK_INT >= 36 && !propia) {
             try {
                 Icon chico = Icon.createWithResource(c, iconoChico(c));
                 Notification.Builder nb = new Notification.Builder(c, canal)
@@ -415,7 +417,14 @@ final class Descanso {
             if (alertar) b.setVibrate(VIBRACION_FIN);
             if (largo != null) b.setStyle(new NotificationCompat.BigTextStyle().bigText(largo));
             if (seVaEn > 0) b.setTimeoutAfter(seVaEn);
-            for (int i = 0; i < botones.length; i++) b.addAction(0, botones[i][1], intento(c, botones[i][0], 9101 + i));
+            if (propia) {
+                b.setLargeIcon((Bitmap) null); // le sacaría ancho a la placa
+                Aviso.descanso(c, b, e, titulo + ". " + (esFin || esPausa ? cuerpo : detalle), (accion, i) -> intento(c, accion, 9101 + i));
+                // Los botones van dibujados; estos son los del reloj de la muñeca.
+                NotificationCompat.WearableExtender reloj = new NotificationCompat.WearableExtender();
+                for (int i = 0; i < botones.length; i++) reloj.addAction(new NotificationCompat.Action.Builder(0, botones[i][1], intento(c, botones[i][0], 9101 + i)).build());
+                b.extend(reloj);
+            } else for (int i = 0; i < botones.length; i++) b.addAction(0, botones[i][1], intento(c, botones[i][0], 9101 + i));
             n = b.build();
         }
         try {

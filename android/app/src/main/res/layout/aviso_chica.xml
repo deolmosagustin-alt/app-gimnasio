@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La notificación cerrada y la que aparece arriba: 48 dp, lo que deja Android 12+. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/av"
+    android:layout_width="match_parent"
+    android:layout_height="48dp">
+    <ImageView android:id="@+id/av_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@null"/>
+    <Chronometer android:id="@+id/av_reloj" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:visibility="gone"/>
+    <FrameLayout android:id="@+id/av_b0" android:layout_width="56dp" android:layout_height="match_parent" android:layout_gravity="end" android:background="@drawable/widget_toque" android:visibility="gone"/>
+</FrameLayout>
