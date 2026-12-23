@@ -1,0 +1,420 @@
+diff --git a/index.html b/index.html
+index 6ddc993..90d9b5b 100644
+--- a/index.html
++++ b/index.html
+@@ -53,29 +53,16 @@
+          app_bg y el ícono de la app en un círculo de 160 px), así el paso de
+          una a la otra no se nota. Está acá y no en React para verse antes de
+          que baje el JavaScript; la saca main.jsx cuando la primera pantalla
+-         ya está dibujada (ver quitarArranque).
+-         La opacidad .999 no es un error (22/12): si tapa del todo, Chromium no
+-         pinta lo de abajo hasta que empieza a irse, y ese primer pintado (en la
+-         GPU, sin ninguna tarea larga de JavaScript) congelaba la salida. */
+-      #arranque { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #0a0a0f; opacity: .999; transition: opacity .34s cubic-bezier(.23, 1, .32, 1); will-change: opacity; }
++         ya está dibujada (ver quitarArranque). */
++      #arranque { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #0a0a0f; transition: opacity .34s cubic-bezier(.23, 1, .32, 1); will-change: opacity; }
+       #arranque .icono { position: relative; width: 160px; height: 160px; border-radius: 50%; overflow: hidden; transition: transform .42s cubic-bezier(.23, 1, .32, 1); will-change: transform; }
+       #arranque img { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; max-width: none; transform: translate(-50%, -50%); display: block; }
+       #arranque.sale { opacity: 0; pointer-events: none; }
+       #arranque.sale .icono { transform: scale(1.12); }
+       /* Mientras está la pantalla de carga, lo de abajo espera quieto: las
+-         animaciones de entrada arrancan cuando se va, no detrás de ella. En
+-         pausa, pero 0,12 s adentro (22/12): en el instante 0 casi todas tienen
+-         opacidad 0 y el navegador no pinta esas piezas, así que la GPU las
+-         pintaba todas juntas en la salida. Al sacar la clase arrancan de 0,
+-         con su demora de siempre. */
+-      html.arrancando *, html.arrancando *::before, html.arrancando *::after { animation-play-state: paused !important; animation-delay: -.12s !important; }
+-      /* Mientras se preparan las demás pestañas (23/12), la mancuerna respira:
+-         sólo escala, en su capa. Con la propiedad scale, así no pisa el
+-         transform de la salida; al irse queda donde estaba. */
+-      @keyframes mancuerna-respira { to { scale: 1.045; } }
+-      html.arrancando #arranque.preparando .icono, #arranque.preparando .icono { animation: mancuerna-respira .9s ease-in-out infinite alternate !important; animation-play-state: running !important; animation-delay: 0s !important; }
+-      #arranque.preparando.sale .icono { animation-play-state: paused !important; }
+-      @media (prefers-reduced-motion: reduce) { #arranque, #arranque .icono { transition: none; } html.arrancando #arranque.preparando .icono, #arranque.preparando .icono { animation: none !important; } }
++         animaciones de entrada arrancan cuando se va, no detrás de ella. */
++      html.arrancando *, html.arrancando *::before, html.arrancando *::after { animation-play-state: paused !important; }
++      @media (prefers-reduced-motion: reduce) { #arranque, #arranque .icono { transition: none; } }
+     </style>
+   </head>
+   <body>
+diff --git a/src/App.jsx b/src/App.jsx
+index 7b1e4ec..a8d06bf 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -4,7 +4,7 @@ import { createPortal, flushSync } from "react-dom";
+ // acomodan deslizándose al guardar (Motion), en vez de saltar.
+ import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
+ import { LazyMotion, m, MotionConfig } from "motion/react";
+-import { abrirYa, alPreparar, cuandoEstePintada, despuesDelArranque } from "./arranque.js";
++import { despuesDelArranque } from "./arranque.js";
+ import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
+ const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
+ import {
+@@ -2967,12 +2967,6 @@ const ANIMATION_CSS = letraEscalable(`
+      servía para casi nada. Así se calcula justo lo que vas a ver primero. */
+   .pestana-guardada.precalentando { position: absolute !important; inset: 0 0 auto 0 !important; height: 100dvh !important; margin: 0 !important; overflow: hidden !important; opacity: 0 !important; z-index: -1 !important; }
+   .pestana-guardada.precalentando > * { content-visibility: visible !important; }
+-  /* Detrás de la mancuerna (23/12) se pinta de verdad: a la vista y arriba de
+-     Rutina, que con opacidad 0 o tapada el navegador no pinta nada. */
+-  .pestana-guardada.precalentando.pintando { opacity: 1 !important; z-index: 5 !important; }
+-  /* Con el tramo de abajo: al entrar, el navegador también lo adelanta, y si
+-     quedaba afuera la primera visita pagaba ese pintado (trazado el 23/12). */
+-  .pestana-guardada.precalentando.pintando { height: 190dvh !important; }
+   /* Ojo: nada de reglas con descendientes que dependan de [hidden] o de
+      .precalentando (".pestana-guardada[hidden] *"): mostrar la pestaña
+      obligaría a recalcular el estilo de todo lo de adentro, que es justo lo
+@@ -19301,7 +19295,6 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
+ // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
+ // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
+ let LISTA_DE_EJERCICIOS_ARMADA = false;
+-let ARMAR_LISTA_YA = null; // la llama la preparación, detrás de la mancuerna
+ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
+   // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
+   // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
+@@ -19311,10 +19304,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
+   const [listaArmada, setListaArmada] = useState(LISTA_DE_EJERCICIOS_ARMADA);
+   useEffect(() => {
+     if (listaArmada) return;
+-    const armar = () => startTransition(() => { LISTA_DE_EJERCICIOS_ARMADA = true; setListaArmada(true); });
+-    ARMAR_LISTA_YA = armar;
+-    const soltar = despuesDelArranque(armar);
+-    return () => { soltar(); if (ARMAR_LISTA_YA === armar) ARMAR_LISTA_YA = null; };
++    return despuesDelArranque(() => startTransition(() => { LISTA_DE_EJERCICIOS_ARMADA = true; setListaArmada(true); }));
+   }, [listaArmada]);
+   // Semana actual del ciclo — sólo hace falta el número (weekInCycle), para
+   // que SetRow sepa si hay una meta cargada (modo "planned", ver
+@@ -20574,30 +20564,21 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
+ // repetía, así que cada vuelta a Progreso volvía a subir los cajones y la
+ // pantalla arrancaba casi transparente. Los componentes la leen con
+ // usePrimeraVezHoy, que la fija al montar (un nuevo render no la corta).
+-// Se da por vista recién cuando la pestaña se muestra (23/12): armarla detrás
+-// de la pantalla de carga no gasta la del día.
+ const PRIMERA_DEL_DIA = {};
+-const VistaDePestana = createContext({ current: { vista: true, alVer: [] } });
+ function usePrimeraVezHoy(clave) {
+-  const pestana = useContext(VistaDePestana);
+-  const [primera] = useState(() => esPrimeraVezHoy(clave));
+-  useEffect(() => {
+-    if (!primera) return undefined;
+-    const marcar = () => marcarPrimeraVezHoy(clave);
+-    const v = pestana.current;
+-    if (v.vista) { marcar(); return undefined; }
+-    v.alVer.push(marcar);
+-    return () => { const i = v.alVer.indexOf(marcar); if (i >= 0) v.alVer.splice(i, 1); };
+-  }, [clave, primera, pestana]);
++  const [primera] = useState(() => primeraVezHoy(clave));
+   return primera;
+ }
+-function esPrimeraVezHoy(clave) {
++function primeraVezHoy(clave) {
+   if (clave in PRIMERA_DEL_DIA) return false;
+-  try { return localStorage.getItem(`modusfit_visto_${clave}`) !== todayStr(); } catch { return false; }
+-}
+-function marcarPrimeraVezHoy(clave) {
+   PRIMERA_DEL_DIA[clave] = true;
+-  try { localStorage.setItem(`modusfit_visto_${clave}`, todayStr()); } catch { /* sin almacenamiento */ }
++  let primera;
++  try {
++    const k = `modusfit_visto_${clave}`;
++    primera = localStorage.getItem(k) !== todayStr();
++    if (primera) localStorage.setItem(k, todayStr());
++  } catch { primera = false; }
++  return primera;
+ }
+ // La transformación (la barra que suelta los discos) se ve una vez por día al
+ // abrir Rutina en la semana de descarga; después ya abre transformada.
+@@ -35215,13 +35196,6 @@ const TAB_ORDER = ["rutina", "progreso", "social", "descarga", "rutinas", "entre
+ // Al irte de una pestaña, se esconde con lo que ya tenía (04/12): antes se
+ // volvía a dibujar entera con las props nuevas sólo para ocultarse, y eso era
+ // casi la mitad del corte al cambiar de pestaña. Al volver, recibe las nuevas.
+-const PESTANAS = {}; // nombre: { pintar(modo, listo) } armada, { lista } ya pintada
+-const pintarPestana = (nombre, modo) => new Promise((listo) => {
+-  const p = PESTANAS[nombre];
+-  if (!p?.pintar) { listo(); return; }
+-  const t = setTimeout(listo, 5000);
+-  p.pintar(modo, () => { clearTimeout(t); listo(); });
+-});
+ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", nombre = null, children }) {
+   const guardado = useRef(children);
+   // eslint-disable-next-line react-hooks/refs -- el contenido de la última vez que se vio, a propósito
+@@ -35233,43 +35207,23 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
+   // su disposición calculada, y recién ahí se guarda. Así la primera visita
+   // no tiene que calcular nada (10/12, "la primera vez que paso a Progreso
+   // se traba un segundo").
+-  // En tiempos separados (11/12 y 23/12): primero se crea oculta, sin calcular
+-  // nada (la tarea de React); después App pide pintarla (PESTANAS[nombre].pintar)
+-  // y recién ahí se calcula y se pinta lo que se ve primero. "pintando" es de
+-  // verdad, detrás de la mancuerna, y se guarda cuando la GPU terminó
+-  // (esconderla antes cancela lo que faltaba); "aparte", con la app abierta,
+-  // sólo calcula (pintarla ahí se probó el 23/12 y salió peor).
+-  const [etapa, setEtapa] = useState(activa ? "guardada" : "armada");
+-  const alPintar = useRef(null);
+-  const raizRef = useRef(null);
+-  // Lo que se anima al entrar espera quieto a que la mires.
+-  const vistaRef = useRef({ vista: activa, alVer: [], animaciones: [] });
+-  useLayoutEffect(() => {
+-    if (activa || etapa === "armada" || etapa === "guardada") return;
+-    try { const quietas = raizRef.current?.getAnimations?.({ subtree: true }) || []; quietas.forEach((a) => a.pause()); vistaRef.current.animaciones = quietas; } catch { /* sin la API, corren ocultas */ }
+-  }, [activa, etapa]);
+-  useLayoutEffect(() => {
+-    const vista = vistaRef.current;
+-    if (!activa || vista.vista) return;
+-    vista.vista = true;
+-    vista.animaciones.splice(0).forEach((a) => { try { a.play(); } catch { /* ya no está */ } });
+-    vista.alVer.splice(0).forEach((f) => f());
+-  }, [activa]);
++  // En dos tiempos (11/12): primero se crea oculta, sin calcular nada (la
++  // tarea de React), y en el siguiente rato libre se calcula lo que se ve
++  // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
++  // procesador 4 veces más lento; así son dos más cortas.
++  const [etapa, setEtapa] = useState(activa ? 2 : 0);
+   useEffect(() => {
+-    if (etapa === "armada") {
+-      PESTANAS[nombre] = { pintar: (modo, listo) => { alPintar.current = listo; setEtapa(modo); } };
+-      return undefined;
++    if (etapa === 2) return undefined;
++    if (etapa === 0) {
++      const ocio = window.requestIdleCallback ? window.requestIdleCallback(() => setEtapa(1), { timeout: 2000 }) : window.setTimeout(() => setEtapa(1), 200);
++      return () => (window.cancelIdleCallback ? window.cancelIdleCallback(ocio) : window.clearTimeout(ocio));
+     }
+-    PESTANAS[nombre] = { lista: true };
+-    if (etapa === "guardada") { alPintar.current?.(); alPintar.current = null; return undefined; }
+-    let vivo = true;
+-    const guardar = () => { if (vivo) setEtapa("guardada"); };
+-    // Unos cuadros de margen: el navegador tiene que calcularla una vez.
+-    const t = etapa === "aparte" ? setTimeout(guardar, 250) : cuandoEstePintada(guardar, 4);
+-    return () => { vivo = false; clearTimeout(t); };
+-  }, [etapa, nombre]);
+-  const precalentando = !activa && (etapa === "pintando" || etapa === "aparte") ? `precalentando ${etapa}` : "";
+-  return <VistaDePestana.Provider value={vistaRef}><PestanaActiva.Provider value={activa}><div ref={raizRef} className={`pestana-guardada ${activa ? clase : ""} ${precalentando}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider></VistaDePestana.Provider>;
++    // Unos cuadros de margen: el navegador tiene que dibujarla una vez.
++    const t = setTimeout(() => setEtapa(2), 250);
++    return () => clearTimeout(t);
++  }, [etapa]);
++  const precalentando = !activa && etapa === 1;
++  return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
+ }, (antes, ahora) => !antes.activa && !ahora.activa);
+ // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
+ function buscarVisible(sel) {
+@@ -36924,7 +36878,6 @@ export default function App() {
+   // Un robot de pruebas no las arma (sus clics buscarían la primera pieza, y
+   // podría ser de una pestaña oculta), salvo con modusfit_precalentar en "1".
+   const hayPerfilParaPestanas = !!profile;
+-  const sesionAlAbrir = useRef(profile?.activeSession);
+   useEffect(() => {
+     if (!hayPerfilParaPestanas || typeof window === "undefined") return undefined;
+     try { if (navigator.webdriver && localStorage.getItem("modusfit_precalentar") !== "1") return undefined; } catch { return undefined; }
+@@ -36935,54 +36888,23 @@ export default function App() {
+     // visita: Social de 0,52 a 0,1 s, Rutinas de 0,39 a 0,19 y Kettle de
+     // 0,23 a 0,11.
+     const orden = ["progreso", "social", "rutinas", "entrenador_ia"];
+-    let vivo = true;
+-    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+-    const ratoLibre = () => new Promise((r) => (window.requestIdleCallback ? window.requestIdleCallback(r, { timeout: 2500 }) : setTimeout(r, 200)));
+-    const armar = async (nombre) => {
+-      if (PESTANAS[nombre]) return;
+-      startTransition(() => setVisitadas((v) => (v.has(nombre) ? v : new Set(v).add(nombre))));
+-      for (let i = 0; i < 60 && vivo && !PESTANAS[nombre]; i++) await espera(25);
++    let vivo = true, espera = 0, ocio = 0;
++    const ocioso = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 2500 }) : window.setTimeout(fn, 200));
++    const cancelarOcio = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
++    const siguiente = (k) => {
++      if (!vivo || k >= orden.length) return;
++      espera = window.setTimeout(() => {
++        // Nunca mientras se va la pantalla de carga: le trababa la salida.
++        if (document.getElementById("arranque")) { siguiente(k); return; }
++        ocio = ocioso(() => {
++          if (!vivo) return;
++          startTransition(() => setVisitadas((v) => (v.has(orden[k]) ? v : new Set(v).add(orden[k]))));
++          siguiente(k + 1);
++        });
++      }, k === 0 ? 1500 : 700);
+     };
+-    // DETRÁS DE LA MANCUERNA (23/12, ver alPreparar en arranque.js). Mientras la
+-    // GPU pinta Rutina, el hilo principal está libre: ahí se arman la lista de
+-    // ejercicios y las demás pestañas. Después se pintan de a una, las que
+-    // entren en el tiempo. Con una sesión en curso, sólo la lista: vas a anotar
+-    // una serie, no a esperar.
+-    const enSesion = !!sesionAlAbrir.current;
+-    const dejarDePreparar = alPreparar({
+-      armar: async (sigue) => {
+-        ARMAR_LISTA_YA?.();
+-        if (enSesion) return;
+-        for (const nombre of orden) { await espera(30); if (!vivo || !sigue()) return; await armar(nombre); }
+-      },
+-      pintar: async (sigue, tardoRutina) => {
+-        if (enSesion) return;
+-        // Lo que va a tardar la primera, por lo que tardó Rutina (medido: algo
+-        // más de la mitad); después, por la que más tardó.
+-        let peor = tardoRutina * .55;
+-        for (const nombre of orden) {
+-          if (!vivo || !sigue(peor)) return;
+-          const t0 = performance.now();
+-          await armar(nombre);
+-          await pintarPestana(nombre, "pintando");
+-          peor = nombre === orden[0] ? performance.now() - t0 : Math.max(peor, performance.now() - t0);
+-        }
+-      },
+-    });
+-    // Lo que no entró, con la app abierta, de a una y en ratos libres.
+-    (async () => {
+-      while (vivo && document.getElementById("arranque")) await espera(300);
+-      await espera(1500);
+-      for (const nombre of orden) {
+-        await ratoLibre();
+-        if (!vivo) return;
+-        await armar(nombre);
+-        await ratoLibre();
+-        if (vivo && !PESTANAS[nombre]?.lista) await pintarPestana(nombre, "aparte");
+-        await espera(700);
+-      }
+-    })();
+-    return () => { vivo = false; dejarDePreparar(); };
++    siguiente(0);
++    return () => { vivo = false; window.clearTimeout(espera); cancelarOcio(ocio); };
+   }, [hayPerfilParaPestanas]);
+   const [tuAnio, setTuAnio] = useState(null); // cuándo sale: resumenPendiente, más abajo
+   // Si esta cuenta es Premium (con el cobro apagado, nadie lo es ni lo
+@@ -37267,7 +37189,6 @@ export default function App() {
+     let handle = null;
+     let vivo = true;
+     LocalNotifications.addListener("localNotificationActionPerformed", (evento) => {
+-      abrirYa();
+       const id = evento?.notification?.id;
+       if (id === 9300) {
+         const ctx = notifCtxRef.current || {};
+@@ -37351,7 +37272,6 @@ export default function App() {
+     const traerTomas = () => { try { TodayWidget.tomas().then((r) => unirTomasRef.current?.(r?.tomas)).catch(() => {}); } catch { /* APK anterior */ } };
+     try {
+       TodayWidget.addListener("accion", (ev) => {
+-        abrirYa();
+         if (ev?.accion === "tomas") { traerTomas(); return; }
+         if (ev?.accion === "suplementos") { goToSection("perfil", "suplementos"); return; }
+         if (ev?.accion === "progreso") { setTab("progreso"); return; }
+diff --git a/src/arranque.js b/src/arranque.js
+index b684375..d40da9b 100644
+--- a/src/arranque.js
++++ b/src/arranque.js
+@@ -1,9 +1,9 @@
+ // SACAR LA PANTALLA DE CARGA (ver #arranque en index.html): cuando React ya
+ // dibujó la primera pantalla y la letra está cargada (así no se ve el cambio
+-// de fuente) y además está pintada (cuandoEstePintada, abajo), se sueltan las
+-// animaciones de entrada y la mancuerna se desvanece, en el mismo cuadro.
+-// Desde el 23/12, antes de irse también arma y pinta las demás pestañas
+-// (alPreparar, abajo). Pase lo que pase se va igual: nunca puede tapar la app.
++// de fuente), con dos cuadros de margen para que el navegador la pinte. Se
++// sueltan las animaciones de entrada y, dos cuadros después, se desvanece
++// (las animaciones terminan de verse durante la salida). Pase lo que
++// pase, a los 6 s se va igual: nunca puede tapar la app.
+ let arranqueQuitado = false;
+ // Lo que espera a que la pantalla de carga se haya ido del todo (18/12): lo
+ // que no se ve al abrir (la lista de ejercicios, debajo de la pantalla) se
+@@ -50,95 +50,25 @@ export function quitarArranque() {
+   const el = document.getElementById("arranque");
+   const raiz = document.documentElement;
+   if (!el) { raiz.classList.remove("arrancando"); terminarArranque(); return; }
+-  // Todo en el mismo cuadro (22/12): soltar las animaciones recalcula el
+-  // estilo de toda la pantalla, y el desvanecido empieza recién cuando ese
+-  // cuadro está listo (es sólo opacidad y escala: lo mueve el compositor, no
+-  // el hilo principal). Lo pesado, el primer pintado, ya pasó: ver
+-  // cuandoEstePintada. Antes se esperaban dos cuadros entre una cosa y la otra.
++  // Primero se sueltan las animaciones (11/12): sacar la clase recalcula el
++  // estilo de toda la pantalla, y hacerlo con la mancuerna todavía entera
++  // no se ve; antes caía en el primer cuadro de la salida y la trababa. Dos
++  // cuadros después, con el hilo libre, la mancuerna se va.
+   raiz.classList.remove("arrancando");
+-  el.style.transition = ""; el.style.opacity = "";
+-  el.classList.add("sale");
+-  setTimeout(() => { el.remove(); terminarArranque(); }, 600);
++  requestAnimationFrame(() => requestAnimationFrame(() => {
++    el.classList.add("sale");
++    setTimeout(() => { el.remove(); terminarArranque(); }, 600);
++  }));
+ }
+-// El seguro (23/12). Antes la sacaba siempre a los 6 s, y en un teléfono lento
+-// eso caía en el medio del primer pintado: se iba igual de trabada que antes.
+-// Ahora, si la app ya avisó que está y sigue trabajando, a los 6 s sólo se deja
+-// de preparar y sale al terminar lo que está pintando; a los 9 s sale igual.
+-let avisado = false;
+ if (typeof window !== "undefined") {
+   window.__quitarArranque = quitarArranque;
+-  setTimeout(() => { abrirYa(); if (!avisado) quitarArranque(); }, 6000);
+-  setTimeout(quitarArranque, 9000);
++  setTimeout(quitarArranque, 6000);
+   // Lo que espera al arranque no depende de que el navegador dibuje (con la
+-  // pantalla apagada no hay cuadros): a los 9,6 s corre igual.
+-  setTimeout(terminarArranque, 9600);
+-}
+-// Que lo de abajo ya esté PINTADO, no sólo armado (22/12, trazado en Android):
+-// el primer pintado lo hace la GPU y no se ve en ninguna tarea larga del hilo
+-// principal. Con la mancuerna opaca, el navegador lo dejaba para cuando
+-// empezaba a irse, y la salida quedaba congelada. Ahora la mancuerna va a .999
+-// (index.html), así lo de abajo se pinta detrás, y acá se espera a que los
+-// cuadros vuelvan a salir seguidos: `seguidos` cuadros de menos de CUADRO_MS.
+-// Cada cuadro cambia apenas la opacidad: sin un cambio, el navegador contesta
+-// aunque la GPU siga ocupada. Tope corto, para no demorar a un teléfono con
+-// cuadros lentos pero parejos: si la GPU está trabada no llega ningún cuadro,
+-// así que el primero que llega pasado el tope ya es después del pintado. Con la
+-// pantalla apagada no hay cuadros: lo resuelve el reloj (largo, que en el
+-// emulador hay pintados de más de 5 s y cortar en el medio es lo que se arregló).
+-const CUADRO_MS = 50, TOPE_PINTADO_MS = 1200;
+-export function cuandoEstePintada(cb, seguidos = 3) {
+-  const el = document.getElementById("arranque");
+-  let listo = false;
+-  const fin = () => { if (listo) return; listo = true; clearTimeout(reloj); cb(); };
+-  const reloj = setTimeout(fin, document.hidden ? 0 : 7000);
+-  if (!el) { fin(); return; }
+-  const inicio = performance.now();
+-  let antes = 0, bien = 0, n = 0;
+-  const cuadro = (ahora) => {
+-    if (listo) return;
+-    // Si ya la sacó el seguro, no volver a ponerle opacidad.
+-    if (arranqueQuitado) { fin(); return; }
+-    bien = antes && ahora - antes < CUADRO_MS ? bien + 1 : 0;
+-    antes = ahora;
+-    if (bien >= seguidos || performance.now() - inicio > TOPE_PINTADO_MS) { fin(); return; }
+-    el.style.transition = "none";
+-    el.style.opacity = n++ % 2 ? ".999" : ".998";
+-    requestAnimationFrame(cuadro);
+-  };
+-  requestAnimationFrame(cuadro);
+-}
+-// ARMAR Y PINTAR LAS DEMÁS PESTAÑAS DETRÁS DE LA MANCUERNA (23/12, pedido: "que
+-// en la pantalla de carga se dibujen todas las pestañas… que tarde un poquito
+-// más, pero que cuando ya se abra se puedan cambiar directamente"). El corte de
+-// la primera visita es de una sola vez: la GPU prepara cada letra, sombra y
+-// degradé la primera vez que lo pinta. App registra acá qué armar (mientras la
+-// GPU está con Rutina) y qué pintar después, de a una: `sigue(ms)` dice si queda
+-// tiempo para una que tarde eso. Lo que no entra se arma con la app abierta, como
+-// antes.
+-const PRESUPUESTO_MS = 2000;
+-let preparar = null;
+-let cortado = typeof window !== "undefined" && /^#(amigo|r)=/.test(window.location.hash);
+-const sePuede = () => !cortado && !arranqueQuitado;
+-export function alPreparar(tareas) {
+-  preparar = tareas;
+-  return () => { if (preparar === tareas) preparar = null; };
+-}
+-// Se abrió para algo puntual (un widget, una notificación, un link): no demorar.
+-export function abrirYa() { cortado = true; }
+-async function prepararYSalir(tardoRutina) {
+-  if (preparar && sePuede()) {
+-    const inicio = performance.now();
+-    document.getElementById("arranque")?.classList.add("preparando");
+-    try { await preparar.pintar((falta = 0) => sePuede() && performance.now() - inicio + falta < PRESUPUESTO_MS, tardoRutina); } catch (e) { console.error(e); }
+-  }
+-  quitarArranque();
++  // pantalla apagada no hay cuadros): a los 6,6 s corre igual.
++  setTimeout(terminarArranque, 6600);
+ }
+ export function avisarListo() {
+-  avisado = true;
+   const letra = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();
+-  letra.then(() => {
+-    const t0 = performance.now();
+-    cuandoEstePintada(() => prepararYSalir(performance.now() - t0));
+-    if (preparar && sePuede()) Promise.resolve(preparar.armar(sePuede)).catch((e) => console.error(e));
+-  });
++  letra.then(() => requestAnimationFrame(() => requestAnimationFrame(quitarArranque)));
+ }
++

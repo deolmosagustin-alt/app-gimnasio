@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="google" content="notranslate">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'">
+<title>Modus Fit · Medir el arranque</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0c0d10; color: #f1f2f4; font: 15px/1.4 system-ui, sans-serif; min-height: 100dvh; padding: max(14px, env(safe-area-inset-top)) 14px 14px; }
+  main { max-width: 440px; margin: 0 auto; }
+  .centro { min-height: 86dvh; display: grid; align-content: center; gap: 16px; }
+  h1 { font-size: 22px; line-height: 1.2; }
+  p { color: #b4b8c0; }
+  button { width: 100%; min-height: 54px; border: 0; border-radius: 27px; background: #a9c4ee; color: #10151d; font: 650 17px system-ui, sans-serif; }
+  .barra { height: 10px; border-radius: 5px; background: #23262c; overflow: hidden; }
+  .barra i { display: block; height: 100%; background: #a9c4ee; }
+  .grande { font-size: 40px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 3px 4px; text-align: right; border-top: 1px solid #2a2d34; font-size: 15px; font-weight: 650; }
+  th { font-size: 12px; line-height: 1.2; color: #b4b8c0; font-weight: 550; border: 0; vertical-align: bottom; }
+  td:first-child, th:first-child { text-align: left; font-size: 13px; font-weight: 500; color: #d5d8dd; }
+  h2 { font-size: 14px; margin-top: 10px; }
+  .chico { font-size: 12px; margin-top: 8px; }
+  .fallo { background: #1b1e24; border-radius: 14px; padding: 9px 12px; margin-top: 8px; font-size: 14px; }
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script>
+(function () {
+  var CLAVE = "medir_arranque", ARCHIVOS = __ARCHIVOS__;
+  var VUELTAS = 5, MINIMO = 3, TOPE_MS = 110000, ORDEN = ["publicada", "tope", "todas"], FRIAS = ["todas", "publicada", "tope"];
+  var NOMBRE = { publicada: "Hoy", tope: "Tope 2 s", todas: "Las 4 listas" };
+  var FILAS = [["aparece", "Aparece la app"], ["salida", "Corte al salir la mancuerna"], ["Progreso", "Corte: Progreso"], ["Social", "Corte: Social"], ["Rutinas", "Corte: Rutinas"], ["Kettle", "Corte: Kettle"]];
+  var PEST = ["Progreso", "Social", "Rutinas", "Kettle"];
+  var m = document.getElementById("m");
+  // Nunca sobre la app de verdad: esta página borra lo guardado en su dirección.
+  if (!/previa-arranque|^localhost$|^127\.|^10\.0\.2\.2$/.test(location.hostname)) { m.innerHTML = "<p>Esta página sólo anda en su vista previa.</p>"; return; }
+  var e = null;
+  try { e = JSON.parse(localStorage.getItem(CLAVE)); } catch (x) { /* de cero */ }
+  var guardar = function () { localStorage.setItem(CLAVE, JSON.stringify(e)); };
+  var espera = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  var luz = function () { try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(function () {}); } catch (x) { /* nada */ } };
+  var med = function (l) { l = l.slice().sort(function (a, b) { return a - b; }); var n = l.length; return n ? (n % 2 ? l[(n - 1) / 2] : (l[n / 2 - 1] + l[n / 2]) / 2) : null; };
+  var seg = function (v) { return v == null ? "–" : (v / 1000).toFixed(2).replace(".", ",") + " s"; };
+  // En cada vuelta cambia quién va primero.
+  var queToca = function (n) { return ORDEN[(n % 3 + Math.floor(n / 3)) % 3]; };
+
+  function limpiar() {
+    var yo = localStorage.getItem(CLAVE); localStorage.clear(); if (yo) localStorage.setItem(CLAVE, yo);
+    if (!indexedDB.databases) return Promise.resolve();
+    var borrar = indexedDB.databases().then(function (l) {
+      return Promise.all(l.map(function (d) { return new Promise(function (r) { var q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; }); }));
+    }).catch(function () {});
+    return Promise.race([borrar, espera(1500)]);
+  }
+  function inicio() {
+    m.innerHTML = '<div class="centro"><h1>Medir cómo abre Modus Fit en este teléfono</h1><p>Tocá Empezar y no toques nada más. La app se abre y se cierra sola unas quince veces, con datos de muestra, durante unos dos minutos.</p><p>Después te va a pedir cerrar y abrir Chrome tres veces. Al final queda un cuadro con los números: sacale una captura.</p><button id="b">Empezar</button><p class="chico">No usa tu cuenta ni tus datos, y los números no se mandan a ningún lado.</p></div>';
+    document.getElementById("b").onclick = async function () {
+      this.disabled = true; this.textContent = "Preparando…"; luz();
+      // Los archivos ya bajados: se mide el teléfono, no la conexión.
+      await Promise.all(ARCHIVOS.map(function (a) { return fetch(a).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); }));
+      e = { n: 0, errores: [], datos: [], desde: Date.now() }; guardar(); seguir();
+    };
+  }
+  async function seguir() {
+    luz();
+    var total = VUELTAS * 3, vuelta = Math.floor(e.n / 3);
+    if (e.n >= total || (e.n % 3 === 0 && vuelta >= MINIMO && Date.now() - e.desde > TOPE_MS) || e.errores.length >= 4) { e.hasta = Date.now(); await limpiar(); return final(); }
+    m.innerHTML = '<div class="centro"><p>Midiendo. No toques nada.</p><div class="grande">' + (e.n + 1) + " de " + total + '</div><div class="barra"><i style="width:' + e.n / total * 100 + '%"></i></div></div>';
+    if (document.hidden) await new Promise(function (r) { document.addEventListener("visibilitychange", function v() { if (!document.hidden) { document.removeEventListener("visibilitychange", v); r(); } }); });
+    await limpiar(); await espera(700);
+    e.enCurso = queToca(e.n); guardar();
+    location.replace("/medir/" + e.enCurso + ".html");
+  }
+  function valores(datos) {
+    var v = {};
+    ORDEN.forEach(function (o) { v[o] = {}; FILAS.forEach(function (f) { v[o][f[0]] = med(datos.filter(function (d) { return d.v === o; }).map(function (d) { return d[f[0]]; })); }); });
+    return v;
+  }
+  function tabla(v) {
+    return "<table><tr><th></th>" + ORDEN.map(function (o) { return "<th>" + NOMBRE[o] + "</th>"; }).join("") + "</tr>" + FILAS.map(function (f) { return "<tr><td>" + f[1] + "</td>" + ORDEN.map(function (o) { return "<td>" + seg(v[o][f[0]]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>";
+  }
+  // La regla, fijada antes de medir: hasta 2 s más en aparecer, y las primeras
+  // visitas mejores (el promedio baja 20 % o más y ninguna empeora más de 0,1 s).
+  // Las visitas se juzgan en frío: con Chrome ya abierto, la placa de video tiene
+  // todo preparado de la apertura anterior y el corte no aparece en ninguna.
+  function cumple(frio, seguidas, o) {
+    if (seguidas[o].aparece - seguidas.publicada.aparece > 2000) return "no cumple (tarda más de 2 s extra)";
+    var h = frio.publicada, x = frio[o];
+    if (h.aparece == null || x.aparece == null) return "falta medir en frío";
+    var prom = function (q) { return PEST.reduce(function (s, p) { return s + q[p]; }, 0) / 4; };
+    var falta = [];
+    if (x.aparece - h.aparece > 2000) falta.push("tarda más de 2 s extra");
+    if (prom(x) > prom(h) * 0.8 || !PEST.every(function (p) { return x[p] - h[p] <= 100; })) falta.push("las visitas no mejoran");
+    return falta.length ? "no cumple (" + falta.join(" y ") + ")" : "cumple";
+  }
+  function final() {
+    e.enCurso = false; guardar();
+    var frias = e.datos.filter(function (d) { return d.fria; });
+    // La primera de todas (nunca abierta en este Chrome) vale sólo hasta que haya otra de «Hoy».
+    var otras = frias.filter(function (d) { return d.fria > 1; });
+    if (!otras.some(function (d) { return d.v === "publicada"; })) otras = frias;
+    var seg_ = e.datos.filter(function (d) { return !d.fria; }), frio = valores(otras), cal = valores(seg_);
+    var ua = navigator.userAgent, chrome = (ua.match(/Chrome\/(\d+)/) || [])[1], van = frias.length - 1;
+    m.innerHTML = "<h1>" + (van >= FRIAS.length ? "Listo: sacá una captura" : "Falta en frío: van " + van + " de " + FRIAS.length) + "</h1>" +
+      (van >= FRIAS.length ? "" : '<p style="margin:6px 0 10px">Cerrá Chrome del todo (sacalo de las apps recientes), volvé a abrirlo y tocá:</p><button id="f">Ya lo cerré y lo abrí</button>') +
+      "<h2>En frío, como abre la app</h2>" + tabla(frio) +
+      "<h2>Abriendo seguido (mediana de " + Math.floor(seg_.length / 3) + ")</h2>" + tabla(cal) +
+      '<div class="fallo"><b>Tope 2 s:</b> ' + cumple(frio, cal, "tope") + "<br><b>Las 4 listas:</b> " + cumple(frio, cal, "todas") + "</div>" +
+      '<p class="chico">Regla: se publica si no tarda más de 2 s extra y las primeras visitas mejoran. Chrome ' + (chrome || "?") + ", " + innerWidth + " px, " + (navigator.hardwareConcurrency || "?") + " núcleos" + (e.errores.length ? ", " + e.errores.length + " repetidas (" + e.errores.join(", ") + ")" : "") + ", " + Math.round((e.hasta - e.desde) / 1000) + " s.</p>";
+    var f = document.getElementById("f");
+    if (f) f.onclick = async function () { this.disabled = true; this.textContent = "Midiendo…"; luz(); await limpiar(); await espera(700); e.enCurso = FRIAS[van]; guardar(); location.replace("/medir/" + e.enCurso + ".html"); };
+    window.__listo = true;
+  }
+  if (!e) return inicio();
+  if (e.ultimo) {
+    var u = e.ultimo; delete e.ultimo;
+    u.v = e.enCurso;
+    if (u.error) e.errores.push(NOMBRE[u.v] + ": " + u.error);
+    else if (e.hasta) { u.fria = e.datos.filter(function (d) { return d.fria; }).length + 1; e.datos.push(u); }
+    else { if (e.n === 0) u.fria = 1; e.datos.push(u); e.n++; }
+  }
+  e.enCurso = false; guardar();
+  if (e.hasta) return final();
+  seguir();
+})();
+</script>
+</body>
+</html>
