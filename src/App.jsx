@@ -17,7 +17,7 @@ import {
   Share2, Download, Link2, Copy, BellOff, Send, Mic, Ruler, Camera, Link, Footprints, Star, SquarePlay, Upload, RefreshCw, Timer, Percent, Users, User,
   MessageCircle, Search, UserPlus, UserCheck, UserMinus, AtSign, GraduationCap, ClipboardCheck, Swords, Medal, QrCode, ArrowUpDown,
   Minus, Ellipsis, Undo2, ArrowLeftRight, ReceiptText, ClipboardList, Minimize2, BellRing,
-  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2, Lock,
+  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, Volume2, Lock,
 } from "lucide-react";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser, reauthenticateWithPopup, reauthenticateWithCredential } from "firebase/auth";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -73,6 +73,8 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
+import { ULTIMA_NOVEDAD, anotarAsomo, hastaDonde, novedadesDesde, puedeAsomarse, valeLaPena } from "./novedades.js";
+import { FUNCIONES as FUNCIONES_DE_LA_APP } from "./funciones.js";
 import { pesoGrande, resumenPendiente } from "./resumen-datos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
@@ -3699,7 +3701,6 @@ button.chip-reloj { cursor: pointer; }
 .ia-detener { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); transition: transform .1s ease; }
 .ia-detener:active { transform: scale(.95); }
 .pizarra-ia-saludo .avatar-profe.en-pizarra { margin-right: 8px; vertical-align: -0.3em; }
-.recorrido-titulo .avatar-profe.en-recorrido { margin-right: 8px; vertical-align: -0.25em; }
 @media (prefers-reduced-motion: reduce) { .avatar-profe .ap-ojos ellipse, .avatar-profe.pensando .ap-ojos, .avatar-profe.pensando .ap-pesa, .cursor-ia { animation: none; } }
 /* LOS RESÚMENES CON SU PROPIO TEMA (01/12). Grafito, un acento suave. */
 .resumen-total { --acento: var(--tono); width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 18px; padding: 22px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
@@ -5772,17 +5773,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .balance-n { font-size: 15px; font-weight: 700; text-align: right; color: var(--text-strong); }
 /* LA GUÍA (?): una placa con las pestañas arriba, un escenario con el
    dibujo de cada paso, la frase y los puntos del avance. */
-.guia { width: 100%; max-width: 26rem; max-height: min(92vh, 720px); display: flex; flex-direction: column; overflow: hidden; border-radius: 28px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
-.guia-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 10px 20px; }
-.guia-titulo { font-size: 1.35rem; font-weight: 750; letter-spacing: -0.02em; color: var(--text-strong); }
-.guia-capitulos { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 12px; scrollbar-width: none; }
-.guia-capitulos::-webkit-scrollbar { display: none; }
-.guia-capitulos button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 13px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--text-muted); background: var(--velo); transition: background-color .2s ease, color .2s ease; }
-.guia-capitulos button.activo { color: color-mix(in oklab, var(--c) 18%, #07080a); background: color-mix(in oklab, var(--c) 72%, white); }
-.light-mode .guia-capitulos button.activo { background: var(--c); }
-.guia-cuerpo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 10px; }
 .guia-escenario { display: grid; place-items: center; min-height: 172px; padding: 18px 14px; border-radius: 24px; background: color-mix(in oklab, var(--c) 6%, var(--surface-2)); overflow: hidden; }
-.guia-paso { margin-top: 16px; font-size: 13px; font-weight: 600; color: var(--text-faint); }
 .guia-paso-titulo { margin-top: 2px; font-size: 1.3rem; font-weight: 750; line-height: 1.15; letter-spacing: -0.015em; color: var(--text-strong); text-wrap: balance; }
 .guia-paso-texto { margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
 .guia-pie { display: grid; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--hairline); }
@@ -5804,11 +5795,6 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .bienvenida-serie .barra-cargada { width: 100%; max-width: 300px; }
 .bienvenida-punto { display: flex; padding: 10px 2px; }
 .bienvenida-punto i { display: block; }
-.guia-selector { display: flex; gap: 3px; width: 100%; max-width: 300px; padding: 4px; border-radius: 999px; background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--hairline); }
-.guia-selector span { position: relative; flex: 1; padding: 13px 0; border-radius: 999px; text-align: center; font-size: 14px; font-weight: 600; color: var(--text-muted); }
-.guia-selector span.elegido { font-weight: 700; color: color-mix(in oklab, var(--c) 72%, white); background: color-mix(in oklab, var(--c) 20%, var(--surface-1)); }
-.light-mode .guia-selector span.elegido { color: color-mix(in oklab, var(--c) 72%, black); background: color-mix(in oklab, var(--c) 15%, white); }
-.guia-selector span i { position: absolute; left: 50%; bottom: 5px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: color-mix(in oklab, var(--c) 72%, white); }
 .guia-visor { display: grid; grid-template-columns: 1fr 18px 1fr 58px; align-items: center; width: 100%; max-width: 300px; padding: 8px 8px 8px 4px; border-radius: 18px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px var(--hairline); }
 .light-mode .guia-visor { box-shadow: inset 0 1px 2px rgba(0,0,0,0.06), inset 0 0 0 1px var(--hairline); }
 .guia-visor span { display: grid; justify-items: center; }
@@ -5817,19 +5803,10 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .guia-visor i { font-style: normal; text-align: center; color: var(--text-faint); }
 .guia-visor em { width: 50px; height: 50px; border-radius: 999px; display: grid; place-items: center; color: color-mix(in oklab, var(--c) 18%, #07080a); background: color-mix(in oklab, var(--c) 72%, white); }
 .light-mode .guia-visor em { background: var(--c); }
-.guia-dial { width: 132px; height: 132px; pointer-events: none; }
-.guia-dial .descanso-tiempo { color: var(--text-strong); }
-.guia-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
-.guia-acciones > span { display: grid; justify-items: center; gap: 8px; padding: 14px 6px; border-radius: 18px; font-size: 13px; font-weight: 650; color: var(--text-strong); background: var(--surface-1); box-shadow: var(--placa-canto); }
-.guia-acciones em { font-style: normal; }
 .guia-chat { display: grid; gap: 10px; width: 100%; }
 .guia-chat p { max-width: 86%; font-size: 14px; line-height: 1.45; }
 .guia-chat .propia { justify-self: end; padding: 9px 13px; border-radius: 18px 18px 6px 18px; color: var(--text-strong); background: color-mix(in oklab, var(--c) 16%, var(--surface-1)); }
 .guia-chat .ia { color: var(--text-strong); }
-.guia-fichas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.guia-fichas span { padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text-muted); background: var(--surface-1); box-shadow: var(--placa-canto); }
-.guia-google { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px; border-radius: 999px; font-size: 15px; font-weight: 650; color: var(--text-strong); background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); }
-.guia-google span { font-weight: 800; color: #4285F4; }
 /* El cronograma: un renglón por día de la semana. */
 .cronograma { display: grid; }
 .cronograma-fila { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 0; }
@@ -7022,56 +6999,9 @@ label.ajuste-rotulo { display: block; }
 .pizarra-sigue { color: var(--text-faint); }
 @keyframes pizarraEscribe { from { opacity: 0; transform: translateX(-6px); } }
 /* LA GUÍA, LA PRIMERA VEZ: el aviso chico arriba de cada pestaña. */
-/* EL RECORRIDO GUIADO: todo oscuro salvo la pieza (el hueco) y la tarjeta. */
-.recorrido { position: fixed; inset: 0; z-index: 140; }
-.recorrido-hueco { position: fixed; top: 0; left: 0; border-radius: 22px; pointer-events: none; will-change: transform;
-  box-shadow: 0 0 0 200vmax rgba(5, 6, 8, .8), 0 0 0 1.5px color-mix(in oklab, var(--tono) 60%, white);
-  transition: transform .36s var(--sale, ease-out), width .36s var(--sale, ease-out), height .36s var(--sale, ease-out), border-radius .36s var(--sale, ease-out); animation: recorridoVelo .3s ease both; }
-@keyframes recorridoVelo { from { opacity: 0; } }
+/* Mientras Kettle explica (kettle-ayuda.jsx), la página se aliviana. */
 .en-recorrido .pestana-guardada > * { content-visibility: visible; }
 .en-recorrido * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-.light-mode .recorrido-hueco { box-shadow: 0 0 0 200vmax rgba(18, 20, 24, .72), 0 0 0 1.5px var(--tono); }
-.recorrido-tarjeta { position: fixed; left: 16px; right: 16px; max-width: 360px; margin: 0 auto; padding: 14px 14px 12px; border-radius: 22px; outline: none;
-  background: var(--surface-2); box-shadow: var(--placa-canto), 0 24px 48px -16px rgba(0, 0, 0, .6); animation: recorridoEntra .3s var(--sale, ease) both;
-  will-change: transform; transition: transform .36s var(--sale, ease-out); }
-@keyframes recorridoEntra { from { opacity: 0; } to { opacity: 1; } }
-/* El texto de cada paso se funde al cambiar, mientras la tarjeta viaja. */
-.recorrido-cuerpo { animation: recorridoTexto .26s var(--sale, ease-out) both; }
-@keyframes recorridoTexto { from { opacity: 0; transform: translateY(4px); } }
-/* El avance, en puntitos: el de este paso, una píldora del tono. */
-.recorrido-paso { margin-right: auto; display: flex; align-items: center; gap: 5px; }
-.recorrido-paso i { width: 6px; height: 6px; border-radius: 999px; background: var(--hairline-fuerte); transition: width .3s var(--sale, ease-out), background-color .2s ease; }
-.recorrido-paso i.visto { background: color-mix(in oklab, var(--tono) 45%, var(--hairline-fuerte)); }
-.recorrido-paso i.actual { width: 18px; background: color-mix(in oklab, var(--tono) 72%, white); }
-.recorrido-atras { width: 40px; min-height: 40px; padding: 0; }
-.recorrido-titulo { padding-right: 34px; font-size: 16px; font-weight: 700; line-height: 1.25; color: var(--text-strong); }
-/* La flecha que apunta a la pieza: un cuadrado girado del color de la
-   tarjeta, arriba o abajo según de qué lado esté la pieza. */
-.recorrido-tarjeta.flecha-arriba::before, .recorrido-tarjeta.flecha-abajo::before { content: ""; position: absolute; left: calc(var(--flecha-x, 50%) - 8px); width: 16px; height: 16px; background: var(--surface-2); transform: rotate(45deg); border-radius: 3px; }
-.recorrido-tarjeta.flecha-arriba::before { top: -7px; }
-.recorrido-tarjeta.flecha-abajo::before { bottom: -7px; }
-.recorrido-cerrar-chico { position: absolute; z-index: 2; top: 8px; right: 8px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; color: var(--text-faint); }
-.recorrido-cerrar-chico::after { content: ""; position: absolute; inset: -4px; }
-/* Lo que podés hacer con la pieza, en un recuadro aparte (el "tip" del tour). */
-.recorrido-accion { display: flex; align-items: flex-start; gap: 7px; margin-top: 8px; padding: 7px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; line-height: 1.35; color: color-mix(in oklab, var(--tono) 72%, white); background: color-mix(in oklab, var(--tono) 13%, transparent); }
-.recorrido-accion svg { flex: none; margin-top: 1px; }
-.light-mode .recorrido-accion { color: color-mix(in oklab, var(--tono) 70%, black); }
-/* La bienvenida al recorrido, lo que abre el "?". */
-.recorrido-bienvenida { position: relative; width: 100%; max-width: 400px; padding: 22px 20px 16px; border-radius: 28px; background: var(--surface-2); box-shadow: var(--placa-canto), 0 24px 48px -16px rgba(0, 0, 0, .6); }
-.recorrido-cerrar { position: absolute; top: 12px; right: 12px; }
-.recorrido-bienvenida-icono { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--tono); }
-.recorrido-bienvenida-titulo { margin-top: 4px; padding-right: 44px; font-size: 22px; font-weight: 760; line-height: 1.15; color: var(--text-strong); text-wrap: balance; }
-.recorrido-bienvenida-bajada { margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--text-muted); }
-.recorrido-bienvenida-lista { margin-top: 14px; padding: 12px 14px 12px 34px; border-radius: 16px; background: var(--panel-sunken, var(--velo)); display: grid; gap: 6px; font-size: 15px; color: var(--text-strong); list-style: decimal; }
-.recorrido-bienvenida-lista li::marker { color: var(--text-faint); font-weight: 650; }
-.recorrido-bienvenida-dura { margin-top: 10px; font-size: 13px; color: var(--text-faint); }
-.recorrido-bienvenida-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-.recorrido-bienvenida-guia { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; font-size: 14px; color: var(--text-muted); }
-.recorrido-texto { margin-top: 3px; font-size: 14px; line-height: 1.42; color: var(--text-muted); text-wrap: pretty; }
-.recorrido-pie { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: flex-end; }
-.recorrido-saltar { margin-right: auto; padding: 10px 4px; font-size: 14px; font-weight: 600; color: var(--text-muted); }
-@media (prefers-reduced-motion: reduce) { .recorrido-hueco, .recorrido-tarjeta { transition: none; animation: none; } .recorrido-cuerpo { animation: none; } }
-.guia-recorrido { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; padding: 9px 12px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--text-muted); background: var(--velo); }
 .primera-vez { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; padding: 8px 8px 8px 10px; border-radius: 22px; background: var(--surface-1); box-shadow: var(--placa-canto); }
 .primera-vez-cuerpo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 .primera-vez-cuerpo b { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--text-strong); }
@@ -7483,8 +7413,6 @@ label.ajuste-rotulo { display: block; }
   background: linear-gradient(#0f1012 0 9px, #2c2e33 9px 11px, #3c3f44 11px, #26282c); clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
   box-shadow: inset 0 -2px 0 rgba(0,0,0,.45); }
 .bandeja > li { position: relative; z-index: 1; display: flex; min-width: 0; }
-.bandeja .estante-lugar { padding-top: 10px; gap: 4px; }
-.bandeja .estante-lugar .pesa-rusa { max-width: 42px; margin-bottom: -8px; position: relative; z-index: 1; }
 .light-mode .bandeja::before { background: linear-gradient(#2a2b2f 0 9px, #7d8086 9px 11px, #b9bcc2 11px, #a3a6ac); }
 
 
@@ -7813,9 +7741,6 @@ label.ajuste-rotulo { display: block; }
 .kettle-toca::after { content: ""; position: absolute; inset: -7px; }
 .avatar-profe .ap-ojos { transition: transform .25s ease; }
 .avatar-profe.mira .ap-ojos { transform: translate(0, 1.3px); }
-/* Las novedades: Kettle salta afuera de la tarjeta antes de saludar. */
-.novedades-kettle { overflow: visible; }
-.novedades-kettle .recorrido-bienvenida-lista { max-height: calc(100dvh - 330px); overflow-y: auto; }
 
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
@@ -8855,16 +8780,6 @@ label.ajuste-rotulo { display: block; }
 .cuaderno-ticket:active { transform: scale(.96); }
 .cuaderno-numero { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: #9d9ea4; }
 /* Las piezas nuevas en la guía del "?". */
-.guia-molinete .molinete { width: 190px; height: auto; }
-.guia-campana { width: 70px; }
-.guia-cuaderno .cuaderno-hoja { --renglon: 26px; padding: 14px 12px 20px 50px; font-size: 18px; background-position: 0 0, 0 calc(14px + var(--ajuste-renglon, 2px)); }
-.guia-cuaderno .cuaderno-hoja::before { left: 9px; }
-.guia-cuaderno .cuaderno-hoja { background-image: linear-gradient(to right, transparent 38px, var(--margen) 38px, var(--margen) 40px, transparent 40px), repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--renglon) - 1px), var(--linea) calc(var(--renglon) - 1px), var(--linea) var(--renglon)); }
-.guia-cuaderno .cuaderno-fecha { font-size: 21px; }
-.guia-cuaderno .cuaderno-nombre { font-size: 19px; }
-.guia-cuaderno .cuaderno-serie small, .guia-cuaderno .cuaderno-unidad { font-size: 14px; }
-.guia-medallas { display: flex; justify-content: center; gap: 18px; }
-.guia-medallas .medalla { width: 60px; }
 /* ══ UNDÉCIMA TANDA: el casillero en Social y Tu ciclo en Perfil ═══════════ */
 /* TU CASILLERO, arriba de Social: la puerta del perfil de un atleta, en chico,
    con las calcomanías de todos los días. */
@@ -8945,24 +8860,15 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
 }
 .light-mode .estante::before { background: repeating-linear-gradient(90deg, rgba(0,0,0,.025) 0 2px, transparent 2px 5px), linear-gradient(#e7e9ed, #d3d6dc); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0,0,0,.1), 0 10px 18px -14px rgba(0,0,0,.3); }
 .estante > * { position: relative; display: flex; min-width: 0; }
-.estante-lugar { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding-top: 12px; }
-.estante-lugar.con-pesa { --d: color-mix(in oklab, var(--dia) 62%, #8a8c92); }
-.light-mode .estante-lugar.con-pesa { --d: color-mix(in oklab, var(--dia) 72%, #a7a9ae); }
-.estante-lugar .pesa-rusa { width: 100%; max-width: 40px; margin-bottom: -1px; }
 /* Los días del estante: con la letra grande en un teléfono angosto, "Dom"
    se partía y la "m" caía encima del botón de abajo (03/11, casos límite).
    La letra crece con la escala pero nunca más de lo que entra en su lugar,
    y la palabra no se parte. */
-.estante-dia { position: relative; z-index: 1; display: block; width: 100%; height: 26px; line-height: 26px; text-align: center; white-space: nowrap; font-size: min(max(11px, calc(12px * var(--escala-letra, 1))), 3.5vw); font-weight: 650; color: var(--text-muted); }
-.estante-lugar.hoy .estante-dia { color: var(--text-strong); font-weight: 750; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .pesa-rusa { display: block; height: auto; overflow: visible; transition: scale .2s ease; transform-origin: 50% 8%; }
 /* Al tocarla se balancea desde la manija, como cuando la agarrás; la de hoy
    se levanta del estante al abrir la pantalla (03/11). */
-.estante-lugar.con-pesa:active .pesa-rusa { animation: pesaSeBalancea .5s var(--resorte, ease-out); }
 @keyframes pesaSeBalancea { 0% { rotate: 0deg; } 30% { rotate: -9deg; } 65% { rotate: 6deg; } 100% { rotate: 0deg; } }
-.estante-lugar.hoy .pesa-rusa { animation: pesaSeLevanta .55s var(--resorte, ease-out) .25s backwards; }
 @keyframes pesaSeLevanta { from { translate: 0 8px; } }
-@media (prefers-reduced-motion: reduce) { .estante-lugar .pesa-rusa { animation: none !important; } }
 .pesa-rusa-goma { stroke: rgba(0,0,0,.42); stroke-width: .7; }
 .hierro-claro { stop-color: #8d9096; }
 .hierro-medio { stop-color: #55585e; }
@@ -8975,11 +8881,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
 .pesa-rusa-brillo { fill: none; stroke: rgba(255,255,255,.3); stroke-width: 2; stroke-linecap: round; }
 .pesa-rusa.vacia .pesa-rusa-asa, .pesa-rusa.vacia .pesa-rusa-cuerpo { fill: none; stroke: var(--hairline-fuerte); stroke-width: 1.6; stroke-dasharray: 3 3.2; }
 /* La de hoy, levantada del estante, con su sombra abajo. */
-.estante-lugar.hoy.con-pesa .pesa-rusa { translate: 0 -9px; animation: pesaSeLevanta .6s var(--resorte) .35s backwards; }
-.estante-lugar.hoy.con-pesa::after { content: ""; position: absolute; left: 50%; bottom: 22px; width: 32px; height: 8px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
-.light-mode .estante-lugar.hoy.con-pesa::after { background: radial-gradient(closest-side, rgba(0,0,0,.22), transparent); }
 @keyframes pesaSeLevanta { from { translate: 0 0; } }
-button.estante-lugar:active .pesa-rusa { scale: .92; }
 
 /* LOS CAJONES DEL CICLO (Progreso, Perfil, la bienvenida y la guía), parados
    en la repisa de la pizarra del gimnasio. Cada cajón es de chapa pintada como
@@ -9132,24 +9034,6 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .pizarra-ia-saludo { font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 25px; font-weight: 600; line-height: 1; color: var(--tiza-suave); }
 .pizarra-ia-pregunta { font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: 37px; font-weight: 700; line-height: .95; letter-spacing: 0; color: var(--tiza); text-shadow: 0 0 1px rgba(236,235,228,.35); }
 
-/* KETTLE CON VIDA (04/12, pedido: "que no parezca un PNG puesto y listo; en el
-   ?, que salga del recuadro, que vaya flotando y se mueva mientras te guía"):
-   en el recorrido se sienta afuera de la tarjeta, arriba a la derecha, flota,
-   mira hacia la pieza (--mira) y en cada paso salta y asiente. En la
-   bienvenida del ? sale de adentro de la tarjeta y saluda. */
-.recorrido-tarjeta { overflow: visible; }
-.recorrido-kettle-viaje { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; transition: transform .8s cubic-bezier(.45, 0, .2, 1); }
-.recorrido-kettle { display: block; transform: scaleX(var(--lado, 1)); animation: kettleSalta .7s cubic-bezier(.3, 1.6, .5, 1) .45s both; }
-.recorrido-kettle .avatar-profe { animation: kettleFlota 2.4s ease-in-out .9s 4; filter: drop-shadow(0 0 18px color-mix(in oklab, var(--tono, #6fc9b6) 45%, transparent)) drop-shadow(0 10px 12px rgba(0,0,0,.45)); }
-.recorrido-kettle-sombra { position: absolute; left: 50%; bottom: -10px; width: 34px; height: 8px; translate: -50% 0; border-radius: 50%; background: rgba(0,0,0,.45); filter: blur(3px); animation: kettleSombra 2.4s ease-in-out .9s infinite; }
-@keyframes kettleSalta { 0% { transform: scaleX(var(--lado, 1)) translateY(10px) scale(.8); } 40% { transform: scaleX(var(--lado, 1)) translateY(-16px) scale(1.08); } 70% { transform: scaleX(var(--lado, 1)) translateY(2px) scale(.96, 1.04); } 100% { transform: scaleX(var(--lado, 1)); } }
-@keyframes kettleFlota { 0%, 100% { translate: 0 0; rotate: -4deg; } 50% { translate: 0 -9px; rotate: 4deg; } }
-@keyframes kettleSombra { 0%, 100% { scale: 1; opacity: .5; } 50% { scale: .7; opacity: .3; } }
-.recorrido-bienvenida { overflow: visible; }
-.recorrido-bienvenida-icono { position: absolute; left: 50%; top: -48px; width: 76px; height: 76px; translate: -50% 0; animation: kettleAsoma .9s cubic-bezier(.3, 1.5, .5, 1) .15s both; }
-.recorrido-bienvenida-icono .avatar-profe { animation: kettleFlota 2.6s ease-in-out 1.1s 4; filter: drop-shadow(0 10px 14px rgba(0,0,0,.35)); }
-.recorrido-bienvenida-titulo { margin-top: 26px !important; }
-@keyframes kettleAsoma { 0% { transform: translateY(46px) scale(.6); opacity: 0; } 60% { transform: translateY(-8px) scale(1.05); opacity: 1; } 100% { transform: none; } }
 .icono-kettle { width: 20px; height: 20px; }
 /* La pizarra que resume la charla: se borra y la tiza escribe el tema y los
    puntos de a uno. */
@@ -9161,7 +9045,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .pizarra-resumen-puntos li { position: relative; padding-left: 20px; font-size: 22px; line-height: 1.1; color: var(--tiza); clip-path: inset(0 100% 0 0); animation: tizaEscribe .8s steps(12) var(--d) forwards; }
 .pizarra-resumen-puntos li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 10px; height: 2px; border-radius: 2px; background: var(--tiza-suave); }
 @media (prefers-reduced-motion: reduce) {
-  .recorrido-kettle-viaje, .recorrido-kettle-sombra, .recorrido-kettle, .recorrido-kettle .avatar-profe, .recorrido-bienvenida-icono, .recorrido-bienvenida-icono .avatar-profe, .pizarra-resumen-tema, .pizarra-resumen-puntos li { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
+  .pizarra-resumen-tema, .pizarra-resumen-puntos li { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
 .pizarra-ia .ia-tarjetas { margin-top: 12px; gap: 10px; }
 .ia-tarjeta.postit { --tinta-postit: #2b2a24; min-height: 98px; padding: 12px 12px 10px; border-radius: 2px 2px 16px 2px; color: var(--tinta-postit); background: var(--postit, #ebe4bc); box-shadow: 0 9px 14px -9px rgba(0,0,0,.75), inset 0 -12px 16px -14px rgba(0,0,0,.25); rotate: -1.6deg; }
@@ -9193,7 +9077,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .burbuja.ia a { color: #fbfaf5; }
 .guia-chat .propia { border-radius: 2px 2px 12px 2px; color: #2b2a24; background: #ebe4bc; }
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
-@media (prefers-reduced-motion: reduce) { .estante-lugar.hoy.con-pesa .pesa-rusa, .cajon.sube { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
 ${CSS_HISTORIAL_EVOLUCION}
 `);
@@ -15544,7 +15428,7 @@ function WelcomeIntro({ onClose, onOpenTutorial, onUpdateSettings = null, settin
             <button onClick={() => setI((n) => n + 1)} className="boton-pildora w-full">Siguiente</button>
           )}
           {isDeloadSlide ? (
-            <button onClick={() => { onClose(); onOpenTutorial?.(); }} className="enlace-suave mx-auto">Ver la guía completa</button>
+            <button onClick={() => { onClose(); onOpenTutorial?.(); }} className="enlace-suave mx-auto">Ver todo lo que hace la app</button>
           ) : (
             <button onClick={onClose} className="enlace-suave mx-auto">Saltar</button>
           )}
@@ -15563,345 +15447,10 @@ function WelcomeIntro({ onClose, onOpenTutorial, onUpdateSettings = null, settin
    con la próxima. Antes era un párrafo con viñetas por pestaña.
 ============================================================================ */
 
-// Una rutina de muestra para los dibujos (ejercicios reales del catálogo).
-const RUTINA_GUIA = {
-  name: "Push / Pull / Legs",
-  dayOrder: ["push", "pull", "legs"],
-  days: {
-    push: { label: "Push", color: "#14B8A6", exercises: [
-      { libId: "press_banca", sets: [{ repRange: "6-8" }, { repRange: "6-8" }, { repRange: "8-10" }] },
-      { libId: "press_militar_mancuernas", sets: [{ repRange: "8-10" }, { repRange: "8-10" }, { repRange: "8-10" }] },
-      { libId: "triceps_polea_alta", sets: [{ repRange: "10-12" }, { repRange: "10-12" }] },
-    ] },
-    pull: { label: "Pull", color: "#3B82F6", exercises: [
-      { libId: "dominadas", sets: [{ repRange: "6-8" }, { repRange: "6-8" }, { repRange: "6-8" }] },
-      { libId: "remo_con_barra", sets: [{ repRange: "8-10" }, { repRange: "8-10" }, { repRange: "8-10" }] },
-      { libId: "curl_biceps_barra", sets: [{ repRange: "10-12" }, { repRange: "10-12" }] },
-    ] },
-    legs: { label: "Legs", color: "#F97316", exercises: [
-      { libId: "sentadilla", sets: [{ repRange: "5-6" }, { repRange: "5-6" }, { repRange: "6-8" }] },
-      { libId: "peso_muerto_rumano", sets: [{ repRange: "8-10" }, { repRange: "8-10" }, { repRange: "8-10" }] },
-      { libId: "prensa", sets: [{ repRange: "10-12" }, { repRange: "10-12" }] },
-    ] },
-  },
-};
-
-// Una hoja de muestra para la guía: press banca con un récord y un ejercicio
-// que quedó sin hacer.
-function hojaDeMuestra() {
-  const serie = (setIndex, reps, kg, isImprovement = false) => ({ exerciseId: "guia_press", exerciseName: "Press banca", setIndex, reps, kg, minutes: null, rpe: null, isImprovement, recordDelEjercicio: isImprovement });
-  return {
-    date: todayStr(), dayKeys: [], isDeload: false, startedAt: null, endedAt: null, durationMin: 52, completionPct: 75, totalSets: 3,
-    items: [serie(0, 8, 70), serie(1, 8, 72.5, true), serie(2, 7, 72.5)],
-    missedExercises: [{ id: "guia_fondos", name: "Fondos" }],
-  };
-}
-
-// Muestras para la guía y la bienvenida: un ciclo de cinco semanas y una de
-// descarga, en la cuarta; y una semana de Push/Pull/Legs, hoy jueves.
+// Muestra para la bienvenida: un ciclo de cinco semanas y una de descarga, en
+// la cuarta.
 const CICLO_DE_MUESTRA = [1, 2, 3, 4, 5, 6].map((n) => ({ n, descarga: n === 6, estado: n < 4 ? "pasada" : n === 4 ? "actual" : "futura", sesiones: [3, 4, 3, 2][n - 1] }));
-function semanaDeMuestra(verde, azul, naranja) {
-  return [["Push", verde], ["Pull", azul], ["Legs", naranja], ["Push", verde], ["Pull", azul], null, null]
-    .map((x, i) => ({ clave: WEEKDAY_KEYS[i], corto: WEEKDAY_SHORT_LABELS[i], nombre: DIAS_DE_LA_SEMANA[i], dia: x ? { label: x[0], color: x[1] } : null, hoy: i === 3 }));
-}
 
-function capitulosGuia() {
-  const verde = "#14B8A6", azul = "#3B82F6", naranja = "#F97316";
-  const pushSolo = { ...RUTINA_GUIA, dayOrder: ["push"] };
-  return [
-    {
-      key: "rutina", label: "Rutina", color: verde, icon: <Dumbbell size={15} />,
-      pasos: [
-        {
-          titulo: "Elegí el día",
-          texto: "Arriba están los días de tu rutina. El que toca hoy tiene una rayita abajo; el elegido se tiñe de su color.",
-          dibujo: (
-            <div className="guia-selector">
-              {[["Push", verde], ["Pull", azul], ["Legs", naranja]].map(([n, c], i) => <span key={n} className={i === 0 ? "elegido" : ""} style={{ "--c": c }}>{n}{i === 0 && <i />}</span>)}
-            </div>
-          ),
-        },
-        {
-          titulo: "Pasá el molinete",
-          texto: "Tocá Iniciar sesión y pasás el molinete del gimnasio: queda tu hora de entrada, que sale en el ticket con la de salida.",
-          dibujo: <div className="guia-molinete" style={{ "--tono": verde }}><MolineteDibujo quieto /></div>,
-        },
-        {
-          titulo: "Anotá la serie",
-          texto: "Reps y kilos ya vienen escritos con la progresión de un entrenador: una rep más que la vez pasada y, al tope del rango, más peso (de a cuánto sube cada máquina lo elegís al lado del ✓). Si seguís un plan, con su meta. Con − y + los ajustás sin abrir el teclado.",
-          dibujo: (
-            <div className="guia-visor" style={{ "--c": verde }}>
-              <span><b className="num-display">8</b><small>reps</small></span>
-              <i>×</i>
-              <span><b className="num-display">60</b><small>kg</small></span>
-              <em><Check size={22} strokeWidth={2.6} /></em>
-            </div>
-          ),
-        },
-        {
-          titulo: "Tocá la campana",
-          texto: "Si superás lo que tenías en esa serie, suena la campana del gimnasio. El récord del ejercicio queda en el ticket y en tu cuaderno, con su campanita.",
-          dibujo: <div className="guia-campana"><CampanaDibujo quieta /></div>,
-        },
-        {
-          titulo: "El descanso corre solo",
-          texto: "Al guardar la serie arranca el reloj, abajo y siempre en el mismo lugar: pausalo, reinicialo o cerralo con la cruz. Cuando llega a cero queda a la vista, en verde, contando cuánto te pasaste. Tocá el reloj chico para verlo grande: ahí le sumás o le restás 15 segundos.",
-          dibujo: (
-            <span className="descanso-dial guia-dial" style={{ "--c": verde }}>
-              <DialDescanso fraccion={0.62} />
-              <span className="descanso-dial-centro"><span className="descanso-tiempo num-display">1:52</span></span>
-            </span>
-          ),
-        },
-        {
-          titulo: "Cada serie carga un disco",
-          texto: "La barra del día se llena a medida que anotás. Cuando está completa, terminaste: tocá Finalizar y sale el ticket de tu sesión, con tu hora de entrada y de salida y cómo te fue contra la vez pasada. Después lo volvés a ver desde tu cuaderno, en el Historial.",
-          dibujo: <BarraCargada hechas={6} total={10} alto={64} detalle etiqueta="Una barra con seis discos de diez" />,
-        },
-        {
-          titulo: "Seguí un plan",
-          texto: "En Tu plan, la hoja de arriba de todo en Rutina, cargás cuánto levantar cada semana del ciclo, o le pedís a la IA que lo arme. Sube de a poco, como con un entrenador: una rep más por semana y, al llegar al tope del rango, un salto de peso con las reps de vuelta abajo. Cada serie viene escrita con la meta de su semana y lo que hiciste la vez pasada. Si no llegás a una meta, la próxima la repetís; si te trabás tres veces seguidas, baja un poco para volver a subir. Cuando termina el ciclo, la hoja te ofrece seguir el plan desde donde quedaste.",
-          dibujo: (
-            <div className="guia-ancho plan-en-tarjeta" style={{ "--tono": verde }} role="img" aria-label="Un plan de siete semanas: 8, 9 y 10 reps con 60 kilos, después 8, 9 y 10 con 62,5, y 8 con 65">
-              <div className="plan-mini chico">
-                {[[8, 60], [9, 60], [10, 60], [8, 62.5], [9, 62.5], [10, 62.5], [8, 65]].map(([r, v], i) => (
-                  <span key={i} className={`plan-mini-semana con ${i === 2 ? "elegida" : ""}`}>
-                    <span className="plan-mini-valor doble"><span className="plan-mini-reps">{r} ×</span>{conComa(v)}</span>
-                    <span className="plan-mini-barra" style={{ "--f": 0.3 + (0.7 * i) / 6 }} />
-                    <span className="plan-mini-numero">{i + 1}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          ),
-        },
-      ],
-    },
-    {
-      key: "progreso", label: "Progreso", color: azul, icon: <BarChart3 size={15} />,
-      pasos: [
-        {
-          titulo: "Tu ciclo, en cajones",
-          texto: "Cada semana del ciclo es un cajón de salto, uno más alto que el otro: la carga va subiendo de a poco. El de esta semana tiene su color entero y arriba dice en cuál vas (4/6); sobre cada cajón, en tiza, las veces que fuiste, y los que vienen están dibujados con tiza. El bajo y rayado es la semana de descarga, para recuperarte: esa semana Rutina se transforma sola, con menos series y menos peso, y si venís bajando la podés adelantar.",
-          dibujo: <div className="guia-cajones" style={{ "--tono": azul }}><CajonesCiclo semanas={CICLO_DE_MUESTRA} trainWeeks={5} alto={100} /></div>,
-        },
-        {
-          titulo: "Tu rango, músculo por músculo",
-          texto: "Con tus marcas, cada músculo tiene un rango de Bronce a Maestro. El muñeco los pinta: tocá un músculo y sale tu mejor serie y su cinturón, con un agujero por nivel y la hebilla en el tuyo.",
-          dibujo: <div className="guia-ancho" style={{ "--rango": "#E0B632", "--rango-c": "#E0B632" }}><CinturonRango nivel={7} /></div>,
-        },
-        {
-          titulo: "Tu evolución, ejercicio por ejercicio",
-          texto: "En Ejercicios, cada punto es una sesión y el dorado, tu récord. Tocá uno para ver qué hiciste ese día. Tocando “1RM estimado” cambiás al peso o al volumen.",
-          dibujo: (
-            <div className="guia-ancho" style={{ "--c": azul }}>
-              <Evolucion filas={EVOLUCION_DE_MUESTRA} nombre="un ejercicio de muestra" alto={120} fija />
-            </div>
-          ),
-        },
-        {
-          titulo: "Tu cuaderno",
-          texto: "En Historial, cada día que entrenaste es una hoja de tu cuaderno: tus series como las anotarías a mano, el récord encerrado y lo que no hiciste, tachado. Pasá de hoja deslizando el dedo.",
-          dibujo: <div className="guia-ancho guia-cuaderno"><HojaCuaderno session={hojaDeMuestra()} etiqueta="Push" color={verde} /></div>,
-        },
-        {
-          titulo: "Tus resúmenes, con gráficos",
-          texto: "Al cerrar la semana, el mes o el año: tus días, tus últimas semanas contra tu promedio y una telaraña de dónde fue el trabajo. Cada mes cerrado te deja su medalla, colgada en tu perfil.",
-          dibujo: (
-            <div className="guia-ancho" style={{ "--tono": azul }}>
-              <Telarana
-                regiones={[{ nombre: "Pecho", series: 12 }, { nombre: "Hombros", series: 9 }, { nombre: "Brazos", series: 10 }, { nombre: "Core", series: 4 }, { nombre: "Piernas", series: 14 }, { nombre: "Espalda", series: 11 }]}
-                anterior={[{ nombre: "Pecho", series: 10 }, { nombre: "Hombros", series: 8 }, { nombre: "Brazos", series: 8 }, { nombre: "Core", series: 6 }, { nombre: "Piernas", series: 12 }, { nombre: "Espalda", series: 9 }]}
-                etiqueta="Una telaraña de muestra con las series por región" />
-            </div>
-          ),
-        },
-      ],
-    },
-    {
-      key: "rutinas", label: "Rutinas", color: azul, icon: <Layers size={15} />,
-      pasos: [
-        {
-          titulo: "Tus días, como baldosas",
-          texto: "Tu rutina con cuántos ejercicios y series tiene cada día. Tocás uno y vas directo a entrenarlo.",
-          dibujo: <div className="guia-ancho"><DiasRutina routineDef={RUTINA_GUIA} /></div>,
-        },
-        {
-          titulo: "Tu semana, en el estante",
-          texto: "Cada día que entrenás es una pesa rusa del color de lo que toca, y los de descanso, el lugar vacío. La de hoy está levantada: tocá una y vas directo a entrenar ese día.",
-          dibujo: <div className="guia-ancho"><EstantePesas dias={semanaDeMuestra(verde, azul, naranja)} /></div>,
-        },
-        {
-          titulo: "El balance, en una barra",
-          texto: "Las series de empuje de un lado y las de tracción del otro: si un lado pesa más, la barra se inclina. Abajo, las series de cada músculo.",
-          dibujo: <div className="guia-ancho"><BarraEnEquilibrio izq={{ valor: 15, discos: 4, color: ROJO_EMPUJE }} der={{ valor: 14, discos: 4, color: AZUL_TRACCION }} etiqueta="Empuje 15, tracción 14" /></div>,
-        },
-        {
-          titulo: "Armá la tuya",
-          texto: "Elegí una preestablecida, creala con la IA o a mano, o importala: una foto de la hoja del profe, un PDF, un Excel, un Word o un texto, y antes de crearla ves cómo quedó y la podés corregir. A mano vas día por día: buscás el ejercicio como te salga escribirlo, ajustás series por repeticiones con − y +, y lo que sacás se puede deshacer.",
-          dibujo: (
-            <div className="guia-acciones">
-              <span style={{ "--c": azul }}><em className="galleta icono-galleta"><Sparkles size={17} /></em>Crear</span>
-              <span style={{ "--c": verde }}><em className="galleta icono-galleta"><Download size={17} /></em>Importar</span>
-              <span style={{ "--c": "#8B5CF6" }}><em className="galleta icono-galleta"><Calendar size={17} /></em>Cronograma</span>
-            </div>
-          ),
-        },
-        {
-          titulo: "Compartí tu rutina",
-          texto: "Sale impresa, como la hoja que te da el profe en su tabla: mandás el enlace, que suma la rutina con un toque, o la hoja como imagen.",
-          dibujo: <div className="guia-ancho"><HojaRutina routineDef={pushSolo} /></div>,
-        },
-      ],
-    },
-    {
-      key: "social", label: "Social", color: "#8B5CF6", icon: <Users size={15} />,
-      pasos: [
-        {
-          titulo: "Tu casillero",
-          texto: "Arriba de todo está la puerta de tu casillero, con las calcomanías de tu rango, tu racha (un palito de tiza por cada día seguido que entrenás, de a cinco, como en la pizarra) y tus aplausos. Tocala y se abre como la ven tus amigos. En Privacidad, abajo, elegís qué ven.",
-          dibujo: <div className="guia-ancho" style={{ "--tono": "#8B5CF6" }}><CasilleroChico semilla="guia" nombre="Vos" rango={{ tier: "Esmeralda", sub: "II", color: "#2FB866" }} racha={7} aplausos={3} /></div>,
-        },
-        {
-          titulo: "La carrera de la semana",
-          texto: "Vos y tus amigos, cada uno en su carril: cada sesión es un tramo, y el aro de cada uno es el color de su rango. Gana el que más va.",
-          dibujo: (
-            <div className="guia-ancho">
-              <CarreraSemana filas={[
-                { uid: "m", nombre: "Martina", dias: [verde, null, azul, naranja, verde, null, null], rango: "#4FA3E0" },
-                { uid: "yo", yo: true, nombre: "Vos", dias: [azul, naranja, null, verde, null, null, null], rango: "#2FB866" },
-                { uid: "j", nombre: "Joaquín", dias: [null, verde, null, azul, null, null, null], rango: "#E0B632" },
-              ]} />
-            </div>
-          ),
-        },
-        {
-          titulo: "La planilla de asistencia",
-          texto: "En Actividad, quién entrenó hoy y ayer, por orden de llegada y con su firma. El aplauso está al lado de cada uno; tocá un nombre y entrás a su casillero.",
-          dibujo: (
-            <div className="guia-ancho" style={{ "--tono": "#8B5CF6" }}>
-              <PlanillaAsistencia
-                filas={[
-                  { uid: "m", nombre: "Martina Paz", daysAgo: 0, dayLabel: "Push", series: 9, inicio: "1", hora: "07:05" },
-                  { uid: "v", nombre: "Valen Sosa", daysAgo: 0, dayLabel: "Legs", series: 9, inicio: "2", hora: "18:10" },
-                ]}
-                enviados={{ v: true }}
-                onAplaudir={() => {}}
-                onVer={() => {}}
-              />
-            </div>
-          ),
-        },
-        {
-          titulo: "Mano a mano",
-          texto: "Tocá a un amigo en el Ranking: cada músculo que le ganás, contando sólo sus ejercicios directos, es un disco de tu lado y baja el que pesa más. Abajo, músculo por músculo y lo que te falta para pasarlo.",
-          dibujo: <div className="guia-ancho"><BarraEnEquilibrio izq={{ valor: 6, discos: 6, color: "#2FB866" }} der={{ valor: 4, discos: 4, color: "#E0B632" }} etiqueta="Seis músculos contra cuatro" /></div>,
-        },
-        {
-          titulo: "Retá a un amigo",
-          texto: "Desde la pizarra de récords o el mano a mano, retalo a superar tu mejor serie esta semana. Le llega en sus avisos, y a vos te avisa si lo logra.",
-          dibujo: (
-            <div className="guia-ancho" style={{ "--tono": "#8B5CF6" }}>
-              <div className="aviso-social">
-                <span className="galleta aviso-social-icono tono" aria-hidden="true"><Target size={17} /></span>
-                <p><b>Martina</b> te retó: superá su 6 × 80 kg en Press Banca antes del domingo.</p>
-              </div>
-            </div>
-          ),
-        },
-      ],
-    },
-    {
-      key: "entrenador_ia", label: "IA", color: verde, icon: <Sparkles size={15} />,
-      pasos: [
-        {
-          titulo: "Preguntale lo que quieras",
-          texto: "Conoce tu rutina, tus marcas y tu progreso: todo lo que anotás en la app. Escribile o dictale por voz y te contesta en la pizarra; las notas del inicio ya te adelantan tu punto débil y lo que te toca hoy.",
-          dibujo: (
-            <div className="guia-chat">
-              <p className="propia">¿Con cuánto arranco hoy en press banca?</p>
-              <p className="ia">Con 72,5 kg: la vez pasada hiciste 8 × 70 y te sobró una rep.</p>
-            </div>
-          ),
-        },
-        {
-          titulo: "Te muestra antes de cambiar algo",
-          texto: "Si te arma una rutina o anota una marca, te la da como una receta firmada: primero la ves, después la confirmás o la descartás.",
-          dibujo: <div className="guia-ancho"><RecetaPapel para="vos" titulo="Una rutina de empuje"><RoutinePreview routineDef={pushSolo} /></RecetaPapel></div>,
-        },
-      ],
-    },
-    {
-      key: "perfil", label: "Perfil", color: "#F59E0B", icon: <UserCog size={15} />,
-      pasos: [
-        {
-          titulo: "Tus datos y tus ajustes",
-          texto: "Tu ciclo (con los mismos cajones de Progreso) y la descarga, los descansos y el modo gimnasio (la serie más grande mientras entrenás), los avisos, el tema, el tamaño de la letra y la unidad de peso.",
-          dibujo: (
-            <div className="guia-fichas">
-              {["Tu ciclo", "Descansos", "Modo gimnasio", "Avisos", "Tema", "Letra grande", "Kilos o libras"].map((t) => <span key={t}>{t}</span>)}
-            </div>
-          ),
-        },
-        {
-          titulo: "Tu cuenta",
-          texto: "Vinculá Google para sumar amigos y tener tus datos en la nube. También podés exportar todo tu entrenamiento.",
-          dibujo: <span className="guia-google"><span aria-hidden="true">G</span> Vincular con Google</span>,
-        },
-        {
-          titulo: "Tus medallas",
-          texto: "Cada mes que entrenaste te deja una medalla con los días que fuiste, colgada en tu perfil. Tocá una para ver el resumen de ese mes.",
-          dibujo: <div className="guia-medallas" style={{ "--tono": verde }}>{[12, 9, 14].map((n, i) => <MedallaMes key={i} chica numero={n} />)}</div>,
-        },
-      ],
-    },
-  ];
-}
-
-function HelpModal({ startTab, onClose, onRecorrido = null }) {
-  useAndroidBack(onClose);
-  const capitulos = useMemo(() => capitulosGuia(), []);
-  const [cap, setCap] = useState(() => Math.max(0, capitulos.findIndex((c) => c.key === startTab)));
-  const [paso, setPaso] = useState(0);
-  const capitulo = capitulos[cap];
-  const actual = capitulo.pasos[paso];
-  const ultimoPaso = paso === capitulo.pasos.length - 1;
-  const ultimoCap = cap === capitulos.length - 1;
-  const ir = (c) => { setCap(c); setPaso(0); };
-  const siguiente = () => { if (!ultimoPaso) setPaso(paso + 1); else if (!ultimoCap) ir(cap + 1); else onClose(); };
-  return (
-    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
-      <div className="guia modal-pop-in" role="dialog" aria-modal="true" aria-label="Cómo se usa Modus Fit" onClick={(e) => e.stopPropagation()}>
-        <div className="guia-cabeza">
-          <h2 className="guia-titulo">Cómo se usa</h2>
-          <button onClick={onClose} aria-label="Cerrar" className="boton-redondo"><X size={17} /></button>
-        </div>
-        <div className="guia-capitulos" role="tablist" aria-label="Pestañas">
-          {capitulos.map((c, i) => (
-            <button key={c.key} role="tab" aria-selected={i === cap} onClick={() => ir(i)} className={i === cap ? "activo" : ""} style={{ "--c": c.color }}>{c.icon}{c.label}</button>
-          ))}
-        </div>
-        {onRecorrido && RECORRIDOS[capitulo.key] && <button onClick={() => onRecorrido(capitulo.key)} className="guia-recorrido"><Eye size={15} /> Mostrámelo en la pantalla</button>}
-        <div key={`${cap}-${paso}`} className="guia-cuerpo tab-fade-in">
-          <div className="guia-escenario" style={{ "--c": capitulo.color }} aria-hidden="true">{actual.dibujo}</div>
-          <p className="guia-paso">Paso {paso + 1} de {capitulo.pasos.length}</p>
-          <h3 className="guia-paso-titulo">{actual.titulo}</h3>
-          <p className="guia-paso-texto">{actual.texto}</p>
-        </div>
-        <div className="guia-pie">
-          <div className="guia-puntos" aria-hidden="true">{capitulo.pasos.map((_, i) => <i key={i} className={i === paso ? "actual" : i < paso ? "visto" : ""} />)}</div>
-          <div className="flex gap-2">
-            {paso > 0 && <button onClick={() => setPaso(paso - 1)} className="boton-tonal" style={{ "--c": "#9a9ba0", minHeight: 50 }}><ChevronLeft size={17} /> Anterior</button>}
-            <button onClick={siguiente} className="boton-pildora flex-1" style={{ "--c": capitulo.color }}>
-              {!ultimoPaso ? "Siguiente" : !ultimoCap ? `Seguir con ${capitulos[cap + 1].label}` : "Listo"}
-              {(!ultimoPaso || !ultimoCap) && <ChevronRight size={17} />}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /* ============================================================================
    SET ROW — reps/kg, optional RPE, PR detection, haptics + confetti on PR.
@@ -17523,25 +17072,6 @@ function RackKettlebells({ dias = [], nombre = "", onElegir = null, etiqueta = "
         <text x="180" y="28" textAnchor="middle" className="rack-kb-nombre" {...(String(nombre).length > 16 ? { textLength: 136, lengthAdjust: "spacingAndGlyphs" } : {})}>{nombre}</text>
       </svg>
     </div>
-  );
-}
-
-function EstantePesas({ dias = [], onElegir = null, etiqueta = "Tu semana" }) {
-  return (
-    <ol className="estante" aria-label={etiqueta}>
-      {dias.map((d, i) => {
-        const texto = `${d.nombre || d.corto}: ${d.dia ? d.dia.label : "descanso"}${d.hoy ? " (hoy)" : ""}`;
-        const clase = `estante-lugar ${d.dia ? "con-pesa" : ""} ${d.hoy ? "hoy" : ""}`;
-        const contenido = <><PesaRusa vacia={!d.dia} /><span className="estante-dia" aria-hidden="true">{d.corto}</span></>;
-        return (
-          <li key={d.clave || i} style={d.dia ? { "--dia": d.dia.color } : undefined}>
-            {onElegir && d.dia
-              ? <button onClick={() => onElegir(d)} className={clase} aria-label={`${texto}. Tocá para entrenarlo`}>{contenido}</button>
-              : <span className={clase} role="img" aria-label={texto}>{contenido}</span>}
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
@@ -22698,7 +22228,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           botón prenda/apague su propio fondo de golpe. */}
       <div className="pestanas-internas" role="tablist" aria-label="Secciones de Progreso">
         {PROGRESS_SECTIONS.map((s) => (
-          <button key={s.k} role="tab" aria-selected={activeSection === s.k} onClick={() => setActiveSection(s.k)} className="pestana-interna">
+          <button key={s.k} data-seccion={s.k} role="tab" aria-selected={activeSection === s.k} onClick={() => setActiveSection(s.k)} className="pestana-interna">
             {s.icon}<span>{s.l}</span>
           </button>
         ))}
@@ -35261,8 +34791,10 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
 function buscarVisible(sel) {
   if (typeof document === "undefined") return null;
+  // "css>>texto": además, que diga ese texto.
+  const [css, texto] = sel.split(">>");
   // checkVisibility también deja afuera lo de una pestaña guardada (content-visibility: hidden).
-  for (const el of document.querySelectorAll(sel)) if (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : el.getClientRects().length) return el;
+  for (const el of document.querySelectorAll(css)) if ((!texto || el.textContent.includes(texto)) && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) : el.getClientRects().length)) return el;
   return null;
 }
 // CAMBIAR DE PESTAÑA CON UNA TRANSICIÓN DE VISTA (03/11, la propuesta 08 del
@@ -35831,309 +35363,54 @@ function SideNav({ tab, setTab, profileName }) {
   );
 }
 
-// EL RECORRIDO GUIADO (pedido: "mostrarle la web del eva para que aprenda a
-// hacer la explicación guiada"): como los recorridos de Moodle (el EVA), sobre
-// la pantalla de verdad. Se oscurece todo salvo la pieza de la que se habla y,
-// al lado, una tarjeta con qué es, en qué paso vas, Anterior, Siguiente y
-// Saltar. Arranca solo la primera vez en cada pestaña (PrimeraVezRecorrido,
-// mientras recién empezás: antes era un aviso chico que abría la guía), y
-// desde la guía del "?" con "Mostrámelo en la pantalla". Un paso cuya pieza no
-// está en la pantalla (Social sin cuenta, por ejemplo) se saltea.
-const RECORRIDOS = {
-  rutina: [
-    { sel: 'section[aria-label="Tu plan"]', titulo: "Tu plan", texto: "Lo que toca hoy, escrito como en la hoja del profe. Con Planificar cargás cuánto levantar cada semana, o se lo pedís a la IA.", accion: "Tocá Planificar, al pie de la hoja, para armar tu progresión." },
-    { sel: ".selector-dias", titulo: "Tus días", texto: "Elegí qué día entrenás. Viene elegido el que te toca hoy.", accion: "Deslizá hacia los lados si tenés muchos días." },
-    { sel: ".dia-hero .barra-cargada", titulo: "La barra del día", texto: "Cada serie que anotás le carga un disco. Cuando está llena, terminaste." },
-    { sel: '[data-recorrido="iniciar"]', titulo: "Iniciá la sesión", texto: "Al llegar al gimnasio: cuenta el tiempo y anota tu hora de entrada.", accion: "Tocalo cuando entres al gimnasio." },
-    { sel: ".ejercicio", titulo: "Anotá cada serie", texto: "Tocá un ejercicio: las reps y los kilos ya vienen escritos con lo que toca hoy. Lo guardás con el ✓ y el descanso arranca solo.", accion: "Ajustá con − y + sin abrir el teclado." },
-    // Sale sólo con un ejercicio abierto que sigue un plan y tiene las dos
-    // marcas (si no, el paso se saltea, como cualquiera sin su pieza).
-    { sel: ".foco-refs", titulo: "La vez pasada y tu récord", texto: "Con el reloj, lo que hiciste la vez pasada en esta serie; con la copa, tu récord. La serie ya viene escrita con lo de hoy.", accion: "Tocá la copa si tenés que corregir tu récord." },
-    { sel: "nav.barra-pestanas", titulo: "Todo lo demás, abajo", texto: "Tu progreso, tus amigos, tus rutinas y el entrenador con IA." },
-  ],
-  progreso: [
-    { sel: ".cajones-pizarra", titulo: "Tu ciclo", texto: "Un cajón por semana: el de color entero es esta. El último, más bajo, es la semana de descarga." },
-    { sel: ".pestanas-internas", titulo: "Cuatro miradas", texto: "Tu rango por músculo, el cuaderno de cada día, la gráfica de cada ejercicio y tus medidas.", accion: "Tocá una para cambiar de mirada." },
-    { sel: ".figura-cuerpo", titulo: "Tu nivel en cada músculo", texto: "Cada músculo, del color de su rango. Tocá uno para ver tu mejor marca y cuánto te falta para el siguiente.", accion: "Tocá un músculo del muñeco." },
-  ],
-  rutinas: [
-    { sel: ".rutina-activa", titulo: "Tu rutina", texto: "La que estás haciendo, con tu semana en el estante: tocá una pesa para ir a entrenar ese día.", accion: "Tocá una pesa del estante." },
-    { sel: 'section[aria-label="Armá tu rutina"]', titulo: "Armá la tuya", texto: "Creala a mano o con la IA, o importá la de tu profe desde una foto, un PDF o un Excel." },
-    { sel: ".corcho", titulo: "Rutinas listas", texto: "Push/Pull/Legs, Upper/Lower, Cuerpo completo y más. Tocá una para verla entera.", accion: "Deslizá las hojas del corcho hacia los lados." },
-  ],
-  social: [
-    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango y tus aplausos. En Privacidad elegís qué más ven.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
-    { sel: ".carrera", titulo: "La semana", texto: "Quién fue más veces al gimnasio esta semana.", accion: "Tocá a un amigo para ver su perfil." },
-    { sel: ".pestanas-internas", titulo: "Actividad, ranking y amigos", texto: "Aplaudí a tus amigos, mirá los récords del grupo y sumá amigos por su nombre, por WhatsApp o con su código QR." },
-  ],
-  entrenador_ia: [
-    { sel: ".pizarra-ia .ia-tarjetas", titulo: "Tu entrenador con IA", texto: "Conoce tu rutina, tus marcas y tu progreso. Tocá un pedido para empezar.", accion: "Tocá una nota de la pizarra." },
-    { sel: '[data-recorrido="escribir"]', titulo: "Preguntale lo que quieras", texto: "Escribí o hablale con el micrófono: puede armarte una rutina, planificar tu semana o decirte con cuánto arrancar." },
-  ],
-};
-// El orden del recorrido entero (como el "Iniciar tour" de autogestión UCA,
-// pedido del 03/11: "adaptalo a la ? de la app"): al terminar una pestaña,
-// "Seguir con…" lleva a la siguiente.
-const ORDEN_RECORRIDO = ["rutina", "progreso", "social", "rutinas", "entrenador_ia"];
-const NOMBRE_RECORRIDO = { rutina: "Rutina", progreso: "Progreso", social: "Social", rutinas: "Rutinas", entrenador_ia: "Kettle" };
-const siguienteRecorrido = (tab) => ORDEN_RECORRIDO[ORDEN_RECORRIDO.indexOf(tab) + 1] || null;
-// LA BIENVENIDA AL RECORRIDO: lo que abre el "?" (y la primera vez en cada
-// pestaña), como el primer paso del tour de autogestión: qué vas a ver, cuánto
-// dura, "Ahora no" y empezar. La guía con dibujos queda a un toque.
-function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
-  useAndroidBack(onCerrar);
-  const pasos = (RECORRIDOS[tab] || []).filter((ps) => buscarVisible(ps.sel));
-  const segundos = Math.max(10, Math.round(pasos.length * 6 / 5) * 5);
-  return createPortal(
-    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in`} onClick={onCerrar}>
-      <div className="recorrido-bienvenida modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="recorrido-bienvenida-titulo" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
-        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={72} saluda /></span>
-        <h2 id="recorrido-bienvenida-titulo" className="recorrido-bienvenida-titulo">{tab === "entrenador_ia" ? "Conocé a Kettle" : `Conocé ${NOMBRE_RECORRIDO[tab] || "la app"}`}</h2>
-        <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}. Te muestro cada parte.</p>
-        {pasos.length > 0 && (
-          <ol className="recorrido-bienvenida-lista">
-            {pasos.map((ps) => <li key={ps.sel}>{ps.titulo}</li>)}
-          </ol>
-        )}
-        <p className="recorrido-bienvenida-dura">{pasos.length} {pasos.length === 1 ? "paso" : "pasos"}, unos {segundos} segundos{siguienteRecorrido(tab) ? `. Al terminar podés seguir con ${NOMBRE_RECORRIDO[siguienteRecorrido(tab)]}` : ""}{tab === ORDEN_RECORRIDO[0] ? " y el resto de la app, unos 2 minutos en total" : ""}.</p>
-        <div className="recorrido-bienvenida-pie">
-          <button onClick={onCerrar} className="recorrido-saltar">Ahora no</button>
-          <button onClick={onEmpezar} disabled={!pasos.length} className="boton-pildora !min-h-11 !px-5">Empezar <ChevronRight size={17} /></button>
-        </div>
-        {onGuia && <button onClick={onGuia} className="enlace-suave recorrido-bienvenida-guia"><BookOpen size={15} /> Ver la guía completa</button>}
-      </div>
-    </div>,
-    capaDeVentanas()
-  );
+// LAS NOVEDADES CON KETTLE. Qué contarle a cada uno sale del historial
+// (novedades.js, con pruebas): todo lo que se publicó desde la última que vio
+// de verdad. La marca es un número (settings.novedadVista, que viaja a la nube,
+// y modusfit_novedad_vista_<perfil>), no una fecha. Lo que mira, puesto por App:
+const CLAVE_NOVEDADES = "modusfit_novedades_vistas"; // las tandas de antes del historial
+const CLAVE_NOVEDAD = "modusfit_novedad_vista", CLAVE_ASOMO = "modusfit_novedad_asomo";
+const PARA_NOVEDADES = { sesiones: 0, fechas: [], perfil: "", ajustes: null, ultima: "", google: false };
+const leerLocal = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+function novedadesParaVos(desde = null) {
+  const { sesiones, fechas, perfil, ajustes, ultima, google } = PARA_NOVEDADES, inicio = ajustes?.novedadInicio;
+  const marca = desde ?? hastaDonde({ marca: ajustes?.novedadVista ?? null, local: leerLocal(`${CLAVE_NOVEDAD}_${perfil}`), tanda: ajustes?.novedadesVistas, tandaLocal: leerLocal(`${CLAVE_NOVEDADES}_${perfil}`), inicio, antesDelInicio: inicio ? fechas.filter((f) => f < inicio.dia).length : 0, sesiones, ultimaSesion: ultima });
+  const st = { ...DEFAULT_SETTINGS, ...ajustes }, ctx = { descargas: st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, google, android: !!window.Capacitor?.isNativePlatform?.() };
+  return { marca, ...novedadesDesde(marca, ctx, { tabDe: (x) => x.tab || FUNCIONES_DE_LA_APP.find((f) => f.id === x.f)?.tab }), historial: novedadesDesde(0, ctx).todas };
 }
-// LAS NOVEDADES CON KETTLE (propuesta del 21/12, pedido: "que Kettle presente
-// las novedades: cuando hay un cambio en la app, que aparezca y te guíe por lo
-// nuevo"). Una lista versionada: cada tanda tiene su id y sus pasos (pestaña,
-// la pieza que se ilumina y qué decir). Sale una sola vez por tanda
-// (modusfit_novedades_vistas), a quien ya usa la app (tres sesiones o más: el
-// que recién llega tiene la bienvenida y el recorrido de cada pestaña), nunca
-// con un robot y nunca con otra ventana abierta. Kettle sale de la tarjeta y,
-// con "Mostrámelas", te lleva por cada pestaña con el mismo recorrido de la
-// guía (Recorrido). A lo sumo cuatro pasos: los recorridos de más de cuatro
-// pierden a la mitad de la gente (Chameleon, Benchmark Report de product
-// tours, chameleon.io/patterns/tours).
-const NOVEDADES = {
-  id: "2026-12-21",
-  titulo: "Hay cosas nuevas",
-  pasos: [
-    { tab: "rutina", sel: ".sello-semana", hace: (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello: empezás el próximo ciclo.", accion: "Tocá el sello para cambiar de semana." },
-    { tab: "rutinas", sel: ".rack-kb", titulo: "Tu semana, en las pesas", texto: "Cada pesa lleva grabado lo que toca ese día. Tocá una y vas a entrenar." },
-    { tab: "rutinas", sel: ".rack-acciones", titulo: "Balance y cronograma", texto: "Se abren debajo del rack, sin tapar la escena." },
-    { tab: "entrenador_ia", sel: ".ia-inicio", titulo: "Cuatro pedidos a un toque", texto: "Lo que más me pedís, a mano. Lo demás, en Más pedidos." },
-  ],
-};
-const CLAVE_NOVEDADES = "modusfit_novedades_vistas";
-// Lo que mira la carta, puesto por App: las sesiones, el perfil y la marca
-// guardada en sus ajustes (viaja a la nube: quien entra con Google en otro
-// teléfono no las vuelve a ver).
-const PARA_NOVEDADES = { sesiones: 0, perfil: "", vistas: null };
+// Con la sesión de hoy ya hecha espera a otro día: los ejercicios están
+// completos y no hay serie que mostrar. Nunca con un robot.
 function novedadesPendientes() {
-  try {
-    const { sesiones, perfil, vistas } = PARA_NOVEDADES;
-    const forzar = (import.meta.env.DEV || /previa/.test(window.location.hostname)) && new URLSearchParams(window.location.search).get("novedades") === "1";
-    if (forzar) return true;
-    if (navigator.webdriver || sesiones < 3 || !perfil) return false;
-    return vistas !== NOVEDADES.id && localStorage.getItem(`${CLAVE_NOVEDADES}_${perfil}`) !== NOVEDADES.id;
-  } catch { return false; }
+  const { perfil, ultima } = PARA_NOVEDADES;
+  if (!perfil || navigator.webdriver || ultima === todayStr()) return false;
+  let asomo = null; try { asomo = JSON.parse(leerLocal(`${CLAVE_ASOMO}_${perfil}`)); } catch { /* roto: como si no hubiera */ }
+  return valeLaPena(novedadesParaVos().todas) && puedeAsomarse(asomo, ULTIMA_NOVEDAD, todayStr());
 }
-// Sólo los pasos que esta persona va a ver: el sello sale si tiene las
-// descargas prendidas. Así la carta no promete cuatro y muestra tres.
-function pasosDeNovedades(settings = {}) { return NOVEDADES.pasos.filter((p) => !p.hace || p.hace(settings)); }
-function marcarNovedadesVistas() { try { localStorage.setItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`, NOVEDADES.id); } catch { /* sin almacenamiento */ } }
-function NovedadesKettle({ pasos, onVer, onCerrar }) {
-  useAndroidBack(onCerrar);
-  return createPortal(
-    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in`} onClick={onCerrar}>
-      <div className="recorrido-bienvenida novedades-kettle modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="novedades-titulo" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
-        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={76} saluda /></span>
-        <h2 id="novedades-titulo" className="recorrido-bienvenida-titulo">{NOVEDADES.titulo}</h2>
-        <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}. Te muestro lo que cambió.</p>
-        <ol className="recorrido-bienvenida-lista">
-          {pasos.map((p) => <li key={p.sel}>{p.titulo}</li>)}
-        </ol>
-        <div className="recorrido-bienvenida-pie">
-          <button onClick={onCerrar} className="recorrido-saltar">Después</button>
-          <button onClick={onVer} className="boton-pildora !min-h-11 !px-5">Mostrámelas <ChevronRight size={17} /></button>
-        </div>
-      </div>
-    </div>,
-    capaDeVentanas()
-  );
+function anotarQueSeAsomo() {
+  const k = `${CLAVE_ASOMO}_${PARA_NOVEDADES.perfil}`; let antes = null; try { antes = JSON.parse(leerLocal(k)); } catch { /* roto */ }
+  guardarLocal(k, JSON.stringify(anotarAsomo(antes, ULTIMA_NOVEDAD, todayStr())));
 }
-function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
-  // El "atrás" de Android lo cierra, pero sin congelar la página como los
-  // modales (useAndroidBack): el recorrido tiene que poder llevarte hasta
-  // cada pieza.
-  useAndroidBackHandler(onTerminar);
-  // Los pasos cuya pieza está en la pantalla, al empezar.
-  const [visibles, setVisibles] = useState(() => pasos.filter((ps) => buscarVisible(ps.sel)));
-  const [i, setI] = useState(0);
-  // Si ninguna pieza de esta pestaña está a la vista, prueba tres veces más
-  // (la pestaña puede estar terminando de mostrarse, o la lista de
-  // ejercicios armándose) y recién ahí sigue con la próxima o termina, en
-  // vez de quedar colgado.
-  useEffect(() => {
-    if (visibles.length) return;
-    let n = 0, t = 0;
-    const mirar = () => {
-      const hay = pasos.filter((ps) => buscarVisible(ps.sel));
-      if (hay.length) { setVisibles(hay); return; }
-      if (n++ < 3) { t = setTimeout(mirar, 200); return; }
-      if (siguiente && onSeguir) onSeguir(siguiente); else onTerminar();
-    };
-    t = setTimeout(mirar, 0);
-    return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [caja, setCaja] = useState(null);
-  const tarjetaRef = useRef(null);
-  const paso = visibles[i] || null;
-  useEffect(() => {
-    if (!paso) return;
-    const el = buscarVisible(paso.sel);
-    if (!el) return;
-    const quieto = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    // Una pieza alta (la placa del día, el muñeco) va con su principio arriba
-    // y se ilumina hasta la mitad de la pantalla, donde está lo que importa:
-    // así la tarjeta entra debajo. Las demás, al medio.
-    const r0 = el.getBoundingClientRect();
-    const alto0 = window.innerHeight;
-    const alta = r0.height > alto0 * 0.5;
-    // FIRME Y SIN TRABAS (03/11, pedido: "siguen sin estar bien del todo los
-    // encuadres y va medio trabado"): la página se mueve de una vez, debajo
-    // del velo (casi no se nota), y recién ahí se mide la pieza: el hueco
-    // va siempre a su lugar exacto. Antes se predecía adónde iba a quedar
-    // durante un scroll suave, y como los bloques de abajo se terminaban de
-    // dibujar en el camino (cambiaban de alto), la predicción fallaba y al
-    // final había un salto; y el scroll suave debajo del velo, con el hueco
-    // y la tarjeta moviéndose a la vez, era lo que se trababa en el celular.
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - alto0);
-    const destinoY = Math.min(maxScroll, Math.max(0, alta ? r0.top + window.scrollY - 96 : r0.top + window.scrollY - (alto0 - r0.height) / 2));
-    // LA PROPORCIÓN DEL HUECO (03/11, pedido: "la recuadración en el tour
-    // no es correcta en cuanto a proporción"): el mismo aire de los cuatro
-    // lados (si contra un borde no entra, se achica parejo en los dos), y
-    // las esquinas de la pieza más ese aire. Antes las esquinas eran
-    // siempre de 22 px y el aire se perdía de un solo lado.
-    const radioPieza = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-    const cajaDe = (r0) => {
-      const alto = window.innerHeight, ancho = window.innerWidth;
-      // Una pieza más ancha que la pantalla (el corcho, que se desliza de
-      // costado): se toma sólo lo que se ve, con un margen de 6 px.
-      const izq = Math.max(6, r0.left), der = Math.min(ancho - 6, r0.right);
-      const r = { left: izq, right: der, width: der - izq, top: r0.top, bottom: r0.bottom };
-      const aire = Math.max(0, Math.min(10, r.left - 4, ancho - r.right - 4));
-      const top = Math.max(6, r.top - aire);
-      const bottom = Math.min(alto - 6, r.bottom + aire, alta ? top + alto * 0.55 : Infinity);
-      return { top, left: r.left - aire, width: r.width + aire * 2, height: Math.max(36, bottom - top), radio: Math.min(32, Math.max(12, radioPieza + aire)) };
-    };
-    if (Math.abs(destinoY - window.scrollY) > 1) window.scrollTo({ top: destinoY, behavior: "auto" });
-    const medir = () => setCaja(cajaDe(el.getBoundingClientRect()));
-    // Se mide en el cuadro siguiente (ya con la página en su lugar) y otra
-    // vez si la pieza cambia de tamaño mientras dura el paso (los cajones
-    // que suben, una imagen que termina de cargar).
-    let cuadro = requestAnimationFrame(medir);
-    const remedir = () => { cancelAnimationFrame(cuadro); cuadro = requestAnimationFrame(medir); };
-    const observador = typeof ResizeObserver !== "undefined" ? new ResizeObserver(remedir) : null;
-    observador?.observe(el);
-    const t = setTimeout(() => { remedir(); tarjetaRef.current?.focus({ preventScroll: true }); }, quieto ? 60 : 320);
-    const alMover = remedir;
-    window.addEventListener("scroll", alMover, { passive: true });
-    window.addEventListener("resize", alMover);
-    return () => { clearTimeout(t); cancelAnimationFrame(cuadro); observador?.disconnect(); window.removeEventListener("scroll", alMover); window.removeEventListener("resize", alMover); };
-  }, [paso]);
-  // Mientras dura el recorrido, la página se aliviana (ver .en-recorrido):
-  // todos los bloques dibujados (sus altos no cambian a mitad de un paso) y
-  // sin el desenfoque de las barras fijas, que debajo del velo no se ve y
-  // era lo más caro de redibujar.
-  useEffect(() => {
-    const raiz = document.documentElement;
-    raiz.classList.add("en-recorrido");
-    return () => raiz.classList.remove("en-recorrido");
-  }, []);
-  const ultimo = i === visibles.length - 1;
-  // El alto de la tarjeta, para ponerla arriba de la pieza sin adivinar.
-  const [altoTarjeta, setAltoTarjeta] = useState(220);
-  useLayoutEffect(() => {
-    const h = tarjetaRef.current?.offsetHeight;
-    if (h && Math.abs(h - altoTarjeta) > 2) setAltoTarjeta(h);
-  }, [i, caja, altoTarjeta]);
-  // Con el teclado, como el tour de autogestión: las flechas pasan de paso.
-  useEffect(() => {
-    const tecla = (e) => {
-      if (e.key === "Escape") onTerminar();
-      else if (e.key === "ArrowRight" && !ultimo) setI((n) => n + 1);
-      else if (e.key === "ArrowLeft") setI((n) => Math.max(0, n - 1));
-    };
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [onTerminar, ultimo]);
-  if (!paso || typeof document === "undefined") return null;
-  // La tarjeta va debajo de la pieza si entra; si no, arriba.
-  const alto = typeof window !== "undefined" ? window.innerHeight : 800;
-  const abajo = !caja || caja.top + caja.height + altoTarjeta + 28 < alto;
-  // Si no entra ni arriba ni abajo (el muñeco con la letra grande en un
-  // teléfono angosto), va contra el piso y el hueco se acorta hasta ella.
-  const noEntra = !abajo && caja.top - 14 - altoTarjeta < 16;
-  const yTarjeta = !caja ? alto - altoTarjeta - 96 : noEntra ? alto - altoTarjeta - 16 : abajo ? caja.top + caja.height + 14 : caja.top - 14 - altoTarjeta;
-  const altoHueco = !caja ? 0 : noEntra ? Math.max(36, Math.min(caja.height, yTarjeta - 14 - caja.top)) : caja.height;
-  const posicion = { top: 0, transform: `translateY(${Math.round(yTarjeta)}px)` };
-  // La flecha de la tarjeta apunta al medio de la pieza (la tarjeta va
-  // centrada, de hasta 380 de ancho).
-  const ancho = typeof window !== "undefined" ? window.innerWidth : 390;
-  const anchoTarjeta = Math.min(380, ancho - 32);
-  const izquierdaTarjeta = (ancho - anchoTarjeta) / 2;
-  const flechaX = caja ? Math.min(anchoTarjeta - 28, Math.max(28, caja.left + caja.width / 2 - izquierdaTarjeta)) : null;
-  const seguir = ultimo && siguiente && onSeguir;
-  return createPortal(
-    <div className={`recorrido ${temaClaro() ? "light-mode" : ""}`} role="presentation">
-      {(() => {
-        // KETTLE SUELTO (04/12, pedido: "que aparezca más separado, flotando"):
-        // flota por su cuenta, mira hacia la pieza que te muestra y salta en
-        // cada paso.
-        const tam = 64;
-        // Se sienta afuera de la tarjeta, en su borde de arriba: viaja con ella
-        // de paso en paso y nunca tapa sus botones.
-        const kx = izquierdaTarjeta + anchoTarjeta - tam - 62;
-        // Con la tarjeta debajo de la pieza, sentado arriba la tapaba (el
-        // sello, el botón del cronograma, la pizarra: visto en las novedades
-        // del 21/12): si entra, va colgado del borde de abajo de la tarjeta.
-        const debajoEntra = abajo && caja && yTarjeta + altoTarjeta + tam < alto - 8;
-        const ky = noEntra ? Math.max(8, caja.top - tam - 8) : debajoEntra ? yTarjeta + altoTarjeta - 8 : Math.max(8, yTarjeta - tam + 6);
-        const mira = caja ? (caja.left + caja.width / 2 < kx + tam / 2 ? -1 : 1) : 1;
-        return (
-          <span className="recorrido-kettle-viaje" style={{ transform: `translate(${Math.round(kx)}px, ${Math.round(ky)}px)` }} aria-hidden="true">
-            <span key={`k${i}`} className="recorrido-kettle" style={{ "--lado": mira }}><AvatarProfe tam={tam} asiente /></span>
-            <span className="recorrido-kettle-sombra" />
-          </span>
-        );
-      })()}
-      {caja && <div className="recorrido-hueco" style={{ transform: `translate(${Math.round(caja.left)}px, ${Math.round(caja.top)}px)`, width: caja.width, height: altoHueco, borderRadius: caja.radio }} aria-hidden="true" />}
-      <div ref={tarjetaRef} tabIndex={-1} className={`recorrido-tarjeta ${caja ? (abajo || noEntra ? "flecha-arriba" : "flecha-abajo") : ""}`} role="dialog" aria-modal="true" aria-labelledby="recorrido-titulo" style={{ ...posicion, "--flecha-x": flechaX != null ? `${flechaX}px` : undefined }}>
-        <button onClick={onTerminar} aria-label="Cerrar el recorrido" className="recorrido-cerrar-chico"><X size={16} /></button>
-        <div key={i} className="recorrido-cuerpo">
-          <h3 id="recorrido-titulo" className="recorrido-titulo">{paso.titulo}</h3>
-          <p className="recorrido-texto">{paso.texto}</p>
-          {paso.accion && <p className="recorrido-accion"><Hand size={16} aria-hidden="true" />{paso.accion}</p>}
-        </div>
-        <div className="recorrido-pie">
-          <span className="recorrido-paso" role="img" aria-label={`Paso ${i + 1} de ${visibles.length}`}>
-            {visibles.map((_, k) => <i key={k} className={k === i ? "actual" : k < i ? "visto" : ""} />)}
-          </span>
-          {i > 0 && <button onClick={() => setI(i - 1)} className="boton-tonal recorrido-atras" aria-label="Paso anterior"><ChevronLeft size={18} /></button>}
-          {seguir
-            ? <button onClick={() => onSeguir(siguiente)} className="boton-pildora !min-h-10 !px-4">Seguir con {NOMBRE_RECORRIDO[siguiente]} <ChevronRight size={17} /></button>
-            : <button onClick={() => (ultimo ? onTerminar() : setI(i + 1))} className="boton-pildora !min-h-10 !px-5">{ultimo ? "Listo" : <>Siguiente <ChevronRight size={17} /></>}</button>}
-        </div>
-      </div>
-    </div>,
-    capaDeVentanas()
+// KETTLE TE EXPLICA (22/12): el "?", la primera vez en cada pestaña y las
+// novedades. Vive en kettle-ayuda.jsx y carga al usarse; si el archivo no
+// llega (sin señal), no sale nada y la app sigue. `que`: { ver, nov }, con ver
+// "hola" (el "?"), "primera", "nuevo", "todas", "indice" o "asoma" (el aviso;
+// `real` si salió solo, para contarlo).
+const parteDeAyuda = (k) => React.lazy(() => import("./kettle-ayuda.jsx").then((m) => ({ default: m[k] })));
+const KettleGuia = parteDeAyuda("KettleGuia"), KettleSeAsoma = parteDeAyuda("KettleSeAsoma");
+function AyudaDeKettle({ que, setQue, tab, setTab, yaVio, ocupada, onVistas }) {
+  const claro = temaClaro(), { ver, nov, real } = que, n = nov.todas.length;
+  const cerrar = () => setQue(null);
+  // Si mientras tanto se abrió otra ventana, o la unión con la nube trajo que
+  // ya las vio en el otro teléfono, el aviso no sale.
+  if (ver === "asoma" && real && (ocupada || yaVio)) return null;
+  // La lista queda fija en `que`: no cambia mientras se la cuenta. La marca se
+  // corre recién cuando llegó al final o a la lista entera (onVistas).
+  return (
+    <ResumenSinRomper onClose={cerrar}>
+      {ver === "asoma"
+        ? <KettleSeAsoma claro={claro} tab={tab} cara="feliz" onSalio={real ? anotarQueSeAsomo : null} onCerrar={cerrar} frase={n === 1 ? "Cambió una cosa desde la última vez. ¿Te la muestro?" : `Cambiaron ${n} cosas desde la última vez.${n > 4 ? " ¿Te muestro las más importantes?" : " ¿Te las muestro?"}`} botones={[["Mostrame", () => setQue({ ver: "nuevo", nov })], ...(n > 4 ? [["Ver todas", () => setQue({ ver: "todas", nov })]] : [])]} />
+        : <KettleGuia key={ver} inicio={ver} tab={tab} setTab={setTab} claro={claro} atras={useAndroidBackHandler} buscar={buscarVisible} novedades={nov} onVistas={onVistas} onCerrar={cerrar} />}
+    </ResumenSinRomper>
   );
 }
 // La primera vez en cada pestaña, mientras recién empezás, el recorrido
@@ -36142,7 +35419,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
 // visto el aviso de antes (modusfit_guia_vista_<pestaña>) no lo recibe.
 function PrimeraVezRecorrido({ tab, nuevo, activo, onEmpezar }) {
   useEffect(() => {
-    if (!nuevo || activo || !RECORRIDOS[tab]) return;
+    if (!nuevo || activo || !tab || tab === "perfil") return;
     // Con el navegador manejado por un robot (las pruebas y npm run capturas)
     // no arranca solo: taparía la pantalla que se prueba o se fotografía.
     if (typeof navigator !== "undefined" && navigator.webdriver) return;
@@ -36681,42 +35958,41 @@ export default function App() {
     });
   }, [activeProfile]);
   const [cycleStart, setCycleStartState] = useState(loadCycleStart);
-  const [showHelp, setShowHelp] = useState(false);
-  // El recorrido guiado que está en pantalla (la pestaña), o null.
-  const [recorrido, setRecorrido] = useState(null);
-  // Las novedades con Kettle: "carta" (la presentación) o { orden, i } (el recorrido por pestañas).
-  const [novedades, setNovedades] = useState(null);
+  // Lo que está contando Kettle (ver AyudaDeKettle), o null.
+  const [ayuda, setAyuda] = useState(null);
+  const abrirAyuda = useCallback((ver) => setAyuda({ ver, nov: novedadesParaVos() }), []);
   // (profile se declara más abajo: se lee recién cuando corre el efecto.)
   // Nunca encima de otra ventana (Tu año, un resumen, la bienvenida, el
   // recorrido): se fija cada 4 s, hasta diez veces, si la pantalla está libre.
+  // Empieza a los 3,2 s: un resumen pendiente sale antes (a los 2,5) y va primero.
   useEffect(() => {
     let t = 0, intentos = 0, vivo = true;
     const probar = () => {
       if (!vivo || intentos++ > 10) return;
       // Tampoco en plena sesión (entre series, con el reloj del descanso):
       // queda para la próxima vez que abras la app.
-      const ocupada = AUDIO_EN_SESION || !!document.querySelector(".modal-overlay, [role='dialog'], .recorrido");
+      const ocupada = AUDIO_EN_SESION || !!document.querySelector(".modal-overlay, [role='dialog'], .aviso-arriba");
       if (!ocupada && novedadesPendientes()) {
         // Una vuelta más, por si en ese instante se abrió un resumen.
         t = setTimeout(() => {
-          if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .recorrido")) { t = setTimeout(probar, 4000); return; }
-          setNovedades((n) => n || "carta");
+          if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .aviso-arriba")) { t = setTimeout(probar, 4000); return; }
+          setAyuda((a) => a || { ver: "asoma", real: true, nov: novedadesParaVos() });
         }, 600);
         return;
       }
       t = setTimeout(probar, 4000);
     };
-    const quitar = despuesDelArranque(() => { t = setTimeout(probar, 1200); });
-    return () => { vivo = false; clearTimeout(t); if (typeof quitar === "function") quitar(); };
+    const quitar = despuesDelArranque(() => { t = setTimeout(probar, 3200); });
+    // Sólo en desarrollo: modusfit-ver-novedades, desde qué número.
+    const ver = import.meta.env.DEV ? (e) => setAyuda({ ver: "asoma", nov: novedadesParaVos(e.detail ?? null) }) : null;
+    if (ver) window.addEventListener("modusfit-ver-novedades", ver);
+    return () => { vivo = false; clearTimeout(t); if (typeof quitar === "function") quitar(); if (ver) window.removeEventListener("modusfit-ver-novedades", ver); };
   }, []);
   // Las pestañas que ya se armaron (ver PestanaGuardada). Se suma la actual
   // durante el render, así la primera visita se ve en el mismo cuadro.
   const [visitadas, setVisitadas] = useState(() => new Set());
   if (tab && !visitadas.has(tab)) setVisitadas((v) => new Set(v).add(tab));
   const verPestana = (t) => tab === t || visitadas.has(t);
-  // La bienvenida al recorrido de una pestaña: la abre el "?" y la primera vez.
-  const [bienvenidaRecorrido, setBienvenidaRecorrido] = useState(null);
-  const [helpStartTab, setHelpStartTab] = useState(null);
   const [showWelcome, setShowWelcome] = useState(false); // intro de la primera vez
   const [sessionSummary, setSessionSummary] = useState(null); // resumen al finalizar
   // El paywall de Premium: lo pide cualquier pantalla con pedirPaywall(motivo)
@@ -36900,10 +36176,17 @@ export default function App() {
 
   const profile = profiles[activeProfile], logs = profile?.logs || {}, drafts = profile?.drafts || {};
   useEffect(() => {
-    PARA_NOVEDADES.sesiones = profile?.trainingSessions?.length || 0;
+    // Los días que anotó algo: también cuenta quien nunca inicia la sesión.
+    const dias = new Set((profile?.trainingSessions || []).map((x) => x?.date).filter(Boolean));
+    if (dias.size < 3) for (const l of Object.values(logs)) if (Array.isArray(l)) for (const x of l) if (x?.date) dias.add(x.date);
+    PARA_NOVEDADES.fechas = [...dias];
+    PARA_NOVEDADES.sesiones = dias.size;
     PARA_NOVEDADES.perfil = activeProfile || "";
-    PARA_NOVEDADES.vistas = profile?.settings?.novedadesVistas || null;
-  }, [profile?.trainingSessions?.length, activeProfile, profile?.settings?.novedadesVistas]);
+    PARA_NOVEDADES.ajustes = profile?.settings || null;
+    PARA_NOVEDADES.google = !!profile?.googleUid;
+    PARA_NOVEDADES.ultima = (profile?.trainingSessions || []).reduce((m, x) => (x?.date > m ? x.date : m), "");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.trainingSessions?.length, activeProfile, profile?.settings, profile?.googleUid]);
   // ARMAR LAS PESTAÑAS DE ANTEMANO (10/12, pedido: "la primera vez que paso
   // de Rutina a Progreso se traba un segundo, y lo mismo con Social"): apenas
   // abre la app, cuando no estás tocando nada, se arma oculta la que más
@@ -37704,7 +36987,7 @@ export default function App() {
     const restored = loadCycleStart();
     if (restored) setCycleStartState(restored);
   };
-  const handleLogout = () => { saveActive(null); setActiveProfile(null); setJustLoggedOut(true); setShowHelp(false); setHelpStartTab(null); };
+  const handleLogout = () => { saveActive(null); setActiveProfile(null); setJustLoggedOut(true); setAyuda(null); };
   // Cierra la sesión de Google en Firebase (signOut) y vuelve a la
   // pantalla de inicio — por si varias personas usan el mismo dispositivo
   // y querés asegurarte de que no quede ninguna cuenta de Google logueada
@@ -37776,7 +37059,7 @@ export default function App() {
     idbDelete(`avatar_${activeProfile}`).catch(() => {});
     idbDelete(`photos_${activeProfile}`).catch(() => {});
     setProfiles((prev) => { const np = { ...prev }; delete np[activeProfile]; saveProfiles(np); return np; });
-    saveActive(null); setActiveProfile(null); setJustLoggedOut(true); setShowHelp(false); setHelpStartTab(null);
+    saveActive(null); setActiveProfile(null); setJustLoggedOut(true); setAyuda(null);
     return null;
   };
   // Lo que la primera subida unió con la nube (ver unirAntesDeSubir) también
@@ -37888,6 +37171,15 @@ export default function App() {
   // resto — lo usa, por ejemplo, el selector "General" / "Según tu contexto"
   // y el campo de peso corporal en Progreso → Rango.
   const handleUpdateSettings = (patch) => handleUpdateProfile({ settings: { ...getProfileSettings(profile), ...patch } });
+  // Quien recién empieza arranca al día, y desde acá se le cuenta sólo lo que
+  // salga después (hastaDonde, en novedades.js).
+  const sinInicio = !!profile && profile.settings?.novedadVista == null && !profile.settings?.novedadInicio;
+  useEffect(() => {
+    if (!sinInicio || PARA_NOVEDADES.sesiones >= 3) return undefined;
+    const t = setTimeout(() => handleUpdateSettings({ novedadInicio: { n: ULTIMA_NOVEDAD, dia: todayStr() } }), 0);
+    return () => clearTimeout(t);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [sinInicio]);
   // Único camino por el que la app guarda metas en la rutina propia (a mano,
   // con IA, o desde el chat). Además de escribir el plan, deja el modo en
   // "planned": planificar y que después no se vea nada porque el interruptor
@@ -37978,7 +37270,9 @@ export default function App() {
   const recapMostradoRef = useRef(false);
   const haySesion = !!profile?.activeSession;
   const hayPerfilParaResumen = !!profile;
-  const pantallaOcupada = haySesion || !!(salidaPendiente || sessionSummary || weeklyRecap || periodRecap || tuAnio || cicloResumen || showWelcome || showHelp || novedades || recorrido || paywall);
+  // El aviso de Kettle que ya no va a salir (las viste en otro teléfono) no cuenta.
+  const conKettle = !!ayuda && !(ayuda.real && profile?.settings?.novedadVista >= ULTIMA_NOVEDAD);
+  const pantallaOcupada = haySesion || !!(salidaPendiente || sessionSummary || weeklyRecap || periodRecap || tuAnio || cicloResumen || showWelcome || conKettle || cycleCompleteNotice || paywall);
   const conCuenta = !!profile?.googleUid;
   useEffect(() => {
     if (!hayPerfilParaResumen || pantallaOcupada || recapMostradoRef.current) return undefined;
@@ -38339,7 +37633,7 @@ export default function App() {
             {sessionTintColor && sessionDayLabel ? (
               <ChipSesion startedAt={profile.activeSession.startedAt} color={sessionTintColor} dia={sessionDayLabel} done={sessionProgress.done} total={sessionProgress.total} onClick={tab === "rutina" ? null : () => { setDescargaPrevia(false); setTab("rutina"); }} />
             ) : (
-              tab !== "perfil" && <button onClick={() => { if (RECORRIDOS[tab]) setBienvenidaRecorrido(tab); else { setHelpStartTab(tab); setShowHelp(true); } }} aria-label="Ayuda: recorrido de esta pestaña" className="boton-redondo"><HelpCircle size={18} /></button>
+              <button onClick={() => abrirAyuda("hola")} aria-label="Ayuda: Kettle te explica esta pantalla" className="boton-redondo"><HelpCircle size={18} /></button>
             )}
           </div>
         </>)}</CabeceraApp>
@@ -38350,10 +37644,10 @@ export default function App() {
           <div className="relative">
             <div key={tab} className={tabSlideClass}>
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
-            <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession} activo={!!recorrido || !!bienvenidaRecorrido} onEmpezar={setBienvenidaRecorrido} />
+            <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
             {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesView openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
-              const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .estante-lugar, .dia-rutina") || null;
+              const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .dia-rutina") || null;
               cambiarConTransicion(() => goToSection("rutina", "go-to-day", dayKey), { direccion: "izq", viaja: tocado, destino: ".dia-hero" });
             }} /></PestanaGuardada>}
             {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
@@ -38408,20 +37702,10 @@ export default function App() {
       {cicloResumen && cycleStart && !periodRecap && !weeklyRecap && !sessionSummary && (
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />
       )}
-      {showWelcome && <WelcomeIntro onClose={() => setShowWelcome(false)} onOpenTutorial={() => { setHelpStartTab(null); setShowHelp(true); }} onUpdateSettings={handleUpdateSettings} settings={profile ? getProfileSettings(profile) : null} />}
-      {novedades === "carta" && <NovedadesKettle pasos={pasosDeNovedades(getProfileSettings(profile))} onCerrar={() => { marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id }); setNovedades(null); }} onVer={() => {
-        marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id });
-        const orden = [...new Set(pasosDeNovedades(getProfileSettings(profile)).map((p) => p.tab))];
-        // Si la carta salió en otra pestaña, primero se muestra la del primer
-        // paso y después arranca (si no, la pieza todavía estaba oculta y el
-        // recorrido salteaba el paso).
-        if (tab === orden[0]) { setNovedades({ orden, i: 0 }); return; }
-        setNovedades(null); setTab(orden[0]); setTimeout(() => setNovedades({ orden, i: 0 }), 450);
-      }} />}
-      {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={pasosDeNovedades(getProfileSettings(profile)).filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
-      {showHelp && <HelpModal startTab={helpStartTab} onClose={() => setShowHelp(false)} onRecorrido={(t) => { setShowHelp(false); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
-      {bienvenidaRecorrido && bienvenidaRecorrido === tab && <BienvenidaRecorrido tab={bienvenidaRecorrido} onCerrar={() => setBienvenidaRecorrido(null)} onEmpezar={() => { setRecorrido(bienvenidaRecorrido); setBienvenidaRecorrido(null); }} onGuia={() => { setBienvenidaRecorrido(null); setHelpStartTab(tab); setShowHelp(true); }} />}
-      {recorrido && recorrido === tab && RECORRIDOS[recorrido] && <Recorrido key={recorrido} pasos={RECORRIDOS[recorrido]} onTerminar={() => setRecorrido(null)} siguiente={siguienteRecorrido(recorrido)} onSeguir={(t) => { setRecorrido(null); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
+      {showWelcome && <WelcomeIntro onClose={() => setShowWelcome(false)} onOpenTutorial={() => abrirAyuda("indice")} onUpdateSettings={handleUpdateSettings} settings={profile ? getProfileSettings(profile) : null} />}
+      {ayuda && profile && <AyudaDeKettle que={ayuda} setQue={setAyuda} tab={tab} setTab={setTab} yaVio={profile.settings?.novedadVista >= ULTIMA_NOVEDAD}
+        onVistas={() => { guardarLocal(`${CLAVE_NOVEDAD}_${activeProfile}`, String(ULTIMA_NOVEDAD)); handleUpdateSettings({ novedadVista: ULTIMA_NOVEDAD }); }}
+        ocupada={!!(showWelcome || sessionStarted || sessionSummary || tuAnio || weeklyRecap || periodRecap || cicloResumen || showFieldIntro || salidaPendiente || cycleCompleteNotice || paywall)} />}
       {showFieldIntro && (
         <FieldSettingsIntroModal
           settings={getProfileSettings(profile)}
