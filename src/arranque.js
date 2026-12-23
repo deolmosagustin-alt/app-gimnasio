@@ -2,7 +2,8 @@
 // dibujó la primera pantalla y la letra está cargada (así no se ve el cambio
 // de fuente) y además está pintada (cuandoEstePintada, abajo), se sueltan las
 // animaciones de entrada y la mancuerna se desvanece, en el mismo cuadro.
-// Pase lo que pase, a los 6 s se va igual: nunca puede tapar la app.
+// Desde el 23/12, antes de irse también arma y pinta las demás pestañas
+// (alPreparar, abajo). Pase lo que pase se va igual: nunca puede tapar la app.
 let arranqueQuitado = false;
 // Lo que espera a que la pantalla de carga se haya ido del todo (18/12): lo
 // que no se ve al abrir (la lista de ejercicios, debajo de la pantalla) se
@@ -59,44 +60,85 @@ export function quitarArranque() {
   el.classList.add("sale");
   setTimeout(() => { el.remove(); terminarArranque(); }, 600);
 }
+// El seguro (23/12). Antes la sacaba siempre a los 6 s, y en un teléfono lento
+// eso caía en el medio del primer pintado: se iba igual de trabada que antes.
+// Ahora, si la app ya avisó que está y sigue trabajando, a los 6 s sólo se deja
+// de preparar y sale al terminar lo que está pintando; a los 9 s sale igual.
+let avisado = false;
 if (typeof window !== "undefined") {
   window.__quitarArranque = quitarArranque;
-  setTimeout(quitarArranque, 6000);
+  setTimeout(() => { abrirYa(); if (!avisado) quitarArranque(); }, 6000);
+  setTimeout(quitarArranque, 9000);
   // Lo que espera al arranque no depende de que el navegador dibuje (con la
-  // pantalla apagada no hay cuadros): a los 6,6 s corre igual.
-  setTimeout(terminarArranque, 6600);
+  // pantalla apagada no hay cuadros): a los 9,6 s corre igual.
+  setTimeout(terminarArranque, 9600);
 }
-// Que la primera pantalla ya esté PINTADA, no sólo armada (22/12,
-// trazado en Android): el primer pintado de Rutina lo hace la GPU y no se ve
-// en ninguna tarea larga del hilo principal. Con la mancuerna opaca, el
-// navegador lo dejaba para cuando empezaba a irse, y la salida quedaba
-// congelada. Ahora la mancuerna va a .999 (index.html), así lo de abajo se
-// pinta detrás, y acá se espera a que los cuadros vuelvan a salir seguidos:
-// SEGUIDOS cuadros de menos de CUADRO_MS. Cada cuadro cambia apenas la
-// opacidad: sin un cambio, el navegador contesta aunque la GPU siga ocupada.
-// Tope corto, para no demorar a un teléfono con cuadros lentos pero parejos:
-// si la GPU está trabada no llega ningún cuadro, así que el primero que llega
-// pasado el tope ya es después del pintado.
-const SEGUIDOS = 3, CUADRO_MS = 50, TOPE_PINTADO_MS = 1200;
-function cuandoEstePintada(cb) {
+// Que lo de abajo ya esté PINTADO, no sólo armado (22/12, trazado en Android):
+// el primer pintado lo hace la GPU y no se ve en ninguna tarea larga del hilo
+// principal. Con la mancuerna opaca, el navegador lo dejaba para cuando
+// empezaba a irse, y la salida quedaba congelada. Ahora la mancuerna va a .999
+// (index.html), así lo de abajo se pinta detrás, y acá se espera a que los
+// cuadros vuelvan a salir seguidos: `seguidos` cuadros de menos de CUADRO_MS.
+// Cada cuadro cambia apenas la opacidad: sin un cambio, el navegador contesta
+// aunque la GPU siga ocupada. Tope corto, para no demorar a un teléfono con
+// cuadros lentos pero parejos: si la GPU está trabada no llega ningún cuadro,
+// así que el primero que llega pasado el tope ya es después del pintado. Con la
+// pantalla apagada no hay cuadros: lo resuelve el reloj (largo, que en el
+// emulador hay pintados de más de 5 s y cortar en el medio es lo que se arregló).
+const CUADRO_MS = 50, TOPE_PINTADO_MS = 1200;
+export function cuandoEstePintada(cb, seguidos = 3) {
   const el = document.getElementById("arranque");
-  if (!el) { cb(); return; }
+  let listo = false;
+  const fin = () => { if (listo) return; listo = true; clearTimeout(reloj); cb(); };
+  const reloj = setTimeout(fin, document.hidden ? 0 : 7000);
+  if (!el) { fin(); return; }
   const inicio = performance.now();
   let antes = 0, bien = 0, n = 0;
   const cuadro = (ahora) => {
-    // Si ya la sacó el reloj de los 6 s, no volver a ponerle opacidad.
-    if (arranqueQuitado) return;
+    if (listo) return;
+    // Si ya la sacó el seguro, no volver a ponerle opacidad.
+    if (arranqueQuitado) { fin(); return; }
     bien = antes && ahora - antes < CUADRO_MS ? bien + 1 : 0;
     antes = ahora;
-    if (bien >= SEGUIDOS || performance.now() - inicio > TOPE_PINTADO_MS) { cb(); return; }
+    if (bien >= seguidos || performance.now() - inicio > TOPE_PINTADO_MS) { fin(); return; }
     el.style.transition = "none";
     el.style.opacity = n++ % 2 ? ".999" : ".998";
     requestAnimationFrame(cuadro);
   };
   requestAnimationFrame(cuadro);
 }
-export function avisarListo() {
-  const letra = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();
-  letra.then(() => requestAnimationFrame(() => cuandoEstePintada(() => quitarArranque())));
+// ARMAR Y PINTAR LAS DEMÁS PESTAÑAS DETRÁS DE LA MANCUERNA (23/12, pedido: "que
+// en la pantalla de carga se dibujen todas las pestañas… que tarde un poquito
+// más, pero que cuando ya se abra se puedan cambiar directamente"). El corte de
+// la primera visita es de una sola vez: la GPU prepara cada letra, sombra y
+// degradé la primera vez que lo pinta. App registra acá qué armar (mientras la
+// GPU está con Rutina) y qué pintar después, de a una: `sigue(ms)` dice si queda
+// tiempo para una que tarde eso. Lo que no entra se arma con la app abierta, como
+// antes.
+const PRESUPUESTO_MS = 2000;
+let preparar = null;
+let cortado = typeof window !== "undefined" && /^#(amigo|r)=/.test(window.location.hash);
+const sePuede = () => !cortado && !arranqueQuitado;
+export function alPreparar(tareas) {
+  preparar = tareas;
+  return () => { if (preparar === tareas) preparar = null; };
 }
-
+// Se abrió para algo puntual (un widget, una notificación, un link): no demorar.
+export function abrirYa() { cortado = true; }
+async function prepararYSalir(tardoRutina) {
+  if (preparar && sePuede()) {
+    const inicio = performance.now();
+    document.getElementById("arranque")?.classList.add("preparando");
+    try { await preparar.pintar((falta = 0) => sePuede() && performance.now() - inicio + falta < PRESUPUESTO_MS, tardoRutina); } catch (e) { console.error(e); }
+  }
+  quitarArranque();
+}
+export function avisarListo() {
+  avisado = true;
+  const letra = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();
+  letra.then(() => {
+    const t0 = performance.now();
+    cuandoEstePintada(() => prepararYSalir(performance.now() - t0));
+    if (preparar && sePuede()) Promise.resolve(preparar.armar(sePuede)).catch((e) => console.error(e));
+  });
+}

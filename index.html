@@ -69,7 +69,13 @@
          pintaba todas juntas en la salida. Al sacar la clase arrancan de 0,
          con su demora de siempre. */
       html.arrancando *, html.arrancando *::before, html.arrancando *::after { animation-play-state: paused !important; animation-delay: -.12s !important; }
-      @media (prefers-reduced-motion: reduce) { #arranque, #arranque .icono { transition: none; } }
+      /* Mientras se preparan las demás pestañas (23/12), la mancuerna respira:
+         sólo escala, en su capa. Con la propiedad scale, así no pisa el
+         transform de la salida; al irse queda donde estaba. */
+      @keyframes mancuerna-respira { to { scale: 1.045; } }
+      html.arrancando #arranque.preparando .icono, #arranque.preparando .icono { animation: mancuerna-respira .9s ease-in-out infinite alternate !important; animation-play-state: running !important; animation-delay: 0s !important; }
+      #arranque.preparando.sale .icono { animation-play-state: paused !important; }
+      @media (prefers-reduced-motion: reduce) { #arranque, #arranque .icono { transition: none; } html.arrancando #arranque.preparando .icono, #arranque.preparando .icono { animation: none !important; } }
     </style>
   </head>
   <body>

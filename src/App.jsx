@@ -4,7 +4,7 @@ import { createPortal, flushSync } from "react-dom";
 // acomodan deslizándose al guardar (Motion), en vez de saltar.
 import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
 import { LazyMotion, m, MotionConfig } from "motion/react";
-import { despuesDelArranque } from "./arranque.js";
+import { abrirYa, alPreparar, cuandoEstePintada, despuesDelArranque } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
@@ -2966,6 +2966,12 @@ const ANIMATION_CSS = letraEscalable(`
      servía para casi nada. Así se calcula justo lo que vas a ver primero. */
   .pestana-guardada.precalentando { position: absolute !important; inset: 0 0 auto 0 !important; height: 100dvh !important; margin: 0 !important; overflow: hidden !important; opacity: 0 !important; z-index: -1 !important; }
   .pestana-guardada.precalentando > * { content-visibility: visible !important; }
+  /* Detrás de la mancuerna (23/12) se pinta de verdad: a la vista y arriba de
+     Rutina, que con opacidad 0 o tapada el navegador no pinta nada. */
+  .pestana-guardada.precalentando.pintando { opacity: 1 !important; z-index: 5 !important; }
+  /* Con el tramo de abajo: al entrar, el navegador también lo adelanta, y si
+     quedaba afuera la primera visita pagaba ese pintado (trazado el 23/12). */
+  .pestana-guardada.precalentando.pintando { height: 190dvh !important; }
   /* Ojo: nada de reglas con descendientes que dependan de [hidden] o de
      .precalentando (".pestana-guardada[hidden] *"): mostrar la pestaña
      obligaría a recalcular el estilo de todo lo de adentro, que es justo lo
@@ -19412,6 +19418,7 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
 let LISTA_DE_EJERCICIOS_ARMADA = false;
+let ARMAR_LISTA_YA = null; // la llama la preparación, detrás de la mancuerna
 function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
   // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
   // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
@@ -19421,7 +19428,10 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
   const [listaArmada, setListaArmada] = useState(LISTA_DE_EJERCICIOS_ARMADA);
   useEffect(() => {
     if (listaArmada) return;
-    return despuesDelArranque(() => startTransition(() => { LISTA_DE_EJERCICIOS_ARMADA = true; setListaArmada(true); }));
+    const armar = () => startTransition(() => { LISTA_DE_EJERCICIOS_ARMADA = true; setListaArmada(true); });
+    ARMAR_LISTA_YA = armar;
+    const soltar = despuesDelArranque(armar);
+    return () => { soltar(); if (ARMAR_LISTA_YA === armar) ARMAR_LISTA_YA = null; };
   }, [listaArmada]);
   // Semana actual del ciclo — sólo hace falta el número (weekInCycle), para
   // que SetRow sepa si hay una meta cargada (modo "planned", ver
@@ -20730,21 +20740,30 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
 // repetía, así que cada vuelta a Progreso volvía a subir los cajones y la
 // pantalla arrancaba casi transparente. Los componentes la leen con
 // usePrimeraVezHoy, que la fija al montar (un nuevo render no la corta).
+// Se da por vista recién cuando la pestaña se muestra (23/12): armarla detrás
+// de la pantalla de carga no gasta la del día.
 const PRIMERA_DEL_DIA = {};
+const VistaDePestana = createContext({ current: { vista: true, alVer: [] } });
 function usePrimeraVezHoy(clave) {
-  const [primera] = useState(() => primeraVezHoy(clave));
+  const pestana = useContext(VistaDePestana);
+  const [primera] = useState(() => esPrimeraVezHoy(clave));
+  useEffect(() => {
+    if (!primera) return undefined;
+    const marcar = () => marcarPrimeraVezHoy(clave);
+    const v = pestana.current;
+    if (v.vista) { marcar(); return undefined; }
+    v.alVer.push(marcar);
+    return () => { const i = v.alVer.indexOf(marcar); if (i >= 0) v.alVer.splice(i, 1); };
+  }, [clave, primera, pestana]);
   return primera;
 }
-function primeraVezHoy(clave) {
+function esPrimeraVezHoy(clave) {
   if (clave in PRIMERA_DEL_DIA) return false;
+  try { return localStorage.getItem(`modusfit_visto_${clave}`) !== todayStr(); } catch { return false; }
+}
+function marcarPrimeraVezHoy(clave) {
   PRIMERA_DEL_DIA[clave] = true;
-  let primera;
-  try {
-    const k = `modusfit_visto_${clave}`;
-    primera = localStorage.getItem(k) !== todayStr();
-    if (primera) localStorage.setItem(k, todayStr());
-  } catch { primera = false; }
-  return primera;
+  try { localStorage.setItem(`modusfit_visto_${clave}`, todayStr()); } catch { /* sin almacenamiento */ }
 }
 // La transformación (la barra que suelta los discos) se ve una vez por día al
 // abrir Rutina en la semana de descarga; después ya abre transformada.
@@ -35742,6 +35761,13 @@ const TAB_ORDER = ["rutina", "progreso", "social", "descarga", "rutinas", "entre
 // Al irte de una pestaña, se esconde con lo que ya tenía (04/12): antes se
 // volvía a dibujar entera con las props nuevas sólo para ocultarse, y eso era
 // casi la mitad del corte al cambiar de pestaña. Al volver, recibe las nuevas.
+const PESTANAS = {}; // nombre: { pintar(modo, listo) } armada, { lista } ya pintada
+const pintarPestana = (nombre, modo) => new Promise((listo) => {
+  const p = PESTANAS[nombre];
+  if (!p?.pintar) { listo(); return; }
+  const t = setTimeout(listo, 5000);
+  p.pintar(modo, () => { clearTimeout(t); listo(); });
+});
 const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", nombre = null, children }) {
   const guardado = useRef(children);
   // eslint-disable-next-line react-hooks/refs -- el contenido de la última vez que se vio, a propósito
@@ -35753,23 +35779,43 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // su disposición calculada, y recién ahí se guarda. Así la primera visita
   // no tiene que calcular nada (10/12, "la primera vez que paso a Progreso
   // se traba un segundo").
-  // En dos tiempos (11/12): primero se crea oculta, sin calcular nada (la
-  // tarea de React), y en el siguiente rato libre se calcula lo que se ve
-  // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
-  // procesador 4 veces más lento; así son dos más cortas.
-  const [etapa, setEtapa] = useState(activa ? 2 : 0);
+  // En tiempos separados (11/12 y 23/12): primero se crea oculta, sin calcular
+  // nada (la tarea de React); después App pide pintarla (PESTANAS[nombre].pintar)
+  // y recién ahí se calcula y se pinta lo que se ve primero. "pintando" es de
+  // verdad, detrás de la mancuerna, y se guarda cuando la GPU terminó
+  // (esconderla antes cancela lo que faltaba); "aparte", con la app abierta,
+  // sólo calcula (pintarla ahí se probó el 23/12 y salió peor).
+  const [etapa, setEtapa] = useState(activa ? "guardada" : "armada");
+  const alPintar = useRef(null);
+  const raizRef = useRef(null);
+  // Lo que se anima al entrar espera quieto a que la mires.
+  const vistaRef = useRef({ vista: activa, alVer: [], animaciones: [] });
+  useLayoutEffect(() => {
+    if (activa || etapa === "armada" || etapa === "guardada") return;
+    try { const quietas = raizRef.current?.getAnimations?.({ subtree: true }) || []; quietas.forEach((a) => a.pause()); vistaRef.current.animaciones = quietas; } catch { /* sin la API, corren ocultas */ }
+  }, [activa, etapa]);
+  useLayoutEffect(() => {
+    const vista = vistaRef.current;
+    if (!activa || vista.vista) return;
+    vista.vista = true;
+    vista.animaciones.splice(0).forEach((a) => { try { a.play(); } catch { /* ya no está */ } });
+    vista.alVer.splice(0).forEach((f) => f());
+  }, [activa]);
   useEffect(() => {
-    if (etapa === 2) return undefined;
-    if (etapa === 0) {
-      const ocio = window.requestIdleCallback ? window.requestIdleCallback(() => setEtapa(1), { timeout: 2000 }) : window.setTimeout(() => setEtapa(1), 200);
-      return () => (window.cancelIdleCallback ? window.cancelIdleCallback(ocio) : window.clearTimeout(ocio));
+    if (etapa === "armada") {
+      PESTANAS[nombre] = { pintar: (modo, listo) => { alPintar.current = listo; setEtapa(modo); } };
+      return undefined;
     }
-    // Unos cuadros de margen: el navegador tiene que dibujarla una vez.
-    const t = setTimeout(() => setEtapa(2), 250);
-    return () => clearTimeout(t);
-  }, [etapa]);
-  const precalentando = !activa && etapa === 1;
-  return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
+    PESTANAS[nombre] = { lista: true };
+    if (etapa === "guardada") { alPintar.current?.(); alPintar.current = null; return undefined; }
+    let vivo = true;
+    const guardar = () => { if (vivo) setEtapa("guardada"); };
+    // Unos cuadros de margen: el navegador tiene que calcularla una vez.
+    const t = etapa === "aparte" ? setTimeout(guardar, 250) : cuandoEstePintada(guardar, 4);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [etapa, nombre]);
+  const precalentando = !activa && (etapa === "pintando" || etapa === "aparte") ? `precalentando ${etapa}` : "";
+  return <VistaDePestana.Provider value={vistaRef}><PestanaActiva.Provider value={activa}><div ref={raizRef} className={`pestana-guardada ${activa ? clase : ""} ${precalentando}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider></VistaDePestana.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
 function buscarVisible(sel) {
@@ -37424,6 +37470,7 @@ export default function App() {
   // Un robot de pruebas no las arma (sus clics buscarían la primera pieza, y
   // podría ser de una pestaña oculta), salvo con modusfit_precalentar en "1".
   const hayPerfilParaPestanas = !!profile;
+  const sesionAlAbrir = useRef(profile?.activeSession);
   useEffect(() => {
     if (!hayPerfilParaPestanas || typeof window === "undefined") return undefined;
     try { if (navigator.webdriver && localStorage.getItem("modusfit_precalentar") !== "1") return undefined; } catch { return undefined; }
@@ -37434,23 +37481,54 @@ export default function App() {
     // visita: Social de 0,52 a 0,1 s, Rutinas de 0,39 a 0,19 y Kettle de
     // 0,23 a 0,11.
     const orden = ["progreso", "social", "rutinas", "entrenador_ia"];
-    let vivo = true, espera = 0, ocio = 0;
-    const ocioso = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 2500 }) : window.setTimeout(fn, 200));
-    const cancelarOcio = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
-    const siguiente = (k) => {
-      if (!vivo || k >= orden.length) return;
-      espera = window.setTimeout(() => {
-        // Nunca mientras se va la pantalla de carga: le trababa la salida.
-        if (document.getElementById("arranque")) { siguiente(k); return; }
-        ocio = ocioso(() => {
-          if (!vivo) return;
-          startTransition(() => setVisitadas((v) => (v.has(orden[k]) ? v : new Set(v).add(orden[k]))));
-          siguiente(k + 1);
-        });
-      }, k === 0 ? 1500 : 700);
+    let vivo = true;
+    const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+    const ratoLibre = () => new Promise((r) => (window.requestIdleCallback ? window.requestIdleCallback(r, { timeout: 2500 }) : setTimeout(r, 200)));
+    const armar = async (nombre) => {
+      if (PESTANAS[nombre]) return;
+      startTransition(() => setVisitadas((v) => (v.has(nombre) ? v : new Set(v).add(nombre))));
+      for (let i = 0; i < 60 && vivo && !PESTANAS[nombre]; i++) await espera(25);
     };
-    siguiente(0);
-    return () => { vivo = false; window.clearTimeout(espera); cancelarOcio(ocio); };
+    // DETRÁS DE LA MANCUERNA (23/12, ver alPreparar en arranque.js). Mientras la
+    // GPU pinta Rutina, el hilo principal está libre: ahí se arman la lista de
+    // ejercicios y las demás pestañas. Después se pintan de a una, las que
+    // entren en el tiempo. Con una sesión en curso, sólo la lista: vas a anotar
+    // una serie, no a esperar.
+    const enSesion = !!sesionAlAbrir.current;
+    const dejarDePreparar = alPreparar({
+      armar: async (sigue) => {
+        ARMAR_LISTA_YA?.();
+        if (enSesion) return;
+        for (const nombre of orden) { await espera(30); if (!vivo || !sigue()) return; await armar(nombre); }
+      },
+      pintar: async (sigue, tardoRutina) => {
+        if (enSesion) return;
+        // Lo que va a tardar la primera, por lo que tardó Rutina (medido: algo
+        // más de la mitad); después, por la que más tardó.
+        let peor = tardoRutina * .55;
+        for (const nombre of orden) {
+          if (!vivo || !sigue(peor)) return;
+          const t0 = performance.now();
+          await armar(nombre);
+          await pintarPestana(nombre, "pintando");
+          peor = nombre === orden[0] ? performance.now() - t0 : Math.max(peor, performance.now() - t0);
+        }
+      },
+    });
+    // Lo que no entró, con la app abierta, de a una y en ratos libres.
+    (async () => {
+      while (vivo && document.getElementById("arranque")) await espera(300);
+      await espera(1500);
+      for (const nombre of orden) {
+        await ratoLibre();
+        if (!vivo) return;
+        await armar(nombre);
+        await ratoLibre();
+        if (vivo && !PESTANAS[nombre]?.lista) await pintarPestana(nombre, "aparte");
+        await espera(700);
+      }
+    })();
+    return () => { vivo = false; dejarDePreparar(); };
   }, [hayPerfilParaPestanas]);
   const [tuAnio, setTuAnio] = useState(null); // cuándo sale: resumenPendiente, más abajo
   // Si esta cuenta es Premium (con el cobro apagado, nadie lo es ni lo
@@ -37735,6 +37813,7 @@ export default function App() {
     let handle = null;
     let vivo = true;
     LocalNotifications.addListener("localNotificationActionPerformed", (evento) => {
+      abrirYa();
       const id = evento?.notification?.id;
       if (id === 9300) {
         const ctx = notifCtxRef.current || {};
@@ -37818,6 +37897,7 @@ export default function App() {
     const traerTomas = () => { try { TodayWidget.tomas().then((r) => unirTomasRef.current?.(r?.tomas)).catch(() => {}); } catch { /* APK anterior */ } };
     try {
       TodayWidget.addListener("accion", (ev) => {
+        abrirYa();
         if (ev?.accion === "tomas") { traerTomas(); return; }
         if (ev?.accion === "suplementos") { goToSection("perfil", "suplementos"); return; }
         if (ev?.accion === "progreso") { setTab("progreso"); return; }
