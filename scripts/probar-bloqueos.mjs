@@ -64,9 +64,9 @@ await page.exposeFunction("__nube", async (op, path, json) => {
   if (op === "delete") docs.delete(path);
   return null;
 });
-const perfil = (mas = {}, settings = {}) => ({ ...MUESTRA, activeSession: null, googleUid: "u1", name: "Nico Paz", username: "nico_4821", ...mas, settings: { ...MUESTRA.settings, novedadesVistas: "x", ...(claro ? { theme: "light" } : {}), ...(letra ? { textScale: Number(letra) } : {}), ...settings } });
+const perfil = (mas = {}, settings = {}) => ({ ...MUESTRA, lastSeenCycleNumber: null, activeSession: null, googleUid: "u1", name: "Nico Paz", username: "nico_4821", ...mas, settings: { ...MUESTRA.settings, novedadesVistas: "x", ...(claro ? { theme: "light" } : {}), ...(letra ? { textScale: Number(letra) } : {}), ...settings } });
 const ACEPTADAS = { terminosSocial: { v: 1, en: "2026-12-23T12:00:00.000Z" } };
-await page.goto(url);
+await page.goto(url, { timeout: 90000 }); // la primera compila todo
 const abrir = async (p, hash = "") => {
   await page.goto("about:blank"); await page.goto(`${url}/legal.css`);
   await page.evaluate(({ datos, extra }) => { localStorage.clear(); Object.entries({ ...datos, ...extra }).forEach(([k, v]) => localStorage.setItem(k, v)); localStorage.removeItem("modusfit_demo_social"); }, { datos: DATOS, extra: { gym_profiles_v2: JSON.stringify({ [NOMBRE]: p }), modusfit_guardado_en: new Date().toISOString() } });
