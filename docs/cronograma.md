@@ -177,7 +177,7 @@ Candidatos para ese primer tren: diseño del rango por músculo, notificaciones,
 | Fluidez al cambiar de pestaña | En curso | Claude |
 | Reglas de bloqueos y reportes, y después publicar reportar y bloquear | Hecho en local, sin publicar | Claude |
 | Revisar `reportes_social` en la consola | Desde que se publique, cada semana | Claude (Agustín decide si hay que sacar a alguien) |
-| Gráfico de Evolución y recuadros de Progreso | En `origin/main`. Falta que Agustín dé el visto bueno | Agustín |
+| Gráfico de Evolución y recuadros de Progreso | Lo elegido el 23/12 ya está en `origin/main`; no hay en git otra tanda sin publicar | Claude, si queda algo por ajustar |
 | Diseño del rango de cada músculo | En curso, sin nada en git | Claude; Agustín aprueba |
 | Notificaciones con más diseño | En curso, sin nada en git. Si es nativo, pide versionCode 36 | Claude; Agustín aprueba |
 | Animación y voz de Kettle | En curso, sin nada en git | Claude; Agustín aprueba |
