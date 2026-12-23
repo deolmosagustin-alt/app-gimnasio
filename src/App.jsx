@@ -73,6 +73,7 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
+import { pesoGrande, resumenPendiente } from "./resumen-datos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { detalleDeLaPregunta, respuestaExacta } from "./kettle-pregunta.js";
@@ -85,7 +86,7 @@ import { medidaValida } from "./progreso.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
@@ -14117,6 +14118,7 @@ function IlusMusculos({ musculos = [] }) {
 const DURA_HISTORIA = 4500;
 function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
   useAndroidBack(onClose);
+  const unit = useWeightUnit();
   const [i, setI] = useState(0);
   const [pausa, setPausa] = useState(false);
   const [, mes] = String(prefijo).split("-").map(Number);
@@ -14125,7 +14127,7 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
   const pantallas = [
     { k: "dias", fondo: "#1f3a34", luz: "#7fd1b9" },
     ...(marca ? [{ k: "record", fondo: "#3a2f14", luz: "#f2c45a" }] : []),
-    { k: "kilos", fondo: "#1d2747", luz: "#8fa8ff" },
+    ...(data?.volumen > 0 ? [{ k: "kilos", fondo: "#1d2747", luz: "#8fa8ff" }] : []),
     ...(data?.topMusculo ? [{ k: "musculo", fondo: "#37203d", luz: "#d59cf0" }] : []),
     { k: "medalla", fondo: "#33291a", luz: "#e9c27a" },
   ];
@@ -14142,7 +14144,7 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
     else if (!ultima) setI((n) => n + 1);
   };
   const p = pantallas[i];
-  const kilos = Math.round(data.volumen || 0);
+  const kilos = Math.round(kgToDisplay(data.volumen || 0, unit));
   return createPortal(
     <div className="historias historias-mes" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Tu ${nombreMes.toLowerCase()} en el gimnasio`} style={{ "--fondo": p.fondo, "--luz": p.luz }}>
       <div className="tu-anio-formas" aria-hidden="true" key={`f-${p.k}`}>
@@ -14159,18 +14161,18 @@ function HistoriasDelMes({ data, prefijo, onClose, onResumen }) {
             <p className="historia-ceja">Tu {nombreMes.toLowerCase()} en el gimnasio</p>
             <p className="historia-numero num-display">{data.dias} <small>{data.dias === 1 ? "día" : "días"}</small></p>
             <IlusMesGrilla prefijo={prefijo} dias={data.diasVolumen} />
-            {data.diasAnterior ? <p className="historia-texto">{data.dias >= data.diasAnterior ? `${data.dias - data.diasAnterior} más` : `${data.diasAnterior - data.dias} menos`} que el mes anterior.</p> : null}
+            {data.diasAnterior ? <p className="historia-texto">{data.dias === data.diasAnterior ? "Los mismos" : data.dias > data.diasAnterior ? `${data.dias - data.diasAnterior} más` : `${data.diasAnterior - data.dias} menos`} que el mes anterior.</p> : null}
           </>)}
           {p.k === "record" && (<>
             <div className="historia-campana"><Rayos /><CampanaDibujo /></div>
             <p className="historia-ceja">Tu mejor marca</p>
-            <p className="historia-numero chico num-display">{marca.reps} × {conComa(marca.kg)} <small>kg</small></p>
+            <p className="historia-numero chico num-display">{marca.kg > 0 ? <>{marca.reps} × {conComa(Math.round(kgToDisplay(marca.kg, unit) * 10) / 10)} <small>{weightLabel(unit)}</small></> : <>{marca.reps} <small>reps</small></>}</p>
             <p className="historia-texto">{marca.exercise}{data.records > 1 ? `, y ${data.records - 1} ${data.records === 2 ? "récord más" : "récords más"}` : ""}.</p>
           </>)}
           {p.k === "kilos" && (<>
-            <div className="historia-dibujo"><IlusPilaDiscos n={Math.round(kilos / 2500)} /></div>
+            <div className="historia-dibujo"><IlusPilaDiscos n={Math.round((data.volumen || 0) / 2500)} /></div>
             <p className="historia-ceja">Levantaste en total</p>
-            <p className="historia-numero num-display">{numeroAR(kilos, 0)} <small>kg</small></p>
+            <p className="historia-numero num-display">{numeroAR(kilos, 0)} <small>{weightLabel(unit)}</small></p>
             <p className="historia-texto">En {data.series} series{data.minutos ? ` y ${Math.round(data.minutos / 60)} h de entrenamiento` : ""}{data.vsAnterior != null ? `: ${data.vsAnterior >= 0 ? `${data.vsAnterior} % más` : `${-data.vsAnterior} % menos`} que el mes anterior` : ""}.</p>
           </>)}
           {p.k === "musculo" && (<>
@@ -14777,7 +14779,7 @@ function Raspadita({ children, texto = "Raspá acá", onListo, className = "" })
     ctx.globalAlpha = 1;
     const ancho = Math.min(r.width - 40, 230);
     ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.beginPath(); ctx.roundRect?.(r.width / 2 - ancho / 2, r.height / 2 - 20, ancho, 40, 20); ctx.fill();
-    ctx.fillStyle = "#3a3e46"; ctx.font = "800 15px 'Mona Sans', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#3a3e46"; ctx.font = "800 15px 'Mona Sans Variable', system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(texto, r.width / 2, r.height / 2 + 1);
     ctx.globalCompositeOperation = "destination-out";
   }, [texto]);
@@ -14833,7 +14835,7 @@ function EncontraElDia({ prefijo, dias = [], pesado, unit, onListo }) {
     if (fin || intentos.includes(f)) return;
     const nuevos = [...intentos, f];
     setIntentos(nuevos);
-    if (f === pesado.date) { setFin("acierto"); haptic([0, 30, 40, 80]); setTimeout(() => onListo?.(true), 1400); }
+    if (f === pesado.date || porFecha[f]?.volumen === pesado.volumen) { setFin("acierto"); haptic([0, 30, 40, 80]); setTimeout(() => onListo?.(true), 1400); }
     else if (nuevos.length >= 3) { setFin("perdio"); haptic(30); setTimeout(() => onListo?.(false), 1800); }
     else haptic(14);
   };
@@ -14845,14 +14847,14 @@ function EncontraElDia({ prefijo, dias = [], pesado, unit, onListo }) {
     <div className="me-encontra">
       <p className="me-frase">{fin === "acierto" ? "Lo encontraste" : fin === "perdio" ? "Era éste" : "¿Cuál fue tu día más pesado?"}</p>
       <p className="me-encontra-estado" aria-live="polite">{fin ? "" : pista || `Tenés ${quedan} ${quedan === 1 ? "intento" : "intentos"}`}</p>
-      <div className="me-encontra-cal" role="grid" aria-label="Elegí un día">
+      <div className="me-encontra-cal" role="group" aria-label="Elegí un día">
         {LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}
         {Array.from({ length: vacios }, (_, i) => <span key={`v${i}`} />)}
         {Array.from({ length: total }, (_, i) => {
           const f = `${prefijo}-${String(i + 1).padStart(2, "0")}`;
           const fue = !!porFecha[f];
           const probado = intentos.includes(f);
-          const es = f === pesado.date && (fin || probado);
+          const es = (f === pesado.date || porFecha[f]?.volumen === pesado.volumen) && (fin || probado);
           return <button key={f} type="button" disabled={!fue || !!fin || probado} onClick={() => tocar(f)} aria-label={fue ? `${i + 1}` : `${i + 1}: no fuiste`}
             className={`${fue ? "fue" : ""} ${probado && !es ? "errado" : ""} ${es ? "es" : ""} ${probado && fue && !es ? (f < pesado.date ? "antes" : "despues") : ""}`}>{i + 1}</button>;
         })}
@@ -14880,7 +14882,7 @@ function delPeriodo({ trainingSessions = [], logs = {} } = {}, prefijo) {
   let volumen = 0;
   Object.entries(logs || {}).forEach(([clave, lista]) => {
     if (!Array.isArray(lista) || clave.endsWith("_pr_override")) return;
-    lista.forEach((h) => { if (h?.date?.startsWith?.(prefijo) && !h.deload && h.kg > 0 && h.reps > 0) { volumen += h.kg * h.reps; dias.add(h.date); } });
+    lista.forEach((h) => { if (!h?.date?.startsWith?.(prefijo) || h.noSession) return; dias.add(h.date); if (h.kg > 0 && h.reps > 0) volumen += h.kg * h.reps; });
   });
   return { dias: dias.size, volumen: Math.round(volumen) };
 }
@@ -14910,16 +14912,19 @@ function useAmigosDelPeriodo(prefijo, yo) {
 // EL MES: la carrera contra tus amigos. Un carril por persona; la barra crece
 // al aparecer la franja y se cambia entre días y toneladas.
 function CarreraAmigos({ gente, unit }) {
-  const [por, setPor] = useState("dias");
+  const hayPeso = gente.some((x) => !x.yo && x.volumen != null), hayDias = gente.some((x) => !x.yo && x.dias != null);
+  const [por, setPor] = useState(hayDias ? "dias" : "volumen");
   const orden = gente.filter((x) => x[por] != null).sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
   const max = Math.max(1, ...orden.map((x) => x[por]));
-  const puesto = orden.findIndex((x) => x.yo) + 1;
-  const valor = (x) => (por === "dias" ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : `${numeroAR(kgToDisplay(x.volumen, unit) / 1000, 1)} ${unit === "lbs" ? "mil lb" : "t"}`);
+  const mio = orden.find((x) => x.yo)?.[por];
+  const puesto = orden.filter((x) => x[por] > mio).length + 1;
+  const empate = orden.some((x) => !x.yo && x[por] === mio);
+  const valor = (x) => { if (por === "dias") return `${x.dias} ${x.dias === 1 ? "día" : "días"}`; const g = pesoGrande(x.volumen, unit); return `${numeroAR(g.valor, g.corta === "t" || g.corta === "mil lb" ? 1 : 0)} ${g.corta}`; };
   return (<>
-    <p className="me-frase grande">{puesto === 1 ? "Les ganaste a todos" : `Quedaste ${puesto}.º de ${orden.length}`}</p>
-    <div className="me-segmento" role="tablist" aria-label="Comparar por">
-      {[["dias", "Días"], ["volumen", "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "on" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
-    </div>
+    <p className="me-frase grande">{puesto === 1 ? (empate ? "Empataste arriba" : "Les ganaste a todos") : `Quedaste ${puesto}.º de ${orden.length}`}</p>
+    {hayPeso && hayDias && <div className="me-segmento" role="tablist" aria-label="Comparar por">
+      {[["dias", "Días"], ["volumen", unit === "lbs" ? "Libras" : "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "on" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
+    </div>}
     <ol key={por} className="me-carrera">
       {orden.map((x, k) => (
         <li key={x.uid} className={x.yo ? "yo" : ""} style={{ "--f": x[por] / max, "--d": `${120 + k * 90}ms`, "--c": x.color || "#8a8c92" }}>
@@ -14949,17 +14954,17 @@ function AutoConRuedas() {
 function ToneladasMes({ volumen, unit, autos }) {
   const [listo, setListo] = useState(false);
   const { p, props } = useMantener(2400, () => setListo(true));
-  const total = kgToDisplay(volumen, unit) / 1000;
+  const total = pesoGrande(volumen, unit);
   const n = Math.min(autos, 40);
   const llegaron = Math.round(p * n);
   return (<>
     <p className="me-frase">{listo ? "Levantaste" : p > 0 ? "Seguí apretando" : "¿Cuánto levantaste este mes?"}</p>
-    <p className="me-enorme num-display">{numeroAR(total * p, 1)}<small>{unit === "lbs" ? "mil lb" : "t"}</small></p>
-    <div className="me-estacionamiento" aria-hidden="true">
+    <p className="me-enorme num-display">{numeroAR(total.valor * p, total.dec ? 1 : 0)}<small>{total.corta}</small></p>
+    {n > 0 && <div className="me-estacionamiento" aria-hidden="true">
       {Array.from({ length: n }, (_, i) => <span key={i} className={`me-auto ${i < llegaron ? "llego" : ""}`} style={{ "--i": i % 8 }}><AutoConRuedas /></span>)}
-    </div>
+    </div>}
     {listo
-      ? <p className="me-frase me-ton-final">Como <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
+      ? n > 0 && <p className="me-frase me-ton-final">Como <b>{autos} {autos === 1 ? "auto mediano" : "autos medianos"}</b></p>
       : (
         <button type="button" className={`me-levantar ${p > 0 ? "apretando" : ""}`} style={{ "--p": p }} {...props} aria-label="Mantené apretado para levantar">
           <svg viewBox="0 0 120 40" className="me-levantar-barra" aria-hidden="true"><rect x="4" y="18" width="112" height="4" rx="2" /><rect x="14" y="6" width="9" height="28" rx="2.5" /><rect x="24" y="10" width="7" height="20" rx="2" /><rect x="97" y="6" width="9" height="28" rx="2.5" /><rect x="89" y="10" width="7" height="20" rx="2" /></svg>
@@ -15048,14 +15053,18 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const sel = elegido ? porFechaDia[elegido] : null;
   const mesNombre = capitalizar(NOMBRES_MES[m0]);
   const mesAntes = NOMBRES_MES[(m0 + 11) % 12];
-  const autos = Math.max(1, Math.round((data.volumen || 0) / 1500));
-  const totalRecords = (data.diasDetalle || []).reduce((t, d) => t + (d.records || 0), 0);
+  const autos = Math.round((data.volumen || 0) / 1500);
+  const totalRecords = data.records || 0;
+  const levantado = pesoGrande(data.volumen || 0, unit);
   const est = data.estrella;
   const kgEst = est?.mejor?.kg ? Math.round(kgToDisplay(est.mejor.kg, unit) * 10) / 10 : 0;
   const porDia = data.porDiaSemana || [];
   const maxDia = Math.max(1, ...porDia);
   const topDia = porDia.indexOf(maxDia);
   const nombreTop = DIAS_DE_LA_SEMANA[topDia] || "";
+  const enPlural = nombreTop.endsWith("s") ? nombreTop : `${nombreTop}s`;
+  // "No fallás" sólo si fuiste todos los de ese mes.
+  const noFalla = maxDia >= Array.from({ length: total }, (_, i) => (vacios + i) % 7).filter((d) => d === topDia).length;
   const marcas = data.todasMarcas || data.marcas || [];
   const mejorMarca = marcas.reduce((m, x) => (x?.kg > 0 && (!m || estimate1RM(x.kg, x.reps) > estimate1RM(m.kg, m.reps)) ? x : m), null);
   const pesado = (data.diasDetalle || []).reduce((m, d) => (!m || (d.volumen || 0) > (m.volumen || 0) ? d : m), null);
@@ -15072,14 +15081,16 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           <h3 className="me-titulo" style={{ "--letras": mesNombre.length }}>{mesNombre}</h3>
           <div className="me-tres">
             <span><b className="num-display">{data.dias}</b><small>{data.dias === 1 ? "día" : "días"}</small></span>
-            <span><b className="num-display">{numeroAR((data.volumen || 0) / 1000, 1)}</b><small>toneladas</small></span>
+            {data.volumen > 0
+              ? <span><b className="num-display">{numeroAR(levantado.valor, levantado.dec)}</b><small>{levantado.unidad}</small></span>
+              : <span><b className="num-display">{data.series}</b><small>{data.series === 1 ? "serie" : "series"}</small></span>}
             <span><b className="num-display">{totalRecords}</b><small>{totalRecords === 1 ? "récord" : "récords"}</small></span>
           </div>
           <p className="me-baja" aria-hidden="true"><ChevronDown size={18} /></p>
         </Franja>
 
         <Franja clase="me-dias" derecha semilla={7} etiqueta="Los días que fuiste">
-          <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{conSigno(data.dias - ant.dias, 0)} contra {mesAntes}</span></> : null}</p>
+          <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{data.dias === ant.dias ? `igual que ${mesAntes}` : `${conSigno(data.dias - ant.dias, 0)} contra ${mesAntes}`}</span></> : null}</p>
           <div className="me-cal" role="grid" aria-label={`Los días de ${NOMBRES_MES[m0]}`}>
             <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}<small aria-hidden="true" className="me-cal-veces-cab">Veces</small></div>
             {Array.from({ length: Math.ceil((vacios + total) / 7) }, (_, fila) => {
@@ -15099,7 +15110,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </div>
           {sel && (
             <div key={elegido} className="me-det" aria-live="polite">
-              <div><b>{diaSemana(elegido)} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} series · {volumenEnTexto(sel.volumen, unit)} {u}{sel.entrada ? ` · ${sel.entrada}` : ""}</small></div>
+              <div><b>{diaSemana(elegido)} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} {sel.series === 1 ? "serie" : "series"}{sel.volumen > 0 ? ` · ${volumenEnTexto(sel.volumen, unit)} ${u}` : ""}{sel.entrada ? ` · ${sel.entrada}` : ""}</small></div>
               {sel.records > 0 && <span className="rec">{sel.records === 1 ? "Récord" : `${sel.records} récords`}</span>}
             </div>
           )}
@@ -15124,7 +15135,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
-        {pesado && (
+        {pesado?.volumen > 0 && (
           <Franja clase="me-pesado" semilla={9} etiqueta="Tu día más pesado">
             {diaHallado == null && (data.diasDetalle || []).length >= 3 ? (
               <EncontraElDia prefijo={data.prefijo} dias={data.diasDetalle || []} pesado={pesado} unit={unit} onListo={(ok) => setDiaHallado(ok)} />
@@ -15176,7 +15187,7 @@ function ResumenMes({ data, onClose, enCurso = false }) {
                 return (
                   <button key={m.exercise} style={{ "--d": `${200 + i * 80}ms` }} className={ab ? "abierto" : ""} onClick={() => { haptic(8); setAbierto(ab ? null : m.exercise); }} aria-expanded={ab}>
                     <span>{m.exercise}</span>
-                    <span className="m"><b>{m.reps} × {conComa(kg)}</b><small>{m.date ? fechaCorta(m.date) : ""} · 1RM {numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} {u}</small></span>
+                    <span className="m"><b>{m.kg > 0 ? `${m.reps} × ${conComa(kg)}` : `${m.reps} reps`}</b><small>{m.date ? fechaCorta(m.date) : ""}{m.kg > 0 ? ` · 1RM ${numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} ${u}` : ""}</small></span>
                   </button>
                 );
               })}
@@ -15191,9 +15202,9 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
-        {data.dias >= 3 && porDia.length === 7 && (
+        {data.dias >= 3 && porDia.length === 7 && maxDia >= 2 && (
           <Franja clase="me-cost" semilla={13} etiqueta="Qué días vas">
-            <p className="me-frase grande">Los <b>{nombreTop.endsWith("s") ? nombreTop : `${nombreTop}s`}</b> no fallás</p>
+            <p className="me-frase grande">{noFalla ? <>Los <b>{enPlural}</b> no fallás</> : <>Tu día: los <b>{enPlural}</b></>}</p>
             <div className="me-barras7" aria-hidden="true">
               {porDia.map((v, i) => <span key={i} className={i === topDia ? "top" : ""}><i style={{ "--f": v / maxDia, "--d": `${i * 60}ms` }} /><small>{LETRAS_SEMANA[i]}</small></span>)}
             </div>
@@ -23282,7 +23293,7 @@ function buildExportRows(filteredSessions, exerciseNotes = {}) {
         date: s.date, dayLabel, durationMin: s.durationMin, completionPct: s.completionPct,
         exerciseId: it.exerciseId, exercise: it.exerciseName, muscle: it.exerciseMuscle || null, set: it.setIndex + 1,
         reps: it.reps, kg: it.kg, minutes: it.minutes, km: it.km, rpe: it.rpe,
-        isImprovement: it.isImprovement, note: resolveExportNote(exerciseNotes, it.exerciseId, it.setIndex),
+        isImprovement: it.isImprovement, recordDelEjercicio: !!it.recordDelEjercicio, deload: !!it.deload, note: resolveExportNote(exerciseNotes, it.exerciseId, it.setIndex),
       });
     });
   });
@@ -23335,11 +23346,14 @@ function resumirSesiones(filtered, tramos = null) {
   // Las marcas concretas, no sólo cuántas: qué ejercicio y con cuánto. De
   // cada ejercicio se guarda la MEJOR del período (por 1RM estimado), si no
   // una progresión de cinco sesiones llenaba la lista con el mismo nombre.
+  // Récord es superar al ejercicio entero, como la copa del cuaderno (23/12):
+  // con la mejora de cada serie, la primera semana todo salía "récord" y el mes
+  // decía un número arriba y otro abajo. A peso corporal cuentan las reps.
   const mejoresPorEjercicio = {};
-  rows.filter((r) => r.isImprovement && r.kg && r.reps).forEach((r) => {
+  rows.filter((r) => r.recordDelEjercicio && r.reps > 0).forEach((r) => {
     const prev = mejoresPorEjercicio[r.exercise];
     if (!prev || prScore(r.kg, r.reps) > prScore(prev.kg, prev.reps)) {
-      mejoresPorEjercicio[r.exercise] = { exercise: r.exercise, kg: r.kg, reps: r.reps, date: r.date };
+      mejoresPorEjercicio[r.exercise] = { exercise: r.exercise, kg: r.kg || 0, reps: r.reps, date: r.date };
     }
   });
   const marcas = Object.values(mejoresPorEjercicio).sort((a, b) => prScore(b.kg, b.reps) - prScore(a.kg, a.reps));
@@ -23379,6 +23393,11 @@ function resumirSesiones(filtered, tramos = null) {
   return {
     dias: porFecha.length,
     series: rows.length,
+    // El cardio va en minutos, y una semana (o un mes) sólo de descarga no se
+    // compara con una de entrenamiento.
+    minutosCardio: Math.round(rows.reduce((t, r) => t + (r.minutes || 0), 0)),
+    seriesCardio: rows.filter((r) => r.minutes != null).length,
+    soloDescarga: rows.every((r) => r.deload),
     volumen,
     records: marcas.length,
     marcas: marcas.slice(0, 4),
@@ -23402,7 +23421,7 @@ function resumirSesiones(filtered, tramos = null) {
       const hora = (t) => { if (!t) return null; const d = new Date(t); return isNaN(d) ? null : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
       const recs = (sesion?.items || []).filter((it) => it.recordDelEjercicio);
       return { date: g.date, etiqueta: g.dayLabel || "", series: g.rows.length, minutos: g.durationMin || 0, color: ROUTINE[sesion?.dayKeys?.[0]]?.color || null, volumen: Math.round(g.rows.reduce((acc, r) => acc + vol(r.kg, r.reps), 0)),
-        entrada: hora(sesion?.startedAt), salida: hora(sesion?.endedAt), records: recs.length, recordsDe: [...new Set(recs.map((it) => it.exerciseName))].slice(0, 3),
+        entrada: hora(sesion?.startedAt), salida: hora(sesion?.endedAt), records: new Set(recs.map((it) => it.exerciseName)).size, recordsDe: [...new Set(recs.map((it) => it.exerciseName))].slice(0, 3),
         ejercicios: [...new Set((sesion?.items || []).map((it) => it.exerciseName))].slice(0, 8), descarga: !!sesion?.isDeload };
     }),
     porDiaSemana: porFecha.reduce((n, g) => { n[(new Date(`${g.date}T00:00:00`).getDay() + 6) % 7]++; return n; }, [0, 0, 0, 0, 0, 0, 0]),
@@ -23415,7 +23434,7 @@ function sumarAnterior(data, anterior) {
   if (!anterior) return;
   if (anterior.volumen > 0) data.vsAnterior = Math.round(((data.volumen - anterior.volumen) / anterior.volumen) * 100);
   data.diasAnterior = anterior.dias;
-  data.anterior = { dias: anterior.dias, series: anterior.series, volumen: anterior.volumen, minutos: anterior.minutos, regiones: anterior.regiones };
+  data.anterior = { dias: anterior.dias, series: anterior.series, volumen: anterior.volumen, minutos: anterior.minutos, regiones: anterior.regiones, soloDescarga: anterior.soloDescarga };
 }
 const volumenDeSesiones = (sesiones) => Math.round(sesiones.reduce((t, s) => t + (s.totalVolume || 0), 0));
 // El lunes (a las 0) de la semana de una fecha.
@@ -23578,17 +23597,21 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
 
 // `planeados`: cuántos días pide tu cronograma por semana (para el puntaje de
 // asistencia; ver puntajeAsistencia).
-function computeWeekRecap(logs, trainingSessions, planeados = 0) {
+// `fecha`: un día de la semana que se resume (sin ella, ésta).
+const claveDeSemana = (domingo, perfil) => `modusfit_resumen_semana_${domingo}_${perfil}`;
+function computeWeekRecap(logs, trainingSessions, planeados = 0, fecha = new Date()) {
   const idx = buildSessionsIndex(logs, trainingSessions);
-  const data = resumirSesiones(getSessionsForPeriod(idx, "week"), tramosDeSemana);
-  if (!data) return null;
   // Las sesiones de la semana que arranca en `lunes`.
   const deLaSemana = (lunes) => {
     const fin = new Date(lunes); fin.setDate(fin.getDate() + 6);
     const desde = localDateStr(lunes), hasta = localDateStr(fin);
     return idx.filter((s) => s.date >= desde && s.date <= hasta);
   };
-  const esta = lunesDe(new Date());
+  const esta = lunesDe(fecha);
+  const data = resumirSesiones(deLaSemana(esta), tramosDeSemana);
+  if (!data) return null;
+  data.planeados = planeados;
+  data.primera = !idx.some((s) => s.date < localDateStr(esta));
   const previa = new Date(esta); previa.setDate(previa.getDate() - 7);
   sumarAnterior(data, resumirSesiones(deLaSemana(previa)));
   // Esta semana y las siete de antes, para ver si venís subiendo.
@@ -37255,8 +37278,6 @@ export default function App() {
     PARA_NOVEDADES.perfil = activeProfile || "";
     PARA_NOVEDADES.vistas = profile?.settings?.novedadesVistas || null;
   }, [profile?.trainingSessions?.length, activeProfile, profile?.settings?.novedadesVistas]);
-  // TU AÑO (ver TuAnio): sale solo una vez, desde la fecha del Wrapped de
-  // Spotify (fechaDelAnio) hasta fin de enero, si entrenaste al menos 5 días.
   // ARMAR LAS PESTAÑAS DE ANTEMANO (10/12, pedido: "la primera vez que paso
   // de Rutina a Progreso se traba un segundo, y lo mismo con Social"): apenas
   // abre la app, cuando no estás tocando nada, se arma oculta la que más
@@ -37292,21 +37313,7 @@ export default function App() {
     siguiente(0);
     return () => { vivo = false; window.clearTimeout(espera); cancelarOcio(ocio); };
   }, [hayPerfilParaPestanas]);
-  const [tuAnio, setTuAnio] = useState(null);
-  const sesionesParaTuAnio = profile?.trainingSessions;
-  useEffect(() => {
-    if (!activeProfile || !Array.isArray(sesionesParaTuAnio)) return undefined;
-    // Un robot de pruebas no lo ve salir solo (lo abre con el evento de desarrollo).
-    if (typeof navigator !== "undefined" && navigator.webdriver) return undefined;
-    const hoy = new Date(), hoyStr = todayStr();
-    const anio = hoyStr >= fechaDelAnio(hoy.getFullYear()) ? hoy.getFullYear() : hoy.getMonth() === 0 ? hoy.getFullYear() - 1 : null;
-    if (!anio) return undefined;
-    const clave = `modusfit_tu_anio_${anio}_${activeProfile}`;
-    try { if (localStorage.getItem(clave)) return undefined; } catch { return undefined; }
-    if (new Set(sesionesParaTuAnio.filter((x) => String(x?.date || "").startsWith(String(anio))).map((x) => x.date)).size < 5) return undefined;
-    const t = setTimeout(() => { try { localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ } setTuAnio(anio); }, 2500);
-    return () => clearTimeout(t);
-  }, [activeProfile, sesionesParaTuAnio]);
+  const [tuAnio, setTuAnio] = useState(null); // cuándo sale: resumenPendiente, más abajo
   // Si esta cuenta es Premium (con el cobro apagado, nadie lo es ni lo
   // necesita). La cuenta de RevenueCat es la de Google (googleUid).
   useEffect(() => { iniciarSuscripcion(profile?.googleUid || null); }, [profile?.googleUid]);
@@ -37506,6 +37513,9 @@ export default function App() {
           const [hh, mm] = String(st.reminderTime || "18:00").split(":").map(Number);
           sunday.setHours(hh || 18, mm || 0, 0, 0);
         }
+        // Si ya lo viste al finalizar, no se avisa: este efecto corre en cada
+        // apertura y volvía a programar el aviso que checkWeeklyRecap canceló.
+        try { if (localStorage.getItem(claveDeSemana(localDateStr(sunday), activeProfile))) return; } catch { /* sin almacenamiento */ }
         if (sunday.getTime() <= Date.now()) return; // ya pasó — la próxima corrida de este efecto reprograma para el domingo siguiente
         await LocalNotifications.createChannel({ id: "modusfit-recap-v1", name: "Resumen semanal", description: "Cómo te fue en la semana", importance: 3, vibration: true }).catch(() => {});
         await LocalNotifications.schedule({
@@ -37522,8 +37532,8 @@ export default function App() {
     // RESÚMENES DE MES Y AÑO: se avisan el día 1 del período nuevo a las
     // 11:00, cuando el anterior ya cerró de verdad. Tocarlos abre el resumen
     // (ver el listener de notificaciones); si no abrís la app ese día, el
-    // resumen igual te espera adentro la próxima vez que entres (ver el
-    // efecto de lastSeenMonthRecap/lastSeenYearRecap).
+    // resumen igual te espera adentro la próxima vez que entres (ver
+    // resumenPendiente).
     (async () => {
       try {
         await LocalNotifications.cancel({ notifications: [{ id: 9301 }, { id: 9302 }] }).catch(() => {});
@@ -37535,7 +37545,7 @@ export default function App() {
         await LocalNotifications.schedule({
           notifications: [
             { id: 9301, smallIcon: "ic_stat_modusfit", title: `Cerró ${MONTH_LABELS[ahora.getMonth()].toLowerCase()}`, body: "Tocá para ver tu mes: sesiones, volumen y qué días entrenaste.", channelId: "modusfit-recap-v1", schedule: { at: primeroMes, allowWhileIdle: true } },
-            { id: 9302, smallIcon: "ic_stat_modusfit", title: `Cerró tu ${ahora.getFullYear()}`, body: "Tocá para ver todo lo que entrenaste este año.", channelId: "modusfit-recap-v1", schedule: { at: primeroAnio, allowWhileIdle: true } },
+            ...(Number(st.tuAnioVisto) >= ahora.getFullYear() ? [] : [{ id: 9302, smallIcon: "ic_stat_modusfit", title: `Cerró tu ${ahora.getFullYear()}`, body: "Tocá para ver todo lo que entrenaste este año.", channelId: "modusfit-recap-v1", schedule: { at: primeroAnio, allowWhileIdle: true } }]),
           ],
         });
       } catch (e) { console.warn("[notif] resúmenes de mes/año:", e); }
@@ -37588,8 +37598,11 @@ export default function App() {
       const id = evento?.notification?.id;
       if (id === 9300) {
         const ctx = notifCtxRef.current || {};
-        const recap = computeWeekRecap(ctx.logs || {}, ctx.profile?.trainingSessions || [], diasPlaneados(ctx.profile));
-        if (recap) setWeeklyRecap(recap);
+        // El aviso sale el domingo: tocado el lunes, es de la semana que cerró.
+        const fecha = new Date();
+        if (fecha.getDay() !== 0) fecha.setDate(fecha.getDate() - fecha.getDay());
+        const recap = computeWeekRecap(ctx.logs || {}, ctx.profile?.trainingSessions || [], diasPlaneados(ctx.profile), fecha);
+        if (recap) { try { localStorage.setItem(claveDeSemana(localDateStr(fecha), loadActive()), "1"); } catch { /* sin almacenamiento */ } setWeeklyRecap(recap); }
         else setTab("progreso");
         return;
       }
@@ -38316,66 +38329,52 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salteo, activeProfile]);
 
-  // Resúmenes de MES y AÑO: se muestran una sola vez por período, la primera
-  // vez que abrís la app con el período ya cerrado. Qué período ya viste se
-  // guarda en el perfil (lastSeenMonthRecap / lastSeenYearRecap), así
-  // sobrevive a cerrar la app y no se repite. Si en ese mes o año no
-  // entrenaste nada, no hay nada que mostrar: se marca como visto igual,
-  // para no re-chequear en cada arranque.
+  // EL RESUMEN DEL MES Y TU AÑO (23/12, los dos juntos): uno por apertura y una
+  // sola vez cada uno; cuál toca lo decide resumenPendiente (resumen-datos.js,
+  // con pruebas). Lo visto viaja a la nube (`lastSeenMonthRecap`,
+  // `settings.tuAnioVisto`), así un segundo teléfono no lo repite: con cuenta se
+  // espera un momento, para que llegue lo del otro. Antes eran dos efectos que no
+  // se miraban: en enero Tu año salía dos veces, en diciembre se abría encima del
+  // resumen del mes, y los dos podían caer en plena sesión o tapar el ticket.
   const recapMostradoRef = useRef(false);
+  const haySesion = !!profile?.activeSession;
+  const hayPerfilParaResumen = !!profile;
+  const pantallaOcupada = haySesion || !!(salidaPendiente || sessionSummary || weeklyRecap || periodRecap || tuAnio || cicloResumen || showWelcome || showHelp || novedades || recorrido || paywall);
+  const conCuenta = !!profile?.googleUid;
   useEffect(() => {
-    if (!profile) return;
-    const st = getProfileSettings(profile);
-    if (!st.weeklyRecapEnabled) return;
-    const mes = mesAnterior();
-    const anio = anioAnterior();
-    // El año manda sobre el mes: si acaba de cambiar el año, ver primero el
-    // resumen grande y el del mes queda para el siguiente arranque.
-    const pendiente = profile.lastSeenYearRecap !== anio
-      ? { clave: "lastSeenYearRecap", valor: anio, periodo: "anio", prefijo: anio }
-      : profile.lastSeenMonthRecap !== mes
-        ? { clave: "lastSeenMonthRecap", valor: mes, periodo: "mes", prefijo: mes }
-        : null;
-    if (!pendiente) return;
-    // BUG FIX (encontrado probándolo): al marcar el año como visto, el efecto
-    // se vuelve a disparar y el resumen del MES pisaba al del AÑO en el mismo
-    // arranque — sólo veías el chico, justo el 1 de enero. Se muestra UN
-    // resumen por sesión de app; el otro te espera la próxima vez que abras.
-    // El candado se echa sólo si de verdad hay algo que mostrar: un período
-    // sin entrenamientos se marca como visto y deja pasar al siguiente, en
-    // vez de gastar el turno en una ventana que nunca se abrió.
-    if (recapMostradoRef.current) return;
-    const data = computePrefixRecap(logs, profile.trainingSessions || [], pendiente.prefijo);
-    // Diferido a propósito: mostrar el modal es un efecto secundario de
-    // "ya cerró el período", no algo que deba pintarse en el mismo ciclo de
-    // render que lo detecta.
-    if (data) recapMostradoRef.current = true;
-    // Sin cleanup a propósito. Este efecto depende de `profile`, que es un
-    // objeto nuevo en cada render, así que se re-ejecuta enseguida: un
-    // `return () => clearTimeout(t)` cancelaba el timeout ANTES de que
-    // llegara a correr y el resumen no aparecía nunca (encontrado
-    // instrumentando: los datos se calculaban bien, el timer moría antes).
-    // No hace falta limpiarlo: recapMostradoRef ya garantiza que se programe
-    // una sola vez, y App no se desmonta.
-    setTimeout(() => {
-      // Tu año sale una sola vez (10/12): si ya salió en diciembre, en enero no.
-      let yaVisto = false;
-      if (pendiente.periodo === "anio") {
-        const clave = `modusfit_tu_anio_${Number(pendiente.prefijo)}_${activeProfile}`;
-        try { yaVisto = !!localStorage.getItem(clave); localStorage.setItem(clave, "1"); } catch { /* sin almacenamiento */ }
+    if (!hayPerfilParaResumen || pantallaOcupada || recapMostradoRef.current) return undefined;
+    const t = setTimeout(() => {
+      const { profile: p, logs: l } = notifCtxRef.current || {};
+      if (!p || recapMostradoRef.current || getProfileSettings(p).weeklyRecapEnabled === false) return;
+      const sesiones = p.trainingSessions || [];
+      const clave = (anio) => `modusfit_tu_anio_${anio}_${activeProfile}`;
+      const hoy = todayStr();
+      const vistoAca = [Number(hoy.slice(0, 4)), Number(hoy.slice(0, 4)) - 1].find((a) => { try { return !!localStorage.getItem(clave(a)); } catch { return false; } }) || 0;
+      const enNube = Number(p.settings?.tuAnioVisto) || 0;
+      const tuAnioVisto = Math.max(vistoAca, enNube);
+      const recaps = {};
+      const recap = (prefijo) => (recaps[prefijo] ??= computePrefixRecap(l || {}, sesiones, prefijo) || { dias: 0 });
+      const que = resumenPendiente({ hoy, mesVisto: p.lastSeenMonthRecap, anioVisto: p.lastSeenYearRecap, tuAnioVisto, diasDelAnio: (a) => recap(String(a)).dias, hayMes: (m) => recap(m).dias > 0 });
+      // Un robot de pruebas no ve salir solo Tu año (lo abre con el evento de desarrollo).
+      const robot = typeof navigator !== "undefined" && navigator.webdriver;
+      const abreAnio = que.tipo === "anio" && !robot;
+      const visto = abreAnio ? que.anio : tuAnioVisto;
+      const cambios = { ...que.marcar, ...(visto > enNube ? { settings: { ...getProfileSettings(p), tuAnioVisto: visto } } : {}) };
+      if (Object.keys(cambios).length) handleUpdateProfile(cambios);
+      if (abreAnio) {
+        try { localStorage.setItem(clave(que.anio), "1"); } catch { /* sin almacenamiento */ }
+        if (Capacitor.isNativePlatform()) LocalNotifications.cancel({ notifications: [{ id: 9302 }] }).catch(() => {});
+        recapMostradoRef.current = true;
+        setTuAnio(que.anio);
+      } else if (que.tipo === "mes") {
+        recapMostradoRef.current = true;
+        setPeriodRecap({ periodo: "mes", etiqueta: etiquetaPeriodo(que.prefijo), data: recap(que.prefijo) });
       }
-      if (data && !yaVisto) setPeriodRecap({ periodo: pendiente.periodo, etiqueta: etiquetaPeriodo(pendiente.prefijo), data });
-      handleUpdateProfile({ [pendiente.clave]: pendiente.valor });
-    }, 0);
-    // Depende de `profile` entero, no sólo de los dos marcadores: el efecto
-    // corre una primera vez con el perfil todavía sin cargar y sale por el
-    // `if (!profile)`. Con las dependencias acotadas a los marcadores (que
-    // siguen en undefined antes y después de cargar) no volvía a correr
-    // nunca, y el resumen no aparecía. Re-ejecutarlo seguido no cuesta nada:
-    // sale enseguida si no hay período pendiente, y recapMostradoRef evita
-    // que se muestre dos veces.
+    }, conCuenta ? 2500 : 900);
+    return () => clearTimeout(t);
+    // Todo lo demás se lee al disparar, por notifCtxRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeProfile, profile]);
+  }, [activeProfile, hayPerfilParaResumen, pantallaOcupada, conCuenta]);
 
   // Activa una rutina (preestablecida recién clonada, recién creada, o una
   // ya guardada que sólo hay que volver a marcar como activa). Si es la
@@ -38498,7 +38497,6 @@ export default function App() {
   };
   useEffect(() => { iniciarSesionRef.current = handleStartSession; });
   // El toque crea el audio sólo con una sesión en curso (ver obtenerAudioContext).
-  const haySesion = !!profile?.activeSession;
   useEffect(() => { AUDIO_EN_SESION = haySesion; }, [haySesion]);
   // Arma el resumen del entrenamiento de hoy: volumen (con factor de
   // mancuernas), series, ejercicios y los récords superados. Se calcula ANTES
@@ -38514,7 +38512,7 @@ export default function App() {
     const st = getProfileSettings(profile);
     if (!st.weeklyRecapEnabled || todayWeekdayKey() !== "sun") return;
     // Una sola vez por semana (10/12): finalizar otra sesión el domingo no lo repite.
-    const claveSemana = `modusfit_resumen_semana_${todayStr()}_${activeProfile}`;
+    const claveSemana = claveDeSemana(todayStr(), activeProfile);
     try { if (localStorage.getItem(claveSemana)) return; } catch { /* sin almacenamiento */ }
     const recap = computeWeekRecap(logs, updatedTrainingSessions, diasPlaneados(profile));
     if (recap) { setWeeklyRecap(recap); try { localStorage.setItem(claveSemana, "1"); } catch { /* sin almacenamiento */ } }
@@ -38761,7 +38759,7 @@ export default function App() {
           lo que la app hace), el paywall una sola vez: ver paywallAutomatico. */}
       {sessionSummary && <SessionSummaryModal resumen={sessionSummary} onClose={() => { setSessionSummary(null); setTimeout(() => paywallAutomatico("primer_entrenamiento"), 500); }} />}
       {paywall && <Paywall motivo={paywall.motivo} claro={themeClass === "light-mode"} onClose={() => setPaywall(null)} />}
-      {weeklyRecap && !sessionSummary && <WeeklyRecapModal data={weeklyRecap} onClose={() => setWeeklyRecap(null)} />}
+      {weeklyRecap && !sessionSummary && !salidaPendiente && <WeeklyRecapModal data={weeklyRecap} onClose={() => setWeeklyRecap(null)} />}
       {/* El año es Tu año, en historias (01/12, pedido: "en el año quedamos con el wrap, en formato de historias, como el de Spotify"). */}
       {periodRecap && periodRecap.periodo === "anio" && profile && <ResumenSinRomper onClose={() => setPeriodRecap(null)}><ResumenAparte tipo="anio" anio={Number(periodRecap.data?.prefijo) || new Date().getFullYear() - 1} logs={logs} trainingSessions={profile.trainingSessions || []} nombre={String(profile.name || activeProfile || "").split(" ")[0]} onClose={() => setPeriodRecap(null)} /></ResumenSinRomper>}
       {periodRecap && periodRecap.periodo !== "anio" && <WeeklyRecapModal data={periodRecap.data} periodo={periodRecap.periodo} etiqueta={periodRecap.etiqueta} onClose={() => setPeriodRecap(null)} />}

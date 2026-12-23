@@ -126,6 +126,7 @@ describe("las sesiones, las medidas y los ajustes", () => {
   });
   it("no se pierde un ajuste nuevo, una nota ni una rutina de un solo lado", () => {
     const u = unirPerfiles({ settings: { a: 1, exerciseNotes: { x: "n1" } }, routines: { r1: { n: "nube" } } }, { settings: { a: 2, novedadesVistas: "v1", exerciseNotes: { x: "vieja", y: "n2" } }, routines: { r1: { n: "tel" }, r2: {} } });
+    expect(unirPerfiles({ settings: { tuAnioVisto: 2025 } }, { settings: { tuAnioVisto: 2026 } }).settings.tuAnioVisto).toBe(2026);
     expect(u.settings).toEqual({ a: 1, novedadesVistas: "v1", exerciseNotes: { x: "n1", y: "n2" } });
     expect(u.routines).toEqual({ r1: { n: "nube" }, r2: {} });
   });
