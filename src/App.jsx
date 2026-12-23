@@ -97,6 +97,7 @@ import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, carga
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { MesHistorial, Evolucion, CSS_HISTORIAL_EVOLUCION } from "./historial-y-evolucion.jsx";
+import { CSS_RANGO, DetalleEmblema, DetalleMedalla } from "./rango-emblema.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
@@ -9116,7 +9117,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
 .guia-chat .ia { padding: 10px 13px; border-radius: 12px; color: #ecebe4; background: #1f2622; }
 @media (prefers-reduced-motion: reduce) { .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
-${CSS_HISTORIAL_EVOLUCION}
+${CSS_HISTORIAL_EVOLUCION}${CSS_RANGO}
 ${CSS_SEGURIDAD}
 `);
 
@@ -21830,6 +21831,18 @@ function CinturonRango({ nivel = 0 }) {
   );
 }
 
+// LA PROPUESTA DEL DETALLE (23/12): ?rango=a (el emblema) o ?rango=b (el
+// músculo fundido). Queda recordada; sin elegir, la A.
+const VARIANTE_RANGO = (() => { try { const v = new URLSearchParams(location.search).get("rango"); if (v) localStorage.setItem("modusfit_previa_rango", v); return localStorage.getItem("modusfit_previa_rango") === "b" ? "b" : "a"; } catch { return "a"; } })();
+// El cuerpo donde mejor se ve cada músculo, y cuáles de sus piezas son suyas.
+const DE_ESPALDA = new Set(["trapecio", "dorsales", "espalda_baja", "deltoide_posterior", "triceps", "femoral", "gluteo", "aductores", "pantorrillas"]);
+function cuerpoDelMusculo(k, sex) {
+  const atras = DE_ESPALDA.has(k), mujer = sex === "F", orden = atras ? POSTERIOR_POLY_ORDER : ANTERIOR_POLY_ORDER;
+  const puntos = atras ? (mujer ? MUJER_POSTERIOR_POLY_POINTS : POSTERIOR_POLY_POINTS) : (mujer ? MUJER_ANTERIOR_POLY_POINTS : ANTERIOR_POLY_POINTS);
+  const suyos = new Set(k === "tibial_anterior" ? ["calves"] : getSlugsForOurGroup(k));
+  return { cuerpo: orden.flatMap(([slug]) => (puntos[slug] || []).map((t) => [slug, t])), es: (slug) => suyos.has(slug) };
+}
+
 function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, onGoToProfile, onGoToRoutines, sex, age }) {
   const unit = useWeightUnit();
   const [selected, setSelected] = useState(null);
@@ -21869,7 +21882,9 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
     return out;
   }, [logs, mode, bodyWeightKg, sex, age, dumbbellDouble]);
 
-  const selInfo = selected ? ranks[selected] : null;
+  // Sólo en desarrollo: ver cualquier nivel (las capturas de la propuesta).
+  const nivelDePrueba = import.meta.env.DEV && selected && ranks[selected]?.hasData ? window.__nivelRango : null;
+  const selInfo = !selected ? null : nivelDePrueba == null ? ranks[selected] : { ...ranks[selected], ...RANK_TIERS[nivelDePrueba], levelIdx: nivelDePrueba, nextThreshold: nivelDePrueba < RANK_TIERS.length - 1 ? ranks[selected].best1RM * 1.06 : null };
   // La cabecera: el rango general (tu mejor músculo).
   const general = useMemo(() => computeTopRankFromRanks(ranks), [ranks]);
   // Para mostrar "te faltan X kg a tus mismas reps para llegar a {rango}"
@@ -21886,6 +21901,17 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
   const extraKgNeeded = selInfo && selInfo.nextThreshold != null && selInfo.bestReps && selInfo.bestKg
     ? Math.max(0, Math.ceil(((selInfo.nextThreshold / (1 + selInfo.bestReps / 30) / (selInfo.bestWeight || 1) / (selInfo.bestLoadFactor || 1)) - selInfo.bestKg) * 2) / 2)
     : null;
+  const figuraSel = useMemo(() => (selected ? cuerpoDelMusculo(selected, sex) : null), [selected, sex]);
+  const cerrarMusculo = useCallback(() => setSelected(null), []);
+  const enMedalla = VARIANTE_RANGO === "b" && !!selInfo?.hasData && selected !== "cardio";
+  useAndroidBack(enMedalla ? cerrarMusculo : null);
+  const textosRango = selInfo?.hasData ? {
+    musculo: selInfo.label, tier: selInfo.tier, sub: selInfo.sub,
+    marca: selInfo.bestKg ? `${selInfo.bestReps} × ${conComa(kgToDisplay(selInfo.bestKg, unit))} ${weightLabel(unit)}${selInfo.bestExerciseName ? ` en ${selInfo.bestExerciseName}` : ""}` : null,
+    falta: !nextTierInfo ? "No hay un rango más alto."
+      : extraKgNeeded ? `Te faltan ${conComa(kgToDisplay(extraKgNeeded, unit))}\u00a0${weightLabel(unit)} para ${nextTierInfo.tier}\u00a0${nextTierInfo.sub}`
+        : `Sigue ${nextTierInfo.tier} ${nextTierInfo.sub}`,
+  } : null;
   const needsWeight = mode === "relative" && !bodyWeightKg;
   const modeLabel = mode === "relative" && bodyWeightKg ? "Según tu contexto" : "General";
   const strengthPercentile = mode === "relative" && bodyWeightKg > 0 ? estimateStrengthPercentile(selInfo) : null;
@@ -21935,6 +21961,8 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
     }, 80);
   };
 
+  useEffect(() => { if (import.meta.env.DEV) window.__abrirMusculo = goToMuscle; });
+
   return (
     <div className="tarjeta-tonal rango-tarjeta relative overflow-hidden" style={{ "--c": "#3B82F6" }}>
       {/* La cabecera (15/11, pedido: "mejorar el sector del muñeco, que
@@ -21973,7 +22001,10 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
         <button onClick={() => setShowTierRef(true)} className="boton-tonal"><Trophy size={15} /> Escala de rangos</button>
       </div>
 
-     {selInfo ? (
+     {enMedalla && createPortal(<DetalleMedalla textos={textosRango} claro={temaClaro()} musculo={selected} {...figuraSel} onCerrar={cerrarMusculo} />, capaDeVentanas())}
+     {selInfo?.hasData && !enMedalla ? (
+        <div key={selected} ref={detailRef}><DetalleEmblema textos={textosRango} /></div>
+      ) : selInfo && !enMedalla ? (
         <div key={selected} ref={detailRef} className="rango-detalle bounce-in" style={{ "--rango": selInfo.hasData ? selInfo.color : "#6e7379", "--rango-c": selInfo.color }}>
           <div className="rango-detalle-cabeza">
             {selInfo.hasData && <RankBadgeIcon tier={selInfo.tier} sub={null} color={selInfo.color} size={64} />}
