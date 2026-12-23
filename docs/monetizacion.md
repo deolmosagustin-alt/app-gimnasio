@@ -4,10 +4,46 @@ Revisión del 18/12/2026, como especialista en precios y monetización de apps. 
 
 Pedido: lanzar gratis con todo y con anuncios que molesten muy poco, reinvertir esa plata en publicidad para crecer, estudiar a cada usuario sin exprimirlo (la idea de Block Blast, adaptada) y revisar los precios de Premium y el umbral de las 1000 descargas.
 
+## Repaso del 23/12/2026
+
+Se revisó contra el código y las fuentes de ese día. Los números corregidos ya están en su lugar más abajo; acá, lo que cambia el plan. **Nada se aplicó: son propuestas.**
+
+**1. La IA cuesta más de lo estimado, y Premium puede dar pérdida.** El pedido de Kettle pesa hoy unos 22 KB (unos 6.500 tokens) y contesta casi siempre Flash-Lite. Con los precios vigentes (Gemini 3.5 Flash-Lite: US$ 0,30 por millón de tokens de entrada y 2,50 de salida) son **unos US$ 0,003 por consulta** (antes acá decía 0,002, y `suscripcion.md` decía 0,01). Es una estimación: falta medir los tokens reales. Si contestara Flash, desde el 01/01/2027 saldría unas cuatro o cinco veces más.
+
+| Plan | Queda por mes, neto | Consultas por mes que cubre |
+|---|---|---|
+| Anual, Argentina (4,99) | US$ 0,35 | unas 118 (4 por día) |
+| Anual, España (12,99) | US$ 0,92 | unas 300 (10 por día) |
+| Anual, EE. UU. (17,99) | US$ 1,27 | unas 425 (14 por día) |
+
+Quien use las 40 todos los días cuesta unos US$ 3,60 por mes: más que cualquier plan. Pocos lo harán, pero es el uso que Premium invita. **Propuesta:** antes de prender, medir cuántas usa la gente; si hace falta, prometer 30 por día o un tope mensual. Una promesa se puede agrandar después de vender; achicarla no.
+
+**2. Las condiciones de Gemini condicionan todo lo demás** ([vigentes desde el 23/03/2026](https://ai.google.dev/gemini-api/terms)):
+- **Sólo para mayores de 18**, también con el plan pago: prohíben usarlo en apps dirigidas a menores o a las que sea probable que entren. Los términos de Modus Fit dicen 13. Pagar no lo resuelve. Mientras Premium venda sobre todo IA, a un menor no se le puede vender: o Kettle pasa a ser para mayores de 18 (y el paywall no se le ofrece a los demás), o se cambia de proveedor.
+- **En Europa, Suiza y el Reino Unido exigen el plan pago.** España entonces va recién después de activar la facturación, o con Kettle apagado ahí. La prueba de US$ 100 de publicidad en España depende de esto y del permiso para medir, que en Europa todavía no existe: conviene empezarla sólo en EE. UU.
+- Con el plan gratis piden no mandar datos personales. Es otra razón para que la facturación vaya **antes** que el cobro y no junto con él.
+
+**3. Hoy cualquiera se puede poner Premium solo.** `premiumRegalo` vive en el perfil, que escribe el teléfono, y el cupo de IA se cuenta en el localStorage. Además, la regla de `codigos` acepta cualquier fecha en `usadoEn`: un código de 30 días canjeado con una fecha futura dura años. Con el cobro apagado no se gana nada. Prendido, lo que cuesta plata es la IA, así que **el control va en el servidor**:
+- `api/ia.js` pide el token de Firebase, lo verifica y cuenta las consultas por cuenta;
+- Premium se decide ahí, con lo que diga RevenueCat para ese uid o con `codigos/{código}.usadoPor`, nunca con lo que mande la app;
+- la regla de `codigos` exige que `usadoEn` sea la hora del servidor;
+- si se guarda el resultado, va en un documento aparte (`premium/{uid}`) que la app sólo lee. No sirve un campo en `users/{uid}`: la app sube el perfil entero y lo pisaría.
+- Quien usa la app sin Google no tiene uid: hace falta el inicio de sesión anónimo de Firebase, o pedir Google para comprar.
+
+Que alguien se saque los anuncios a mano sólo lo afecta a él: no vale la pena perseguirlo.
+
+**4. Premium antes que los anuncios vende una sola cosa.** La sección 7 prende Premium en la etapa 1 y los anuncios en la 2. Sin anuncios, el paywall no puede prometer sacarlos y queda sólo "más consultas". O van juntos (la decisión del 03/11), o lo estético tiene que estar listo antes.
+
+**5. La web y los APK viejos.** Al prender la bandera, el cupo baja a 15 también para quien no puede comprar (la web y las versiones sin el plugin). Conviene prender recién cuando la versión con la tienda ya le llegó a casi todos, o que ahí siga el cupo de antes.
+
+**6. La medición ya está programada** (18/12, `src/medicion.js`): Analytics y Remote Config de la web, apagados con `VITE_MEDICION_ACTIVA`. La etapa 0 no necesita un APK nuevo. No mide en Europa.
+
+**Lo que no se pudo comprobar:** el precio mínimo de Play por país (la tabla de Google carga con JavaScript) y nada contra la tienda real.
+
 ## Lo esencial, en diez renglones
 
-1. **Primero medir, después cobrar.** Hoy la app no mide nada: no se sabe cuánta gente vuelve al día 7 ni al 30. Lo primero que hay que programar es la medición (Firebase Analytics nativo y Remote Config), aunque los anuncios tarden meses.
-2. **Los anuncios en Latinoamérica dejan muy poco**: alrededor de **US$ 0,013 por usuario activo por mes**. Alcanzan para pagar la IA de ese usuario, no para financiar publicidad. Con 10.000 usuarios activos por mes, anuncios y Premium juntos dejan del orden de **US$ 200 a 700 por mes**, según el escenario.
+1. **Primero medir, después cobrar.** Hoy la app no mide nada: no se sabe cuánta gente vuelve al día 7 ni al 30. La medición ya está programada y apagada (`src/medicion.js`): prenderla es lo primero, aunque los anuncios tarden meses.
+2. **Los anuncios en Latinoamérica dejan muy poco**: alrededor de **US$ 0,013 por usuario activo por mes**. No llegan a pagar la IA de ese usuario (unos US$ 0,018), menos todavía publicidad. Con 10.000 usuarios activos por mes, anuncios y Premium juntos dejan del orden de **US$ 200 a 500 por mes**, según el escenario, antes de restar unos US$ 180 de IA.
 3. **Por eso la publicidad paga no se financia sola en Latinoamérica.** La plata que entre conviene ponerla primero en crecer gratis (la ficha de Play, invitar por WhatsApp, compartir) y en pruebas chicas de campañas sólo donde Premium se pague (España y EE. UU.).
 4. **Período de captación sin anuncios**: nadie ve un anuncio hasta tener **8 entrenamientos terminados y 21 días** desde que instaló (lo que se cumpla último). Quien ya usa la app hoy (los testers) queda como **socio fundador**, sin anuncios durante un año.
 5. **Formatos**: un **banner chico** sólo en las pantallas de mirar (Progreso, Social, Rutinas), **un intersticial por día como mucho, al cerrar el ticket**, y un **video a elección** para sumar consultas a Kettle cuando se acaba el cupo. Nunca con una sesión abierta, en el descanso, en la bienvenida, en los resúmenes ni al abrir la app.
@@ -55,19 +91,19 @@ Supuestos de un usuario que ya ve anuncios (pasó la captación): 12 días activ
 |---|---|---|---|
 | Anuncios (si ve anuncios) | **US$ 0,013** | US$ 0,035 | US$ 0,12 |
 | Premium (2 % paga el anual, neto de la comisión del 15 %) | US$ 0,007 (AR) a 0,011 (MX) | US$ 0,018 | US$ 0,025 |
-| Costo de la IA (6 consultas por mes, ~US$ 0,002 cada una con facturación) | ~US$ 0,012 | ~US$ 0,012 | ~US$ 0,012 |
+| Costo de la IA (6 consultas por mes, ~US$ 0,003 cada una con facturación) | ~US$ 0,018 | ~US$ 0,018 | ~US$ 0,018 |
 
-**Lectura**: en Latinoamérica, los anuncios de un usuario pagan más o menos su IA. Premium en Latinoamérica deja poco por paridad de precios; en España y EE. UU. Premium y anuncios dejan cinco a diez veces más por persona.
+**Lectura**: en Latinoamérica, los anuncios de un usuario pagan unos dos tercios de su IA; con Premium, el promedio apenas la cubre. En España, Premium y anuncios dejan unas 2,5 veces más por persona, y en EE. UU., unas 7.
 
 ### Escenarios (por mes, con la mezcla de hoy: 85 % Latinoamérica, 10 % España, 5 % EE. UU.; el 60 % de los activos ve anuncios)
 
 | Usuarios activos por mes | Conservador (2 % a pago) | Base (3 % a pago, banner mejor ubicado) | Optimista (4 % a pago, 30 % de España y EE. UU.) |
 |---|---|---|---|
-| 1.000 | US$ 20 | US$ 30 | US$ 70 |
-| 10.000 | US$ 200 | US$ 300 | US$ 700 |
-| 100.000 | US$ 2.000 | US$ 3.000 | US$ 7.000 |
+| 1.000 | US$ 20 | US$ 30 | US$ 50 |
+| 10.000 | US$ 200 | US$ 300 | US$ 500 |
+| 100.000 | US$ 2.000 | US$ 3.000 | US$ 5.000 |
 
-A restar: la IA (~US$ 12 por cada 1.000 activos) y Firebase en plan Blaze cuando haga falta. **El negocio grande no está en los anuncios de Latinoamérica; está en crecer en cantidad y en convertir a Premium en los países que pagan.** Los números son para ordenar las decisiones: con seis semanas de medición se reemplazan por los reales.
+A restar: la IA (~US$ 18 por cada 1.000 activos) y Firebase en plan Blaze cuando haga falta. **El negocio grande no está en los anuncios de Latinoamérica; está en crecer en cantidad y en convertir a Premium en los países que pagan.** Los números son para ordenar las decisiones: con seis semanas de medición se reemplazan por los reales.
 
 ### Block Blast, lo que sirve y lo que no
 
@@ -132,7 +168,7 @@ Por semana, quien entrena 4 días ve a lo sumo 4 anuncios de pantalla entera, to
 
 | Etapa | Quién | Anuncios | Premium |
 |---|---|---|---|
-| **Captación** | Menos de 8 entrenamientos terminados **o** menos de 21 días desde que instaló | Ninguno | No se ofrece solo (sí desde Perfil). Al tercer ticket, el paywall una vez, como hoy (`paywallAutomatico`) |
+| **Captación** | Menos de 8 entrenamientos terminados **o** menos de 21 días desde que instaló | Ninguno | No se ofrece solo (sí desde Perfil). Al tercer ticket, el paywall una vez (hoy `paywallAutomatico` lo muestra después del primero: `paywall_tras_tickets` está en Remote Config pero el código todavía no lo lee) |
 | **Socio fundador** | Quien tenía la app antes del día en que se prendan los anuncios | Ninguno durante 12 meses, con la calcomanía de socio fundador | Se le ofrece con un descuento único |
 | **Habitual** | Pasó la captación y entrena parecido a su costumbre | Banner + hasta 1 intersticial por día (tope semanal) + recompensado a elección | Una vez por mes como mucho, después del ticket en lugar del intersticial |
 | **Muy activo** | 4 o más entrenamientos por semana durante 4 semanas | Igual que el habitual (no se le suben los topes: es quien más vale cuidar) | Es el mejor candidato: se le muestra la prueba de 7 días al día siguiente de su primera semana de 4 |
@@ -204,6 +240,7 @@ Las pruebas A/B de frecuencia se hacen como explica la guía de Firebase (*Optim
 
 ### Las herramientas
 
+- **Hoy**: Firebase Analytics de la web y Remote Config (`src/medicion.js`), sin APK nuevo. Para más adelante, lo que sigue.
 - **Firebase Analytics nativo** con `@capacitor-firebase/analytics` (Capawesome, el mismo autor de los plugins de Firebase que ya usa la app; las reglas de R8 ya dejan `io.capawesome`). El de la web (`firebase/analytics` en el WebView) mediría como sitio web, sin `app_remove` ni el origen de Play.
 - **Remote Config** desde la web (`firebase/remote-config`): no necesita APK.
 - **AdMob** con `@capacitor-community/admob`: banner, intersticial, recompensado y el mensaje de consentimiento (UMP). Al principio **sin mediación**: AdMob ya subasta entre otras redes (*bidding*). Con más de 10.000 usuarios activos por día vale probar AppLovin MAX, que en 2026 pasó a tener la mayor parte del ingreso de anuncios en Android (Tenjin, Q3 2026).
@@ -244,7 +281,7 @@ AdMob dice que recopila y comparte automáticamente la IP, las interacciones, el
 |---|---|---|---|
 | Cantidad de planes | Mensual, semestral y anual | **Mensual y anual** | Con dos duraciones la conversión es un 67 % más alta (Adapty 2026, ya citado en `suscripcion.md`). El 67 % de las suscripciones de fitness son anuales (RevenueCat 2025). El semestral sólo divide la elección. |
 | Anual en EE. UU. y España | US$ 17,99 | Lanzar a 17,99 y **probar 19,99** con RevenueCat Experiments | Hevy cobra 23,99 y Strong 29,99. Los precios bajos convierten menos (1,5 % contra 2,7 % de descarga a pago) y retienen parecido al año (RevenueCat 2025). Quedaría igual por debajo de todos. |
-| Mensual | US$ 2,99 | Igual | Igual que Hevy; ancla al anual (ahorra 44 a 49 %). |
+| Mensual | US$ 2,99 | Igual | Igual que Hevy; ancla al anual (ahorra 49 % en EE. UU.; por el redondeo al ,99, de 32 % en México a 62 % en Brasil). |
 | Latinoamérica | Paridad de poder adquisitivo (AR 4,99 al año) | Igual | En la región el ingreso por instalación es de los más bajos; bajar más no suma, subir espanta. Revisar cada seis meses el de Argentina por la inflación (Play cobra en pesos). |
 | Pago único de por vida | No hay | **Probarlo después**, a US$ 49,99 (AR con paridad) | Hevy (74,99) y Strong (99,99) lo tienen. Sirve a quien no quiere suscripciones; se prueba cuando haya 3 meses de datos, porque puede comerse al anual. |
 | Prueba gratis | 7 días en el anual | Igual | En fitness, 5 a 9 días convierten mejor que 10 a 16 (RevenueCat). |
@@ -290,7 +327,7 @@ Las descargas no dicen si la gente se queda: 1000 descargas con un 3 % al día 3
 
 | Etapa | Cuándo | Qué se prende |
 |---|---|---|
-| **0. Medir** | Ya, con la próxima versión de la app (APK) | Analytics nativo, Remote Config, la declaración y la política. Sin anuncios ni cobro. |
+| **0. Medir** | Ya (está programado, no necesita APK) | Subir la declaración de datos y poner `VITE_MEDICION_ACTIVA=1`. Sin anuncios ni cobro. |
 | **1. Premium** | La app en producción (hoy está en prueba cerrada), 6 semanas de medición y **300 usuarios activos por semana** | Cobro (RevenueCat), Gemini con facturación, el cupo en el servidor. |
 | **2. Anuncios** | Junto con Premium o después, con los mismos números | Los anuncios sólo para quien pasó la captación y no es fundador, con el 10 % de control. |
 | **Antes, si** | La IA gratis se agota más de 3 días por semana durante dos semanas | Gemini con facturación y Premium, para no pagar la IA sin ingresos. |
@@ -301,8 +338,8 @@ Con menos de 300 usuarios por semana, las pruebas A/B no llegan a dar resultados
 
 ## 8. Lo que hay que programar después, en orden
 
-1. **Analytics nativo** (`@capacitor-firebase/analytics`, APK nuevo; sumar su `-keep` si no está y probar el release en el emulador): los eventos y propiedades de la sección 3, en un módulo propio (`src/medicion.js`) con pruebas, y nada de datos de salud.
-2. **Remote Config** (`src/configuracion-remota.js`, web): los parámetros de la sección 3 con sus valores de fábrica en el código; `cupo_ia_gratis` y `cupo_ia_premium` reemplazan las constantes de `src/suscripcion.js`.
+1. **Medición web: hecha el 18/12.** Queda, si hace falta, **Analytics nativo** (`@capacitor-firebase/analytics`, APK nuevo; sumar su `-keep` si no está y probar el release en el emulador): los eventos y propiedades de la sección 3, en un módulo propio (`src/medicion.js`) con pruebas, y nada de datos de salud.
+2. **Remote Config: hecho** (en `src/medicion.js`), con los valores de fábrica en el código. El cupo y los textos del paywall ya lo leen.
 3. **La etapa de cada persona** (`src/etapas.js`, sin React, con pruebas en Vitest): captación, fundador, habitual, muy activo, en riesgo, cansado, control, Premium, con la fecha de instalación y la de prendido guardadas.
 4. **La declaración de datos y la política** (`declaracion.mjs`, `privacy-policy.html`, el modal de Perfil, `terminos.html`), antes de publicar el APK del punto 1.
 5. **Premium**: los pasos de "Para prenderlo" de `docs/suscripcion.md` (Play, RevenueCat, el SDK, el cupo validado en `api/ia.js`), con dos planes.

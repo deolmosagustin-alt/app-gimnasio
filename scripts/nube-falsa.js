@@ -16,19 +16,47 @@ export const setDoc = (r, d) => nube("set", r.path, d);
 export const updateDoc = (r, d) => nube("update", r.path, d);
 export const deleteDoc = (r) => nube("delete", r.path);
 export const addDoc = async (c, d) => { const path = `${c.path}/${Math.random().toString(36).slice(2)}`; await nube("set", path, d); return { id: path.split("/").pop(), path }; };
-export const query = (c) => c;
-export const where = () => null, orderBy = () => null, limit = () => null;
-export const getDocs = async () => ({ docs: [], forEach() {}, empty: true, size: 0 });
+// Las consultas, con lo justo: igualdad y array-contains, en documentos de esa
+// colección. Una prueba que no atiende "list" las recibe vacías.
+export const query = (c, ...filtros) => ({ ...c, filtros: filtros.filter(Boolean) });
+export const where = (campo, op, valor) => ({ campo, op, valor }), orderBy = () => null, limit = () => null;
+export const getDocs = async (c) => {
+  const lista = ((await nube("list", c.path)) || []).filter(([, d]) => (c.filtros || []).every((f) => (f.op === "==" ? d[f.campo] === f.valor : f.op === "array-contains" ? d[f.campo]?.includes(f.valor) : true)));
+  const docs = lista.map(([path, d]) => foto(path, d));
+  return { docs, forEach: (f) => docs.forEach(f), empty: !docs.length, size: docs.length };
+};
 export const serverTimestamp = () => new Date().toISOString();
 export const increment = (n) => n;
 export const enableIndexedDbPersistence = async () => {};
 
-const sesion = () => (localStorage.getItem("prueba_sin_sesion") ? null : { uid: "u1", displayName: "Prueba", email: "prueba@ejemplo.test" });
+// La sesión de cada navegador, en su localStorage: `prueba_uid` (u1 si falta),
+// `prueba_sin_sesion`, `prueba_elige` (qué cuenta toca en el selector de Google
+// o "cancela") y `prueba_falla_borrar`.
+const de = (k) => localStorage.getItem(k);
+const sesion = () => { const uid = de("prueba_uid") || "u1"; return de("prueba_sin_sesion") ? null : { uid, displayName: uid === "u1" ? "Prueba" : `Cuenta ${uid}`, email: uid === "u1" ? "prueba@ejemplo.test" : `${uid}@ejemplo.test` }; };
+const error = (code) => Object.assign(new Error(code), { code });
 const AUTH = { get currentUser() { return sesion(); } };
 export const getAuth = () => AUTH;
 export class GoogleAuthProvider { static credential() { return {}; } setCustomParameters() {} }
-export const onAuthStateChanged = (_a, f) => { const t = setTimeout(() => f(sesion()), 50); return () => clearTimeout(t); };
-export const signOut = async () => {};
-export const deleteUser = async () => { await nube("cuenta-borrada", "auth/u1"); };
-export const signInWithPopup = async () => ({ user: sesion() });
+const oyentes = new Set();
+const avisar = () => oyentes.forEach((f) => f(sesion()));
+export const onAuthStateChanged = (_a, f) => { oyentes.add(f); const t = setTimeout(() => f(sesion()), 50); return () => { clearTimeout(t); oyentes.delete(f); }; };
+export const signOut = async () => { localStorage.setItem("prueba_sin_sesion", "1"); avisar(); };
+export const deleteUser = async (u) => { if (de("prueba_falla_borrar")) throw error("auth/requires-recent-login"); await nube("cuenta-borrada", `auth/${u.uid}`); await signOut(); };
+export const signInWithPopup = async () => {
+  const elige = de("prueba_elige");
+  if (elige === "cancela") throw error("auth/popup-closed-by-user");
+  if (elige) localStorage.setItem("prueba_uid", elige);
+  localStorage.removeItem("prueba_sin_sesion"); avisar();
+  return { user: sesion() };
+};
 export const signInWithCredential = signInWithPopup;
+export const reauthenticateWithPopup = async (u) => {
+  await nube("google-de-nuevo", `auth/${u.uid}`);
+  const elige = de("prueba_elige");
+  if (elige === "cancela") throw error("auth/popup-closed-by-user");
+  if (elige && elige !== u.uid) throw error("auth/user-mismatch");
+  return { user: u };
+};
+export const reauthenticateWithCredential = reauthenticateWithPopup;
+export const runTransaction = async (_db, f) => f({ get: getDoc, set: setDoc, update: updateDoc, delete: deleteDoc });

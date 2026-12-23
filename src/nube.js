@@ -97,6 +97,8 @@ function unirAjustes(base, otro) {
   // otro teléfono (novedades.js).
   const vistas = [base.novedadVista, otro.novedadVista].filter(Number.isFinite);
   if (vistas.length) out.novedadVista = Math.max(...vistas);
+  // Tu año sale una sola vez, aunque uses dos teléfonos.
+  if (base.tuAnioVisto || otro.tuAnioVisto) out.tuAnioVisto = Math.max(base.tuAnioVisto || 0, otro.tuAnioVisto || 0);
   // La privacidad va entera y manda la última vez que se tocó, no el lado más
   // nuevo: otro teléfono que subió después sin enterarse no la desarma.
   // (Sin fecha en ninguno, son los dos interruptores de antes: lo apagado en un

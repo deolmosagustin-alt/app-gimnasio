@@ -35,6 +35,7 @@ export const HISTORIAL = [
   { n: 18, fecha: "2026-12-22", clave: "alinstante", peso: 2, tab: "entrenador_ia", sel: '[data-recorrido="escribir"]', t: "Kettle contesta al instante", di: "Preguntame tu récord o tu última vez en un ejercicio: te lo digo en el momento." },
   { n: 19, fecha: "2026-12-22", clave: "antesahora", peso: 1, f: "chequeo", t: "Tus fotos, antes y ahora", di: "Antes de cada foto te recuerdo cómo sacarla igual. Con dos o más, las comparás deslizando el dedo." },
   { n: 20, fecha: "2026-12-23", clave: "ayuda", peso: 1, tab: "rutina", t: "Kettle te explica la app", di: "Tocá el signo de pregunta en cualquier pantalla y te muestro cada cosa en su lugar." },
+  { n: 21, fecha: "2026-12-23", clave: "profe", peso: 1, f: "entrenador", para: (c) => c.google, t: "Las rutinas de tu profe", di: "Si tu profe te manda una rutina, acá la aceptás o le decís que no." },
 ];
 
 const ultimo = (h) => h.reduce((m, x) => Math.max(m, x.n), 0);

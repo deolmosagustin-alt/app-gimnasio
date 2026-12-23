@@ -19,11 +19,13 @@ export const EVENTOS = {
   entrenamiento_iniciado: { cantidad_ejercicios: entero, es_descarga: sino },
   entrenamiento_finalizado: { minutos: tramo15, series: entero, es_descarga: sino },
   rutina_creada: { origen: de("armado", "importar", "ia", "preestablecida", "compartida") },
-  kettle_consulta: { tipo: de("chat", "rutina", "planificar", "foto") },
+  kettle_consulta: { tipo: de("chat", "rutina", "planificar", "foto", "importar", "calentamiento") },
   kettle_sin_cupo: {},
   recompensado_ofrecido: {}, recompensado_visto: {},
   intersticial_mostrado: {}, cerro_app_tras_anuncio: { segundos: entero },
-  amigo_agregado: { canal: de("whatsapp", "qr", "buscador") },
+  // "link": el #amigo= de un WhatsApp o del QR leído con la cámara del teléfono
+  // (es la misma dirección, no se distinguen).
+  amigo_agregado: { canal: de("link", "qr", "buscador") },
   invitacion_enviada: { canal: de("whatsapp", "qr", "buscador") },
   compartir: { que: de("ticket", "record", "rango", "rutina", "resumen") },
   resumen_visto: { periodo: de("semana", "mes", "anio", "ciclo") },
@@ -37,7 +39,7 @@ export function limpiarEvento(nombre, params = {}) {
   const forma = EVENTOS[nombre];
   if (!forma) return null;
   const limpio = {};
-  for (const [k, f] of Object.entries(forma)) if (params[k] !== undefined) limpio[k] = f(params[k]);
+  for (const [k, f] of Object.entries(forma)) if (params[k] != null) limpio[k] = f(params[k]);
   return limpio;
 }
 
@@ -61,19 +63,44 @@ export const quiereSerMedido = () => leer(CLAVE_NO_MEDIR) !== "1";
 // En Europa (España) no se mide hasta tener una pantalla de consentimiento
 // (la ePrivacy pide permiso antes de guardar un identificador): por la zona
 // horaria del teléfono, del lado conservador (pre-mortem del 18/12).
-export const enEuropa = (zona) => /^Europe\//.test(zona || "") || /^Atlantic\/(Canary|Madeira|Azores|Faroe|Reykjavik)$/.test(zona || "");
+// Con lo que está fuera del continente (22/12): Ceuta y Melilla, Chipre, las
+// regiones francesas de ultramar, y los nombres viejos que da algún teléfono.
+export const enEuropa = (zona) => /^(Europe|Arctic)\//.test(zona || "")
+  || /^Atlantic\/(Canary|Madeira|Azores|Faroe|Faeroe|Reykjavik|Jan_Mayen)$/.test(zona || "")
+  || /^(Africa\/Ceuta|Asia\/(Nicosia|Famagusta)|America\/(Guadeloupe|Martinique|Cayenne|Marigot|St_Barthelemy)|Indian\/(Reunion|Mayotte))$/.test(zona || "")
+  || /^(WET|CET|MET|EET|GB|GB-Eire|Eire|Iceland|Poland|Portugal|Turkey)$/.test(zona || "");
 const zonaDelTelefono = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ""; } };
-export function puedeMedir() {
+// Lo barato, para cada medir(): sin la zona horaria, porque el primer Intl
+// carga los datos del idioma (0,3 s con el procesador 4 veces más lento) y el
+// primer evento sale al dibujar la primera pantalla.
+function puedeAnotar() {
   if (!MEDICION_ACTIVA || import.meta.env?.DEV || typeof window === "undefined") return false;
   if (navigator.webdriver && leer("modusfit_medicion_prueba") !== "1") return false;
-  return quiereSerMedido() && !enEuropa(zonaDelTelefono());
+  return quiereSerMedido();
+}
+export function puedeMedir() {
+  if (!puedeAnotar()) return false;
+  // Sin zona horaria no se sabe dónde está: no se mide.
+  const zona = zonaDelTelefono();
+  return !!zona && !enEuropa(zona);
 }
 
-let analytics = null, sdk = null;
+// Un valor de Remote Config con la forma del de fábrica; un número mal
+// escrito en la consola no pasa a ser 0: queda el de fábrica.
+export function valorRemoto(texto, fabrica) {
+  const t = String(texto ?? "").trim();
+  if (typeof fabrica === "boolean") return /^(1|true|t|yes|y|on)$/i.test(t);
+  if (typeof fabrica === "number") return t !== "" && Number.isFinite(Number(t)) ? Number(t) : fabrica;
+  return String(texto ?? "");
+}
+
+let analytics = null, sdk = null, empezando = false;
 const cola = [];
 export function medir(nombre, params) {
   const limpio = limpiarEvento(nombre, params);
-  if (!limpio || !puedeMedir()) return;
+  if (!limpio || !puedeAnotar()) return;
+  // La cola queda en la memoria: no sale nada hasta que iniciarMedicion mire
+  // también la zona horaria.
   if (analytics) sdk.logEvent(analytics, nombre, limpio); else if (cola.length < 50) cola.push([nombre, limpio]);
 }
 
@@ -81,10 +108,13 @@ export async function iniciarMedicion() {
   // MEDICION_ACTIVA es fija al armar: sin la bandera, el armado saca los
   // import() y nada de Analytics se baja ni lo guarda el service worker.
   if (!MEDICION_ACTIVA) return;
-  if (!puedeMedir() || analytics) return;
+  if (analytics || empezando) return;
+  if (!puedeMedir()) { cola.length = 0; return; }
+  empezando = true;
   try {
     const [{ app }, an, rc] = await Promise.all([import("./firebase.js"), import("firebase/analytics"), import("firebase/remote-config")]);
-    if (!(await an.isSupported())) return;
+    // Se mira de nuevo: pudo decir que no en Perfil mientras se bajaba.
+    if (!(await an.isSupported()) || !puedeMedir()) return;
     sdk = an;
     analytics = an.initializeAnalytics(app, { config: {
       send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
@@ -97,19 +127,35 @@ export async function iniciarMedicion() {
     const remoto = rc.getRemoteConfig(app);
     remoto.settings.minimumFetchIntervalMillis = 12 * 3600 * 1000;
     remoto.defaultConfig = CONFIG_DE_FABRICA;
-    rc.fetchAndActivate(remoto).then(() => {
-      for (const k of Object.keys(CONFIG_DE_FABRICA)) {
-        const v = rc.getValue(remoto, k), f = CONFIG_DE_FABRICA[k];
-        CONFIG[k] = typeof f === "boolean" ? v.asBoolean() : typeof f === "number" ? v.asNumber() : v.asString();
-      }
-      an.setUserProperties(analytics, { grupo: azar < CONFIG.control_porcentaje ? "control" : "anuncios" });
-    }).catch(() => {});
+    let grupo = null;
+    const aplicar = () => {
+      for (const [k, f] of Object.entries(CONFIG_DE_FABRICA)) CONFIG[k] = valorRemoto(rc.getValue(remoto, k).asString(), f);
+      const nuevo = azar < CONFIG.control_porcentaje ? "control" : "anuncios";
+      if (nuevo !== grupo) an.setUserProperties(analytics, { grupo: (grupo = nuevo) });
+    };
+    // Primero lo último que se bajó (también sin señal), así los primeros
+    // eventos ya salen con su grupo; después se busca lo nuevo.
+    await rc.ensureInitialized(remoto).catch(() => {});
+    aplicar();
     cola.splice(0).forEach(([n, p]) => an.logEvent(analytics, n, p));
-  } catch (e) { console.warn("[medicion]", e?.message || e); }
+    rc.fetchAndActivate(remoto).then(aplicar).catch(() => {});
+  } catch (e) { console.warn("[medicion]", e?.message || e); } finally { empezando = false; }
+}
+
+// Con calma (23/12): Analytics cuesta 1,5 s de hilo principal con el procesador
+// 4 veces más lento, y al fin del arranque competía con la lista de ejercicios
+// (salía 1,7 s más tarde). Espera 4 s más y un rato libre; lo que pase
+// mientras tanto queda en la cola.
+export function empezarMedicionConCalma() {
+  if (!MEDICION_ACTIVA) return;
+  setTimeout(() => {
+    if (window.requestIdleCallback) window.requestIdleCallback(() => iniciarMedicion(), { timeout: 5000 }); else iniciarMedicion();
+  }, 4000);
 }
 
 export function noMedir(si) {
   guardar(CLAVE_NO_MEDIR, si ? "1" : "0");
   if (si) cola.length = 0;
   if (analytics) sdk.setAnalyticsCollectionEnabled(analytics, !si);
+  else if (!si) iniciarMedicion(); // dijo que sí de nuevo: sin esperar a la próxima apertura
 }
