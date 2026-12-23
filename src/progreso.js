@@ -3,10 +3,10 @@
 
 const DIA = 86400000;
 const CADA = 28; // un chequeo cada cuatro semanas
-const ms = (iso) => new Date(`${iso}T12:00:00`).getTime();
+export const ms = (iso) => new Date(`${iso}T12:00:00`).getTime();
 // Al mediodía y redondeado: un cambio de hora no corre la cuenta de días.
 const diasEntre = (a, b) => Math.round((ms(b) - ms(a)) / DIA);
-const sumarDias = (fecha, dias) => {
+export const sumarDias = (fecha, dias) => {
   const d = new Date(`${fecha}T12:00:00`);
   d.setDate(d.getDate() + dias);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -97,4 +97,22 @@ export function fotosEnOrden(photos, hoy) {
     const dia = `${Number(f.date.slice(8, 10))}/${Number(f.date.slice(5, 7))}${f.date.slice(0, 4) === hoy.slice(0, 4) ? "" : `/${f.date.slice(2, 4)}`}`;
     return { ...f, rotulo: cuantas[f.date] > 1 ? `${dia} (${va[f.date]})` : dia };
   });
+}
+
+/* ---------- el historial y la evolución (historial-y-evolucion.jsx) ---------- */
+export const lunesDe = (iso) => sumarDias(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
+// Con muchas sesiones la línea es un serrucho: queda la mejor de cada semana
+// (en un empate, la que fue récord). Las descargas pasan todas.
+export const MUCHAS = 45;
+export function porSemana(puntos) {
+  if (puntos.length <= MUCHAS) return puntos;
+  const mejor = new Map(), l = ms(lunesDe(puntos[0].fecha));
+  puntos.forEach((p) => { if (p.descarga) return; const k = Math.floor(Math.round((ms(p.fecha) - l) / DIA) / 7), q = mejor.get(k); if (!q || p.v > q.v || (p.v === q.v && !q.record)) mejor.set(k, p); });
+  const quedan = new Set(mejor.values());
+  return puntos.filter((p) => p.descarga || quedan.has(p));
+}
+// Qué sesiones superaron a todas las anteriores (la descarga no cuenta).
+export function conRecords(filas, valor) {
+  let tope = -Infinity;
+  return filas.map((d) => { const p = valor(d), es = !d.deload && p > tope; if (es) tope = p; return es; });
 }

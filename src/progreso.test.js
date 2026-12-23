@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida, fotosEnOrden } from "./progreso.js";
+import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida, fotosEnOrden, porSemana, conRecords, lunesDe } from "./progreso.js";
 
 describe("escalaAbanico", () => {
   it("deja el cero a la vista y redondea", () => {
@@ -108,4 +108,26 @@ describe("las fotos para comparar", () => {
     expect(fotosEnOrden([f("segunda", "2026-10-13"), f("primera", "2026-10-13")], "2026-10-22").map((x) => [x.id, x.rotulo])).toEqual([["primera", "13/10 (1)"], ["segunda", "13/10 (2)"]]);
   });
   it("sin fotos, o con una rota, no rompe", () => { expect(fotosEnOrden(null, "2026-10-22")).toEqual([]); expect(fotosEnOrden([{ id: "x", date: "2026-10-13" }], "2026-10-22")).toEqual([]); });
+});
+
+describe("la evolución", () => {
+  const dia = (i) => new Date(Date.UTC(2026, 0, 5 + i, 12)).toISOString().slice(0, 10);
+  it("con muchas sesiones queda la mejor de cada semana y las descargas", () => {
+    const ps = Array.from({ length: 60 }, (_, i) => ({ fecha: dia(i), v: i % 7 === 3 ? 90 : 60 + (i % 7), ...(i === 58 ? { descarga: true } : {}) }));
+    const q = porSemana(ps);
+    expect(q.filter((x) => x.v === 90)).toHaveLength(9);
+    expect(q).toHaveLength(10);
+    expect(porSemana(ps.slice(0, 30))).toHaveLength(30);
+  });
+  it("un empate en la misma semana no se come el récord", () => {
+    const ps = Array.from({ length: 60 }, (_, i) => ({ fecha: dia(i), v: i === 57 || i === 58 ? 90 : 60, record: i === 57 }));
+    expect(porSemana(ps).filter((x) => x.record)).toHaveLength(1);
+  });
+  it("la descarga nunca es récord", () => {
+    expect(conRecords([{ x: 5 }, { x: 9, deload: true }, { x: 6 }], (d) => d.x)).toEqual([true, false, true]);
+  });
+  it("el lunes de un domingo es el de esa semana", () => {
+    expect(lunesDe("2026-12-20")).toBe("2026-12-14");
+    expect(lunesDe("2027-01-01")).toBe("2026-12-28");
+  });
 });

@@ -8,33 +8,18 @@
      (decir "perdés grasa" con una cinta métrica sería un dato de salud que
      no tenemos).
    La lógica sin React vive en `progreso.js`, con pruebas. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Ruler, Sun, X } from "lucide-react";
 import { KG_TO_LBS, kgToDisplay, displayToKg, temaClaro, todayStr } from "./utils";
-import { numeroEsAR } from "./formato.js";
+import { coma, corta, signo, useAncho } from "./progreso-ayudas.js";
 import { resumenDeCiclo } from "./entrenamiento.js";
 import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida, fotosEnOrden } from "./progreso.js";
 import { capaDeVentanas, useAndroidBack } from "./App.jsx";
 
-const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : numeroEsAR(n, d, 0));
-const signo = (n, d = 1) => (n > 0 ? `+${coma(n, d)}` : n < 0 ? `−${coma(Math.abs(n), d)}` : "0");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const corta = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
 // Con el año sólo si no es éste.
 const larga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}${iso.slice(0, 4) === todayStr().slice(0, 4) ? "" : ` de ${iso.slice(0, 4)}`}`;
-
-function useAncho(ref) {
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return w;
-}
 
 /* ============================================================================
    EL ABANICO
@@ -611,18 +596,4 @@ export const CSS_PROGRESO = `
 .comparar-fechas button[aria-checked="true"] { background: #fff; color: #17181b; }
 @media (prefers-reduced-motion: reduce) { .foto-aviso { animation: none; } }
 @media (max-width: 360px) { .chequeo-tabla li { grid-template-columns: minmax(0, 1fr) auto auto auto; } .chequeo-anillo { width: 64px; height: 64px; } }
-
-/* LA LECTURA (Evolución, 21/12): un número grande que sigue al dedo. */
-.evo-lectura { display: grid; gap: 2px; margin-bottom: -6px; }
-.evo-lectura-fila { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.evo-lectura-valor { display: flex; align-items: baseline; gap: 5px; color: var(--text-strong); }
-.evo-lectura-valor b { font-size: 46px; line-height: 1; }
-.evo-lectura-valor small { font-size: 14px; color: var(--text-muted); }
-.evo-lectura-cambio { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); white-space: nowrap; }
-.evo-lectura-cambio.sube { color: #4ade80; background: color-mix(in oklab, #4ade80 13%, transparent); }
-.light-mode .evo-lectura-cambio.sube { color: #15803d; background: color-mix(in oklab, #16a34a 12%, transparent); }
-.evo-lectura-cambio.record { color: var(--record); background: color-mix(in oklab, var(--record) 15%, transparent); }
-.evo-lectura-dia { font-size: 13px; color: var(--text-muted); line-height: 1.4; min-height: 1.4em; }
-.evo-lectura-dia.dos { min-height: 2.8em; }
-.evo-rieles { display: grid; gap: 8px; }
 `;

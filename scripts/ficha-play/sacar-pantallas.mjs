@@ -133,14 +133,14 @@ try {
     if (await sel.count()) await subirA(p, sel, 130);
     await foto(p, "progreso-grafica");
     // La gráfica sola: en la lámina tapa la del teléfono, agrandada.
-    const grafica = p.locator(".grafica-tiempo").first();
-    if (await grafica.count()) await recorte(p, "recorte-grafica", grafica, grafica, 14);
+    const grafica = p.locator(".ev-escena").first();
+    if (await grafica.count()) await recorte(p, "recorte-grafica", grafica, grafica, 0);
     await clic(p.getByRole("tab", { name: /Historial/ }).first());
     await p.waitForTimeout(1200);
-    await subirA(p, p.locator(".tarjeta-perforada, .hueco-dia").first(), 180);
+    await subirA(p, p.locator(".mes").first(), 180);
     await foto(p, "progreso-historial");
     // El ticket de un día.
-    const picado = p.locator(".hueco-dia.picado").last();
+    const picado = p.locator("button.mes-dia").last();
     if (await picado.count()) {
       await clic(picado);
       await p.waitForTimeout(900);
