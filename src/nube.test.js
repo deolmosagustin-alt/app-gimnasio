@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { aplicarUnion, cambiosDeLaNube, copiaMasNueva, horaDeGuardado, leerMarcas, mergeLogs, mergeSessions, nubeEsPropia, perfilesConCharlasTopadas, sumarMarca, topeCharlas, unirAlEntrar, unirAntesDeSubir, unirMedidas, unirPerfiles, MAX_CHARLAS } from "./nube.js";
+import { anotarBajas, bajasDelReseteo, MAX_BAJAS, sinLoBorrado, unirBajas, aplicarUnion, cambiosDeLaNube, copiaMasNueva, horaDeGuardado, leerMarcas, mergeLogs, mergeSessions, nubeEsPropia, perfilesConCharlasTopadas, sumarMarca, topeCharlas, unirAlEntrar, unirAntesDeSubir, unirMedidas, unirPerfiles, MAX_CHARLAS } from "./nube.js";
 
 const serie = (date, kg, reps, extra = {}) => ({ date, kg, reps, ...extra });
 const T1 = "2026-12-10T20:00:00.000Z", T2 = "2026-12-15T10:00:00.000Z";
@@ -204,5 +204,134 @@ describe("las charlas (2.3)", () => {
     expect(r.a.aiConversations).toHaveLength(MAX_CHARLAS);
     expect(r.a.logs).toEqual({ p_0: [1] });
     expect(perfilesConCharlasTopadas({ b: {} })).toBe(null);
+  });
+});
+
+describe("lo borrado no vuelve", () => {
+  const H = Date.parse("2026-12-20T12:00:00Z"), MIN = 60000;
+  const ses = (date, dayKey = "a", h = "10") => ({ date, dayKey, startedAt: `${date}T${h}:00:00Z`, endedAt: `${date}T${h}:50:00Z` });
+  const inicial = (extra = {}) => ({
+    googleUid: "u1", activeRoutineId: "r1", settings: { bodyWeightKg: 80, exerciseNotes: { press_0: "codos" }, marcasSemana: { "2026-12-07": "Viaje" } },
+    logs: { press_0: [serie("2026-12-10", 80, 8), serie("2026-12-14", 82.5, 8)], press_0_pr_override: { kg: 90, reps: 3, manual: true } },
+    trainingSessions: [ses("2026-12-10"), ses("2026-12-14")],
+    measurements: { weight: [{ date: "2026-12-01", value: 79 }, { date: "2026-12-14", value: 80 }] },
+    routines: { r1: { name: "Una" }, r2: { name: "Dos" } }, ...extra,
+  });
+  const cambiar = (p, f, t = H) => anotarBajas(p, { ...p, ...f(p) }, t);
+  // Las cuatro formas de encontrarse dos teléfonos dan lo mismo.
+  const juntas = (a, b) => [unirPerfiles(a, b), unirPerfiles(b, a), unirAlEntrar(b, { ...a, _syncedAt: T2 }, [T2]), aplicarUnion(b, unirPerfiles(a, b), b, Object.keys({ ...a, ...b }))];
+  const sacarSerie = (p) => ({ logs: { ...p.logs, press_0: p.logs.press_0.slice(0, 1) } });
+
+  it("una serie, una sesión, una medida, una rutina, una nota, una semana y un récord a mano", () => {
+    const b = inicial();
+    const a = cambiar(b, (p) => ({
+      logs: { press_0: p.logs.press_0.slice(0, 1) }, trainingSessions: p.trainingSessions.slice(0, 1),
+      measurements: { weight: p.measurements.weight.slice(0, 1) }, routines: { r1: p.routines.r1 },
+      settings: { ...p.settings, bodyWeightKg: 79, exerciseNotes: {}, marcasSemana: {} },
+    }));
+    juntas(a, b).forEach((u) => {
+      expect(u.logs).toEqual({ press_0: [serie("2026-12-10", 80, 8)] });
+      expect(u.trainingSessions).toEqual([ses("2026-12-10")]);
+      expect(u.measurements.weight).toEqual([{ date: "2026-12-01", value: 79 }]);
+      expect(Object.keys(u.routines)).toEqual(["r1"]);
+      expect(u.settings.exerciseNotes).toEqual({});
+      expect(u.settings.marcasSemana).toEqual({});
+      expect(u.settings.bodyWeightKg).toBe(79);
+    });
+  });
+  it("sin nada borrado no agrega nada, y sin Google tampoco", () => {
+    const p = inicial();
+    expect(cambiar(p, () => ({ tab: 1 })).bajas).toBeUndefined();
+    expect(cambiar(p, (x) => ({ logs: { ...x.logs, press_0: [...x.logs.press_0, serie("2026-12-20", 85, 8)] } })).bajas).toBeUndefined();
+    expect(cambiar(inicial({ googleUid: undefined }), sacarSerie).bajas).toBeUndefined();
+  });
+  it("volver a anotar lo mismo gana, en el mismo teléfono o en el otro, aun con la hora atrasada", () => {
+    const viejo = inicial();
+    const a = cambiar(viejo, sacarSerie);
+    const otraVez = cambiar(a, () => ({ logs: viejo.logs }), H - 9e6);
+    juntas(otraVez, a).forEach((u) => expect(u.logs.press_0).toHaveLength(2));
+    const b = unirPerfiles(a, viejo);
+    const enB = cambiar(b, () => ({ logs: viejo.logs }), H + MIN);
+    juntas(enB, a).forEach((u) => expect(u.logs.press_0).toHaveLength(2));
+    // y se puede volver a borrar
+    const fin = cambiar(enB, sacarSerie, H + MIN);
+    juntas(fin, enB).forEach((u) => expect(u.logs.press_0).toHaveLength(1));
+  });
+  it("anotar otra cosa en el mismo lugar gana sobre la baja", () => {
+    const viejo = inicial();
+    const a = cambiar(viejo, sacarSerie);
+    const b = { ...viejo, logs: { ...viejo.logs, press_0: [viejo.logs.press_0[0], serie("2026-12-14", 85, 6)] } };
+    juntas(a, b).forEach((u) => expect(u.logs.press_0[1].kg).toBe(85));
+  });
+  it("Deshacer quita la baja aunque el parche traiga el registro de antes", () => {
+    const viejo = inicial();
+    const a = cambiar(viejo, sacarSerie);
+    const subido = a;
+    const d = anotarBajas(a, { ...a, logs: viejo.logs, bajas: undefined }, H + MIN);
+    juntas(d, subido).forEach((u) => expect(u.logs.press_0).toHaveLength(2));
+  });
+  it("una corrección le gana a la versión vieja del otro teléfono, sea o no la base", () => {
+    const viejo = inicial({ logs: { press_0: [serie("2026-12-14", 800, 8)] } });
+    const a = cambiar(viejo, () => ({ logs: { press_0: [serie("2026-12-14", 80, 8)] } }));
+    juntas(a, viejo).forEach((u) => expect(u.logs.press_0).toEqual([serie("2026-12-14", 80, 8)]));
+    const borrada = cambiar(a, () => ({ logs: {} }), H + MIN);
+    juntas(borrada, viejo).forEach((u) => expect(u.logs).toEqual({}));
+  });
+  it("Resetear todo se respeta, con lo que el otro no había subido; lo de después queda", () => {
+    const viejo = inicial({ logs: { press_0: [serie("2026-12-14", 82.5, 8), serie("2026-12-20", 85, 8)], press_0_pr_override: { kg: 90, reps: 3 } } });
+    const a = cambiar(viejo, (p) => ({ logs: { press_0_pr_override: p.logs.press_0_pr_override }, trainingSessions: [], bajas: bajasDelReseteo(p.bajas, "2026-12-20", H) }));
+    expect(Object.keys(a.bajas)).toHaveLength(2); // el reseteo y la serie de hoy
+    const b = { ...viejo, logs: { ...viejo.logs, sentadilla_0: [serie("2026-12-16", 100, 5), serie("2026-12-21", 105, 5)] }, trainingSessions: [...viejo.trainingSessions, ses("2026-12-21")] };
+    juntas(a, b).forEach((u) => {
+      expect(u.logs).toEqual({ press_0_pr_override: { kg: 90, reps: 3 }, sentadilla_0: [serie("2026-12-21", 105, 5)] });
+      expect(u.trainingSessions).toEqual([ses("2026-12-21")]);
+      expect(u.measurements.weight).toHaveLength(2);
+    });
+    // Un día olvidado de antes del reseteo, anotado después, queda.
+    const c = cambiar(a, (p) => ({ logs: { ...p.logs, press_0: [serie("2026-12-14", 82.5, 8)] } }), H + MIN);
+    juntas(c, b).forEach((u) => expect(u.logs.press_0).toEqual([serie("2026-12-14", 82.5, 8)]));
+    // Y un segundo reseteo se lo lleva.
+    const d = cambiar(c, (p) => ({ logs: {}, bajas: bajasDelReseteo(p.bajas, "2026-12-22", H + 2 * MIN) }), H + 2 * MIN);
+    juntas(d, c).forEach((u) => expect(u.logs.press_0).toBeUndefined());
+  });
+  it("la rutina que se está usando no se saca, y sigue después de cambiar", () => {
+    const viejo = inicial();
+    const a = cambiar(viejo, (p) => ({ routines: { r1: p.routines.r1 } }));
+    const b = { ...viejo, activeRoutineId: "r2" };
+    const u = unirPerfiles(b, a);
+    expect(Object.keys(u.routines).sort()).toEqual(["r1", "r2"]);
+    expect(Object.keys(unirPerfiles({ ...u, activeRoutineId: "r1" }, a).routines).sort()).toEqual(["r1", "r2"]);
+  });
+  it("con la versión vieja: sube sin el registro y no rompe ni revive nada acá", () => {
+    const viejo = inicial();
+    const a = cambiar(viejo, sacarSerie);
+    const u = unirAntesDeSubir(a, { ...viejo, _syncedAt: T2 }, [T1]);
+    expect(u.logs.press_0).toHaveLength(1);
+    expect(unirPerfiles(viejo, inicial()).bajas).toBeUndefined();
+    expect(sinLoBorrado(viejo, "roto")).toBe(viejo);
+  });
+  it("la sesión más larga de la nube no vuelve si la borraste", () => {
+    const larga = { ...ses("2026-12-14", "a", "08"), endedAt: "2026-12-14T09:50:00Z" };
+    const p0 = inicial({ trainingSessions: [larga, ses("2026-12-14")] });
+    const p = cambiar(p0, (x) => ({ trainingSessions: x.trainingSessions.slice(1) }));
+    expect(unirAntesDeSubir(p, { ...p0, _syncedAt: T1 }, [T1]).trainingSessions).toEqual([ses("2026-12-14")]);
+  });
+  it("borrar mientras se lee la nube no revive", () => {
+    const antes = inicial(), unido = unirPerfiles({ ...inicial(), logs: { ...antes.logs, remo_0: [serie("2026-12-15", 60, 10)] } }, antes);
+    const ahora = cambiar(antes, (p) => ({ ...sacarSerie(p), trainingSessions: [], routines: { r1: p.routines.r1 } }));
+    const u = aplicarUnion(antes, unido, ahora, Object.keys(unido));
+    expect(u.logs.press_0).toHaveLength(1);
+    expect(u.logs.remo_0).toHaveLength(1);
+    expect(u.trainingSessions).toEqual([]);
+    expect(Object.keys(u.routines)).toEqual(["r1"]);
+  });
+  it("ocupa poco, no dice qué se borró y se limpia solo", () => {
+    const muchas = Array.from({ length: 4000 }, (_, i) => serie("2026-12-10", i, 8));
+    const p = cambiar(inicial({ logs: { press_0: muchas } }), () => ({ logs: {} }));
+    expect(Object.keys(p.bajas)).toHaveLength(MAX_BAJAS);
+    const json = JSON.stringify(p.bajas);
+    expect(json.length).toBeLessThan(40000);
+    expect(json).not.toMatch(/press|2026/);
+    expect(unirBajas(p.bajas, {}, H + 500 * 86400000)).toEqual({});
   });
 });

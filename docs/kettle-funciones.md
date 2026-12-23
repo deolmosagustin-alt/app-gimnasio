@@ -10,6 +10,7 @@
 - Deshacer sólo vuelve atrás si eso no cambió después; si cambió, lo dice y no toca nada.
 - **Lo que no se deshace, y la receta lo avisa antes:** finalizar la sesión, cambiar en qué semana del ciclo estás, eliminar la rutina activa y activar otra rutina con una sesión en curso.
 - Si hay más de una serie posible, la app pregunta cuál con botones, sin gastar otra consulta.
+- Lo que Kettle borra (o corrige) no vuelve desde otro teléfono con la misma cuenta, y Deshacer también se respeta allá: lo anota `anotarBajas` (`src/nube.js`) en cualquier cambio del perfil, así que una acción nueva no tiene que hacer nada.
 - Las fechas viajan como las dijo la persona ("el lunes", "ayer", "14/12") y las calcula la app.
 
 ## Rutina

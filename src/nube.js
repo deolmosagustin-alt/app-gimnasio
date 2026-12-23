@@ -107,17 +107,173 @@ function unirAjustes(base, otro) {
   return conPrivacidadDe({ ...out, privacidadEn: "" }, manda);
 }
 
+/* ------------------------------ lo borrado ------------------------------ */
+// LO BORRADO NO VUELVE (23/12). Al unir, el historial se suma, así que lo que
+// borrabas en un teléfono volvía desde el otro. `perfil.bajas` viaja a la nube
+// y dice qué se borró: { huella: segundos }, positivo si se borró y negativo si
+// después lo volviste a anotar. Al unir, de cada huella manda la hora más nueva.
+// - La huella sale del contenido (ejercicio, fecha, kilos, reps), así que sólo
+//   saca esa misma marca: si en el otro teléfono dice otra cosa, se conserva.
+//   Corregir una serie da de baja la versión anterior (800 por 80).
+// - Va cifrada en pocas letras: ocupa poco y no deja escrito lo borrado.
+// - "Resetear todo" es una sola clave, `z<fecha>`: todas las series y sesiones
+//   de antes de ese día (las de ese día van una por una).
+export const MAX_BAJAS = 1500; // unos 36 KB
+const BAJAS_VALEN_S = 400 * 86400;
+const enSegundos = (ms) => Math.floor(ms / 1000);
+
+// cyrb53: 53 bits, de sobra para que dos marcas no choquen.
+function huellaDe(texto) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+
+// Lo que se une de a una pieza: la huella de cada una y, si "Resetear todo" la
+// alcanza, su fecha.
+const PIEZAS = {
+  logs: (k, e) => (k.endsWith("_pr_override")
+    ? { h: huellaDe(`p|${k}|${e?.kg ?? ""}|${e?.reps ?? ""}|${e?.minutes ?? ""}`) }
+    : { h: huellaDe(`l|${k}|${marcaDeSerie(e)}|${e.dia ?? ""}`), fecha: e.date }),
+  sesiones: (k, x) => ({ h: huellaDe(`s|${firmaSesion(x)}|${x.startedAt ?? ""}|${x.deload ? "d" : ""}`), fecha: x.date }),
+  measurements: (k, x) => ({ h: huellaDe(`m|${k}|${x.date}|${x.value ?? ""}`) }),
+  // Una rutina es ella aunque la edites: va por su id.
+  routines: (k) => ({ h: huellaDe(`r|${k}`) }),
+  exerciseNotes: (k, x) => ({ h: huellaDe(`n|${k}|${typeof x === "string" ? x : JSON.stringify(x)}`) }),
+  marcasSemana: (k, x) => ({ h: huellaDe(`w|${k}|${typeof x === "string" ? x : JSON.stringify(x)}`) }),
+};
+const MAPAS_CON_BAJAS = ["logs", "measurements", "routines"];
+const AJUSTES_CON_BAJAS = ["exerciseNotes", "marcasSemana"];
+
+const elReseteo = (bajas) => {
+  const k = Object.keys(bajas || {}).filter((x) => /^z\d{4}-/.test(x)).sort((x, y) => bajas[y] - bajas[x])[0];
+  return k ? { hasta: k.slice(1), t: bajas[k] } : null;
+};
+// ¿Esta pieza está borrada? (y desde cuándo se sabe algo de ella)
+function mirador(bajas) {
+  const z = elReseteo(bajas);
+  return ({ h, fecha }) => {
+    const propia = bajas?.[h] || 0;
+    const porReseteo = !!z && typeof fecha === "string" && fecha < z.hasta && z.t > Math.abs(propia);
+    return { muerta: porReseteo || propia > 0, desde: Math.max(Math.abs(propia), porReseteo ? z.t : 0) };
+  };
+}
+
+function podarBajas(bajas, ahora) {
+  const vivas = Object.entries(bajas).filter(([, t]) => Number.isFinite(t) && t !== 0 && Math.abs(t) > ahora - BAJAS_VALEN_S);
+  if (vivas.length === Object.keys(bajas).length && vivas.length <= MAX_BAJAS) return bajas;
+  // Lo más viejo se olvida primero, y el reseteo siempre antes que lo que se
+  // volvió a anotar después de él: olvidar nunca borra nada.
+  return Object.fromEntries(vivas.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, MAX_BAJAS));
+}
+export function unirBajas(a, b, ahoraMs = Date.now()) {
+  if (!esMapa(a) && !esMapa(b)) return undefined;
+  const out = { ...(esMapa(a) ? a : {}) };
+  // En el mismo segundo, gana lo que se conserva.
+  Object.entries(esMapa(b) ? b : {}).forEach(([k, t]) => {
+    if (out[k] === undefined || Math.abs(t) > Math.abs(out[k]) || (Math.abs(t) === Math.abs(out[k]) && t < out[k])) out[k] = t;
+  });
+  const z = elReseteo(out);
+  Object.keys(out).forEach((k) => { if (/^z\d{4}-/.test(k) && k !== `z${z?.hasta}`) delete out[k]; });
+  return podarBajas(out, enSegundos(ahoraMs));
+}
+
+const lista = (v) => (Array.isArray(v) ? v.filter(Boolean) : v === undefined || v === null || v === "" ? [] : [v]);
+
+// Llamar en cada cambio del perfil: compara el de antes con el de después y
+// anota lo que se fue y lo que volvió. Devuelve el mismo perfil si no hay nada.
+// Un perfil sin Google no une nada, así que no lo necesita.
+export function anotarBajas(antes, despues, ahoraMs = Date.now()) {
+  if (!antes || !despues || antes === despues || !despues.googleUid || antes.googleUid !== despues.googleUid) return despues;
+  // Deshacer puede traer las de antes: nunca se pierden.
+  let bajas = antes.bajas === despues.bajas ? despues.bajas : unirBajas(antes.bajas, despues.bajas, ahoraMs);
+  const ahora = enSegundos(ahoraMs);
+  let nuevas = null, ver = mirador(bajas);
+  const poner = (h, signo, desde) => { nuevas = nuevas || {}; nuevas[h] = signo * Math.max(ahora, desde + 1); };
+  const comparar = (tipo, k, va, vd) => {
+    if (va === vd) return;
+    const huellas = (v) => new Map((tipo === "routines" ? (v ? [v] : []) : lista(v)).map((x) => { const p = PIEZAS[tipo](k, x); return [p.h, p]; }));
+    const a = huellas(va), d = huellas(vd);
+    a.forEach((p, h) => { if (!d.has(h)) { const e = ver(p); if (!e.muerta) poner(h, 1, e.desde); } });
+    d.forEach((p, h) => { if (!a.has(h)) { const e = ver(p); if (e.muerta) poner(h, -1, e.desde); } });
+  };
+  const mapas = (tipo, a, d) => {
+    if (a === d) return;
+    new Set([...Object.keys(a || {}), ...Object.keys(d || {})]).forEach((k) => comparar(tipo, k, a?.[k], d?.[k]));
+  };
+  MAPAS_CON_BAJAS.forEach((c) => mapas(c, antes[c], despues[c]));
+  AJUSTES_CON_BAJAS.forEach((c) => mapas(c, antes.settings?.[c], despues.settings?.[c]));
+  comparar("sesiones", "", antes.trainingSessions, despues.trainingSessions);
+  if (nuevas) bajas = podarBajas({ ...(bajas || {}), ...nuevas }, ahora);
+  return bajas === despues.bajas ? despues : { ...despues, bajas };
+}
+
+// "Resetear todo": va con el perfil ya vacío. `hoy` es la fecha del teléfono.
+export function bajasDelReseteo(bajas, hoy, ahoraMs = Date.now()) {
+  const t = Math.max(enSegundos(ahoraMs), ...Object.values(bajas || {}).map((x) => Math.abs(x) + 1));
+  // Lo suelto de antes sigue: pudo ser de hoy, o un récord o una medida.
+  return unirBajas(bajas, { [`z${hoy}`]: t }, ahoraMs);
+}
+
+// El perfil sin lo que las bajas dicen que se borró.
+export function sinLoBorrado(p, bajas) {
+  if (!p || !esMapa(bajas) || !Object.keys(bajas).length) return p;
+  const ver = mirador(bajas);
+  const viva = (tipo, k, x) => !ver(PIEZAS[tipo](k, x)).muerta;
+  const filtrar = (tipo, mapa) => {
+    if (!esMapa(mapa)) return mapa;
+    let out = mapa;
+    Object.entries(mapa).forEach(([k, v]) => {
+      if (Array.isArray(v)) {
+        const quedan = v.filter((x) => !x || viva(tipo, k, x));
+        if (quedan.length === v.length) return;
+        if (out === mapa) out = { ...mapa };
+        // Una medida sin nada es una lista vacía; un ejercicio, ninguna clave.
+        if (quedan.length || tipo === "measurements") out[k] = quedan; else delete out[k];
+      } else if (v != null && !viva(tipo, k, v)) { if (out === mapa) out = { ...mapa }; delete out[k]; }
+    });
+    return out;
+  };
+  const out = { ...p };
+  MAPAS_CON_BAJAS.forEach((c) => { if (p[c]) out[c] = filtrar(c, p[c]); });
+  if (Array.isArray(p.trainingSessions)) out.trainingSessions = p.trainingSessions.filter((x) => !x || viva("sesiones", "", x));
+  AJUSTES_CON_BAJAS.forEach((c) => {
+    const f = filtrar(c, p.settings?.[c]);
+    if (f !== p.settings?.[c]) out.settings = { ...out.settings, [c]: f };
+  });
+  return out;
+}
+
 // `limpiar` saca los récords cargados a mano que el historial ya superó
 // (cleanObsoleteOverrides, en App.jsx).
 export function unirPerfiles(base, otro, limpiar = (logs) => ({ logs })) {
   if (!otro) return base;
   if (!base) return otro;
+  // Lo borrado en cualquiera de los dos se saca ANTES de unir: una marca
+  // corregida o borrada no puede taparle el lugar a la buena.
+  let bajas = unirBajas(base.bajas, otro.bajas);
+  // La rutina que se está usando no se saca, aunque el otro la haya borrado.
+  const activa = base.activeRoutineId ?? otro.activeRoutineId;
+  if (bajas && activa && (base.routines?.[activa] || otro.routines?.[activa])) {
+    const { h } = PIEZAS.routines(activa);
+    if (bajas[h] > 0) bajas = { ...bajas, [h]: -(bajas[h] + 1) };
+  }
+  const pesoAntes = base.settings?.bodyWeightKg;
+  const conPeso = (m) => [...(m?.weight || [])].filter(Boolean).sort(porFecha).pop();
+  const pesoQueHabia = conPeso(base.measurements);
+  base = sinLoBorrado(base, bajas); otro = sinLoBorrado(otro, bajas);
   const masAdelante = (a, b) => (a && b ? (a > b ? a : b) : a || b);
   // Lo que la base no tiene se conserva del otro (lo que vive sólo en el
   // teléfono, o un dato que sólo llegó a la nube).
   const out = { ...otro };
   Object.entries(base).forEach(([k, v]) => { if (v !== undefined) out[k] = v; });
   delete out._syncedAt;
+  if (bajas) out.bajas = bajas;
   out.lastSeenMonthRecap = masAdelante(base.lastSeenMonthRecap, otro.lastSeenMonthRecap);
   out.lastSeenYearRecap = masAdelante(base.lastSeenYearRecap, otro.lastSeenYearRecap);
   out.logs = limpiar(mergeLogs(base.logs, otro.logs)).logs;
@@ -131,6 +287,8 @@ export function unirPerfiles(base, otro, limpiar = (logs) => ({ logs })) {
   const peso = ultimo(out.measurements);
   const pesoBase = [...(base.measurements?.weight || [])].sort(porFecha).pop();
   if (out.settings && Number.isFinite(peso?.value) && peso.date > (pesoBase?.date || "")) out.settings = { ...out.settings, bodyWeightKg: peso.value };
+  // Si el peso del perfil salía de una medida que se borró, vuelve al último.
+  else if (out.settings && pesoQueHabia?.value === pesoAntes && conPeso(base.measurements)?.date !== pesoQueHabia?.date && Number.isFinite(peso?.value)) out.settings = { ...out.settings, bodyWeightKg: peso.value };
   return out;
 }
 
@@ -174,7 +332,7 @@ export function sesionesMasLargas(local = [], nube = []) {
 export function unirAntesDeSubir(perfil, nube, marcas = [], limpiar) {
   if (!nube) return perfil;
   if (nubeEsPropia(marcas, nube)) {
-    const corregidas = sesionesMasLargas(perfil.trainingSessions, nube.trainingSessions);
+    const corregidas = sesionesMasLargas(perfil.trainingSessions, sinLoBorrado(nube, perfil.bajas).trainingSessions);
     return corregidas ? { ...perfil, trainingSessions: corregidas } : perfil;
   }
   return marcas.length ? unirPerfiles(nube, perfil, limpiar) : unirPerfiles(perfil, nube, limpiar);
@@ -226,7 +384,11 @@ function mapaUnido(antes, unido, ahora, unir) {
 }
 const MAPAS = ["logs", "measurements", "settings", "routines"];
 export function aplicarUnion(antes, unido, ahora, campos) {
+  // Lo que borraste mientras se leía la nube tampoco vuelve.
+  const bajas = unirBajas(ahora.bajas, unido.bajas);
+  antes = sinLoBorrado(antes, bajas); unido = sinLoBorrado(unido, bajas); ahora = sinLoBorrado(ahora, bajas);
   const out = { ...ahora, ...cambiosDeLaNube(antes, unido, ahora, campos.filter((k) => !MAPAS.includes(k) && k !== "trainingSessions")) };
+  if (bajas) out.bajas = bajas;
   out.logs = mapaUnido(antes.logs, unido.logs, ahora.logs, (a, b, k) => mergeLogs({ [k]: a }, { [k]: b })[k]);
   out.measurements = mapaUnido(antes.measurements, unido.measurements, ahora.measurements, (a, b) => unirMedidas({ x: a }, { x: b }).x);
   out.settings = mapaUnido(antes.settings, unido.settings, ahora.settings);

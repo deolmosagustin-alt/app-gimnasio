@@ -3,7 +3,8 @@
  * Los datos a salvo, en la app de verdad y con una nube de mentira
  * (scripts/nube-falsa.js: no toca Firestore): dos teléfonos con la misma
  * cuenta, sin señal, volver después de un rato, iniciar otro día con una
- * sesión en curso y eliminar el perfil.
+ * sesión en curso, eliminar el perfil y que lo borrado en uno no vuelva desde
+ * el otro.
  *
  *   node scripts/probar-nube.mjs
  *
@@ -156,7 +157,73 @@ async function lleno() {
   await a.context.close();
 }
 
-for (const r of await Promise.allSettled([dosTelefonos(), sinSenal(), eliminar(), lleno()])) if (r.status === "rejected") ok("el recorrido termina", false, String(r.reason?.message || r.reason).slice(0, 500));
+// 23/12: lo que se borra en un teléfono no vuelve desde el otro.
+async function loBorrado() {
+  const nube = nuevaNube();
+  const hoyA = new Date(Date.now() - 86400000 * 3).toISOString().slice(0, 10);
+  const p = perfil({
+    logs: { ...MUESTRA.logs, [CLAVE]: [s(hoyA, 91)] },
+    routines: { ...MUESTRA.routines, vieja_1: { ...Object.values(MUESTRA.routines)[0], name: "La vieja", source: "custom" } },
+  });
+  const a = await telefono(nube, { p });
+  await hasta(() => !!nube.usuario());
+  const b = await telefono(nube, { p });
+  await b.page.waitForTimeout(1500);
+  const ir = async (t, pestana) => { await t.page.goto(`${url}/?pestana=${pestana}`); await t.page.waitForTimeout(2500); };
+  // B abre de nuevo: lee la nube y une.
+  const reabrir = (t) => ir(t, "rutina");
+
+  // A borra un día entero y una rutina, a mano.
+  await ir(a, "progreso");
+  await a.page.getByRole("button", { name: "Borrar un día" }).click();
+  await a.page.getByRole("tab", { name: "Lista" }).click();
+  await a.page.locator(".indice-fila").first().click();
+  await a.page.getByRole("button", { name: "Borrar este día" }).click();
+  const antes = await a.local();
+  await a.page.getByRole("button", { name: "Sí, borrar" }).click();
+  await a.page.waitForTimeout(600);
+  const queda = await a.local();
+  const cuantas = (x) => Object.values(x.logs).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+  const borrado = Object.values(antes.logs).flat().map((e) => e?.date).filter((d) => d && !Object.values(queda.logs).flat().some((e) => e?.date === d))[0];
+  ok("A borra un día", !!borrado && cuantas(queda) < cuantas(antes), `${borrado}: ${cuantas(antes) - cuantas(queda)} series`);
+  await ir(a, "rutinas");
+  await a.page.getByRole("button", { name: "Más opciones de La vieja" }).click();
+  await a.page.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
+  await a.page.getByRole("menuitem", { name: "Tocá de nuevo para eliminar" }).click();
+  ok("lo sube", await hasta(() => !nube.usuario().routines.vieja_1 && cuantas(nube.usuario()) === cuantas(queda)));
+  const pesa = JSON.stringify(nube.usuario().bajas || {}).length;
+  ok("con el registro de lo borrado, que ocupa poco", pesa > 10 && pesa < 3000, `${pesa} bytes`);
+
+  await reabrir(b);
+  const sinEso = (x) => !x.routines.vieja_1 && cuantas(x) === cuantas(queda) && !(x.trainingSessions || []).some((y) => y.date === borrado);
+  ok("en B también se va", await hasta(async () => sinEso(await b.local())));
+  await b.page.waitForTimeout(5000);
+  ok("y B no lo vuelve a subir", sinEso(nube.usuario()));
+
+  // A resetea todo.
+  await ir(a, "progreso");
+  await a.page.getByRole("button", { name: "Resetear todo" }).click();
+  await a.page.getByRole("button", { name: "Sí, borrar" }).click();
+  ok("A resetea todo y lo sube", await hasta(() => cuantas(nube.usuario()) === 0 && nube.usuario().trainingSessions.length === 0));
+  await reabrir(b);
+  ok("B lo respeta", await hasta(async () => { const x = await b.local(); return cuantas(x) === 0 && x.trainingSessions.length === 0; }));
+  await b.page.waitForTimeout(5000);
+  ok("y no lo revive en la nube", cuantas(nube.usuario()) === 0);
+  await b.page.getByRole("button", { name: /Iniciar sesión/ }).first().click();
+  await b.page.waitForTimeout(3200);
+  await b.page.locator(".ejercicio").first().click();
+  const campos = b.page.locator(".foco-visor input:visible");
+  if (!(await campos.count())) await b.page.locator(".ejercicio").first().click();
+  await campos.first().waitFor();
+  await campos.nth(1).fill("40"); await campos.first().fill("8");
+  await b.page.getByRole("button", { name: /^Guardar serie|^Marcar|Guardar/ }).locator("visible=true").first().click();
+  ok("lo que B anota después llega a la nube", await hasta(() => cuantas(nube.usuario()) === 1));
+  await reabrir(a);
+  ok("y a A", await hasta(async () => cuantas(await a.local()) === 1));
+  await a.context.close(); await b.context.close();
+}
+
+for (const r of await Promise.allSettled([loBorrado(), dosTelefonos(), sinSenal(), eliminar(), lleno()])) if (r.status === "rejected") ok("el recorrido termina", false, String(r.reason?.message || r.reason).slice(0, 500));
 ok("sin errores de la página", errores.length === 0, errores.slice(0, 3).join(" | "));
 await browser.close(); await server.close();
 process.exit(fallas ? 1 : 0);
