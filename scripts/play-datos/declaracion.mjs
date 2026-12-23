@@ -43,11 +43,12 @@ const P = {
 export const TIPOS = {
   PSL_NAME: { que: "El nombre (perfil y Social)", para: [P.funcion, P.cuenta] },
   PSL_EMAIL: { que: "El mail de la cuenta de Google", para: [P.cuenta] },
-  PSL_USER_ACCOUNT: { que: "El id de Firebase y el @usuario de Social", para: [P.funcion, P.cuenta] },
+  PSL_USER_ACCOUNT: { que: "El id de Firebase y el @usuario de Social, y a quién bloqueás o reportás", para: [P.funcion, P.cuenta, P.seguridad] },
   PSL_OTHER_PERSONAL: { que: "Sexo, fecha de nacimiento y altura (sexo y edad van a la IA)", para: [P.funcion, P.personalizar], comparte: GEMINI_GRATIS },
   PSL_FITNESS: { que: "Entrenamiento, sesiones, medidas y peso (un resumen va a la IA)", para: [P.funcion, P.personalizar], comparte: GEMINI_GRATIS },
-  PSL_OTHER_MESSAGES: { que: "Lo que se le escribe al Entrenador IA y los reportes de sus respuestas", para: [P.funcion], comparte: GEMINI_GRATIS },
+  PSL_OTHER_MESSAGES: { que: "Lo que se le escribe al Entrenador IA, los reportes de sus respuestas y los de Social (éstos no van a la IA)", para: [P.funcion, P.seguridad], comparte: GEMINI_GRATIS },
   PSL_USER_GENERATED_CONTENT: { que: "Rutinas, rutinas compartidas por link y retos (las rutinas van a la IA)", para: [P.funcion], comparte: GEMINI_GRATIS },
+  PSL_OTHER_APP_ACTIVITY: { que: "Lo que se hace en Social: amistades, aplausos, bloqueos y reportes", para: [P.funcion, P.seguridad] },
   PSL_PHOTOS: { que: "La foto de perfil y las fotos de una rutina que se importa (van a la IA)", para: [P.funcion], comparte: GEMINI_GRATIS },
   PSL_FILES_AND_DOCS: { que: "Los archivos de una rutina que se importa (van a la IA, no se guardan)", para: [P.funcion], comparte: GEMINI_GRATIS, efimero: true },
   PSL_DEVICE_ID: MEDICION
