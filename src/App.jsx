@@ -8323,9 +8323,9 @@ label.ajuste-rotulo { display: block; }
 .sup-subir:active { background: var(--velo); color: var(--text-strong); }
 .sup-al-inicio { justify-self: start; }
 .widgets-lista { display: grid; border-radius: 18px; background: var(--panel-sunken); overflow: hidden; }
-.widgets-renglon { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px 6px 14px; }
+.widgets-renglon { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 56px; padding: 6px 8px 6px 14px; }
 .widgets-renglon + .widgets-renglon { box-shadow: inset 0 1px 0 var(--hairline); }
-.widgets-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.widgets-nombre { flex: 1 1 6.5em; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text-strong); }
 .widgets-nombre small { display: block; font-size: 12px; font-weight: 600; color: var(--text-faint); }
 .mini-widget { flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; width: 58px; height: 30px; }
 .mini-widget i { flex: 1; align-self: stretch; border-radius: 4px; background: #0A0A0F; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); }
@@ -8337,10 +8337,11 @@ label.ajuste-rotulo { display: block; }
 .mini-widget i.play { display: grid; place-items: center; }
 .mini-widget i.play::after { content: ""; border: 5px solid transparent; border-left: 8px solid #0A0A0F; border-right: 0; }
 .mini-descanso i.a { margin: 6px 0; } .mini-descanso i.b { margin: 4px 0; } .mini-descanso i.c { margin: 2px 0; }
-.mini-widget i.cara { display: grid; place-items: center; }
-.guia-widgets { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 16px 18px; }
-.guia-widgets > span { display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.widgets-renglon .boton-tonal { flex: none; min-height: 44px; }
+.mini-widget i.w-cara { flex: 0 0 24px; position: relative; }
+.mini-widget i.w-cara .avatar-profe { position: absolute; left: 1px; top: 3px; }
+.guia-widgets { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 14px; }
+.guia-widgets > span { flex: 0 1 auto; min-width: 5.6em; display: grid; justify-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.widgets-renglon .boton-tonal { flex: none; min-height: 44px; margin-left: auto; }
 .sup-agregar { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .sup-editor { display: grid; gap: 12px; padding: 14px; }
 .sup > .sup-editor { border-radius: 18px; background: var(--panel-sunken); }
@@ -24268,11 +24269,11 @@ const LOS_CINCO_WIDGETS = [
 ];
 // Cada uno en chico, con las piezas del widget (WidgetDiscos.java) y los dos
 // colores del ícono, iguales en claro y en oscuro.
-const PIEZAS_DE_WIDGET = { hoy: ["ancha", "verde play"], descanso: ["a", "b", "c", "verde"], sup: ["verde", "verde", ""], semana: ["lleno", "", "lleno", "", "lleno", "", ""], kettle: ["cara", "ancha"] };
+const PIEZAS_DE_WIDGET = { hoy: ["ancha", "verde play"], descanso: ["a", "b", "c", "verde"], sup: ["verde", "verde", ""], semana: ["lleno", "", "lleno", "", "lleno", "", ""], kettle: ["w-cara", "ancha"] };
 function MiniWidget({ tipo }) {
   return (
     <span className={`mini-widget mini-${tipo}`} aria-hidden="true">
-      {(PIEZAS_DE_WIDGET[tipo] || []).map((c, i) => <i key={i} className={c}>{c === "cara" && <AvatarProfe tam={22} />}</i>)}
+      {(PIEZAS_DE_WIDGET[tipo] || []).map((c, i) => <i key={i} className={c}>{c === "w-cara" && <AvatarProfe tam={22} />}</i>)}
     </span>
   );
 }
