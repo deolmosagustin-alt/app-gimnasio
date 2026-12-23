@@ -79,6 +79,11 @@ let preferredModel = null;
 // pausa unos minutos y la cadena arranca por el siguiente; pasada la pausa se
 // lo vuelve a probar (así, cuando Google renueva el cupo, se vuelve a Flash).
 const enPausa = new Map(); // modelo → hasta cuándo (ms)
+// CUÁNTO TARDA CADA PARTE (22/12, "respuestas rápidas"): cada respuesta trae
+// `tiempos`: si la función arrancó de cero, cuánto llevó cada modelo que se
+// probó, cuándo salió la primera letra y los tokens (los que razonó y los que
+// salieron del caché). Son sólo números: nada de lo que se preguntó.
+let arrancoDeCero = true;
 // Cómo pedirle a cada modelo que no razone de más, en orden; pasado el último,
 // el pedido va sin el campo.
 const MODOS_DE_PENSAR = [{ thinkingBudget: 0 }, { thinkingLevel: "low" }];
@@ -232,6 +237,8 @@ function getClientIp(req) {
 // misma forma que traía generateContent, así que el resto del archivo y
 // el cliente no se enteran del cambio.
 async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alTexto = null }) {
+  const t0 = Date.now();
+  let msPrimera = null, uso = null, version = null;
   const controller = new AbortController();
   let recibioAlgo = false;
   let motivoCorte = null;
@@ -286,13 +293,15 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alText
         let json;
         try { json = JSON.parse(crudo); } catch { continue; }
         const cand = json?.candidates?.[0];
+        if (json?.usageMetadata) uso = json.usageMetadata;
+        if (json?.modelVersion) version = json.modelVersion;
         // BUG FIX (encontrado en la misma auditoría): acá y en el handler se
         // leía SÓLO parts[0].text. Gemini parte las respuestas largas en
         // varios `parts`, así que una respuesta larga llegaba cortada al
         // primer fragmento y se veía como "la IA contestó a medias".
         // Las partes con thought: true son el razonamiento del modelo (Gemma 4
         // lo manda aunque no se le pida): no son la respuesta.
-        (cand?.content?.parts || []).forEach((p) => { if (typeof p.text === "string" && !p.thought) { texto += p.text; if (alTexto && p.text) alTexto(p.text); } });
+        (cand?.content?.parts || []).forEach((p) => { if (typeof p.text === "string" && !p.thought) { if (msPrimera == null && p.text) msPrimera = Date.now() - t0; texto += p.text; if (alTexto && p.text) alTexto(p.text); } });
         if (cand?.finishReason) finishReason = cand.finishReason;
         (cand?.groundingMetadata?.groundingChunks || []).forEach((c) => groundingChunks.push(c));
       }
@@ -302,7 +311,11 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alText
     // finishReason. Darla por buena dejaba a Kettle contestando a medias y sin
     // el bloque de la acción; así prueba con el modelo siguiente.
     if (texto && !finishReason) return { ok: false, status: 500, detail: "respuesta cortada a mitad" };
-    return { ok: true, data: { candidates: [{ content: { parts: [{ text: texto }] }, finishReason, groundingMetadata: { groundingChunks } }] } };
+    return {
+      ok: true,
+      tiempos: { version, primera: msPrimera, total: Date.now() - t0, tokens: { pedido: uso?.promptTokenCount, cache: uso?.cachedContentTokenCount || 0, razono: uso?.thoughtsTokenCount || 0, respuesta: uso?.candidatesTokenCount } },
+      data: { candidates: [{ content: { parts: [{ text: texto }] }, finishReason, groundingMetadata: { groundingChunks } }] },
+    };
   } catch (err) {
     const e = new Error(motivoCorte ? `abortado (${motivoCorte})` : String(err?.message || err));
     e.sinRespuesta = motivoCorte === "sin respuesta";
@@ -327,7 +340,7 @@ async function callModelStreaming(model, body, apiKey, { ttfbMs, totalMs, alText
 const TOTAL_TIME_BUDGET_MS = 55000;
 const MIN_USEFUL_ATTEMPT_MS = 8000;
 
-async function callGemini(body, { soloRespaldo = false, alTexto = null, alReiniciar = null } = {}) {
+async function callGemini(body, { soloRespaldo = false, alTexto = null, alReiniciar = null, probar = null } = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     const e = new Error("Falta GEMINI_API_KEY en las variables de entorno de Vercel.");
@@ -387,6 +400,9 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     discoveryTried = gemmaTried = true;
     (await discoverModels(apiKey, 8000, { gemma: true })).forEach((m) => chain.push(m));
   }
+  // Para medir un modelo o un nivel de razonamiento puntual (ver MODELOS_A_PROBAR).
+  if (probar?.modelo) { chain.length = 0; chain.push(probar.modelo); discoveryTried = gemmaTried = true; }
+  const intentos = [];
   let i = 0;
   while (i < chain.length) {
     const model = chain[i];
@@ -411,7 +427,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     const gemma = esGemma(model);
     const modo = modos.get(model) || 0;
     const sinPensar = modo < MODOS_DE_PENSAR.length;
-    const cuerpo = (gemma ? paraGemma : (b) => b)(conPensar(modo));
+    const cuerpo = (gemma ? paraGemma : (b) => b)(probar?.pensar ? { ...body, generationConfig: { ...(body.generationConfig || {}), thinkingConfig: probar.pensar } } : conPensar(modo));
     // Con otro modelo detrás, 8 s sin la primera letra ya es un cuelgue: con el
     // pedido de Kettle (unos 20 KB) un Flash sano la manda en 1 a 3 s.
     const hayOtro = i < chain.length - 1;
@@ -421,6 +437,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
     // que se escribe. Si este modelo se cae a mitad, se avisa para borrar lo
     // que ya se mostró antes de probar con el siguiente.
     let mando = false;
+    const t1 = Date.now();
     const pasar = alTexto ? (t) => { mando = true; alTexto(t); } : null;
     try {
       res = await callModelStreaming(model, cuerpo, apiKey, { ttfbMs: ttfb, totalMs: remaining, alTexto: pasar });
@@ -429,6 +446,7 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
       if (netErr?.sinRespuesta) enPausa.set(model, Date.now() + PAUSA_COLGADO_MS);
       console.error(`[ia] ${model}: ${netErr?.sinRespuesta ? `no mandó nada en ${Math.round(ttfb / 1000)}s (colgado)` : "fallo de red/timeout"} →`, lastDetail);
     }
+    intentos.push({ modelo: model, ms: Date.now() - t1, estado: res?.ok ? "ok" : res?.status || "colgado", ...(sinPensar && !probar?.pensar ? { modo } : {}) });
     if (mando && !res?.ok && alReiniciar) alReiniciar();
     if (res?.ok) {
       // -lite no se recuerda como preferido a propósito: no es una
@@ -443,12 +461,12 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
       enPausa.delete(model);
       // Sólo si contestó: un 400 por otra cosa no dice nada de este campo.
       if (modo) PENSAR_DE.set(model, modo);
-      return { ...res.data, modelo: model };
+      return { ...res.data, modelo: model, tiempos: { ...res.tiempos, intentos } };
     }
     // 400 con el campo de razonamiento puesto: este modelo no lo conoce. Se
     // reintenta YA con el mismo modelo y el pedido de siempre, sin gastar un
     // eslabón de la cadena ni el presupuesto de descubrimiento.
-    if (res && res.status === 400 && sinPensar) {
+    if (res && res.status === 400 && sinPensar && !probar?.pensar) {
       modos.set(model, modo + 1);
       console.error(`[ia] ${model}: no acepta ${JSON.stringify(MODOS_DE_PENSAR[modo])}, probando ${modo + 1 < MODOS_DE_PENSAR.length ? "el siguiente" : "sin él"}`);
       continue;
@@ -583,7 +601,7 @@ async function callGroq(body, tiempoMs) {
 }
 // Gemini primero; si no pudo por cupo, caída o cuelgue, Groq con lo que
 // queda de los 60 s de Vercel.
-async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = null, alReiniciar = null } = {}) {
+async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = null, alReiniciar = null, probar = null } = {}) {
   const inicio = Date.now();
   if (soloGroq) {
     const r = await callGroq(body, 50000);
@@ -591,7 +609,7 @@ async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = 
     return r;
   }
   try {
-    return await callGemini(body, { soloRespaldo, alTexto, alReiniciar });
+    return await callGemini(body, { soloRespaldo, alTexto, alReiniciar, probar });
   } catch (err) {
     const recuperable = err.sinCupoGlobal || err.seAcaboElTiempo || /fallaron \(último: (0|429|500|503)\)/.test(err.message || "");
     const quedan = 57000 - (Date.now() - inicio);
@@ -604,6 +622,17 @@ async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = 
       throw err;
     }
   }
+}
+
+// Lo único que se puede elegir desde afuera, para medir: uno de los dos modelos
+// de siempre y un nivel de razonamiento.
+const MODELOS_A_PROBAR = { flash: PRIMARY_MODEL, lite: LITE_MODEL };
+const NIVELES = ["minimal", "low", "medium"];
+function queProbar(p) {
+  if (!p || typeof p !== "object") return null;
+  const modelo = Object.hasOwn(MODELOS_A_PROBAR, p.modelo) ? MODELOS_A_PROBAR[p.modelo] : null;
+  const pensar = p.pensar === "cero" ? { thinkingBudget: 0 } : NIVELES.includes(p.pensar) ? { thinkingLevel: p.pensar } : null;
+  return modelo ? { modelo, pensar } : null;
 }
 
 // Vercel: permitir hasta 60s de ejecución (el máximo del plan Hobby).
@@ -621,6 +650,8 @@ function proximaMedianochePacifico(ahora = new Date()) {
 }
 
 export default async function handler(req, res) {
+  const deCero = arrancoDeCero, llego = Date.now();
+  arrancoDeCero = false;
   if (req.method !== "POST") { res.status(405).json({ error: "Sólo se acepta POST." }); return; }
 
   if (isRateLimited(getClientIp(req))) {
@@ -675,7 +706,7 @@ export default async function handler(req, res) {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: history,
         }, {
-          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true,
+          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true, probar: queProbar(body.probar),
           ...(enVivo ? { alTexto: (v) => escribir({ t: "texto", v }), alReiniciar: () => escribir({ t: "borrar" }) } : {}),
         });
       } catch (err) {
@@ -686,6 +717,7 @@ export default async function handler(req, res) {
         return;
       }
       const candidate = data?.candidates?.[0];
+      const tiempos = { deCero, servidor: Date.now() - llego, ...(data?.tiempos || {}) };
       // Se unen TODAS las partes: Gemini parte las respuestas largas en
       // varios `parts` y leer sólo el primero dejaba la respuesta cortada a
       // mitad de frase, que se veía como "la IA contesta cualquier cosa".
@@ -716,8 +748,8 @@ export default async function handler(req, res) {
       // Se quedó sin lugar a mitad de la respuesta: el teléfono lo dice y, si lo
       // cortado es una propuesta, la pide de nuevo.
       const cortada = candidate?.finishReason === "MAX_TOKENS" ? { cortada: true } : {};
-      if (enVivo) { escribir({ t: "fin", text, sources, modelo: data.modelo, ...cortada }); res.end(); return; }
-      res.status(200).json({ text, sources, modelo: data.modelo, ...cortada });
+      if (enVivo) { escribir({ t: "fin", text, sources, modelo: data.modelo, tiempos, ...cortada }); res.end(); return; }
+      res.status(200).json({ text, sources, modelo: data.modelo, tiempos, ...cortada });
       return;
     }
 

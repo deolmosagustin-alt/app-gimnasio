@@ -75,8 +75,12 @@ import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
-import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
+import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
+import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
+import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
+import { leerConfig } from "./kettle-config.js";
+import { medidaValida } from "./progreso.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
@@ -30611,7 +30615,8 @@ function renderChatMarkdown(text) {
 // antes se veía el JSON crudo en el chat o la propuesta se perdía sin aviso).
 function parseAction(rawText) {
   const { text, datos, roto } = leerBloque(rawText, "ACCION");
-  return { text, action: datos?.type ? datos : null, rota: roto || (!!datos && !datos.type) };
+  const action = normalizarAccion(datos, /^(config|[a-z]+_[a-z_]+|navegar|suplemento|paso)$/);
+  return { text, action, rota: roto || (!!datos && !action) };
 }
 
 // Mismo mecanismo que parseAction, para el bloque de "pregunta con
@@ -30718,7 +30723,7 @@ function planDeKettle(action, ctx) {
 }
 const noSePudo = (title, items) => ({ kind: "unresolved", title, items: items.filter(Boolean) });
 function motivoSinPlan(action, { profile, cycleStart, settings }) {
-  const conRutina = ["editar_rutina_activa", "sumar_hoy", "cambiar_dia_semana", "planificar_progresion", "planificar_semana", "generar_calentamiento", "restablecer_dia", "iniciar_sesion"];
+  const conRutina = ["editar_rutina_activa", "sumar_hoy", "cambiar_dia_semana", "planificar_progresion", "planificar_semana", "generar_calentamiento", "restablecer_dia", "iniciar_sesion", "gestionar_plan", "editar_dia"];
   const activa = modeloActivo(profile);
   if (conRutina.includes(action?.type) && !activa) return "No tenés una rutina activa. Activá una en Rutinas y pedímelo de nuevo.";
   const pedido = action?.day || action?.dia;
@@ -30727,11 +30732,514 @@ function motivoSinPlan(action, { profile, cycleStart, settings }) {
   }
   if (action?.exercise && !ejercicioDeKettle(profile, action.exercise)) return `No encontré el ejercicio "${action.exercise}".`;
   if (action?.type === "editar_rutina_activa" && action.op !== "agregar" && action.exercise) return `No encontré "${action.exercise}" en ese día, o el cambio lo deja igual.`;
-  if (action?.type === "registrar_marca" || action?.type === "corregir_record") return "Me faltan las repeticiones o el peso. Decímelos juntos, por ejemplo: press banca, 8 × 80.";
+  if (action?.type === "registrar_marca" || action?.type === "corregir_record" || /_serie$/.test(action?.type || "")) return "Me faltan las repeticiones o el peso. Decímelos juntos, por ejemplo: press banca, 8 × 80.";
   if (action?.type === "finalizar_sesion") return "No tenés una sesión iniciada.";
   if (action?.type === "descarga_esta_semana" && !getWeekInfo(cycleStart, settings)) return "Primero elegí cuándo empezó tu ciclo, en Perfil › Tu ciclo.";
   if (action?.routineName) return `No encontré una rutina guardada que se llame "${action.routineName}".`;
   return "Me faltó un dato para armarla. Contame el cambio con el nombre del ejercicio o del día y la armo de nuevo.";
+}
+
+// CORREGIR, DESHACER Y LO DEMÁS (22/12, pedido: "que pueda modificar casi
+// cualquier cosa"). Qué puede hacer Kettle y qué no: docs/kettle-funciones.md.
+// La búsqueda de la serie y los registros nuevos salen de kettle-marcas.js.
+const uCorta = (settings) => (settings?.weightUnit === "lbs" ? "lb" : "kg");
+const marcaTexto = (h, settings) => `${textoDeMarca(h, (k) => kgToDisplay(k, settings?.weightUnit || "kg"))}${h?.kg > 0 && !(h.minutes != null && !(h.reps > 0)) ? ` ${uCorta(settings)}` : ""}`;
+const fechaTexto = (d) => (d === todayStr() ? "hoy" : `${DIAS_LARGOS[new Date(`${d}T12:00:00`).getDay()]} ${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}${d.slice(0, 4) === todayStr().slice(0, 4) ? "" : `/${d.slice(2, 4)}`}`);
+const elDia = (d) => (d === todayStr() ? "hoy" : `el ${fechaTexto(d)}`);
+// Varias posibles: se elige tocando, sin gastar otra consulta.
+const elegirCual = (title, items, elegir) => ({ kind: "unresolved", title, items: items.filter(Boolean), elegir });
+// Los ejercicios que tienen marcas, con su nombre (también los propios).
+function ejerciciosConMarcas(profile) {
+  const out = {};
+  Object.entries(profile?.logs || {}).forEach(([k, v]) => {
+    if (!Array.isArray(v) || !v.length) return;
+    const { exerciseId: id } = parseLogKey(k);
+    if (out[id]) return;
+    const lib = EXERCISE_LIBRARY_BY_ID[id], ult = v[v.length - 1];
+    const name = lib?.name || ult?.exName || modeloActivo(profile)?.model.exerciseById[id]?.name;
+    if (name) out[id] = lib || { id, name, muscle: ult?.exMuscle || "Personalizado", cardio: ult?.minutes != null && !(ult.reps > 0), custom: true };
+  });
+  return out;
+}
+// El ejercicio de una marca ya anotada: el que nombra y, si ése no tiene
+// ninguna, el parecido que sí ("banca" puede ser la de mancuernas).
+function ejercicioAnotado(profile, nombre) {
+  const ej = ejercicioDeKettle(profile, nombre);
+  if (ej && filasDe(profile?.logs, ej.id).length) return ej;
+  return matchExerciseInRoutineModel({ exerciseById: ejerciciosConMarcas(profile) }, nombre || "") || ej;
+}
+// El día de la rutina de un ejercicio que está en dos, para una fecha: el que
+// dijo, el de la sesión de ese día o el del cronograma. null si está en uno solo.
+function diaDeUnaMarca(profile, exId, fecha, pedido) {
+  const activa = modeloActivo(profile);
+  const copias = activa ? copiasDeRutina(activa.model).filter((c) => c.id === exId) : [];
+  if (!copias[0]?.repetido) return null;
+  const suyos = copias.map((c) => c.dayKey);
+  const dicho = pedido ? buscarDias(activa.def.days, activa.def.dayOrder, pedido).find((dk) => suyos.includes(dk)) : null;
+  const sesion = (profile?.trainingSessions || []).find((s) => s?.date === fecha && suyos.includes(s.dayKey))?.dayKey;
+  const cronograma = cronogramaDe(profile)?.[todayWeekdayKey(new Date(`${fecha}T12:00:00`))];
+  return dicho || sesion || (suyos.includes(cronograma) ? cronograma : suyos[0]);
+}
+// Cómo queda el récord de esos ejercicios: es lo que más importa al corregir.
+function avisosDeRecord(antes, despues, ejs, settings) {
+  return ejs.flatMap((e) => {
+    const a = origenDelRecord(antes, e.id), b = origenDelRecord(despues, e.id);
+    const ta = a ? marcaTexto(a.h, settings) : null, tb = b ? marcaTexto(b.h, settings) : null;
+    const de = ejs.length > 1 ? ` de ${e.name}` : "";
+    if (ta === tb) return [];
+    if (!tb) return [`${e.name} queda sin récord.`];
+    return [ta ? `Tu récord${de} pasa de ${ta} a ${tb}.` : `Tu récord${de} es ${tb}.`];
+  });
+}
+const numeroO = (v) => (v == null || v === "" ? null : numero(v));
+// En libras, el peso que dijo es el de una marca o una meta que se lee igual: es
+// ése y no su conversión de vuelta (ver kgDeLoEscrito, la misma de la serie).
+function kgExacto(profile, exId, kg, settings) {
+  const u = settings?.weightUnit || "kg";
+  if (!(kg > 0) || u === "kg") return kg;
+  const metas = (modeloActivo(profile) ? copiasDeRutina(modeloActivo(profile).model) : []).filter((c) => c.id === exId).flatMap((c) => c.sets.flatMap((s) => s.plannedProgression || []));
+  return kgDeLoEscrito(kgToDisplay(kg, u), u, [...metas, ...filasDe(profile?.logs, exId).map((f) => f.h)]);
+}
+
+function planDeMarcas(action, ctx) {
+  const { profile, settings, onLogSet, onUpdateProfile } = ctx;
+  if (!onLogSet) return null;
+  const logs = profile?.logs || {}, hoy = todayStr(), tipo = action.type;
+  const ej = ejercicioAnotado(profile, action.exercise);
+  if (!ej) return null;
+  const fijas = Array.isArray(action.firmas) ? porFirma(logs, action.firmas) : null;
+  if (Array.isArray(action.firmas) && !fijas) return null;
+  // "Era de otro ejercicio" suele ser todo lo de ese día, no una serie.
+  const mover = tipo === "mover_serie";
+  let filas = fijas;
+  if (!filas) {
+    const fechas = fechasDe(action.fecha, hoy);
+    const antes = { kg: numeroO(action.kgAntes), reps: numeroO(action.repsAntes), minutes: numeroO(action.minutesAntes) };
+    const set = indiceDeSerie(action.setIndex);
+    const dia = action.day ? diaDeUnaMarca(profile, ej.id, fechas?.[0] || hoy, action.day) : null;
+    const r = buscarSeries(logs, ej.id, { fechas, set, antes, dia, todas: action.todas === true || (mover && set == null && antes.kg == null && antes.reps == null) });
+    if (r.nada) {
+      const cuando = (r.fechas || []).map(fechaTexto).join(", ");
+      if (r.nada === "sin-marcas") return noSePudo(`${ej.name} no tiene marcas`, ["No hay nada anotado de ese ejercicio. Si lo anotaste con otro nombre, decime cuál."]);
+      if (r.nada === "esa-serie") return noSePudo(`No encontré la serie ${set + 1}`, [`${ej.name}, ${elDia(r.fechas[0])}: anotaste ${r.hay.length === 1 ? "la serie" : "las series"} ${r.hay.map((x) => x + 1).join(", ")}.`]);
+      return noSePudo(r.nada === "fecha" ? "No entendí qué día" : `${ej.name}: nada anotado ese día`, [cuando ? `Las últimas veces fueron: ${cuando}. ¿Cuál es?` : null]);
+    }
+    if (r.varias) {
+      const conFecha = new Set(r.varias.map((x) => x.h.date)).size > 1;
+      const una = (f) => ({ texto: `${conFecha ? `${fechaTexto(f.h.date)}, s` : "S"}erie ${f.set + 1}: ${marcaTexto(f.h, settings)}`, action: { ...action, firmas: [firmaDe(f)] } });
+      const xs = r.varias.slice(0, 6).map(una);
+      if (!conFecha && action.repsIzq == null && action.repsDer == null) xs.unshift({ texto: r.varias.length === 2 ? "Las dos" : `Las ${r.varias.length}`, action: { ...action, firmas: r.varias.map(firmaDe) } });
+      return elegirCual("¿Cuál de estas?", [conFecha ? ej.name : `${ej.name}, ${elDia(r.varias[0].h.date)}`], xs);
+    }
+    filas = r.filas;
+  }
+  const nuevaFecha = action.fechaNueva ? (fechasDe(action.fechaNueva, hoy) || []).find((d) => d !== filas[0].h.date) : null;
+  const firmas = filas.map(firmaDe), accion = { ...action, firmas, ...(nuevaFecha ? { fechaNueva: nuevaFecha } : {}) };
+  const fecha = filas[0].h.date;
+  const cabeza = (f) => (filas.length > 1 || f.set > 0 ? `Serie ${f.set + 1}: ` : "");
+  const armar = (title, items, despues, ejs, confirmLabel, cambiar) => ({
+    kind: "list", title, items: [...items, ...avisosDeRecord(logs, despues, ejs, settings)], confirmLabel, accion,
+    confirm: () => onLogSet((prev) => { const fs = porFirma(prev, firmas); return (fs && cambiar(prev, fs)) || prev; }),
+  });
+  if (tipo === "borrar_serie") {
+    return armar(filas.length > 1 ? `Borrar ${filas.length} series` : "Borrar una serie", [`${ej.name}, ${fechaTexto(fecha)}`, ...filas.map((f) => `${cabeza(f)}${marcaTexto(f.h, settings)} → se borra`)], borrarSeries(logs, filas), [ej], "Borrar", borrarSeries);
+  }
+  if (action.fechaNueva && !nuevaFecha) return noSePudo("No entendí a qué día pasarla", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
+  if (mover || nuevaFecha) {
+    const otro = action.nuevoEjercicio ? ejercicioDeKettle(profile, action.nuevoEjercicio) : null;
+    if (action.nuevoEjercicio && !otro) return noSePudo(`No encontré "${String(action.nuevoEjercicio).slice(0, 40)}"`, ["Decime el nombre como está en tu rutina."]);
+    if (!nuevaFecha && (!otro || otro.id === ej.id)) return otro ? noSePudo("Ya está en ese ejercicio", [`Lo de ${elDia(fecha)} figura en ${ej.name}.`]) : null;
+    if (otro && filas.some((f) => (f.h.minutes != null && !(f.h.reps > 0)) !== !!otro.cardio)) return noSePudo("No se puede pasar de fuerza a cardio", [`${ej.name} y ${otro.name} no se anotan igual. Puedo borrarla y anotarla de nuevo.`]);
+    const id = otro?.id || ej.id, cuando = nuevaFecha || fecha;
+    const destino = { ...(otro ? { exId: otro.id, nombre: otro.name, musculo: otro.muscle } : {}), ...(nuevaFecha ? { fecha: nuevaFecha } : {}) };
+    const dia = diaDeUnaMarca(profile, id, cuando, null);
+    if (dia) destino.dia = dia;
+    const pasar = (l, fs) => moverSeries(l, fs, destino);
+    const despues = pasar(logs, filas);
+    if (!despues) return null;
+    return armar(otro ? "Pasarla al ejercicio correcto" : "Cambiarle el día", [
+      otro ? `${ej.name} → ${otro.name}${nuevaFecha ? "" : `, ${fechaTexto(fecha)}`}` : ej.name,
+      ...(nuevaFecha ? [`${fechaTexto(fecha)} → ${fechaTexto(nuevaFecha)}`] : []),
+      ...filas.map((f) => `${cabeza(f)}${marcaTexto(f.h, settings)}`),
+    ], despues, otro && otro.id !== ej.id ? [ej, otro] : [ej], filas.length > 1 ? "Pasarlas" : "Pasarla", pasar);
+  }
+  const cambio = { kg: kgExacto(profile, ej.id, numeroO(action.kg), settings), reps: numeroO(action.reps), repsIzq: numeroO(action.repsIzq), repsDer: numeroO(action.repsDer), rpe: numeroO(action.rpe), minutes: numeroO(action.minutes) };
+  if (Object.values(cambio).every((x) => x == null)) return noSePudo("¿Cómo era?", [`${ej.name}, ${fechaTexto(fecha)}: hoy dice ${marcaTexto(filas[0].h, settings)}.`, "Decime las reps o el peso correctos."]);
+  const nuevas = filas.map((f) => serieCorregida(f.h, cambio));
+  if (nuevas.some((x) => !x)) return noSePudo("Ese número no cierra", [`${ej.name}, ${fechaTexto(fecha)}: hoy dice ${marcaTexto(filas[0].h, settings)}. Revisá las reps y el peso.`]);
+  if (nuevas.every((x, i) => JSON.stringify(x) === JSON.stringify(filas[i].h))) return noSePudo("Ya está así", [`${ej.name}, ${fechaTexto(fecha)}: ${marcaTexto(filas[0].h, settings)}.`]);
+  const rpeTexto = (h) => (h.rpe != null && cambio.rpe != null ? ` · RPE ${conComa(h.rpe)}` : "");
+  void onUpdateProfile;
+  return armar(filas.length > 1 ? `Corregir ${filas.length} series` : "Corregir la marca", [`${ej.name}, ${fechaTexto(fecha)}`, ...filas.map((f, i) => `${cabeza(f)}${marcaTexto(f.h, settings)}${rpeTexto(f.h)} → ${marcaTexto(nuevas[i], settings)}${rpeTexto(nuevas[i])}`)],
+    corregirSeries(logs, filas, cambio), [ej], "Corregir", (l, fs) => corregirSeries(l, fs, cambio));
+}
+
+// Anotar series de hoy o de un día olvidado: una o el entrenamiento entero.
+function planDeAnotar(action, ctx) {
+  const { profile, settings, onLogSet } = ctx;
+  if (!onLogSet) return null;
+  const hoy = todayStr(), logs = profile?.logs || {};
+  const fechas = fechasDe(action.fecha, hoy);
+  if (fechas && !fechas.length) return noSePudo("No entendí qué día", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
+  const fecha = fechas?.[0] || hoy;
+  const pedidas = Array.isArray(action.series) && action.series.length ? action.series : [action];
+  const nuevas = [], afuera = [], ejs = {};
+  pedidas.slice(0, 40).forEach((s) => {
+    if (!s || typeof s !== "object") return;
+    const nombre = s.exercise || action.exercise, ej = ejercicioDeKettle(profile, nombre);
+    if (!ej) { afuera.push(`${String(nombre || "un ejercicio").slice(0, 40)} (no lo encontré)`); return; }
+    const minutes = numeroO(s.minutes), i = numeroO(s.repsIzq), d = numeroO(s.repsDer);
+    const reps = i > 0 && d > 0 ? Math.min(i, d) : numeroO(s.reps);
+    let kg = kgExacto(profile, ej.id, numeroO(s.kg), settings);
+    const suyas = filasDe(logs, ej.id);
+    if (kg == null && !ej.cardio && (suyas.length ? suyas.every((f) => !(f.h.kg > 0)) : suenaAPesoCorporal(ej.name))) kg = 0;
+    const base = { exId: ej.id, nombre: ej.name, musculo: ej.muscle, set: indiceDeSerie(s.setIndex), rpe: numeroO(s.rpe) >= 1 && numeroO(s.rpe) <= 10 ? numeroO(s.rpe) : null, dia: diaDeUnaMarca(profile, ej.id, fecha, action.day) };
+    const h = ej.cardio ? (minutes > 0 ? { minutes } : null) : reps > 0 && kg != null ? { reps, kg, ...(i > 0 && d > 0 ? { lados: { i, d } } : {}) } : null;
+    // El mismo control que al corregir: ni 9000 reps ni 5 toneladas.
+    if (!h || !serieCorregida({ date: fecha, ...h }, h.minutes != null ? { minutes } : { kg, reps })) { afuera.push(`${ej.name} (${ej.cardio ? "me faltan los minutos" : "me faltan las reps o el peso"})`); return; }
+    ejs[ej.id] = ej;
+    const veces = Math.min(10, Math.max(1, Math.round(numero(s.veces) || 1)));
+    for (let k = 0; k < veces; k++) nuevas.push({ ...base, ...h, ...(veces > 1 ? { set: null } : {}) });
+  });
+  if (!nuevas.length) return noSePudo("Me falta algo para anotarlo", [afuera.join(", "), "Por ejemplo: press banca, 8 × 80."]);
+  // Nombró una serie que ese día ya está anotada: es corregirla.
+  if (nuevas.length === 1 && nuevas[0].set != null && filasDe(logs, nuevas[0].exId).some((f) => f.h.date === fecha && f.set === nuevas[0].set)) {
+    const n = nuevas[0];
+    return planDeMarcas({ type: "corregir_serie", exercise: n.nombre, fecha, setIndex: n.set, kg: n.kg, minutes: n.minutes, rpe: n.rpe, ...(n.lados ? { repsIzq: n.lados.i, repsDer: n.lados.d } : { reps: n.reps }) }, ctx);
+  }
+  const listo = (l) => anotarSeries(l, fecha, nuevas.map((n) => ({ ...n, set: n.set ?? 0 })));
+  const r = listo(logs);
+  if (!r) return noSePudo("Ese día ya tiene doce series", ["No entran más de ese ejercicio."]);
+  const yaHabia = Object.keys(ejs).filter((id) => filasDe(logs, id).some((f) => f.h.date === fecha));
+  const porEj = Object.values(ejs).map((e) => `${e.name}: ${nuevas.filter((n) => n.exId === e.id).map((n) => marcaTexto(n, settings)).join(", ")}`);
+  return {
+    kind: "list", title: fecha === hoy ? "Anotar lo de hoy" : `Anotar ${elDia(fecha)}`,
+    items: [...porEj, ...(yaHabia.length ? [`Se suman a lo que ya anotaste de ${yaHabia.map((id) => ejs[id].name).join(", ")}.`] : []), ...(afuera.length ? [`Quedó afuera: ${afuera.join(", ")}`] : []), ...avisosDeRecord(logs, r.logs, Object.values(ejs), settings)],
+    confirmLabel: nuevas.length === 1 ? "Anotar" : `Anotar ${nuevas.length} series`,
+    accion: { ...action, fecha },
+    confirm: () => onLogSet((prev) => listo(prev)?.logs || prev),
+  };
+}
+
+// "Me confundí en tal récord": si salió de una serie anotada, se corrige esa
+// serie (el rango y las gráficas también estaban mal); si la marca de verdad es
+// mejor que todo lo anotado, se carga a mano como siempre.
+function planDeRecord(action, ctx) {
+  const { profile, settings, onLogSet } = ctx;
+  const ej = ejercicioAnotado(profile, action.exercise);
+  if (!ej || !onLogSet) return null;
+  const logs = profile?.logs || {}, set = indiceDeSerie(action.setIndex);
+  const origen = origenDelRecord(logs, ej.id, set);
+  const sacar = (k) => (prev) => { const n = { ...prev }; delete n[k]; return n; };
+  // Con un valor nuevo es una corrección, aunque diga "quitar".
+  if (action.quitar === true && action.kg == null && action.reps == null) {
+    if (!origen) return noSePudo(`${ej.name} no tiene récord`, ["No hay nada que sacar."]);
+    if (!origen.manual) return planDeMarcas({ type: "borrar_serie", exercise: ej.name, firmas: [firmaDe(origen.fila)] }, ctx);
+    return { kind: "list", title: "Sacar el récord cargado a mano", items: [`${ej.name}: ${marcaTexto(origen.h, settings)} → se borra`, ...avisosDeRecord(logs, sacar(origen.key)(logs), [ej], settings)], confirmLabel: "Sacar", confirm: () => onLogSet(sacar(origen.key)) };
+  }
+  const reps = numeroO(action.reps) ?? (origen?.h.reps || null);
+  const kg = kgExacto(profile, ej.id, numeroO(action.kg), settings) ?? (origen ? origen.h.kg ?? null : suenaAPesoCorporal(ej.name) ? 0 : null);
+  if (ej.cardio || !(reps > 0) || kg == null || !serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
+  const nuevo = prScore(kg, reps);
+  if (origen && !origen.manual && nuevo < origen.puntos) {
+    const iguales = filasDe(logs, ej.id).filter((f) => !f.h.deload && (set == null || f.set === set) && f.h.kg === origen.h.kg && f.h.reps === origen.h.reps);
+    const corregir = { type: "corregir_serie", exercise: ej.name, kg, reps };
+    if (iguales.length === 1) return planDeMarcas({ ...corregir, firmas: [firmaDe(iguales[0])] }, ctx);
+    return elegirCual("Ese récord está en más de una serie", [`${ej.name}, ${marcaTexto(origen.h, settings)}. ¿Cuál estaba mal?`], iguales.slice(0, 6).map((f) => ({ texto: `${fechaTexto(f.h.date)}, serie ${f.set + 1}`, action: { ...corregir, firmas: [firmaDe(f)] } })));
+  }
+  const setFinal = set ?? (origen?.manual ? origen.set : 0), prKey = `${ej.id}_${setFinal}_pr_override`;
+  const poner = (prev) => ({ ...prev, [prKey]: { kg, reps, date: todayStr(), manual: true } });
+  return {
+    kind: "record", title: "Corregir récord", items: [`${ej.name} · Serie ${setFinal + 1}: ${marcaTexto({ kg, reps }, settings)}`],
+    recordPreview: { exerciseName: ej.name, reps, kg, unit: settings?.weightUnit || "kg" },
+    avisos: avisosDeRecord(logs, poner(logs), [ej], settings),
+    confirmLabel: "Guardar récord", confirm: () => onLogSet(poner),
+  };
+}
+
+// Medidas (también el peso) y sesiones, de cualquier día.
+function planDeMedidasYSesiones(action, ctx) {
+  const { profile, settings, onUpdateProfile, onLogSet } = ctx;
+  if (!onUpdateProfile) return null;
+  const hoy = todayStr(), fechas = fechasDe(action.fecha, hoy);
+  if (fechas && !fechas.length) return noSePudo("No entendí qué día", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
+  if (action.type === "agregar_medida" || action.type === "corregir_medida") {
+    const meta = MEASUREMENT_TYPES.find((t) => t.k === (action.kg != null ? "weight" : action.tipo));
+    if (!meta) return null;
+    const lista = Array.isArray(profile?.measurements?.[meta.k]) ? profile.measurements[meta.k] : [];
+    const corregir = action.type === "corregir_medida";
+    const fecha = corregir ? (fechas ? fechas.find((f) => lista.some((h) => h.date === f)) : lista.map((h) => h.date).sort().pop()) : fechas?.[0] || hoy;
+    if (!fecha) return noSePudo(`${meta.l}: nada anotado ese día`, [lista.length ? `Anotaste ${lista.map((h) => h.date).sort().slice(-4).map(fechaTexto).join(", ")}.` : "Todavía no anotaste ninguna."]);
+    const antes = lista.find((h) => h.date === fecha);
+    const valor = action.borrar === true ? null : numeroO(meta.k === "weight" ? action.kg ?? action.valor : action.valor);
+    if (valor == null && action.borrar !== true) return null;
+    if (valor != null && !medidaValida(meta.k, valor)) return noSePudo("Ese número no cierra", [`${meta.l}: revisalo y pedímelo de nuevo.`]);
+    const ver = (v) => (meta.k === "weight" ? `${conComa(settings?.weightUnit === "lbs" ? Math.round(v * KG_TO_LBS * 10) / 10 : v)} ${uCorta(settings)}` : `${conComa(v)} ${meta.unit}`);
+    const nueva = medidaCorregida(lista, fecha, valor);
+    const ultimo = nueva[nueva.length - 1];
+    return {
+      kind: "list", title: valor == null ? "Borrar una medida" : antes ? "Corregir una medida" : "Agregar medida",
+      items: [`${meta.l}, ${fechaTexto(fecha)}: ${antes ? `${ver(antes.value)} → ${valor == null ? "se borra" : ver(valor)}` : ver(valor)}`],
+      confirmLabel: valor == null ? "Borrar" : antes ? "Corregir" : "Guardar", accion: { ...action, fecha },
+      // El peso del perfil es siempre el último que anotaste.
+      confirm: () => onUpdateProfile({ measurements: { ...(profile.measurements || {}), [meta.k]: nueva }, ...(meta.k === "weight" ? { settings: { ...settings, bodyWeightKg: ultimo?.value ?? 0 } } : {}) }),
+    };
+  }
+  const sesiones = Array.isArray(profile?.trainingSessions) ? profile.trainingSessions : [];
+  const conAlgo = (f) => sesiones.some((s) => s.date === f) || Object.entries(profile?.logs || {}).some(([k, v]) => !k.endsWith("_pr_override") && Array.isArray(v) && v.some((h) => h.date === f));
+  const def = modeloActivo(profile);
+  if (action.type === "borrar_dia") {
+    const fecha = (fechas || []).find(conAlgo);
+    if (!onLogSet || !fecha) return noSePudo("Ese día no tiene nada anotado", [fechas ? null : "Decime qué día querés borrar."]);
+    const con = Object.values(ejerciciosConMarcas(profile)).map((e) => ({ e, xs: filasDe(profile.logs, e.id).filter((f) => f.h.date === fecha) })).filter((x) => x.xs.length);
+    const logs = borrarSeries(profile.logs || {}, con.flatMap((x) => x.xs));
+    return {
+      kind: "list", title: `Borrar ${elDia(fecha)} entero`,
+      items: [...con.map(({ e, xs }) => `${e.name}: ${xs.map((f) => marcaTexto(f.h, settings)).join(", ")} → se borra`), ...(sesiones.some((s) => s.date === fecha) ? ["La sesión de ese día también."] : []), ...avisosDeRecord(profile.logs || {}, logs, con.map((x) => x.e), settings).slice(0, 4)],
+      confirmLabel: "Borrar el día", accion: { ...action, fecha },
+      confirm: () => onUpdateProfile({ logs, trainingSessions: sesiones.filter((s) => s.date !== fecha) }),
+    };
+  }
+  // corregir_sesion: cuánto duró o qué día de la rutina era.
+  const fecha = fechas ? fechas.find((f) => sesiones.some((s) => s.date === f)) : sesiones.map((s) => s.date).sort().pop();
+  if (!fecha) return noSePudo("No encontré esa sesión", [(fechas || []).some(conAlgo) ? "Ese día anotaste series sin iniciar la sesión, así que no tiene duración." : "Ese día no tiene una sesión guardada."]);
+  const suyas = sesiones.filter((s) => s.date === fecha);
+  const nombre = (s) => def?.def.days?.[s.dayKey]?.label || "sesión";
+  const minutosDe = (s) => (s.startedAt && s.endedAt ? Math.max(1, Math.round((new Date(s.endedAt) - new Date(s.startedAt)) / 60000)) : null);
+  if (suyas.length > 1 && !action.startedAt) return elegirCual("¿Cuál de las sesiones?", [fechaTexto(fecha)], suyas.slice(0, 6).map((s) => ({ texto: `${nombre(s)}${minutosDe(s) ? `, ${textoDuracion(minutosDe(s))}` : ""}`, action: { ...action, fecha, startedAt: s.startedAt } })));
+  const s = action.startedAt ? suyas.find((x) => x.startedAt === action.startedAt) : suyas[0];
+  if (!s) return null;
+  const minutos = numeroO(action.minutos ?? action.duracionMin);
+  const dk = action.day && def ? buscarDias(def.def.days, def.def.dayOrder, action.day)[0] : null;
+  if (action.day && !dk) return noSePudo("No encontré ese día en tu rutina", [def ? `Los tuyos son: ${def.model.dayOrder.map((d) => def.model.days[d].label).join(", ")}.` : null]);
+  if (minutos == null && !dk) return noSePudo("¿Cuánto duró?", [`La del ${fechaTexto(fecha)} dice ${textoDuracion(minutosDe(s)) || "sin duración"}.`]);
+  const nueva = sesionCorregida(s, { minutos, dayKey: dk, ids: dk ? def.model.days[dk].exercises.map((e) => e.id) : null });
+  if (!nueva) return noSePudo("Esa duración no cierra", [s.startedAt ? "Tiene que ir de 1 minuto a 10 horas." : "Esa sesión no tiene hora de inicio guardada."]);
+  return {
+    kind: "list", title: "Corregir la sesión",
+    items: [`${nombre(s)}, ${fechaTexto(fecha)}`, ...(minutos != null ? [`Duración: ${textoDuracion(minutosDe(s)) || "sin duración"} → ${textoDuracion(minutosDe(nueva))}`] : []), ...(dk && dk !== s.dayKey ? [`Día: ${nombre(s)} → ${nombre(nueva)}`] : [])],
+    confirmLabel: "Corregir", accion: { ...action, fecha, startedAt: s.startedAt },
+    confirm: () => onUpdateProfile({ trainingSessions: sesiones.map((x) => (x === s ? nueva : x)) }),
+  };
+}
+
+// Sacar uno de la lista sin dejar colgada una superserie (como el armado).
+const sinElDe = (lista, idx) => lista.filter((_, i) => i !== idx).map((e, i) => (i === idx - 1 && e.supersetNext && !lista[idx].supersetNext ? { ...e, supersetNext: false } : e));
+
+// La rutina: el orden, el día de un ejercicio, la superserie y los días.
+function planDeOrden(action, ctx, { activeId, activeDef, dayKey, exName, lugarDe }) {
+  const { onCreateRoutine } = ctx;
+  const day = activeDef.days[dayKey], lista = day.exercises || [], idx = lugarDe(lista, action.exercise);
+  if (idx < 0) return null;
+  const ex = lista[idx];
+  const receta = (title, items, dias, dk = dayKey) => ({
+    kind: "diff", title, items,
+    diffPreview: { dayLabel: activeDef.days[dk].label, dayColor: activeDef.days[dk].color, items: dias[dk].exercises.map((e) => ({ name: exName(e), status: exName(e) === exName(ex) ? "after" : "same", ...(exName(e) === exName(ex) ? { detail: items[0] } : e.supersetNext ? { detail: "superserie con el de abajo" } : {}) })) },
+    confirmLabel: "Aplicar", confirm: () => onCreateRoutine(activeId, comoPropia({ ...activeDef, days: { ...activeDef.days, ...dias } })),
+  });
+  if (action.op === "superserie") {
+    const apagar = action.activar === false;
+    if (apagar) {
+      const j = ex.supersetNext ? idx : idx > 0 && lista[idx - 1].supersetNext ? idx - 1 : -1;
+      if (j < 0) return noSePudo("No está en una superserie", [`${exName(ex)} ya se hace con su descanso.`]);
+      return receta("Separar la superserie", ["por separado"], { [dayKey]: { ...day, exercises: lista.map((e, i) => (i === j ? { ...e, supersetNext: false } : e)) } });
+    }
+    let con = action.con ? lugarDe(lista, action.con) : idx + 1;
+    if (con < 0 || con >= lista.length || con === idx) return noSePudo("¿Con cuál la hacés?", [`En ${day.label} tenés: ${lista.map(exName).join(", ")}.`]);
+    const otro = lista[con];
+    if (ex.supersetNext && con === idx + 1) return noSePudo("Ya están en superserie", [`${exName(ex)} y ${exName(otro)}.`]);
+    const resto = sinElDe(lista, con);
+    con = resto.findIndex((e) => e === ex || exName(e) === exName(ex));
+    const nueva = [...resto.slice(0, con), { ...ex, supersetNext: true }, { ...otro, supersetNext: !!ex.supersetNext }, ...resto.slice(con + 1)];
+    return receta("Hacerlos en superserie", [`seguido de ${exName(otro)}, sin descanso`], { [dayKey]: { ...day, exercises: nueva } });
+  }
+  // mover: a otro día o a otro lugar del mismo.
+  const otroDia = action.nuevoDia ? buscarDias(activeDef.days, activeDef.dayOrder, action.nuevoDia)[0] : null;
+  if (action.nuevoDia && !otroDia) return noSePudo("No encontré ese día", [`Los tuyos son: ${activeDef.dayOrder.map((d) => activeDef.days[d].label).join(", ")}.`]);
+  const suelto = { ...ex, supersetNext: false }, pos = Math.round(numero(action.posicion) || 0);
+  if (otroDia && otroDia !== dayKey) {
+    const destino = activeDef.days[otroDia].exercises || [];
+    if (destino.some((e) => exName(e) === exName(ex))) return noSePudo("Ya está en ese día", [`${activeDef.days[otroDia].label} ya tiene ${exName(ex)}.`]);
+    if (lista.length === 1) return noSePudo(`${day.label} quedaría vacío`, ["Sumale otro ejercicio antes, o sacá el día."]);
+    const en = pos > 0 ? Math.min(pos - 1, destino.length) : destino.length;
+    return receta(`Pasarlo a "${activeDef.days[otroDia].label}"`, [`${day.label} → ${activeDef.days[otroDia].label}`], { [dayKey]: { ...day, exercises: sinElDe(lista, idx) }, [otroDia]: { ...activeDef.days[otroDia], exercises: [...destino.slice(0, en), suelto, ...destino.slice(en)] } }, otroDia);
+  }
+  const en = Math.min(Math.max(pos, 1), lista.length) - 1;
+  if (!(pos >= 1)) return noSePudo("¿A qué lugar?", [`En ${day.label} hay ${lista.length} ejercicios: ${lista.map((e, i) => `${i + 1}. ${exName(e)}`).join(", ")}.`]);
+  if (en === idx) return noSePudo("Ya está en ese lugar", [`${exName(ex)} es el ${idx + 1}.º de ${day.label}.`]);
+  const resto = sinElDe(lista, idx);
+  return receta(`Cambiar el orden de "${day.label}"`, [`${idx + 1}.º → ${en + 1}.º`], { [dayKey]: { ...day, exercises: [...resto.slice(0, en), suelto, ...resto.slice(en)] } });
+}
+
+function planDeLoDemas(action, ctx) {
+  const { profile, settings, cycleStart, onCreateRoutine, onUpdateProfile, onUpdateSettings, onSetCycleStart } = ctx;
+  const activa = modeloActivo(profile);
+  // Todos los ajustes de Perfil y de Qué ves al registrar.
+  if (/^config/.test(action.type || "")) {
+    if (!onUpdateSettings) return null;
+    let pedido = action;
+    const formato = action.formato ? FORMATOS_FICHA.find((f) => f.key === String(action.formato).toLowerCase() || f.nombre.toLowerCase() === String(action.formato).toLowerCase()) : null;
+    if (formato) pedido = { ...formato.valores, ...action };
+    const { patch, cambios, iguales } = leerConfig(pedido, settings);
+    // Cuándo empezó el ciclo, o en qué semana estás.
+    let inicio = null;
+    const semana = Math.round(numero(action.semanaDelCiclo) || 0);
+    if (action.inicioDelCiclo) inicio = (fechasDe(action.inicioDelCiclo, todayStr()) || [])[0] || null;
+    else if (semana > 0 && semana <= 16) inicio = localDateStr(new Date(new Date(`${lunesIsoDe(todayStr())}T12:00:00`).getTime() - (semana - 1) * 7 * 86400000));
+    if (inicio && !onSetCycleStart) inicio = null;
+    if (!cambios.length && !inicio) return iguales ? noSePudo("Ya está así", ["No hay nada que cambiar."]) : null;
+    return {
+      kind: "settings", title: formato ? `Formato "${formato.nombre}"` : inicio ? "Cambiar tu ciclo" : cambios.length === 1 ? "Cambiar un ajuste" : "Cambiar ajustes",
+      items: [...cambios.map((c) => `${c.label}: ${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}`), ...(inicio ? [`Tu ciclo empezó el ${fechaTexto(inicio)}`] : [])],
+      settingsChanges: [...cambios.map((c) => ({ campo: c.campo, label: c.label, value: `${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}` })), ...(inicio ? [{ campo: "trainWeeks", label: "Empezó", value: `${cycleStart ? `${fechaTexto(localDateStr(new Date(cycleStart)))} → ` : ""}${fechaTexto(inicio)}` }] : [])],
+      confirmLabel: "Aplicar", accion: inicio ? { ...action, inicioDelCiclo: inicio } : action,
+      ...(!inicio && ["trainWeeks", "deloadWeeks", "deloadEnabled"].some((c) => c in patch) ? { sinDeshacer: "Tu ciclo se reacomoda a la semana en la que estás: no se deshace con un botón, se cambia de nuevo." } : {}),
+      ...(inicio ? { sinDeshacer: "La fecha del ciclo no se deshace con un botón: se cambia de nuevo. Las metas del plan que tenías pueden quedar de otro ciclo." } : {}),
+      confirm: () => {
+        if (patch.reminderEnabled || patch.weeklyRecapEnabled || patch.avisoAmigoEntrena) pedirPermisoDeAvisos();
+        if (Object.keys(patch).length) onUpdateSettings(patch);
+        if (inicio) { const [y, m, d] = inicio.split("-").map(Number); onSetCycleStart(new Date(y, m - 1, d)); }
+      },
+    };
+  }
+  // Lo propio de un ejercicio: su salto, cada lado, las mancuernas y la nota.
+  if (action.type === "ajustar_ejercicio") {
+    const ej = ejercicioDeKettle(profile, action.exercise);
+    if (!ej || !onUpdateSettings) return null;
+    const patch = {}, cambios = [];
+    const v = Math.round((numero(action.salto) || 0) * 100) / 100, u = /^lb/i.test(action.unidad || settings?.weightUnit || "") ? "lbs" : "kg";
+    if (v > 0 && v <= 50) {
+      const viejo = settings?.saltosDePeso?.[ej.id];
+      patch.saltosDePeso = { ...(settings?.saltosDePeso || {}), [ej.id]: { v, u } };
+      cambios.push(`Sube de a ${viejo?.v ? `${conComa(viejo.v)} ${viejo.u === "lbs" ? "lb" : "kg"} → ` : ""}${conComa(v)} ${u === "lbs" ? "lb" : "kg"}`);
+    }
+    const seg = numeroO(action.descansoEntreLados);
+    if (!ej.cardio && (typeof action.cadaLado === "boolean" || seg != null)) {
+      const viejo = settings?.entreLados?.[ej.id], todos = { ...(settings?.entreLados || {}) };
+      if (action.cadaLado === false) delete todos[ej.id];
+      else todos[ej.id] = seg > 0 ? Math.min(90, Math.max(15, Math.round(seg))) : seg === 0 ? 0 : viejo ?? 0;
+      const ver = (x) => (x == null ? "los dos lados juntos" : x > 0 ? `cada lado, con ${x} s entre los dos` : "cada lado por separado");
+      if (todos[ej.id] !== viejo) { patch.entreLados = todos; cambios.push(`Se anota: ${ver(viejo)} → ${ver(todos[ej.id])}`); }
+    }
+    if (typeof action.dosMancuernas === "boolean" && /mancuerna/i.test(ej.name)) {
+      const f = action.dosMancuernas ? 2 : 1, viejo = settings?.dumbbellDouble?.[ej.id] || EXERCISE_LIBRARY_BY_ID[ej.id]?.loadFactor || 1;
+      if (f !== viejo) { patch.dumbbellDouble = { ...(settings?.dumbbellDouble || {}), [ej.id]: f }; cambios.push(`El peso que anotás: ${viejo === 2 ? "de cada mancuerna" : "el total"} → ${f === 2 ? "de cada mancuerna" : "el total"} (cambia tu rango)`); }
+    }
+    if (typeof action.nota === "string") {
+      const viejo = settings?.exerciseNotes?.[`${ej.id}_0`] || "", nota = action.nota.trim().slice(0, 300), notas = { ...(settings?.exerciseNotes || {}) };
+      if (nota !== viejo) { if (nota) notas[`${ej.id}_0`] = nota; else delete notas[`${ej.id}_0`]; patch.exerciseNotes = notas; cambios.push(`Nota: ${viejo ? `"${viejo}" → ` : ""}${nota ? `"${nota}"` : "se borra"}`); }
+    }
+    if (!cambios.length) return noSePudo("Ya está así", [`${ej.name} no cambia con eso.`]);
+    return { kind: "list", title: ej.name, items: cambios, confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
+  }
+  // El plan: pausarlo, reanudarlo, quitarlo o seguirlo en el ciclo nuevo.
+  if (action.type === "gestionar_plan") {
+    if (!activa || !onCreateRoutine || !onUpdateSettings) return null;
+    const conPlan = copiasDeRutina(activa.model).filter((c) => (c.sets || []).some((s) => Array.isArray(s.plannedProgression) && s.plannedProgression.length));
+    if (!conPlan.length) return noSePudo("No tenés un plan cargado", ["Cada serie persigue tu récord. Si querés, te armo uno."]);
+    const enPausa = settings?.trainingMode !== "planned";
+    if (action.op === "seguir") {
+      const planes = planesParaSeguir(activa.def, profile?.logs || {}, settings, CICLO_ACTUAL, getWeekInfo(cycleStart, settings)?.weekInCycle || 1, fechasDeSesiones(profile?.trainingSessions));
+      if (!planes.length) return noSePudo("Tu plan todavía no terminó", ["Se sigue cuando empieza un ciclo nuevo."]);
+      return { kind: "list", title: "Seguir el plan en este ciclo", items: agruparPlanes(planes).slice(0, 8).map((g) => `${activa.model.exerciseById[g.exerciseId]?.name}: desde ${textoDeMeta(g.entries[0], settings?.weightUnit || "kg")}`), confirmLabel: "Seguir el plan", confirm: () => { onCreateRoutine(activa.id, comoPropia(applyProgressionToRoutine(activa.def, planes))); onUpdateSettings({ trainingMode: "planned" }); } };
+    }
+    if (!["pausar", "reanudar", "quitar"].includes(action.op)) return null;
+    let cuales = conPlan;
+    if (action.exercise) {
+      const ej = matchExerciseInRoutineModel(activa.model, action.exercise);
+      const dks = action.day ? buscarDias(activa.def.days, activa.def.dayOrder, action.day) : null;
+      cuales = conPlan.filter((c) => c.id === ej?.id && (!dks || !c.repetido || dks.includes(c.dayKey)));
+      if (!cuales.length) return noSePudo(`${ej?.name || String(action.exercise).slice(0, 40)} no tiene plan`, [`Con plan: ${[...new Set(conPlan.map((c) => c.name))].join(", ")}.`]);
+    }
+    const lista = cuales.map((c) => ({ id: c.id, dia: c.repetido ? c.dayKey : null }));
+    const nombres = [...new Set(cuales.map((c) => c.name))].join(", ");
+    if (action.op === "quitar") return { kind: "list", title: action.exercise ? `Quitar el plan de ${nombres}` : "Quitar el plan entero", items: [`Se borran las metas de: ${nombres}.`, "Cada serie vuelve a perseguir tu récord. Tus marcas no cambian."], confirmLabel: "Quitar el plan", confirm: () => onCreateRoutine(activa.id, comoPropia(removeExercisePlan(activa.def, lista))) };
+    const pausar = action.op === "pausar";
+    if (!action.exercise) {
+      if (enPausa === pausar) return noSePudo(pausar ? "El plan ya está en pausa" : "El plan ya está activo", ["No hay nada que cambiar."]);
+      return { kind: "list", title: pausar ? "Pausar el plan" : "Reanudar el plan", items: [pausar ? "Activo → en pausa. Las metas quedan guardadas y cada serie persigue tu récord." : "En pausa → activo. Cada serie vuelve a traer su meta."], confirmLabel: pausar ? "Pausar" : "Reanudar", confirm: () => onUpdateSettings({ trainingMode: pausar ? "record" : "planned" }) };
+    }
+    if (cuales.every((c) => c.sets.some((s) => s.plannedPaused) === pausar) && (pausar || !enPausa)) return noSePudo("Ya está así", [`${nombres}: ${pausar ? "por récord" : "sigue su plan"}.`]);
+    return { kind: "list", title: pausar ? `${nombres}, por récord` : `${nombres}, de vuelta al plan`, items: [pausar ? "Sigue su plan → persigue tu récord. Las metas quedan guardadas." : "Persigue tu récord → sigue su plan."], confirmLabel: "Aplicar", confirm: () => { onCreateRoutine(activa.id, comoPropia(setExercisePlanPaused(activa.def, lista, pausar))); if (!pausar && enPausa) onUpdateSettings({ trainingMode: "planned" }); } };
+  }
+  // Los días de la rutina: el nombre, uno nuevo o sacar uno.
+  if (action.type === "editar_dia") {
+    if (!activa || !onCreateRoutine) return null;
+    const { id, def } = activa;
+    const nombre = String(action.nuevoNombre || "").trim().slice(0, 40);
+    if (action.op === "agregar") {
+      const exercises = (Array.isArray(action.exercises) ? action.exercises : []).map((e) => ({ lib: matchExerciseToLibrary(e?.name || e?.exercise || ""), e })).filter((x) => x.lib).map(({ lib, e }) => ({ libId: lib.id, sets: lib.cardio ? mkSets(1, "") : mkSets(Math.max(1, Math.min(8, Math.round(numero(e.setsCount) || 3))), String(e.repRange || "8-10").slice(0, 9)) }));
+      if (!exercises.length) return noSePudo("¿Con qué ejercicios?", ["Un día nuevo necesita al menos uno."]);
+      if (def.dayOrder.length >= 7) return noSePudo("Ya tenés siete días", ["Sacá uno antes de sumar otro."]);
+      const key = builderUid("day"), label = nombre || `Día ${def.dayOrder.length + 1}`;
+      const nueva = { ...def, dayOrder: [...def.dayOrder, key], days: { ...def.days, [key]: { label, color: BUILDER_COLOR_PALETTE[def.dayOrder.length % BUILDER_COLOR_PALETTE.length], exercises } } };
+      return { kind: "diff", title: `Sumar el día "${label}"`, items: ["Falta elegir qué día de la semana toca."], diffPreview: { dayLabel: label, dayColor: nueva.days[key].color, items: exercises.map((e) => ({ name: EXERCISE_LIBRARY_BY_ID[e.libId].name, status: "added", detail: `${e.sets.length}×${e.sets[0].repRange}` })) }, avisos: ["Todavía no toca ningún día de la semana: decime cuál o elegilo en Rutinas › Cronograma."], confirmLabel: "Sumar el día", confirm: () => onCreateRoutine(id, comoPropia(nueva)) };
+    }
+    const dk = buscarDias(def.days, def.dayOrder, action.day)[0];
+    if (!dk) return null;
+    if (action.op === "renombrar") {
+      if (!nombre || nombre === def.days[dk].label) return null;
+      return { kind: "list", title: "Renombrar un día", items: [`${def.days[dk].label} → ${nombre}`], confirmLabel: "Renombrar", confirm: () => onCreateRoutine(id, comoPropia({ ...def, days: { ...def.days, [dk]: { ...def.days[dk], label: nombre } } })) };
+    }
+    if (action.op !== "quitar") return null;
+    if (def.dayOrder.length < 2) return noSePudo("Es el único día", ["Una rutina necesita al menos uno."]);
+    if (profile?.activeSession?.dayKey === dk) return noSePudo("Estás entrenando ese día", ["Finalizá la sesión y lo sacamos."]);
+    const days = { ...def.days }; delete days[dk];
+    const cronograma = def.weekSchedule || defaultWeekSchedule(def.dayOrder || []);
+    const nueva = { ...def, days, dayOrder: def.dayOrder.filter((d) => d !== dk), weekSchedule: Object.fromEntries(Object.entries(cronograma).map(([w, d]) => [w, d === dk ? null : d])) };
+    return { kind: "list", title: `Sacar el día "${def.days[dk].label}"`, items: [`Salen: ${activa.model.days[dk].exercises.map((e) => e.name).join(", ")}.`, "Tus marcas quedan. Los días que tocaba pasan a descanso."], confirmLabel: "Sacar el día", confirm: () => onCreateRoutine(id, comoPropia(nueva)) };
+  }
+  if (action.type === "suplemento" && ["quitar", "desanotar", "dosis"].includes(action.op)) {
+    if (!onUpdateProfile) return null;
+    const lista = listaDeSuplementos(profile?.suplementos), nombre = String(action.nombre || "").trim();
+    const sup = nombre ? lista.find((x) => nombreCoincide(x.nombre, nombre) || x.nombre.toLowerCase() === nombre.toLowerCase()) : null;
+    if (!sup) return noSePudo("No encontré ese suplemento", [lista.length ? "Fijate el nombre en Perfil › Suplementos." : "Todavía no cargaste ninguno."]);
+    if (action.op === "quitar") return { kind: "list", title: `Sacar ${sup.nombre}`, items: ["Sale de tu lista y de su widget."], confirmLabel: "Sacar", confirm: () => onUpdateProfile({ suplementos: lista.filter((x) => x.id !== sup.id) }) };
+    if (action.op === "dosis") {
+      const dosis = Math.min(MAX_DOSIS, Math.max(1, Math.round(numero(action.dosis) || 0)));
+      if (!(numero(action.dosis) > 0) || dosis === sup.dosis) return noSePudo("Ya está así", [`${sup.nombre}: ${sup.dosis} por día.`]);
+      return { kind: "list", title: sup.nombre, items: [`Tomas por día: ${sup.dosis} → ${dosis}`], confirmLabel: "Aplicar", confirm: () => onUpdateProfile({ suplementos: lista.map((x) => (x.id === sup.id ? { ...x, dosis } : x)) }) };
+    }
+    const hoy = todayStr(), n = tomadas(profile?.suplementosTomas, hoy, sup.id);
+    if (!n) return noSePudo("Hoy no anotaste ninguna", [`${sup.nombre}: 0 de ${sup.dosis}.`]);
+    return { kind: "list", title: `Desanotar ${sup.nombre}`, items: [`Tomas de hoy: ${n} → ${n - 1}`], confirmLabel: "Desanotar", confirm: () => onUpdateProfile({ suplementosTomas: { ...(profile?.suplementosTomas || {}), [hoy]: { ...(profile?.suplementosTomas?.[hoy] || {}), [sup.id]: [n - 1, Date.now()] } } }) };
+  }
+  if (action.type === "sumar_hoy" && action.quitar === true) {
+    const extras = settings?.extrasDeHoy?.fecha === todayStr() ? settings.extrasDeHoy.dias || {} : {};
+    const en = Object.entries(extras).flatMap(([dk, l]) => l.map((e) => ({ dk, e }))).find((x) => nombreCoincide(x.e.name, String(action.exercise || "")));
+    if (!en || !onUpdateSettings) return noSePudo("No hay nada sumado sólo por hoy", ["Si es de tu rutina, decime que lo saque de la rutina."]);
+    return { kind: "list", title: "Quitarlo de hoy", items: [`${en.e.name} sale de hoy. Lo que ya anotaste queda.`], confirmLabel: "Quitar", confirm: () => onUpdateSettings({ extrasDeHoy: { fecha: todayStr(), dias: { ...extras, [en.dk]: extras[en.dk].filter((e) => e.id !== en.e.id) } } }) };
+  }
+  return null;
+}
+
+// LO PLANEADO CONTRA LO HECHO, con tus datos de ahora (ver kettle-balance.js).
+function esSemanaDeDescarga(cycleStart, settings) {
+  const w = cycleStart ? getWeekInfo(cycleStart, settings) : null;
+  if (!w || settings?.deloadEnabled === false) return false;
+  return w.isDeload || settings?.descargaManual === w.totalWeek;
+}
+function balanceDelPerfil(profile, cycleStart) {
+  const settings = getProfileSettings(profile), activa = modeloActivo(profile), u = settings.weightUnit || "kg";
+  const conPlan = new Set(settings.trainingMode === "planned" && activa ? copiasDeRutina(activa.model).filter((c) => c.sets.some((s) => s.plannedProgression?.length && !s.plannedPaused && !planTerminado(s))).map((c) => c.id) : []);
+  return planeadoContraHecho({
+    logs: profile?.logs || {}, sesiones: profile?.trainingSessions || [], modelo: activa?.model || null, cronograma: cronogramaDe(profile), rutinaId: activa?.id || null, hoy: todayStr(),
+    grupoDe: (id) => EXERCISE_LIBRARY_BY_ID[id]?.group || null, enDescarga: esSemanaDeDescarga(cycleStart, settings), conPlan,
+    unidad: u, peso: (k) => kgToDisplay(k, u), saltoKg: (id) => displayToKg(saltoDe(settings, id, u), u),
+    puedeEmpezar: !profile?.activeSession && !(profile?.trainingSessions || []).some((s) => s?.date === todayStr()),
+  });
+}
+// LO QUE KETTLE TENDRÍA PARA DECIR EN ESA PANTALLA (22/12), sin la IA y sin
+// gastar cupo: { id, texto, etiqueta, accion, pregunta, prioridad } o null. La
+// usa el chat del protagonismo de Kettle; todavía no se muestra en ningún lado.
+// La acción se aplica como en el chat, con planDeKettle(accion, ctx).
+function loQueDiriaKettle(profile, pantalla, { cycleStart = null } = {}) {
+  const settings = getProfileSettings(profile), nombres = ejerciciosConMarcas(profile);
+  return sugerenciaDeKettle({
+    pantalla, hoy: todayStr(), logs: profile?.logs || {}, sesiones: profile?.trainingSessions || [], modelo: modeloActivo(profile)?.model || null,
+    balance: balanceDelPerfil(profile, cycleStart), sesionActiva: !!profile?.activeSession, enDescarga: esSemanaDeDescarga(cycleStart, settings),
+    recordatorio: settings.reminderEnabled === true, nombreDe: (id) => nombres[id]?.name || EXERCISE_LIBRARY_BY_ID[id]?.name || id, escribir: (h) => marcaTexto(h, settings),
+  });
 }
 
 // A partir de la acción que propuso el modelo, arma el "plan": qué
@@ -30741,6 +31249,11 @@ function motivoSinPlan(action, { profile, cycleStart, settings }) {
 // caso no se muestra ninguna tarjeta, sólo el texto del mensaje.
 function buildActionPlan(action, ctx) {
   const { profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onLogSet, onDeleteRoutine, onNavigate, onStartSession, onEndSession } = ctx;
+  if (["corregir_serie", "borrar_serie", "mover_serie"].includes(action.type)) return planDeMarcas(action, ctx);
+  if (action.type === "corregir_record") return planDeRecord(action, ctx);
+  if (["agregar_medida", "corregir_medida", "corregir_sesion", "borrar_dia"].includes(action.type)) return planDeMedidasYSesiones(action, ctx);
+  if (action.type === "registrar_marca" && (action.series || action.minutes != null || action.repsIzq != null || action.repsDer != null || numero(action.veces) > 1 || (action.fecha && (fechasDe(action.fecha, todayStr()) || [])[0] !== todayStr()))) return planDeAnotar(action, ctx);
+  if (/^config/.test(action.type || "") || ["ajustar_ejercicio", "gestionar_plan", "editar_dia"].includes(action.type) || (action.type === "suplemento" && ["quitar", "desanotar", "dosis"].includes(action.op)) || (action.type === "sumar_hoy" && action.quitar === true)) return planDeLoDemas(action, ctx);
   if (action.type === "crear_rutina") {
     // BUG FIX: mismo caso que ImportRoutineModal/el wizard — filtrar
     // días/ejercicios null antes de leer sus campos, para que un elemento
@@ -30766,7 +31279,7 @@ function buildActionPlan(action, ctx) {
       if (preset) { foundId = preset.id; foundDef = preset; isPreset = true; }
     }
     if (!foundId) return null;
-    return { kind: "routine", title: `Activar "${foundDef.name}"`, routineDef: foundDef, confirmLabel: "Activar esta rutina", confirm: () => onActivateRoutine(foundId, isPreset ? cloneRoutineDef(foundDef) : null) };
+    return { kind: "routine", ...(profile?.activeSession && foundId !== profile?.activeRoutineId ? { sinDeshacer: "Tenés una sesión en curso: al cambiar de rutina se finaliza, y eso no se puede deshacer." } : {}), title: `Activar "${foundDef.name}"`, routineDef: foundDef, confirmLabel: "Activar esta rutina", confirm: () => onActivateRoutine(foundId, isPreset ? cloneRoutineDef(foundDef) : null) };
   }
   if (action.type === "editar_perfil") {
     const patch = {}; const items = [];
@@ -30774,6 +31287,9 @@ function buildActionPlan(action, ctx) {
     if (action.sex === "M" || action.sex === "F") { patch.sex = action.sex; items.push(`Sexo: ${action.sex === "M" ? "Masculino" : "Femenino"}`); }
     // Una edad dicha en el chat manda sobre el cumpleaños guardado (que ya no cuadraría).
     if (action.age) { patch.age = parseInt(action.age, 10); patch.birthDate = null; items.push(`Edad: ${patch.age} años`); }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(action.birthDate || "") && edadDe({ birthDate: action.birthDate }) >= 10 && edadDe({ birthDate: action.birthDate }) <= 100) { patch.birthDate = action.birthDate; patch.age = edadDe({ birthDate: action.birthDate }); items.push(`Cumpleaños: ${cumpleanosEscrito(action.birthDate)}`); }
+    const altura = Math.round(numero(action.heightCm) || 0);
+    if (altura >= 100 && altura <= 230 && altura !== profile?.heightCm) { patch.heightCm = altura; items.push(`Altura: ${profile?.heightCm ? `${profile.heightCm} → ` : ""}${altura} cm`); }
     // El peso ya NO se guarda directo en settings acá — pasa por
     // onAddMeasurement, el mismo camino que si lo cargaras a mano en
     // Progreso → Medidas, así queda en su historial con fecha (y de paso
@@ -30787,64 +31303,6 @@ function buildActionPlan(action, ctx) {
       confirm: () => { if (Object.keys(patch).length) onUpdateProfile(patch); if (newWeight != null) onAddMeasurement?.("weight", newWeight); },
     };
   }
-  if (action.type === "config_ciclo") {
-    const patch = {}; const items = [];
-    if (typeof action.deloadEnabled === "boolean") { patch.deloadEnabled = action.deloadEnabled; items.push(`Semanas de descarga: ${action.deloadEnabled ? "activadas" : "desactivadas (ciclo continuo)"}`); }
-    if (action.trainWeeks) { patch.trainWeeks = Math.min(12, Math.max(2, Math.round(numero(action.trainWeeks) || 7))); items.push(`Semanas de entrenamiento: ${patch.trainWeeks}`); }
-    if (action.deloadWeeks) { patch.deloadWeeks = Math.min(4, Math.max(1, Math.round(numero(action.deloadWeeks) || 1))); items.push(`Semanas de descarga: ${patch.deloadWeeks}`); }
-    if (action.deloadPct) { const pct = numero(action.deloadPct) || 0.9; patch.deloadPct = Math.min(1, Math.max(0.5, pct > 1 ? pct / 100 : pct)); patch.descargaElegida = true; items.push(`Carga en descarga: ${Math.round(patch.deloadPct * 100)}%`); }
-    if (action.deloadSetDivisor) { patch.deloadSetDivisor = Math.min(4, Math.max(1, numero(action.deloadSetDivisor) || 2)); items.push(`Reducción de series: ÷${patch.deloadSetDivisor}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar configuración de ciclo y descarga", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar cambios", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_apariencia") {
-    if (action.theme !== "dark" && action.theme !== "light") return null;
-    const patch = { theme: action.theme };
-    return { kind: "settings", title: "Cambiar apariencia", items: [`Tema: ${action.theme === "light" ? "Claro" : "Oscuro"}`], settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_descanso") {
-    const patch = {}; const items = [];
-    if (["sound", "vibration", "both"].includes(action.alertType)) { patch.alertType = action.alertType; items.push(`Aviso al terminar: ${{ sound: "Sonido", vibration: "Vibración", both: "Ambos" }[action.alertType]}`); }
-    if (action.restLong) { patch.restLong = Math.min(600, Math.max(30, Math.round(numero(action.restLong) || 180))); items.push(`Descanso ejercicios pesados: ${patch.restLong}s`); }
-    if (action.restShort) { patch.restShort = Math.min(600, Math.max(30, Math.round(numero(action.restShort) || 90))); items.push(`Descanso resto: ${patch.restShort}s`); }
-    if (typeof action.autoStartRestTimer === "boolean") { patch.autoStartRestTimer = action.autoStartRestTimer; items.push(`Cronómetro automático: ${action.autoStartRestTimer ? "activado" : "desactivado"}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar descanso entre series", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_notificaciones") {
-    const patch = {}; const items = [];
-    if (typeof action.reminderEnabled === "boolean") { patch.reminderEnabled = action.reminderEnabled; items.push(`Avisos de entrenamiento: ${action.reminderEnabled ? "activados" : "desactivados"}`); }
-    if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(action.reminderTime || ""))) { patch.reminderTime = String(action.reminderTime).padStart(5, "0"); items.push(`Hora del aviso: ${patch.reminderTime}`); }
-    if (typeof action.weeklyRecapEnabled === "boolean") { patch.weeklyRecapEnabled = action.weeklyRecapEnabled; items.push(`Resumen semanal: ${action.weeklyRecapEnabled ? "activado" : "desactivado"}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar notificaciones", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_unidad") {
-    if (action.weightUnit !== "kg" && action.weightUnit !== "lbs") return null;
-    const patch = { weightUnit: action.weightUnit };
-    return { kind: "settings", title: "Cambiar unidad de peso", items: [`Unidad: ${action.weightUnit}`], settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  // Qué ves al registrar una serie — mismos campos que el modal de Perfil
-  // ("Personalizá tu ficha"), expuestos acá para poder prenderlos/apagarlos
-  // por chat en vez de tener que ir a buscarlos.
-  if (action.type === "config_ficha") {
-    const FICHA_FIELDS = { showGeneralWarmup: "Calentamiento general", showRpe: "Esfuerzo (RPE/RIR)", showWarmup: "Aproximaciones", show1RMPercent: "Porcentaje de 1RM", showCoaching: "Consejos al guardar", showExerciseNote: "Consejos del ejercicio", showPersonalNote: "Notas por serie", showStagnation: "Aviso de estancamiento", showProgressionSuggestion: "Progresión sugerida", showMuscle: "El músculo de cada ejercicio", compactSetRow: "Filas compactas" };
-    const patch = {}; const items = [];
-    Object.keys(FICHA_FIELDS).forEach((key) => {
-      if (typeof action[key] === "boolean") { patch[key] = action[key]; items.push(`${FICHA_FIELDS[key]}: ${action[key] ? "activado" : "desactivado"}`); }
-    });
-    if (action.rpeDisplayMode === "rpe" || action.rpeDisplayMode === "rir") { patch.rpeDisplayMode = action.rpeDisplayMode; items.push(`Mostrar esfuerzo como: ${action.rpeDisplayMode.toUpperCase()}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar qué ves al registrar", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  // Medida corporal suelta (cintura, pecho, brazo, pierna) — el peso ya
-  // tiene su propio camino en editar_perfil (queda en el mismo historial).
-  if (action.type === "agregar_medida") {
-    const meta = MEASUREMENT_TYPES.find((t) => t.k === action.tipo);
-    const value = numero(action.valor) ?? NaN;
-    if (!meta || meta.k === "weight" || isNaN(value) || value <= 0) return null;
-    return { kind: "list", title: "Agregar medida", items: [`${meta.l}: ${value}${meta.unit}`], confirmLabel: "Guardar", confirm: () => onAddMeasurement?.(meta.k, value) };
-  }
   // Registrar una marca directo por chat/voz — sin tocar Rutina. Se guarda
   // en la MISMA serie (exerciseId_setIndex) que ve la app, así el récord,
   // el rango muscular y el historial se actualizan solos.
@@ -30853,7 +31311,7 @@ function buildActionPlan(action, ctx) {
     const reps = numero(action.reps);
     // Sin peso sólo vale a peso corporal (lo dicen sus marcas o su nombre).
     const deAntes = lib ? Object.entries(profile?.logs || {}).filter(([k, v]) => Array.isArray(v) && parseLogKey(k).exerciseId === lib.id).flatMap(([, v]) => v) : [];
-    const kg = action.kg != null ? numero(action.kg) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
+    const kg = action.kg != null ? kgExacto(profile, lib?.id, numero(action.kg), settings) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
     if (!lib || lib.cardio || !(reps > 0) || kg == null || kg < 0) return null;
     // Un ejercicio que está en dos días anota en el día que dijo o en el de hoy.
     const activa = modeloActivo(profile);
@@ -30869,8 +31327,11 @@ function buildActionPlan(action, ctx) {
     const rpeDicho = numero(action.rpe);
     const rpe = rpeDicho >= 1 && rpeDicho <= 10 ? rpeDicho : null;
     const key = `${lib.id}_${setIndex}`;
+    const pisa = (profile?.logs?.[key] || []).find(hoyEn);
+    if (!serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
     return {
-      kind: "set", title: "Registrar marca de hoy",
+      kind: "set", title: pisa ? "Corregir la serie de hoy" : "Registrar marca de hoy",
+      ...(pisa ? { avisos: [`Hoy dice ${marcaTexto(pisa, settings)}: queda ${marcaTexto({ reps, kg }, settings)}.`] } : {}),
       items: [`${lib.name} · S${setIndex + 1}: ${reps}×${kgToDisplay(kg, settings?.weightUnit || "kg")}${weightLabel(settings?.weightUnit || "kg")}${rpe ? ` · RPE ${rpe}` : ""}`],
       setPreview: { exerciseName: lib.name, reps, kg, rpe, unit: settings?.weightUnit || "kg", isNewPR: wouldBeNewPR(profile, lib.id, setIndex, kg, reps) },
       confirmLabel: "Guardar",
@@ -30902,22 +31363,28 @@ function buildActionPlan(action, ctx) {
     if (!dayKey) return null;
     const day = activeDef.days[dayKey];
     if (action.op === "agregar") {
-      const lib = matchExerciseToLibrary(action.exercise || "");
+      const nombrePropio = String(action.exercise || "").trim().slice(0, 60);
+      const enLista = matchExerciseToLibrary(nombrePropio);
+      // Uno que no está en el catálogo se crea, como en el armado: con sus
+      // marcas de antes si ya lo habías usado.
+      const lib = action.propio !== true && enLista ? enLista : nombrePropio.length > 2 ? { id: findExistingCustomExerciseId(profile?.logs || {}, nombrePropio) || builderUid("custom"), name: nombrePropio, muscle: MUSCLE_GROUPS.find((g) => nombreCoincide(g.label, String(action.musculo || "-")))?.label || "Personalizado", propio: true } : null;
       if (!lib) return null;
+      if ((day.exercises || []).some((e) => normalizeExerciseText(exName(e)) === normalizeExerciseText(lib.name))) return noSePudo("Ya está en ese día", [`${day.label} ya tiene ${lib.name}.`]);
       const setsCount = Math.max(1, Math.min(8, Math.round(numero(action.setsCount) || 3)));
       const repRange = String(action.repRange || "8-10").slice(0, 9);
       const sets = Array.from({ length: setsCount }, () => ({ repRange }));
       const exercises = day.exercises || [];
-      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: [...exercises, { libId: lib.id, sets }] } } };
+      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: [...exercises, lib.propio ? { id: lib.id, name: lib.name, muscle: lib.muscle, sets } : { libId: lib.id, sets }] } } };
       const diffItems = [...exercises.map((e) => ({ name: exName(e), status: "same" })), { name: lib.name, status: "added", detail: `${setsCount}×${repRange}` }];
-      return { kind: "diff", title: `Agregar a "${day.label}"`, items: [`${lib.name}: ${setsCount} series de ${repRange}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Agregar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
+      return { kind: "diff", ...(lib.propio ? { avisos: ["No está en el catálogo: se crea como tuyo."] } : {}), title: `Agregar a "${day.label}"`, items: [`${lib.name}: ${setsCount} series de ${repRange}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Agregar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
+    if (action.op === "mover" || action.op === "superserie") return planDeOrden(action, ctx, { activeId, activeDef, dayKey, exName, lugarDe });
     if (action.op === "quitar") {
       const exercises = day.exercises || [];
       const idx = lugarDe(exercises, action.exercise);
       if (idx < 0) return null;
       const removedName = exName(exercises[idx]);
-      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: exercises.filter((_, i) => i !== idx) } } };
+      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: sinElDe(exercises, idx) } } };
       const diffItems = exercises.map((e, i) => ({ name: exName(e), status: i === idx ? "removed" : "same" }));
       return { kind: "diff", title: `Quitar de "${day.label}"`, items: [`Se saca "${removedName}"`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Quitar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
@@ -30949,16 +31416,22 @@ function buildActionPlan(action, ctx) {
       const antes = ex.sets || [];
       const nuevas = Number.isFinite(Number(action.setsCount)) && Number(action.setsCount) > 0 ? Math.max(1, Math.min(8, Math.round(Number(action.setsCount)))) : antes.length;
       const rango = action.repRange ? String(action.repRange).slice(0, 9) : null;
-      if (nuevas === antes.length && !rango) return null;
+      const TIPOS = { normal: "normal", dropset: "drop-set", restpause: "rest-pause" };
+      const tipo = TIPOS[action.tipo] ? action.tipo : null, sola = indiceDeSerie(action.setIndex);
+      if (sola != null && sola >= nuevas) return noSePudo(`No hay serie ${sola + 1}`, [`${exName(ex)} tiene ${antes.length}.`]);
+      if (nuevas === antes.length && !rango && !tipo) return null;
       const sets = Array.from({ length: nuevas }, (_, k) => {
         // Una serie nueva copia la de arriba, sin su plan.
         const base = antes[k] || serieSinPlan(antes[antes.length - 1]);
-        return { ...base, ...(rango ? { repRange: rango } : {}) };
+        if (sola != null && k !== sola) return base;
+        return { ...base, ...(rango ? { repRange: rango } : {}), ...(tipo ? { type: tipo } : {}) };
       });
       const newExercises = exercises.map((e, k) => (k === idx ? { ...e, sets } : e));
       const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: newExercises } } };
       const rangoAntes = antes[0]?.repRange || "";
-      const detalleAntes = `${antes.length}×${rangoAntes}`, detalleDespues = `${nuevas}×${rango || rangoAntes}`;
+      const enSerie = sola != null ? `serie ${sola + 1}: ` : "", deTipo = (t) => (t && t !== "normal" ? ` ${TIPOS[t] || t}` : "");
+      const detalleAntes = `${enSerie}${sola != null ? antes[sola]?.repRange || rangoAntes : `${antes.length}×${rangoAntes}`}${tipo ? deTipo(antes[sola ?? 0]?.type) : ""}`, detalleDespues = `${sola != null ? rango || antes[sola]?.repRange || rangoAntes : `${nuevas}×${rango || rangoAntes}`}${tipo ? deTipo(tipo) : ""}`;
+      if (detalleAntes === detalleDespues) return noSePudo("Ya está así", [`${exName(ex)}: ${detalleAntes}.`]);
       const diffItems = exercises.map((e, k) => (k === idx ? { name: exName(e), status: "after", detail: `${detalleAntes} → ${detalleDespues}` } : { name: exName(e), status: "same" }));
       return { kind: "diff", title: `Ajustar en "${day.label}"`, items: [`${exName(ex)}: ${detalleAntes} → ${detalleDespues}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Ajustar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
@@ -30974,7 +31447,7 @@ function buildActionPlan(action, ctx) {
     const { id: foundId, def: foundDef } = halladas[0];
     if (action.op === "eliminar") {
       if (!onDeleteRoutine) return null;
-      return { kind: "list", title: `Eliminar "${foundDef.name}"`, items: ["Esta acción no se puede deshacer."], confirmLabel: "Eliminar", confirm: () => onDeleteRoutine(foundId) };
+      return { kind: "list", title: `Eliminar "${foundDef.name}"`, items: ["Sale de tus rutinas. Tus marcas quedan."], ...(foundId === profile?.activeRoutineId ? { sinDeshacer: "Es tu rutina activa: vas a tener que elegir otra para seguir, y esto no se puede deshacer." } : {}), confirmLabel: "Eliminar", confirm: () => onDeleteRoutine(foundId) };
     }
     if (action.op === "duplicar") {
       if (!onCreateRoutine) return null;
@@ -31012,23 +31485,7 @@ function buildActionPlan(action, ctx) {
   }
   if (action.type === "finalizar_sesion") {
     if (!onEndSession || !profile?.activeSession) return null;
-    return { kind: "list", title: "Finalizar sesión de hoy", items: ["Se guarda tu entrenamiento en el historial y suma a tu racha."], confirmLabel: "Finalizar sesión", confirm: () => onEndSession() };
-  }
-  // Corregir un récord a mano (mismo mecanismo que el lápiz de "editar
-  // récord" en Progreso) — para cuando el historial no refleja tu marca
-  // real (por ejemplo, la cargaste antes de usar la app).
-  if (action.type === "corregir_record") {
-    const lib = ejercicioDeKettle(profile, action.exercise);
-    const reps = numero(action.reps), kg = action.kg == null && suenaAPesoCorporal(lib?.name) ? 0 : numero(action.kg);
-    if (!lib || !(reps > 0) || kg == null || kg < 0 || !onLogSet) return null;
-    const setIndex = indiceDeSerie(action.setIndex) ?? 0;
-    const prKey = `${lib.id}_${setIndex}_pr_override`;
-    return {
-      kind: "record", title: "Corregir récord", items: [`${lib.name} · S${setIndex + 1}: ${reps}×${kgToDisplay(kg, settings?.weightUnit || "kg")}${weightLabel(settings?.weightUnit || "kg")}`],
-      recordPreview: { exerciseName: lib.name, reps, kg, unit: settings?.weightUnit || "kg" },
-      confirmLabel: "Guardar récord",
-      confirm: () => onLogSet((prev) => ({ ...prev, [prKey]: { kg, reps, date: todayStr(), manual: true } })),
-    };
+    return { kind: "list", title: "Finalizar sesión de hoy", sinDeshacer: "Una vez finalizada no se puede volver a abrir.", items: ["Se guarda tu entrenamiento en el historial y suma a tu racha."], confirmLabel: "Finalizar sesión", confirm: () => onEndSession() };
   }
   // Cargar metas de peso×reps por semana para una serie puntual de un
   // ejercicio de la rutina ACTIVA — el mismo mecanismo de "rutina
@@ -31240,7 +31697,7 @@ function buildActionPlan(action, ctx) {
     const today = todayStr();
     return {
       kind: "list", title: `Reiniciar "${day.label}" de hoy`,
-      items: ["Borra las marcas de HOY de este día, no toca otros días ni tus récords."],
+      items: [`Se borra lo que anotaste hoy en ${day.label}. Los otros días no cambian.`],
       confirmLabel: "Reiniciar día",
       confirm: () => {
         onLogSet((prev) => {
@@ -31279,7 +31736,7 @@ function buildActionPlan(action, ctx) {
     const currentSchedule = activeDef.weekSchedule || defaultWeekSchedule(activeDef.dayOrder || []);
     const newDef = { ...activeDef, weekSchedule: { ...currentSchedule, [wk]: dayKey } };
     const wkLabel = WEEKDAY_SHORT_LABELS[WEEKDAY_KEYS.indexOf(wk)];
-    return { kind: "list", title: "Cambiar cronograma semanal", items: [`${wkLabel}: ${dayLabel}`], confirmLabel: "Guardar cambio", confirm: () => onCreateRoutine(activeId, newDef) };
+    return { kind: "list", title: "Cambiar cronograma semanal", items: [`${wkLabel}: ${activeDef.days[currentSchedule[wk]]?.label || "Descanso"} → ${dayLabel}`], confirmLabel: "Guardar cambio", confirm: () => onCreateRoutine(activeId, newDef) };
   }
   // LAS ACCIONES NUEVAS DE KETTLE (18/12, pedido: "que pueda hacer más cosas
   // dentro de la app"). Cada una se confirma con su botón, como las demás.
@@ -31297,7 +31754,8 @@ function buildActionPlan(action, ctx) {
       kind: "settings", title: activar ? "Descarga esta semana" : saltea ? "Saltear la descarga" : "Volver al entrenamiento esta semana",
       items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : [saltea ? "Empezás el próximo ciclo: esta semana pasa a ser la 1." : "Esta semana vuelve a ser de entrenamiento."],
       confirmLabel: activar ? "Hacer descarga" : saltea ? "Empezar el ciclo" : "Volver a entrenar",
-      confirm: () => onCambiarDescarga(activar),
+      // Se deshace desde su propio aviso, que también devuelve el ciclo.
+      deshaceAparte: true, confirm: () => onCambiarDescarga(activar),
     };
   }
   // Una marca en la gráfica de Evolución (Progreso › Ejercicios), como "Marcar
@@ -31504,44 +31962,10 @@ function WarmupPlanPreview({ dayLabel, drillNames }) {
 // Por eso ahora en el mensaje guardado va la CLAVE del ajuste (un string) y
 // el ícono se resuelve recién al dibujar. Nada que no sobreviva a JSON entra
 // en algo que se persiste.
-const SETTINGS_FIELD_META = {
-  reminderEnabled: { icon: Bell, label: "Recordatorio diario", format: (v) => (v ? "Activado" : "Desactivado") },
-  reminderTime: { icon: Clock, label: "Hora del recordatorio", format: (v) => v },
-  weeklyRecapEnabled: { icon: Calendar, label: "Resumen semanal", format: (v) => (v ? "Activado" : "Desactivado") },
-  weightUnit: { icon: Percent, label: "Unidad de peso", format: (v) => (v === "lbs" ? "Libras (lbs)" : "Kilos (kg)") },
-  theme: { icon: Sun, label: "Tema", format: (v) => (v === "light" ? "Claro" : "Oscuro") },
-  alertType: { icon: Bell, label: "Aviso de descanso", format: (v) => ({ sound: "Sonido", vibration: "Vibración", both: "Sonido y vibración" }[v] || v) },
-  restLong: { icon: Timer, label: "Descanso largo", format: (v) => `${v}s` },
-  restShort: { icon: Timer, label: "Descanso corto", format: (v) => `${v}s` },
-  autoStartRestTimer: { icon: Play, label: "Auto-iniciar descanso", format: (v) => (v ? "Activado" : "Desactivado") },
-  deloadEnabled: { icon: Zap, label: "Semana de descarga", format: (v) => (v ? "Activada" : "Desactivada") },
-  trainWeeks: { icon: Calendar, label: "Semanas de entrenamiento", format: (v) => `${v}` },
-  deloadWeeks: { icon: Calendar, label: "Semanas de descarga", format: (v) => `${v}` },
-  deloadPct: { icon: Percent, label: "Carga en descarga", format: (v) => `${Math.round(v * 100)}%` },
-  deloadSetDivisor: { icon: Layers, label: "Series en descarga", format: (v) => `÷${v}` },
-  showRpe: { icon: Eye, label: "Mostrar RPE", format: (v) => (v ? "Sí" : "No") },
-  rpeDisplayMode: { icon: Eye, label: "Modo de esfuerzo", format: (v) => (v === "rir" ? "RIR" : "RPE") },
-  showWarmup: { icon: Flame, label: "Aproximaciones", format: (v) => (v ? "Sí" : "No") },
-  show1RMPercent: { icon: Percent, label: "% de 1RM", format: (v) => (v ? "Sí" : "No") },
-  showCoaching: { icon: Sparkles, label: "Consejos técnicos", format: (v) => (v ? "Sí" : "No") },
-  showExerciseNote: { icon: StickyNote, label: "Nota del ejercicio", format: (v) => (v ? "Sí" : "No") },
-  showPersonalNote: { icon: StickyNote, label: "Nota personal", format: (v) => (v ? "Sí" : "No") },
-  showStagnation: { icon: AlertTriangle, label: "Aviso de estancamiento", format: (v) => (v ? "Sí" : "No") },
-  showProgressionSuggestion: { icon: TrendingUp, label: "Sugerencia de progresión", format: (v) => (v ? "Sí" : "No") },
-  compactSetRow: { icon: Layers, label: "Filas compactas", format: (v) => (v ? "Sí" : "No") },
+// Sólo el ícono: el nombre y los valores de cada ajuste, en kettle-config.js.
+const ICONO_DE_AJUSTE = {
+  reminderEnabled: Bell, reminderTime: Clock, weeklyRecapEnabled: Calendar, weightUnit: Percent, theme: Sun, alertType: Bell, restLong: Timer, restShort: Timer, autoStartRestTimer: Play, deloadEnabled: Zap, trainWeeks: Calendar, deloadWeeks: Calendar, deloadPct: Percent, deloadSetDivisor: Layers, showRpe: Eye, rpeDisplayMode: Eye, showWarmup: Flame, show1RMPercent: Percent, showCoaching: Sparkles, showExerciseNote: StickyNote, showPersonalNote: StickyNote, showStagnation: AlertTriangle, showProgressionSuggestion: TrendingUp, compactSetRow: Layers, adaptacionTrasDescarga: Zap, restBetweenExercises: Timer, restBetweenExercisesSec: Timer, avisosSociales: Bell, avisoAmigoEntrena: Bell, showGeneralWarmup: Flame,
 };
-function buildSettingsChanges(action) {
-  const changes = [];
-  Object.entries(action || {}).forEach(([k, v]) => {
-    if (k === "type" || v == null) return;
-    const meta = SETTINGS_FIELD_META[k];
-    if (!meta) return;
-    // Sólo strings: esto se guarda con el mensaje y tiene que sobrevivir a
-    // JSON (ver el comentario de SETTINGS_FIELD_META).
-    changes.push({ campo: k, label: meta.label, value: meta.format(v) });
-  });
-  return changes;
-}
 function SettingsChangePreview({ changes }) {
   return (
     <ul className="ia-ajustes">
@@ -31549,7 +31973,7 @@ function SettingsChangePreview({ changes }) {
         // Las conversaciones guardadas ANTES del arreglo traen un c.icon roto
         // y sin c.campo: se ignora el ícono viejo por completo y esas filas
         // caen en el genérico en vez de tirar abajo la app.
-        const Icono = SETTINGS_FIELD_META[c.campo]?.icon || SlidersHorizontal;
+        const Icono = ICONO_DE_AJUSTE[c.campo] || SlidersHorizontal;
         return (
           <li key={i} className="ia-ajuste">
             <span className="galleta icono-galleta chica" aria-hidden="true"><Icono size={15} /></span>
@@ -31855,7 +32279,7 @@ const MAIL_SOPORTE = "deolmosagustin@gmail.com";
 // pestaña").
 const PestanaActiva = createContext(true);
 
-function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMessages, conversations = [], activeConversationId = null, onNewConversation, onSwitchConversation, onDeleteConversation, onRenameConversation, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onDeleteRoutine, onNavigate, onStartSession, onEndSession }) {
+function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMessages, conversations = [], activeConversationId = null, onNewConversation, onSwitchConversation, onDeleteConversation, onRenameConversation, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onDeleteRoutine, onNavigate, onStartSession, onEndSession, onSetCycleStart }) {
   const tizaHoy = usePrimeraVezHoy("pizarra");
   const pestanaActiva = useContext(PestanaActiva);
   // EL BORRADOR (A9): con una charla nueva, el borrador pasa por la pizarra
@@ -31884,8 +32308,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   // actionCtx) la reconstruye al vuelo con los handlers actuales.
   const actionCtx = useMemo(() => ({
     profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement,
-    onLogSet: setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession,
-  }), [profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession]);
+    onLogSet: setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession, onSetCycleStart,
+  }), [profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession, onSetCycleStart]);
   const [input, setInput] = useState("");
   // BUG FIX (encontrado auditando): antes esto era un solo booleano
   // compartido por TODAS las conversaciones — mandar un mensaje en una y
@@ -32017,6 +32441,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   // mensaje de error, simplemente se corta.
   const abortControllerRef = useRef(null);
   const userAbortedRef = useRef(false);
+  const porDeshacerRef = useRef(null);
   const handleStopGenerating = () => {
     userAbortedRef.current = true;
     abortControllerRef.current?.abort();
@@ -32118,7 +32543,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
       const dayKeyHoy = cronogramaDe(profile)?.[todayWeekdayKey()] || null;
       const diaEnCurso = profile?.activeSession?.dayKey || dayKeyHoy;
-      const esDescarga = !!weekInfoForAI && settings?.deloadEnabled !== false && (weekInfoForAI.isDeload || settings?.descargaManual === weekInfoForAI.totalWeek);
+      const esDescarga = esSemanaDeDescarga(cycleStart, settings);
       const nombreDelDia = (dk) => activeResolved?.days?.[dk]?.label || null;
       let seriesDeHoy = null;
       try { seriesDeHoy = seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey: diaEnCurso, descarga: profile?.activeSession ? !!profile.activeSession.deload : esDescarga }); } catch (e) { console.warn("[IA] lo de hoy:", e); }
@@ -32142,6 +32567,10 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const repetidos = activeResolved ? new Set(copiasDeRutina(buildRoutineModel(activeResolved)).filter((c) => c.repetido).map((c) => c.id)) : new Set();
       const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
       const diaDe = (id, d, h) => (repetidos.has(id) ? nombreDelDia(h?.dia || Object.keys(fechasPorDia).find((dk) => fechasPorDia[dk].has(d))) : null);
+      // Lo planeado contra lo hecho y los pasos que la app sabe aplicar: Kettle
+      // propone uno con {"type":"paso","id":"p1"}.
+      let balance = null;
+      try { balance = balanceDelPerfil(profile, cycleStart); } catch (e) { console.warn("[IA] balance:", e); }
       const buildAiContext = (maxEjercicios = 18, conExtra = true) => {
         let analisis = null;
         try {
@@ -32149,7 +32578,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
             logs, sesiones: profile?.trainingSessions || [], hoy: todayStr(), info: infoEj,
             factor: (id) => settings?.dumbbellDouble?.[id] || EXERCISE_LIBRARY_BY_ID[id]?.loadFactor || 1,
             planeadosPorSemana: Object.values(cronogramaDe(profile) || {}).filter(Boolean).length || null,
-            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios, unidad: unidadIA, diaDe,
+            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios, unidad: unidadIA, diaDe, conTendencias: !balance?.pasos.length,
           });
         } catch (e) { console.warn("[IA] análisis:", e); }
         return {
@@ -32159,6 +32588,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           otrasRutinas,
           ajustes: ajustesParaIA(settings, (id) => infoEj(id)?.nombre),
           analisis,
+          planVsHecho: balanceEnTexto(balance),
           ...(conExtra ? { resumenExtra: resumenParaIA({ profile, logs, settings, routineDef: activeResolved }) } : {}),
         };
       };
@@ -32187,7 +32617,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // hablaban ni si ya estaba aplicado.
       const propuesta = [...ultimos].reverse().find((m) => m.role === "assistant" && m.action);
       if (propuesta) {
-        const estado = { confirmed: "la aplicó", discarded: "la descartó", pending: "todavía no la confirmó" }[propuesta.planStatus] || "quedó sin efecto";
+        const estado = { confirmed: "la aplicó", undone: "la aplicó y después la deshizo", discarded: "la descartó", pending: "todavía no la confirmó" }[propuesta.planStatus] || "quedó sin efecto";
         const rutinaPropuesta = propuesta.action.type === "crear_rutina" && propuesta.planStatus !== "discarded" ? ` Era: ${JSON.stringify(propuesta.action).slice(0, 2500)}` : "";
         history[history.length - 1].parts[0].text += `\n\n(Dato de la app, no lo menciones: tu última propuesta fue ${propuesta.action.type} y ${estado}.${rutinaPropuesta})`;
       }
@@ -32332,7 +32762,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         } else if (result?.cortada && !action) {
           textAfterAction = `${textAfterAction}…\n\nMe quedé a mitad de camino. Decime "seguí" y continúo.`;
         }
+        // Primero contra lo que dijo (en su unidad), después a kilos.
+        action = sinInventar(action, history.filter((h) => h.role === "user").slice(-3).map((h) => h.parts?.[0]?.text).join(" · "));
         action = accionEnKilos(action, unidadIA);
+        // Un paso ya calculado por la app: se cambia por la acción de verdad
+        // (sus pesos ya están en kilos), así la propuesta no depende de la lista.
+        if (action?.type === "paso") action = balance?.pasos.find((p) => p.id === String(action.id))?.accion || action;
         const leida = parseQuestion(textAfterAction);
         const plan = action ? planDeKettle(action, actionCtx) : null;
         const question = leida.question;
@@ -32350,7 +32785,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         // sumarlo acá cada vez que se agrega un "kind" nuevo.
         const planSummary = plan ? { ...plan } : null;
         if (planSummary) delete planSummary.confirm;
-        setMessages((prev) => [...prev, { role: "assistant", text, plan: planSummary, action: plan ? action : null, planStatus: plan ? (plan.kind === "unresolved" ? "unresolved" : "pending") : null, question, sources, date: new Date().toISOString() }], targetConvId);
+        setMessages((prev) => [...prev, { role: "assistant", text, plan: planSummary, action: plan ? plan.accion || action : null, planStatus: plan ? (plan.kind === "unresolved" ? "unresolved" : "pending") : null, question, sources, date: new Date().toISOString() }], targetConvId);
       } catch (err) {
         // Si lo cortaste vos con "Detener", no hay error que mostrar — fue
         // una acción tuya, no una falla. Solo se corta en silencio.
@@ -32482,6 +32917,9 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
     // resultado (sea sync o async) antes de festejar, y se marca error si
     // falla — mismo criterio que ya usa ExportCenterCard para el mismo caso
     // desde Perfil y la pestaña Rutinas.
+    // Para poder deshacerla: cómo estaba el perfil justo antes (ver el efecto
+    // de abajo). Si se cierra o se abre una sesión, no se ofrece.
+    porDeshacerRef.current = livePlan.sinDeshacer || livePlan.deshaceAparte || m.action?.type === "navegar" ? null : { antes: profile, indice: msgIndex, conv: activeConversationId, hasta: Date.now() + 1500 };
     Promise.resolve()
       .then(() => livePlan.confirm())
       .then(() => {
@@ -32494,6 +32932,43 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         console.error("[chat] No se pudo aplicar la acción:", err);
         setMessages((prev) => prev.map((mm, i) => (i === msgIndex ? { ...mm, planStatus: "error" } : mm)));
       });
+  };
+  // Lo que cambió al aplicar una propuesta queda con su mensaje (sólo en las
+  // tres últimas): con eso, "Deshacer" vuelve atrás sin tocar lo de después.
+  useEffect(() => {
+    const p = porDeshacerRef.current;
+    if (!p || profile === p.antes) return;
+    if (Date.now() > p.hasta) { porDeshacerRef.current = null; return; }
+    const cambio = queCambio(p.antes, profile);
+    if (!cambio) return;
+    porDeshacerRef.current = null;
+    if ((p.antes?.activeSession?.startedAt || null) !== (profile?.activeSession?.startedAt || null)) return;
+    setMessages((prev) => {
+      const con = prev.map((mm, i) => (i === p.indice ? { ...mm, deshacer: cambio } : mm));
+      const quedan = new Set(con.map((mm, i) => (mm.deshacer ? i : -1)).filter((i) => i >= 0).slice(-3));
+      return con.map((mm, i) => { if (!mm.deshacer || quedan.has(i)) return mm; const sin = { ...mm }; delete sin.deshacer; return sin; });
+    }, p.conv);
+  }, [profile, setMessages]);
+  const handleDeshacer = (msgIndex) => {
+    const parche = parcheParaDeshacer(profile, messages[msgIndex]?.deshacer);
+    // Con una sesión en curso no se cambia de rutina por atrás.
+    const ok = parche && !("activeRoutineId" in parche && profile?.activeSession);
+    if (ok) { onUpdateProfile(parche); haptic(12); }
+    setMessages((prev) => prev.map((mm, i) => { if (i !== msgIndex) return mm; const sin = { ...mm, planStatus: ok ? "undone" : mm.planStatus, noSeDeshizo: !ok }; delete sin.deshacer; return sin; }));
+  };
+  // Había más de una posible: la que toca pasa a ser la propuesta, sin
+  // preguntarle de nuevo a la IA ni gastar otra consulta.
+  const handleElegir = (msgIndex, j) => {
+    const opcion = messages[msgIndex]?.plan?.elegir?.[j];
+    if (!opcion || isSending) return;
+    const plan = planDeKettle(opcion.action, actionCtx), resumen = { ...plan };
+    delete resumen.confirm;
+    const date = new Date().toISOString();
+    setMessages((prev) => [
+      ...prev.map((mm, i) => (i === msgIndex ? { ...mm, elegida: j } : mm)),
+      { role: "user", text: opcion.texto, date },
+      { role: "assistant", text: plan.kind === "unresolved" ? "No pude con esa." : "Te lo dejo listo para confirmar.", plan: resumen, action: plan.accion || opcion.action, planStatus: plan.kind === "unresolved" ? "unresolved" : "pending", date },
+    ]);
   };
   const handleDiscardPlan = (msgIndex) => {
     setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, planStatus: "discarded" } : m)));
@@ -32905,6 +33380,13 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                 <ul className="plan-ia-items">
                   {livePlan.items.map((item, j) => <li key={j}>{item}</li>)}
                 </ul>
+                {Array.isArray(m.plan.elegir) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {m.plan.elegir.map((o, j) => (
+                      <button key={j} disabled={m.elegida != null} aria-pressed={m.elegida === j} onClick={() => handleElegir(i, j)} className={`ia-opcion ${m.elegida === j ? "elegida" : ""}`}>{o.texto}</button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {m.plan && m.planStatus === "pending" && livePlan && typeof livePlan.confirm === "function" && (
@@ -32934,6 +33416,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                       {m.plan.items.map((item, j) => <li key={j}>{item}</li>)}
                     </ul>
                   )}
+                  {(m.plan.avisos?.length > 0 || m.plan.sinDeshacer) && (
+                    <ul className="plan-ia-items mb-3">
+                      {(m.plan.avisos || []).map((x, j) => <li key={j}>{x}</li>)}
+                      {m.plan.sinDeshacer && <li><b>{m.plan.sinDeshacer}</b></li>}
+                    </ul>
+                  )}
                 </RecetaPapel>
                 <div className="receta-botones">
                   <button onClick={() => handleConfirmPlan(i)} className="boton-pildora plan-ia-boton flex-1">{m.plan.confirmLabel}</button>
@@ -32951,7 +33439,14 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
               </div>
             )}
             {m.plan && m.planStatus === "confirmed" && (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold max-w-[85%]"><Check size={12} /> Listo, aplicado.</div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[85%]">
+                <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold"><Check size={12} /> Listo, aplicado.</span>
+                {m.deshacer && <button onClick={() => handleDeshacer(i)} className="boton-tonal !min-h-11 !text-[13px]"><RotateCcw size={14} /> Deshacer</button>}
+                {m.noSeDeshizo && <span className="text-[11px] text-slate-500">No lo deshice: eso cambió después o tenés una sesión en curso.</span>}
+              </div>
+            )}
+            {m.plan && m.planStatus === "undone" && (
+              <div className="mt-2 text-[11px] text-slate-500 max-w-[85%]">Deshecho: quedó como estaba.</div>
             )}
             {/* Ver el BUG FIX en handleConfirmPlan — antes esto no podía
                 pasar nunca (siempre se marcaba "confirmed" sin esperar
@@ -37775,6 +38270,9 @@ export default function App() {
     if (corrimiento) handleSetCycleStart(new Date(new Date(cycleStart).getTime() + corrimiento * 7 * 86400000));
     setDescargaPrevia(false);
   };
+  // Elegir a mano cuándo empezó el ciclo (Perfil y Kettle): las descargas
+  // salteadas eran de la cuenta anterior.
+  const elegirInicioDelCiclo = (d) => { handleSetCycleStart(d); if (getProfileSettings(profile).descargasSalteadas) handleUpdateSettings({ descargasSalteadas: null }); };
   // HACER LA DESCARGA O SALTEARLA, por un solo camino (22/12): lo usan el sello
   // de la placa del día y Kettle. Con `true`, esta semana pasa a descarga sin
   // correr el ciclo; con `false`, vuelve a entrenamiento o, si es la descarga
@@ -38219,8 +38717,8 @@ export default function App() {
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
             <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
             {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={(d) => { handleSetCycleStart(d); if (getProfileSettings(profile).descargasSalteadas) handleUpdateSettings({ descargasSalteadas: null }); }} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
             {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialView onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
@@ -38550,11 +39048,12 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
   window.__dibujos = { drawPRShareCard, drawCycleShareCard, drawPeriodShareCard, drawMuscleRankShareCard, drawSocialProfileShareCard, drawSocialProfileQrCard, dibujarTicket, dibujarManoAMano, dibujarPizarra, dibujarHojaRutina, armarTicket: typeof armarTicket === "function" ? armarTicket : null, MUSCLE_GROUPS, RANK_TIERS };
 }
 
-// Lo que usan los resúmenes de src/resumenes.jsx (se cargan aparte, con React.lazy).
+// Lo que usan los resúmenes de src/resumenes.jsx (se cargan aparte, con React.lazy)
+// y loQueDiriaKettle, para el chat que le va a dar pantalla a Kettle.
 /* eslint-disable react-refresh/only-export-components */
 export {
   ANTERIOR_POLY_ORDER, ANTERIOR_POLY_POINTS, POSTERIOR_POLY_ORDER, POSTERIOR_POLY_POINTS, MUJER_ANTERIOR_POLY_POINTS, MUJER_POSTERIOR_POLY_POINTS,
   BODY_HIGHLIGHTER_SLUG_MAP, MarcaPesa, MarcasTiza, MedallaMes, NOMBRES_MES, LETRAS_SEMANA, DIAS_DE_LA_SEMANA, capaDeVentanas, capitalizar, computePrefixRecap,
-  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal,
+  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal, loQueDiriaKettle,
 };
 /* eslint-enable react-refresh/only-export-components */
