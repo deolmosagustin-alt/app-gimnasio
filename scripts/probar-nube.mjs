@@ -218,6 +218,8 @@ async function loBorrado() {
   if (!(await campos.count())) await b.page.locator(".ejercicio").first().click();
   await campos.first().waitFor();
   await campos.nth(1).fill("40"); await campos.first().fill("8");
+  // Una persona no toca Guardar a milisegundos de escribir: sin esto, a veces sale "Completá reps y kg".
+  await b.page.waitForTimeout(400);
   await b.page.getByRole("button", { name: /^Guardar serie|^Marcar|Guardar/ }).locator("visible=true").first().click();
   ok("lo que B anota después llega a la nube", await hasta(() => cuantas(nube.usuario()) === 1));
   await reabrir(a);
