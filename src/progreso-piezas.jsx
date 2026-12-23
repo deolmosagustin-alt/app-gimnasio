@@ -10,10 +10,11 @@
    La lógica sin React vive en `progreso.js`, con pruebas. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { KG_TO_LBS, kgToDisplay, displayToKg, todayStr } from "./utils";
+import { MapPin, Ruler, Sun, X } from "lucide-react";
+import { KG_TO_LBS, kgToDisplay, displayToKg, temaClaro, todayStr } from "./utils";
 import { numeroEsAR } from "./formato.js";
 import { resumenDeCiclo } from "./entrenamiento.js";
-import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida } from "./progreso.js";
+import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida, fotosEnOrden } from "./progreso.js";
 import { capaDeVentanas, useAndroidBack } from "./App.jsx";
 
 const coma = (n, d = 1) => (n == null || !isFinite(n) ? "–" : numeroEsAR(n, d, 0));
@@ -168,10 +169,16 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
   const [borrar, setBorrar] = useState(null);
   const [errorFoto, setErrorFoto] = useState(false);
   const [subiendo, setSubiendo] = useState(false);
-  const inputFoto = useRef(null);
+  // Antes de cada foto sale el aviso (AvisoFoto). Los dos selectores viven acá,
+  // siempre montados: si se fueran con el aviso, la foto no llegaría.
+  const [pidiendo, setPidiendo] = useState(false);
+  const [comparando, setComparando] = useState(false);
+  const inputCamara = useRef(null), inputGaleria = useRef(null), botonFoto = useRef(null), botonComparar = useRef(null);
+  const enOrden = fotosEnOrden(photos, hoy);
   const fotoActual = ultimoDelChequeo(photos, actual);
   const elegirFoto = async (file) => {
     if (!file) return;
+    setPidiendo(false);
     setSubiendo(true); setErrorFoto(false);
     try { await onAddPhoto?.(file); } catch { setErrorFoto(true); } finally { setSubiendo(false); }
   };
@@ -217,12 +224,14 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
           );
         })}
         <li>
-          <button className={`chequeo-paso ${fotoActual ? "hecho" : ""}`} onClick={() => inputFoto.current?.click()} disabled={subiendo}>
+          <button ref={botonFoto} className={`chequeo-paso ${fotoActual ? "hecho" : ""}`} aria-haspopup="dialog" onClick={() => setPidiendo(true)} disabled={subiendo}>
             <span className="chequeo-paso-n" aria-hidden="true">{fotoActual ? <Tilde /> : 3}</span>
             <span className="chequeo-paso-nombre">{subiendo ? "Guardando la foto…" : "Foto de frente"}{fotoActual && <span className="sr-only">, agregada en este chequeo</span>}<span className="chequeo-privada">Sólo en tu teléfono. No se sube a ningún lado.</span></span>
             {fotoActual && <img src={fotoActual.dataUrl} alt="" className="chequeo-miniatura" />}
           </button>
-          <input ref={inputFoto} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { elegirFoto(e.target.files?.[0]); e.target.value = ""; }} />
+          {[[inputCamara, "environment"], [inputGaleria, undefined]].map(([ref, captura]) => (
+            <input key={captura || "galeria"} ref={ref} type="file" accept="image/*" capture={captura} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { elegirFoto(e.target.files?.[0]); e.target.value = ""; }} />
+          ))}
           {errorFoto && <p className="chequeo-error">No se pudo guardar la foto. Probá con otra.</p>}
         </li>
         <li>
@@ -241,14 +250,15 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
         </li>
       </ul>
 
-      {titulo && (
+      {(titulo || enOrden.length > 1) && (
         <div className="chequeo-comparar">
-          <p className="chequeo-titulo">{titulo}</p>
+          {titulo && <p className="chequeo-titulo">{titulo}</p>}
           {fotos && (
             <div className="chequeo-fotos">
               {[fotos.a, fotos.b].map((f) => <button key={f.id} onClick={() => setFoto(f)} aria-label={`Ver la foto del ${larga(f.date)}`}><img src={f.dataUrl} alt="" /><span>{corta(f.date)}</span></button>)}
             </div>
           )}
+          {enOrden.length > 1 && <button ref={botonComparar} className="boton-tonal chequeo-deslizar" aria-haspopup="dialog" onClick={() => setComparando(true)}><Deslizar /> Antes y ahora</button>}
           {filas.length > 0 && (
             <ul className="chequeo-tabla">
               {filas.map(({ k, l, par }) => {
@@ -311,6 +321,8 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
           </ul>
         </details>
       )}
+      {pidiendo && createPortal(<AvisoFoto anterior={enOrden[enOrden.length - 1]} onSacar={() => inputCamara.current?.click()} onGaleria={() => inputGaleria.current?.click()} onCerrar={() => { setPidiendo(false); botonFoto.current?.focus(); }} />, capaDeVentanas())}
+      {comparando && createPortal(<CompararFotos fotos={enOrden} onCerrar={() => { setComparando(false); botonComparar.current?.focus(); }} />, capaDeVentanas())}
       {foto && createPortal(<VisorFoto foto={foto} onCerrar={() => setFoto(null)} onBorrar={() => { onDeletePhoto?.(foto.id); setFoto(null); }} />, capaDeVentanas())}
     </section>
   );
@@ -338,6 +350,91 @@ function Anotar({ tipo, unidad, inicial, onGuardar, valida }) {
       <button className="chequeo-ok" disabled={!valido} onClick={() => onGuardar(valor)} aria-label={valido ? "Guardar" : "Ese número no parece una medida"}><Tilde /></button>
     </div>
   );
+}
+
+// Una ventana: Escape y el botón atrás la cierran, y Tab no se sale.
+function useVentana(onCerrar) {
+  const caja = useRef(null), cerrar = useRef(onCerrar);
+  useEffect(() => { cerrar.current = onCerrar; });
+  useAndroidBack(onCerrar);
+  useEffect(() => {
+    caja.current?.focus();
+    const f = (e) => {
+      if (e.key === "Escape") cerrar.current();
+      if (e.key !== "Tab" || !caja.current) return;
+      const q = [...caja.current.querySelectorAll("button, input")].filter((x) => !x.disabled), i = q.indexOf(document.activeElement);
+      if (!q.length) return;
+      if (e.shiftKey ? i <= 0 : i === q.length - 1) { e.preventDefault(); q[e.shiftKey ? q.length - 1 : 0].focus(); }
+    };
+    window.addEventListener("keydown", f);
+    return () => window.removeEventListener("keydown", f);
+  }, []);
+  return caja;
+}
+
+/* ANTES DE CADA FOTO (22/12, pedido: que recuerde sacarla siempre en el mismo
+   lugar, a la misma distancia y con la misma luz). Sale siempre, sin "no volver
+   a mostrar". Los botones abren la cámara o la galería en el mismo toque: con
+   una espera en el medio, algunos navegadores lo bloquean. En la app de Android
+   un selector sin `capture` abre sólo la galería, por eso son dos. */
+const IGUAL = [[MapPin, "El mismo lugar"], [Ruler, "La cámara a la misma distancia"], [Sun, "La misma luz"]];
+function AvisoFoto({ anterior, onSacar, onGaleria, onCerrar }) {
+  const caja = useVentana(onCerrar);
+  return (
+    <div className={`foto-fondo ${temaClaro() ? "light-mode" : ""}`} onClick={onCerrar}>
+      <div ref={caja} className="foto-aviso" role="dialog" aria-modal="true" aria-labelledby="foto-aviso-t" aria-describedby="foto-aviso-d" tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+        <div className="foto-aviso-cabeza">
+          <div>
+            <h2 id="foto-aviso-t">{anterior ? "Repetila igual" : "Elegí bien el lugar"}</h2>
+            <p id="foto-aviso-d">{anterior ? "Así se puede comparar con las otras." : "Va a ser el de todas tus fotos, para poder compararlas."}</p>
+          </div>
+          {anterior && <figure><img src={anterior.dataUrl} alt="Tu foto anterior" /><figcaption>{anterior.rotulo}</figcaption></figure>}
+        </div>
+        <ul>{IGUAL.map(([Icono, t]) => <li key={t}><Icono size={20} aria-hidden="true" />{t}</li>)}</ul>
+        <button className="boton-pildora" onClick={onSacar}>Sacar la foto</button>
+        <div className="foto-aviso-otros"><button className="boton-tonal" onClick={onGaleria}>Elegir una</button><button className="boton-tonal neutro" onClick={onCerrar}>Volver</button></div>
+        <p className="foto-aviso-privada">Queda sólo en tu teléfono. No se sube a ningún lado.</p>
+      </div>
+    </div>
+  );
+}
+
+/* ANTES Y AHORA (22/12, "como opción extra"): dos fotos encimadas y una línea
+   que se corre con el dedo. Abajo, qué dos fechas; siempre la más vieja a la
+   izquierda. */
+function CompararFotos({ fotos, onCerrar }) {
+  const caja = useVentana(onCerrar);
+  const [par, setPar] = useState([0, fotos.length - 1]);
+  const [p, setP] = useState(50);
+  const [forma, setForma] = useState(3 / 4);
+  const [a, b] = par.map((i) => fotos[i]);
+  // Con muchas fechas, la elegida queda a la vista.
+  useEffect(() => { caja.current?.querySelectorAll('[aria-checked="true"]').forEach((x) => { x.parentElement.scrollLeft = x.offsetLeft - x.parentElement.offsetLeft - 40; }); }, [par, caja]);
+  if (!a || !b) return null;
+  const elegir = (lado, i) => setPar(lado ? [Math.min(par[0], i - 1), i] : [i, Math.max(par[1], i + 1)]);
+  return (
+    <div ref={caja} className="comparar" role="dialog" aria-modal="true" aria-label="Antes y ahora" tabIndex={-1}>
+      <div className="comparar-arriba"><h2>Antes y ahora</h2><button onClick={onCerrar} aria-label="Cerrar"><X size={22} aria-hidden="true" /></button></div>
+      <div className="comparar-lugar">
+        <div className="comparar-fotos" style={{ "--p": `${p}%`, "--forma": forma }}>
+          <img src={b.dataUrl} alt={`Tu foto del ${larga(b.date)}`} draggable={false} onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setForma(Math.min(1, Math.max(9 / 16, w / h))); }} />
+          <img src={a.dataUrl} alt={`Tu foto del ${larga(a.date)}`} draggable={false} className="antes" />
+          <i aria-hidden="true"><Deslizar /></i>
+          <input type="range" min="0" max="100" value={p} onChange={(e) => setP(Number(e.target.value))} aria-label="Cuánto se ve de la foto de antes" aria-valuetext={`${p} %`} />
+        </div>
+      </div>
+      <div className="comparar-fechas">
+        {["Antes", "Ahora"].map((l, lado) => (
+          <div key={l}><span>{l}</span>
+            <div role="radiogroup" aria-label={l}>{fotos.map((f, i) => ((lado ? i === 0 : i === fotos.length - 1) ? null : <button key={f.id} role="radio" aria-checked={par[lado] === i} onClick={() => elegir(lado, i)}>{f.rotulo}</button>))}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Deslizar() {
+  return <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5.5L2.8 10L7 14.5M13 5.5L17.2 10L13 14.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 function VisorFoto({ foto, onCerrar, onBorrar }) {
@@ -472,6 +569,47 @@ export const CSS_PROGRESO = `
 .chequeo-visor img { max-width: 100%; max-height: 72dvh; border-radius: 18px; object-fit: contain; }
 .chequeo-visor-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; color: #fff; font-size: 14px; }
 .chequeo-visor .boton-tonal { color: #fff; background: rgba(255, 255, 255, .14); }
+.chequeo-deslizar { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+/* EL AVISO DE LA FOTO */
+.foto-fondo { position: fixed; inset: 0; z-index: 150; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .72); }
+.foto-aviso { width: min(520px, 100%); max-height: 94dvh; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 18px max(18px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: var(--surface-1); color: var(--text-strong); outline: none; animation: fotoSube var(--dur-chico) var(--sale); }
+@keyframes fotoSube { from { transform: translateY(24px); opacity: 0; } }
+@media (min-width: 600px) { .foto-fondo { align-items: center; } .foto-aviso { border-radius: 26px; } }
+.foto-aviso-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.foto-aviso h2 { font-size: 24px; font-weight: 800; line-height: 1.15; }
+.foto-aviso-cabeza p { margin-top: 4px; font-size: 15px; line-height: 1.35; color: var(--text-muted); }
+.foto-aviso figure { flex: 0 0 72px; text-align: center; }
+.foto-aviso figure img { width: 72px; height: 96px; object-fit: cover; border-radius: 12px; display: block; }
+.foto-aviso figcaption { margin-top: 3px; font-size: 12px; color: var(--text-muted); }
+.foto-aviso ul { border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); }
+.foto-aviso li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; font-size: 15px; font-weight: 600; }
+.foto-aviso li + li { box-shadow: inset 0 1px 0 var(--hairline); }
+.foto-aviso li svg { flex-shrink: 0; color: var(--tono); }
+.foto-aviso .boton-pildora { min-height: 50px; }
+.foto-aviso-otros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.foto-aviso-otros button { min-height: 44px; }
+.foto-aviso-otros .neutro { background: none; color: var(--text-muted); }
+.foto-aviso-privada { font-size: 12px; line-height: 1.35; text-align: center; color: var(--text-muted); }
+/* ANTES Y AHORA */
+.comparar { position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)); background: #0b0c0e; color: #fff; outline: none; }
+.comparar-arriba { display: flex; align-items: center; justify-content: space-between; }
+.comparar-arriba h2 { font-size: 18px; font-weight: 800; }
+.comparar-arriba button { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; }
+.comparar-lugar { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.comparar-fotos { position: relative; width: min(100cqw, 100cqh * var(--forma)); aspect-ratio: var(--forma); border-radius: 20px; overflow: hidden; background: #1b1d21; user-select: none; -webkit-user-select: none; }
+.comparar-fotos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.comparar-fotos img.antes { clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+.comparar-fotos > i { position: absolute; top: 0; bottom: 0; left: var(--p); width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+.comparar-fotos > i svg { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; padding: 11px; border-radius: 999px; background: #fff; color: #17181b; }
+.comparar-fotos input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: none; }
+.comparar-fotos:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.comparar-fechas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.comparar-fechas > div { display: flex; align-items: center; gap: 10px; }
+.comparar-fechas > div > span { flex: 0 0 3.4em; font-size: 13px; color: rgba(255, 255, 255, .72); }
+.comparar-fechas > div > div { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.comparar-fechas button { flex-shrink: 0; min-width: 54px; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .1); }
+.comparar-fechas button[aria-checked="true"] { background: #fff; color: #17181b; }
+@media (prefers-reduced-motion: reduce) { .foto-aviso { animation: none; } }
 @media (max-width: 360px) { .chequeo-tabla li { grid-template-columns: minmax(0, 1fr) auto auto auto; } .chequeo-anillo { width: 64px; height: 64px; } }
 
 /* LA LECTURA (Evolución, 21/12): un número grande que sigue al dedo. */
