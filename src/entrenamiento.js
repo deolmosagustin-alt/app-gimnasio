@@ -658,3 +658,23 @@ export function deAPoco(metas, { base = null, repRange = null, salto = 2.5 } = {
   });
   return out;
 }
+// La serie que sigue en una sesión, para el widget: { ex, i } o null si no queda
+// ninguna. `grupos`, los ejercicios del día (una superserie es un grupo y se hace
+// por vueltas); `hecha(ex, i)`, si esa serie ya está anotada hoy. Primero lo que
+// quedó a medias; si no, el que falta más abajo del último hecho, y después los de arriba.
+export function serieQueSigue(grupos, hecha) {
+  const gs = (grupos || []).map((g) => {
+    const vueltas = Math.max(0, ...g.map((ex) => ex.sets?.length || 0));
+    let falta = null, van = 0;
+    for (let i = 0; i < vueltas; i++) for (const ex of g) {
+      if (!ex.sets?.[i]) continue;
+      if (hecha(ex, i)) van++;
+      else if (!falta) falta = { ex, i };
+    }
+    return { falta, van };
+  });
+  const aMedias = gs.filter((g) => g.van && g.falta).pop();
+  if (aMedias) return aMedias.falta;
+  const ultimo = gs.reduce((u, g, k) => (g.van ? k : u), -1);
+  return (gs.slice(ultimo + 1).find((g) => g.falta) || gs.find((g) => g.falta))?.falta || null;
+}
