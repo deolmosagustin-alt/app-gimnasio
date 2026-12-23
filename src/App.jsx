@@ -73,6 +73,8 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
+import { ULTIMA_NOVEDAD, anotarAsomo, hastaDonde, novedadesDesde, puedeAsomarse, valeLaPena } from "./novedades.js";
+import { FUNCIONES as FUNCIONES_DE_LA_APP } from "./funciones.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
@@ -36234,129 +36236,62 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
     capaDeVentanas()
   );
 }
-// LAS NOVEDADES CON KETTLE (propuesta del 21/12, pedido: "que Kettle presente
-// las novedades: cuando hay un cambio en la app, que aparezca y te guíe por lo
-// nuevo"). Una lista versionada: cada tanda tiene su id y sus pasos (pestaña,
-// la pieza que se ilumina y qué decir). Sale una sola vez por tanda
-// (modusfit_novedades_vistas), a quien ya usa la app (tres sesiones o más: el
-// que recién llega tiene la bienvenida y el recorrido de cada pestaña), nunca
-// con un robot y nunca con otra ventana abierta. Kettle sale de la tarjeta y,
-// con "Mostrámelas", te lleva por cada pestaña con el mismo recorrido de la
-// guía (Recorrido). A lo sumo cuatro pasos: los recorridos de más de cuatro
-// pierden a la mitad de la gente (Chameleon, Benchmark Report de product
-// tours, chameleon.io/patterns/tours).
-// Un paso con `toca` abre primero su pieza (un ejercicio, una sección de
-// Progreso). `hace` dice a quién le sale: en la semana de descarga la serie
-// no tiene fichas ni campana, y lo de la tanda anterior (el sello, las pesas)
-// va sólo a quien no la vio, así nadie recibe dos cartas seguidas.
-const TANDA_ANTERIOR = "2026-12-21";
-const conDescargas = (st) => st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0;
-const PRIMER_EJERCICIO = ".ejercicio:not(.completo) > .ejercicio-cabecera";
-const NOVEDADES = {
-  id: "2026-12-22",
-  titulo: "Hay cosas nuevas",
-  pasos: [
-    { tab: "rutina", sel: ".ejercicio.abierto .fichas-ej", toca: PRIMER_EJERCICIO, hace: (st, c) => !c.descarga, demo: "lado", titulo: "Cada lado, por separado", texto: "Tocá «A un lado» al pie del ejercicio y anotás izquierda y derecha." },
-    { tab: "rutina", sel: ".ejercicio.abierto .foco-visor", toca: PRIMER_EJERCICIO, hace: (st, c) => !c.descarga, demo: "campana", titulo: "Una campana por serie", texto: "Aparece cuando superás tu récord de esa serie." },
-    { tab: "rutina", sel: ".sello-semana", hace: (st, c) => !c.vioAnterior && conDescargas(st), demo: "descarga", titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello: empezás el próximo ciclo." },
-    { tab: "progreso", sel: ".grafica-tiempo", toca: '[data-seccion="chart"]', hace: (st, c) => c.vioAnterior, demo: "evolucion", titulo: "Tu evolución, con el dedo", texto: "Deslizalo por la gráfica y arriba leés cada día." },
-    { tab: "progreso", sel: ".chequeo-cabeza", toca: '[data-seccion="medidas"]', demo: "chequeo", titulo: "Un chequeo cada 4 semanas", texto: "Peso, cintura y una foto. Acá ves cuándo te toca y qué cambió." },
-    { tab: "rutinas", sel: ".rack-kb", hace: (st, c) => !c.vioAnterior && !conDescargas(st), demo: "pesas", titulo: "Tu semana, en las pesas", texto: "Cada una dice lo que toca ese día. Tocala y vas a entrenar." },
-  ],
-};
-const CLAVE_NOVEDADES = "modusfit_novedades_vistas";
-// Lo que mira la carta, puesto por App: las sesiones, el perfil y la marca
-// guardada en sus ajustes (viaja a la nube: quien entra con Google en otro
-// teléfono no las vuelve a ver).
+// LAS NOVEDADES CON KETTLE. Qué contarle a cada uno sale del historial
+// (novedades.js, con pruebas): todo lo que se publicó desde la última que vio
+// de verdad. La marca es un número (settings.novedadVista, que viaja a la nube,
+// y modusfit_novedad_vista_<perfil>), no una fecha. Lo que mira, puesto por App:
+const CLAVE_NOVEDADES = "modusfit_novedades_vistas"; // las tandas de antes del historial
+const CLAVE_NOVEDAD = "modusfit_novedad_vista", CLAVE_ASOMO = "modusfit_novedad_asomo";
+const PARA_NOVEDADES = { sesiones: 0, perfil: "", ajustes: null, ultima: "", google: false };
+const leerLocal = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+function novedadesParaVos(desde = null) {
+  const { sesiones, perfil, ajustes, ultima, google } = PARA_NOVEDADES;
+  const marca = desde ?? hastaDonde({ marca: ajustes?.novedadVista ?? null, local: leerLocal(`${CLAVE_NOVEDAD}_${perfil}`), tanda: ajustes?.novedadesVistas, tandaLocal: leerLocal(`${CLAVE_NOVEDADES}_${perfil}`), sesiones, ultimaSesion: ultima });
+  const st = { ...DEFAULT_SETTINGS, ...ajustes }, ctx = { descargas: st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, google, android: !!window.Capacitor?.isNativePlatform?.() };
+  return { marca, ...novedadesDesde(marca, ctx, { tabDe: (x) => x.tab || FUNCIONES_DE_LA_APP.find((f) => f.id === x.f)?.tab }), historial: novedadesDesde(0, ctx).todas };
+}
 // Con la sesión de hoy ya hecha espera a otro día: los ejercicios están
-// completos y no hay serie que mostrar.
-const PARA_NOVEDADES = { sesiones: 0, perfil: "", vistas: null, ultima: "" };
+// completos y no hay serie que mostrar. Nunca con un robot.
 function novedadesPendientes() {
-  try {
-    const { sesiones, perfil, vistas, ultima } = PARA_NOVEDADES;
-    const forzar = (import.meta.env.DEV || /previa/.test(window.location.hostname)) && new URLSearchParams(window.location.search).get("novedades") === "1";
-    if (forzar) return true;
-    if (navigator.webdriver || sesiones < 3 || !perfil || ultima === todayStr()) return false;
-    return vistas !== NOVEDADES.id && localStorage.getItem(`${CLAVE_NOVEDADES}_${perfil}`) !== NOVEDADES.id;
-  } catch { return false; }
+  const { perfil, ultima } = PARA_NOVEDADES;
+  if (!perfil || navigator.webdriver || ultima === todayStr()) return false;
+  let asomo = null; try { asomo = JSON.parse(leerLocal(`${CLAVE_ASOMO}_${perfil}`)); } catch { /* roto: como si no hubiera */ }
+  return valeLaPena(novedadesParaVos().todas) && puedeAsomarse(asomo, ULTIMA_NOVEDAD, todayStr());
 }
-// Sólo los pasos que esta persona va a ver, así la carta no promete cuatro y
-// muestra tres.
-function pasosDeNovedades(settings = {}, descarga = false) {
-  let vioAnterior = settings.novedadesVistas === TANDA_ANTERIOR;
-  try { vioAnterior ||= localStorage.getItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`) === TANDA_ANTERIOR; } catch { /* sin almacenamiento */ }
-  return NOVEDADES.pasos.filter((p) => !p.hace || p.hace(settings, { descarga, vioAnterior }));
+function anotarQueSeAsomo() {
+  const k = `${CLAVE_ASOMO}_${PARA_NOVEDADES.perfil}`; let antes = null; try { antes = JSON.parse(leerLocal(k)); } catch { /* roto */ }
+  guardarLocal(k, JSON.stringify(anotarAsomo(antes, ULTIMA_NOVEDAD, todayStr())));
 }
-function marcarNovedadesVistas() { try { localStorage.setItem(`${CLAVE_NOVEDADES}_${PARA_NOVEDADES.perfil}`, NOVEDADES.id); } catch { /* sin almacenamiento */ } }
-function NovedadesKettle({ pasos, onVer, onCerrar }) {
-  useAndroidBack(onCerrar);
-  return createPortal(
-    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] flex items-center justify-center p-4 modal-overlay modal-bg-in`} onClick={onCerrar}>
-      <div className="recorrido-bienvenida novedades-kettle modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="novedades-titulo" onClick={(e) => e.stopPropagation()}>
-        <button onClick={onCerrar} aria-label="Cerrar" className="boton-redondo recorrido-cerrar"><X size={17} /></button>
-        <span className="recorrido-bienvenida-icono" aria-hidden="true"><AvatarProfe tam={76} saluda /></span>
-        <h2 id="novedades-titulo" className="recorrido-bienvenida-titulo">{NOVEDADES.titulo}</h2>
-        <p className="recorrido-bienvenida-bajada">Soy {NOMBRE_IA}. Te muestro lo que cambió.</p>
-        <ol className="recorrido-bienvenida-lista">
-          {pasos.map((p) => <li key={p.sel}>{p.titulo}</li>)}
-        </ol>
-        <div className="recorrido-bienvenida-pie">
-          <button onClick={onCerrar} className="recorrido-saltar">Después</button>
-          <button onClick={() => onVer(pasos)} className="boton-pildora !min-h-11 !px-5">Mostrámelas <ChevronRight size={17} /></button>
-        </div>
-      </div>
-    </div>,
-    capaDeVentanas()
-  );
-}
-// LA PROPUESTA DEL 22/12 (novedades, "?" y Kettle): sólo en desarrollo y en la
-// vista previa. Se saca entera con su archivo cuando se elija.
+// KETTLE TE EXPLICA (22/12, propuesta): sólo en desarrollo y en la vista
+// previa hasta que se elija la forma. Ver ayuda-previa.jsx.
 const EN_PREVIA = typeof window !== "undefined" && (import.meta.env.DEV || /previa/.test(window.location.hostname)) && (!navigator.webdriver || new URLSearchParams(window.location.search).has("previa"));
 const pieza = (k) => React.lazy(() => import("./ayuda-previa.jsx").then((m) => ({ default: m[k] })));
-const PREVIA = { A: pieza("NovedadesProbalo"), B: pieza("NovedadesBalanceo"), C: pieza("NovedadesSeAsoma"), 1: pieza("AyudaManual"), 2: pieza("AyudaSenala"), 3: pieza("AyudaPregunta"), dice: pieza("KettleDice"), selector: pieza("SelectorPrevia") };
-function VistaPrevia({ tab, setTab, pasosNovedades, profile, cycleStart, ocupada, pedirAyuda }) {
-  // Lo que dice sale de tus datos (loQueDiriaKettle, sin gastar cupo); en
-  // plena sesión, nada.
-  const frase = useMemo(() => { const h = profile?.activeSession ? null : loQueDiriaKettle(profile, tab, { cycleStart }); return h ? { tab, texto: h.texto, boton: h.etiqueta || "Verlo con Kettle" } : null; }, [profile, tab, cycleStart]);
-  const [que, setQue] = useState(null); // "A".."C", "1".."3" o "dice"
-  const [ayuda, setAyuda] = useState("2");
-  const [guia, setGuia] = useState(null); // { tab, pasos, vuelve }
-  const [vuelta, setVuelta] = useState(false);
-  const [memoria, setMemoria] = useState({});
+const PREVIA = { guia: pieza("KettleGuia"), asoma: pieza("KettleSeAsoma"), selector: pieza("SelectorPrevia") };
+function VistaPrevia({ tab, setTab, profile, cycleStart, ocupada, pedirAyuda, avisar, onAvisado, onVistas }) {
+  // Lo que dice suelto sale de tus datos (loQueDiriaKettle, sin gastar cupo);
+  // en plena sesión, nada.
+  const frase = useMemo(() => { const h = profile?.activeSession ? null : loQueDiriaKettle(profile, tab, { cycleStart }); return h ? { texto: h.texto, boton: h.etiqueta || "Verlo con Kettle" } : null; }, [profile, tab, cycleStart]);
+  const [forma, setForma] = useState(() => leerLocal("previa_forma") || "globo");
+  const [que, setQue] = useState(null); // { ver: "hola" | "nuevo" | "todas" | "asoma" | "dice", nov }
   const claro = temaClaro();
-  useEffect(() => pedirAyuda(() => { setMemoria({}); setQue(ayuda); }), [pedirAyuda, ayuda]);
-  const mostrar = (pasos, vuelve = null) => {
-    setQue(null);
-    const t = pasos[0].tab || tab, g = { tab: t, pasos, vuelve };
-    if (t === tab) { setTimeout(() => setGuia(g), 60); return; }
-    setTab(t); setTimeout(() => setGuia(g), 500);
-  };
-  const volver = () => { const v = guia?.vuelve; setGuia(null); setVuelta(true); if (v) setQue(v); };
-  const V = que && PREVIA[que];
-  const recorrido = V && /[123]/.test(que) ? (RECORRIDOS[tab] || []).filter((p) => buscarVisible(p.sel)) : [];
-  const comun = { claro, atras: useAndroidBackHandler, onCerrar: () => setQue(null) };
+  useEffect(() => pedirAyuda(() => setQue({ ver: "hola", nov: novedadesParaVos() })), [pedirAyuda]);
+  const ver = que || (avisar && !ocupada ? { ver: "asoma", nov: avisar } : null);
+  const cerrar = () => { setQue(null); onAvisado(); };
+  const n = ver?.nov?.todas.length;
+  // Lo que vio de verdad: recién al pedirlo se corre la marca. La lista ya
+  // está fija en `que`, así no cambia mientras se la cuenta.
+  const contar = (cual) => { const nov = ver.nov; onAvisado(); onVistas(); setQue({ ver: cual, nov }); };
   return (
     <React.Suspense fallback={null}>
-      {!que && !guia && !ocupada && <PREVIA.selector claro={claro} ayuda={ayuda} onNovedades={(k) => { setVuelta(false); setQue(k); }} dice={!!frase} onAyuda={(k) => { setMemoria({}); setAyuda(k); setQue(k); }} onDice={() => setQue("dice")} />}
-      {/[ABC]/.test(que) && <V {...comun} vuelve={vuelta} pasos={pasosNovedades} onVer={(p) => mostrar(p, que === "C" ? null : que)} />}
-      {/[123]/.test(que) && <V {...comun} tab={tab} nombre={NOMBRE_RECORRIDO[tab] || "Perfil"} recorrido={recorrido} memoria={memoria} buscar={buscarVisible} olvidar={() => { setMemoria({}); }}
-        onRapido={(p) => mostrar((p ? [p] : recorrido).map((x) => ({ ...x, tab })))}
-        onVer={(f, m = {}) => { setMemoria({ ...m }); mostrar([{ tab: f.tab, sel: f.sel, toca: f.toca, titulo: f.n, texto: f.d, cuando: f.cuando, prende: f.prende }], que); }} />}
-      {que === "dice" && frase && <V {...comun} frase={frase} onHacer={() => setTab("entrenador_ia")} />}
-      {guia && guia.tab === tab && <GuiaPrevia key={guia.pasos[0].sel} guia={guia} onTerminar={() => setGuia(null)} onVolver={volver} onPrender={(p) => { const g = { ...guia, tab: p.prende.tab, pasos: [{ tab: p.prende.tab, sel: p.prende.sel, titulo: p.titulo, texto: p.cuando }] }; setGuia(null); setTab(g.tab); setTimeout(() => setGuia(g), 500); }} />}
+      {!ver && !ocupada && <PREVIA.selector claro={claro} forma={forma} setForma={(f) => { setForma(f); guardarLocal("previa_forma", f); }} dice={!!frase} onVer={(v, desde) => setQue({ ver: v, nov: novedadesParaVos(desde ?? null) })} />}
+      {ver?.ver === "asoma" && <PREVIA.asoma claro={claro} tab={tab} cara="feliz" onCerrar={cerrar} frase={n === 1 ? "Cambió una cosa desde la última vez. ¿Te la muestro?" : `Cambiaron ${n} cosas desde la última vez.${n > 4 ? " ¿Te muestro las más importantes?" : " ¿Te las muestro?"}`} botones={[["Mostrame", () => contar("nuevo")], ...(n > 4 ? [["Ver todas", () => contar("todas")]] : [])]} />}
+      {ver?.ver === "dice" && frase && <PREVIA.asoma claro={claro} tab={tab} onCerrar={cerrar} frase={frase.texto} botones={[[frase.boton, () => setTab("entrenador_ia")]]} />}
+      {ver && !["asoma", "dice"].includes(ver.ver) && <PREVIA.guia forma={forma} inicio={ver.ver} tab={tab} setTab={setTab} claro={claro} atras={useAndroidBackHandler} buscar={buscarVisible} novedades={ver.nov} onCerrar={cerrar} />}
     </React.Suspense>
   );
 }
-// "Mostrámelo": la pieza iluminada y, al terminar, de vuelta donde estabas. Si
-// hoy esa pieza no está en la pantalla, lo dice en vez de cerrarse sin nada.
-function GuiaPrevia({ guia, onTerminar, onVolver, onPrender }) {
-  const [falta, setFalta] = useState(false);
-  const p = guia.pasos[0];
-  const final = guia.vuelve ? { texto: /[ABC]/.test(guia.vuelve) ? "Volver" : "Volver a la guía", onClick: onVolver } : null;
-  if (falta) return <Recorrido key="falta" pasos={[{ sel: "body", ...{ titulo: p.titulo, texto: `Ahora no está en tu pantalla. ${p.cuando || "Aparece cuando la usás."}` } }]} onTerminar={onTerminar} final={final} sinPieza />;
-  return <Recorrido pasos={guia.pasos} onTerminar={onTerminar} final={final} onFalta={() => (p.prende ? onPrender(p) : setFalta(true))} />;
-}
-function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null, final = null, onFalta = null, sinPieza = false }) {
+function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
   // El "atrás" de Android lo cierra, pero sin congelar la página como los
   // modales (useAndroidBack): el recorrido tiene que poder llevarte hasta
   // cada pieza.
@@ -36378,7 +36313,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null, final
       const hay = aLaVista();
       if (falta(hay) && n++ < 3) { t = setTimeout(mirar, 200); return; }
       if (hay.length) { setVisibles(hay); return; }
-      if (onFalta) onFalta(); else if (siguiente && onSeguir) onSeguir(siguiente); else onTerminar();
+      if (siguiente && onSeguir) onSeguir(siguiente); else onTerminar();
     };
     t = setTimeout(mirar, 0);
     return () => clearTimeout(t);
@@ -36390,14 +36325,13 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null, final
   // El paso cuya pieza ya se abrió (ver `toca`): recién ahí se mide.
   const [abierto, setAbierto] = useState(null);
   useEffect(() => {
-    if (!paso || sinPieza) return;
+    if (!paso) return;
     const el = buscarVisible(paso.sel);
     if (!el && paso.toca && abierto !== paso) {
       // Un instante después: si el efecto se repite (StrictMode), no la abre y la cierra.
       const a = setTimeout(() => buscarVisible(paso.toca)?.click(), 0);
       const t = setTimeout(() => {
         // Se abrió y la pieza no está: el paso se saltea.
-        if (!buscarVisible(paso.sel) && onFalta) { onFalta(); return; }
         if (!buscarVisible(paso.sel)) setVisibles((v) => (v.length > 1 ? v.filter((x) => x !== paso) : v));
         setAbierto(paso);
       }, 480);
@@ -36535,7 +36469,7 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null, final
           {i > 0 && <button onClick={() => setI(i - 1)} className="boton-tonal recorrido-atras" aria-label="Paso anterior"><ChevronLeft size={18} /></button>}
           {seguir
             ? <button onClick={() => onSeguir(siguiente)} className="boton-pildora !min-h-10 !px-4">Seguir con {NOMBRE_RECORRIDO[siguiente]} <ChevronRight size={17} /></button>
-            : <button onClick={() => (ultimo ? (final?.onClick || onTerminar)() : setI(i + 1))} className="boton-pildora !min-h-10 !px-5">{ultimo ? final?.texto || "Listo" : <>Siguiente <ChevronRight size={17} /></>}</button>}
+            : <button onClick={() => (ultimo ? onTerminar() : setI(i + 1))} className="boton-pildora !min-h-10 !px-5">{ultimo ? "Listo" : <>Siguiente <ChevronRight size={17} /></>}</button>}
         </div>
       </div>
     </div>,
@@ -37087,8 +37021,9 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   // El recorrido guiado que está en pantalla (la pestaña), o null.
   const [recorrido, setRecorrido] = useState(null);
-  // Las novedades con Kettle: "carta" (la presentación) o { orden, i } (el recorrido por pestañas).
+  // Lo que cambió desde la última vez (novedadesParaVos), cuando Kettle se asoma a contarlo.
   const [novedades, setNovedades] = useState(null);
+  const cerrarNovedades = useCallback(() => setNovedades(null), []);
   const ayudaPrevia = useRef(null);
   const pedirAyudaPrevia = useCallback((fn) => { ayudaPrevia.current = fn; return () => { ayudaPrevia.current = null; }; }, []);
   // (profile se declara más abajo: se lee recién cuando corre el efecto.)
@@ -37105,13 +37040,14 @@ export default function App() {
         // Una vuelta más, por si en ese instante se abrió un resumen.
         t = setTimeout(() => {
           if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .recorrido")) { t = setTimeout(probar, 4000); return; }
-          setNovedades((n) => n || "carta");
+          anotarQueSeAsomo();
+          setNovedades((n) => n || novedadesParaVos());
         }, 600);
         return;
       }
       t = setTimeout(probar, 4000);
     };
-    const quitar = despuesDelArranque(() => { t = setTimeout(probar, 1200); });
+    const quitar = EN_PREVIA ? despuesDelArranque(() => { t = setTimeout(probar, 1200); }) : null;
     return () => { vivo = false; clearTimeout(t); if (typeof quitar === "function") quitar(); };
   }, []);
   // Las pestañas que ya se armaron (ver PestanaGuardada). Se suma la actual
@@ -37307,10 +37243,15 @@ export default function App() {
   useEffect(() => {
     PARA_NOVEDADES.sesiones = profile?.trainingSessions?.length || 0;
     PARA_NOVEDADES.perfil = activeProfile || "";
-    PARA_NOVEDADES.vistas = profile?.settings?.novedadesVistas || null;
+    PARA_NOVEDADES.ajustes = profile?.settings || null;
+    PARA_NOVEDADES.google = !!profile?.googleUid;
     PARA_NOVEDADES.ultima = (profile?.trainingSessions || []).reduce((m, x) => (x?.date > m ? x.date : m), "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.trainingSessions?.length, activeProfile, profile?.settings?.novedadesVistas]);
+  }, [profile?.trainingSessions?.length, activeProfile, profile?.settings, profile?.googleUid]);
+  // Quien recién empieza arranca al día: para esa persona todo es nuevo, y
+  // desde acá se le cuenta sólo lo que salga después.
+  const sinMarcaNueva = !!profile && (profile.trainingSessions?.length || 0) < 3 && profile.settings?.novedadVista == null;
+  useEffect(() => { if (sinMarcaNueva) handleUpdateSettings({ novedadVista: ULTIMA_NOVEDAD }); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [sinMarcaNueva]);
   // TU AÑO (ver TuAnio): sale solo una vez, desde la fecha del Wrapped de
   // Spotify (fechaDelAnio) hasta fin de enero, si entrenaste al menos 5 días.
   // ARMAR LAS PESTAÑAS DE ANTEMANO (10/12, pedido: "la primera vez que paso
@@ -38826,19 +38767,9 @@ export default function App() {
         <ResumenDeCicloModal numero={cicloResumen.numero} logs={logs} cycleStart={cycleStart} settings={getProfileSettings(profile)} nombres={nombresDeEjercicios} onClose={() => setCicloResumen(null)} />
       )}
       {showWelcome && <WelcomeIntro onClose={() => setShowWelcome(false)} onOpenTutorial={() => { setHelpStartTab(null); setShowHelp(true); }} onUpdateSettings={handleUpdateSettings} settings={profile ? getProfileSettings(profile) : null} />}
-      {novedades === "carta" && <NovedadesKettle pasos={pasosDeNovedades(getProfileSettings(profile), enDescarga)} onCerrar={() => { marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id }); setNovedades(null); }} onVer={(pasos) => {
-        // Los pasos quedan fijos acá: al marcarla vista, la cuenta de quién vio
-        // la tanda anterior ya no daría lo mismo.
-        marcarNovedadesVistas(); handleUpdateSettings({ novedadesVistas: NOVEDADES.id });
-        const orden = [...new Set(pasos.map((p) => p.tab))], ruta = { pasos, orden, i: 0 };
-        // Si la carta salió en otra pestaña, primero se muestra la del primer
-        // paso y después arranca (si no, la pieza todavía estaba oculta y el
-        // recorrido salteaba el paso).
-        if (tab === orden[0]) { setNovedades(ruta); return; }
-        setNovedades(null); setTab(orden[0]); setTimeout(() => setNovedades(ruta), 450);
-      }} />}
-      {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={novedades.pasos.filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
-      {EN_PREVIA && profile && <VistaPrevia tab={tab} setTab={setTab} pasosNovedades={pasosDeNovedades(getProfileSettings(profile), enDescarga)} profile={profile} cycleStart={cycleStart} ocupada={!!(novedades || recorrido || showWelcome || showHelp || sessionStarted || sessionSummary || tuAnio || weeklyRecap || periodRecap || cicloResumen || showFieldIntro || salidaPendiente)} pedirAyuda={pedirAyudaPrevia} />}
+      {EN_PREVIA && profile && <VistaPrevia tab={tab} setTab={setTab} profile={profile} cycleStart={cycleStart} avisar={novedades} onAvisado={cerrarNovedades}
+        onVistas={() => { guardarLocal(`${CLAVE_NOVEDAD}_${activeProfile}`, String(ULTIMA_NOVEDAD)); handleUpdateSettings({ novedadVista: ULTIMA_NOVEDAD }); }}
+        ocupada={!!(recorrido || showWelcome || showHelp || sessionStarted || sessionSummary || tuAnio || weeklyRecap || periodRecap || cicloResumen || showFieldIntro || salidaPendiente)} pedirAyuda={pedirAyudaPrevia} />}
       {showHelp && <HelpModal startTab={helpStartTab} onClose={() => setShowHelp(false)} onRecorrido={(t) => { setShowHelp(false); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
       {bienvenidaRecorrido && bienvenidaRecorrido === tab && <BienvenidaRecorrido tab={bienvenidaRecorrido} onCerrar={() => setBienvenidaRecorrido(null)} onEmpezar={() => { setRecorrido(bienvenidaRecorrido); setBienvenidaRecorrido(null); }} onGuia={() => { setBienvenidaRecorrido(null); setHelpStartTab(tab); setShowHelp(true); }} />}
       {recorrido && recorrido === tab && RECORRIDOS[recorrido] && <Recorrido key={recorrido} pasos={RECORRIDOS[recorrido]} onTerminar={() => setRecorrido(null)} siguiente={siguienteRecorrido(recorrido)} onSeguir={(t) => { setRecorrido(null); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}

@@ -1,0 +1,96 @@
+// EL HISTORIAL DE NOVEDADES (22/12, pedido: "que los cambios tengan en cuenta
+// el último login del usuario y que le informe de todos los cambios que están
+// desde que no se loguea"). Sin React y con pruebas (novedades.test.js).
+//
+// CADA CAMBIO VISIBLE QUE SE PUBLICA SUMA SU RENGLÓN AL FINAL, con el número
+// que sigue. Lo que ordena es el número y no la fecha: la marca de cada
+// persona es "hasta qué número le contamos", así no depende del reloj del
+// teléfono ni de cuántas veces abrió la app sin llegar a verlas.
+//   n: el número · fecha: cuándo se publicó (sólo se muestra)
+//   clave: de qué función habla. Si un renglón posterior tiene la misma, el
+//     viejo no se cuenta más: vale cómo quedó.
+//   sacada: true si la función ya no existe (no se cuenta ni se lista)
+//   peso: 3 cambia cómo usás la app · 2 función nueva · 1 detalle
+//   para(ctx): a quién le sirve (ctx: { descargas, google, android })
+//   t: el título · di: lo que dice Kettle, en primera persona
+//   f: la función de funciones.js que da la pieza; o tab, sel y toca
+export const HISTORIAL = [
+  { n: 1, fecha: "2026-11-26", clave: "extra", peso: 2, f: "extra", t: "Un ejercicio sólo por hoy", di: "¿Hoy querés sumar algo? Lo agrego acá y mañana ya no está." },
+  { n: 2, fecha: "2026-11-26", clave: "queves", peso: 1, f: "queves", t: "Elegís cuánto ver en cada serie", di: "Si te muestro de más, acá me decís cuánto querés ver." },
+  { n: 3, fecha: "2026-11-28", clave: "lado", peso: 2, f: "lado", t: "Izquierda y derecha", di: "Ahora anoto cada mano por separado." },
+  { n: 4, fecha: "2026-12-04", clave: "plan", peso: 2, f: "plan", t: "Planificar con IA, por pasos", di: "Contame qué querés lograr y te armo la meta de cada semana." },
+  { n: 5, fecha: "2026-12-04", clave: "amigos", peso: 1, f: "amigos", para: (c) => c.google, t: "Amigos por su nombre", di: "Para sumar a alguien me alcanza con su nombre." },
+  { n: 6, fecha: "2026-12-18", clave: "kettle", peso: 2, f: "pedidos", t: "Kettle mira tus entrenamientos", di: "Leo todo lo que anotaste. Preguntame cómo venís." },
+  { n: 7, fecha: "2026-12-21", clave: "pesas", peso: 2, f: "pesas", t: "Tu semana, en las pesas", di: "Cada pesa lleva grabado lo que toca ese día. Tocá una y vamos." },
+  { n: 8, fecha: "2026-12-21", clave: "sello", peso: 2, f: "sello", para: (c) => c.descargas, t: "Saltear la descarga", di: "Tocá el sello y la salteamos." },
+  { n: 9, fecha: "2026-12-21", clave: "marcas", peso: 2, f: "marcas", t: "La vez pasada y tu récord, juntos", di: "Arriba de cada serie te dejo tus dos marcas: la vez pasada y el récord." },
+  { n: 10, fecha: "2026-12-22", clave: "lado", peso: 3, f: "lado", t: "Cada lado, por separado", di: "Tocá «A un lado». Guardás la izquierda y te doy vuelta el visor para la derecha." },
+  { n: 11, fecha: "2026-12-22", clave: "campana", peso: 2, f: "campana", t: "Una campana por serie", di: "Si superás tu récord de esa serie, toco la campana." },
+  { n: 12, fecha: "2026-12-22", clave: "sello", peso: 2, f: "sello", para: (c) => c.descargas, t: "Saltear la descarga", di: "¿Te toca descarga y no la querés? Tocá el sello: te pregunto y empezás otro ciclo." },
+  { n: 13, fecha: "2026-12-22", clave: "evolucion", peso: 2, f: "evolucion", t: "Tu evolución, con el dedo", di: "Pasá el dedo por la gráfica. Arriba te leo cada día." },
+  { n: 14, fecha: "2026-12-22", clave: "chequeo", peso: 3, f: "chequeo", t: "Un chequeo cada 4 semanas", di: "Cada cuatro semanas te pido peso, cintura y una foto. Después comparamos." },
+  { n: 15, fecha: "2026-12-22", clave: "abanico", peso: 1, f: "marcasciclo", t: "Tus marcas del ciclo", di: "Acá ves cuánto cambió cada ejercicio en el ciclo." },
+  { n: 16, fecha: "2026-12-22", clave: "corregir", peso: 3, f: "pedidos", t: "Kettle corrige tus marcas", di: "¿Anotaste mal una serie, aunque sea de otro día? Decímelo y la corrijo." },
+  { n: 17, fecha: "2026-12-22", clave: "privacidad", peso: 2, f: "privacidad", para: (c) => c.google, t: "Elegís qué ven tus amigos", di: "Acá elegís qué comparto con tus amigos y qué me guardo." },
+];
+
+const ultimo = (h) => h.reduce((m, x) => Math.max(m, x.n), 0);
+export const ULTIMA_NOVEDAD = ultimo(HISTORIAL);
+// Lo que sigue en pie: sin lo que se sacó ni lo que después cambió.
+export function vigentes(historial = HISTORIAL) {
+  const tope = new Map();
+  for (const x of historial) tope.set(x.clave, Math.max(tope.get(x.clave) || 0, x.n));
+  const sacadas = new Set(historial.filter((x) => x.sacada && tope.get(x.clave) === x.n).map((x) => x.clave));
+  return historial.filter((x) => tope.get(x.clave) === x.n && !sacadas.has(x.clave));
+}
+// Las tandas de antes del historial (21/12 y 22/12) guardaban su fecha.
+const PRIMERA_TANDA = "2026-12-21";
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const hastaLaFecha = (h, f, incluye) => h.reduce((m, x) => (x.fecha < f || (incluye && x.fecha === f) ? Math.max(m, x.n) : m), 0);
+
+// HASTA DÓNDE LE CONTAMOS. Con marca, la más adelantada entre los ajustes (que
+// viajan a la nube) y la del teléfono. Sin marca:
+//  - quien recién empieza arranca al día: todo es nuevo para esa persona;
+//  - quien vio una tanda de las de antes, desde esa tanda;
+//  - quien no vio ninguna, desde la última vez que entrenó, y a lo sumo desde
+//    antes de la primera tanda. La fecha de una sesión la pone el teléfono: si
+//    está en el futuro o rota, el tope la corrige.
+export function hastaDonde({ marca = null, local = null, tanda = null, tandaLocal = null, sesiones = 0, ultimaSesion = "" } = {}, historial = HISTORIAL) {
+  const marcas = [marca, local].map((x) => (x === null || x === "" ? NaN : Number(x))).filter((x) => Number.isFinite(x) && x >= 0);
+  if (marcas.length) return Math.max(...marcas);
+  if (sesiones < 3) return ultimo(historial);
+  const vista = [tanda, tandaLocal].filter((x) => FECHA.test(x || "")).sort().pop();
+  if (vista) return hastaLaFecha(historial, vista, true);
+  const desde = FECHA.test(ultimaSesion || "") && ultimaSesion < PRIMERA_TANDA ? ultimaSesion : PRIMERA_TANDA;
+  return hastaLaFecha(historial, desde, false);
+}
+
+export const MAX_PASOS = 4;
+const ORDEN = ["rutina", "progreso", "social", "rutinas", "entrenador_ia", "perfil"];
+// Qué contarle: `pasos`, lo más importante de lo que le sirve (a lo sumo
+// cuatro, ordenado por pestaña para no ir y volver), y `todas`, la lista
+// entera desde su marca, de la más nueva a la más vieja.
+export function novedadesDesde(marca, ctx = {}, { historial = HISTORIAL, tabDe = (x) => x.tab, max = MAX_PASOS } = {}) {
+  const todas = vigentes(historial).filter((x) => x.n > marca && (!x.para || x.para(ctx))).sort((a, b) => b.n - a.n);
+  const pasos = [...todas].sort((a, b) => b.peso - a.peso || b.n - a.n).slice(0, max)
+    .sort((a, b) => ORDEN.indexOf(tabDe(a)) - ORDEN.indexOf(tabDe(b)) || a.n - b.n);
+  return { pasos, todas };
+}
+// Un detalle solo no interrumpe: espera a la próxima novedad de verdad o a
+// juntarse con otros tres.
+export const valeLaPena = (todas) => todas.some((x) => x.peso >= 2) || todas.length >= 4;
+
+// EL AVISO QUE NADIE TOCA. Kettle se asoma una vez por día; si lo ignoraste
+// tres días, no insiste con lo mismo (queda en el "?"). La marca no se mueve.
+export function puedeAsomarse(aviso, hasta, hoy) {
+  if (!aviso || aviso.hasta !== hasta) return true;
+  return aviso.veces < 3 && aviso.dia !== hoy;
+}
+export const anotarAsomo = (aviso, hasta, hoy) => ({ hasta, dia: hoy, veces: aviso?.hasta === hasta ? aviso.veces + 1 : 1 });
+
+// Para "ver todas": por fecha, con lo más nuevo primero.
+export function porFecha(lista) {
+  const g = [];
+  for (const x of lista) { const u = g[g.length - 1]; if (u?.fecha === x.fecha) u.items.push(x); else g.push({ fecha: x.fecha, items: [x] }); }
+  return g;
+}
