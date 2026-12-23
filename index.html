@@ -53,15 +53,22 @@
          app_bg y el ícono de la app en un círculo de 160 px), así el paso de
          una a la otra no se nota. Está acá y no en React para verse antes de
          que baje el JavaScript; la saca main.jsx cuando la primera pantalla
-         ya está dibujada (ver quitarArranque). */
-      #arranque { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #0a0a0f; transition: opacity .34s cubic-bezier(.23, 1, .32, 1); will-change: opacity; }
+         ya está dibujada (ver quitarArranque).
+         La opacidad .999 no es un error (22/12): si tapa del todo, Chromium no
+         pinta lo de abajo hasta que empieza a irse, y ese primer pintado (en la
+         GPU, sin ninguna tarea larga de JavaScript) congelaba la salida. */
+      #arranque { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: #0a0a0f; opacity: .999; transition: opacity .34s cubic-bezier(.23, 1, .32, 1); will-change: opacity; }
       #arranque .icono { position: relative; width: 160px; height: 160px; border-radius: 50%; overflow: hidden; transition: transform .42s cubic-bezier(.23, 1, .32, 1); will-change: transform; }
       #arranque img { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; max-width: none; transform: translate(-50%, -50%); display: block; }
       #arranque.sale { opacity: 0; pointer-events: none; }
       #arranque.sale .icono { transform: scale(1.12); }
       /* Mientras está la pantalla de carga, lo de abajo espera quieto: las
-         animaciones de entrada arrancan cuando se va, no detrás de ella. */
-      html.arrancando *, html.arrancando *::before, html.arrancando *::after { animation-play-state: paused !important; }
+         animaciones de entrada arrancan cuando se va, no detrás de ella. En
+         pausa, pero 0,12 s adentro (22/12): en el instante 0 casi todas tienen
+         opacidad 0 y el navegador no pinta esas piezas, así que la GPU las
+         pintaba todas juntas en la salida. Al sacar la clase arrancan de 0,
+         con su demora de siempre. */
+      html.arrancando *, html.arrancando *::before, html.arrancando *::after { animation-play-state: paused !important; animation-delay: -.12s !important; }
       @media (prefers-reduced-motion: reduce) { #arranque, #arranque .icono { transition: none; } }
     </style>
   </head>

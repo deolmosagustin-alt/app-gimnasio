@@ -1,9 +1,8 @@
 // SACAR LA PANTALLA DE CARGA (ver #arranque en index.html): cuando React ya
 // dibujó la primera pantalla y la letra está cargada (así no se ve el cambio
-// de fuente), con dos cuadros de margen para que el navegador la pinte. Se
-// sueltan las animaciones de entrada y, dos cuadros después, se desvanece
-// (las animaciones terminan de verse durante la salida). Pase lo que
-// pase, a los 6 s se va igual: nunca puede tapar la app.
+// de fuente) y además está pintada (cuandoEstePintada, abajo), se sueltan las
+// animaciones de entrada y la mancuerna se desvanece, en el mismo cuadro.
+// Pase lo que pase, a los 6 s se va igual: nunca puede tapar la app.
 let arranqueQuitado = false;
 // Lo que espera a que la pantalla de carga se haya ido del todo (18/12): lo
 // que no se ve al abrir (la lista de ejercicios, debajo de la pantalla) se
@@ -50,15 +49,15 @@ export function quitarArranque() {
   const el = document.getElementById("arranque");
   const raiz = document.documentElement;
   if (!el) { raiz.classList.remove("arrancando"); terminarArranque(); return; }
-  // Primero se sueltan las animaciones (11/12): sacar la clase recalcula el
-  // estilo de toda la pantalla, y hacerlo con la mancuerna todavía entera
-  // no se ve; antes caía en el primer cuadro de la salida y la trababa. Dos
-  // cuadros después, con el hilo libre, la mancuerna se va.
+  // Todo en el mismo cuadro (22/12): soltar las animaciones recalcula el
+  // estilo de toda la pantalla, y el desvanecido empieza recién cuando ese
+  // cuadro está listo (es sólo opacidad y escala: lo mueve el compositor, no
+  // el hilo principal). Lo pesado, el primer pintado, ya pasó: ver
+  // cuandoEstePintada. Antes se esperaban dos cuadros entre una cosa y la otra.
   raiz.classList.remove("arrancando");
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    el.classList.add("sale");
-    setTimeout(() => { el.remove(); terminarArranque(); }, 600);
-  }));
+  el.style.transition = ""; el.style.opacity = "";
+  el.classList.add("sale");
+  setTimeout(() => { el.remove(); terminarArranque(); }, 600);
 }
 if (typeof window !== "undefined") {
   window.__quitarArranque = quitarArranque;
@@ -67,8 +66,33 @@ if (typeof window !== "undefined") {
   // pantalla apagada no hay cuadros): a los 6,6 s corre igual.
   setTimeout(terminarArranque, 6600);
 }
+// Que la primera pantalla ya esté PINTADA, no sólo armada (22/12, filmado y
+// trazado en Android): el primer pintado de Rutina lo hace la GPU y no se ve
+// en ninguna tarea larga del hilo principal. Con la mancuerna opaca, el
+// navegador lo dejaba para cuando empezaba a irse, y la salida quedaba
+// congelada. Ahora la mancuerna va a .999 (index.html), así lo de abajo se
+// pinta detrás, y acá se espera a que los cuadros vuelvan a salir seguidos:
+// SEGUIDOS cuadros de menos de CUADRO_MS. Cada cuadro cambia apenas la
+// opacidad: sin un cambio, el navegador contesta aunque la GPU siga ocupada.
+// Tope: TOPE_PINTADO_MS (y siempre los 6 s de abajo).
+const SEGUIDOS = 3, CUADRO_MS = 50, TOPE_PINTADO_MS = 3000;
+function cuandoEstePintada(cb) {
+  const el = document.getElementById("arranque");
+  if (!el) { cb(); return; }
+  const inicio = performance.now();
+  let antes = 0, bien = 0, n = 0;
+  const cuadro = (ahora) => {
+    bien = antes && ahora - antes < CUADRO_MS ? bien + 1 : 0;
+    antes = ahora;
+    if (bien >= SEGUIDOS || performance.now() - inicio > TOPE_PINTADO_MS) { cb(); return; }
+    el.style.transition = "none";
+    el.style.opacity = n++ % 2 ? ".999" : ".998";
+    requestAnimationFrame(cuadro);
+  };
+  requestAnimationFrame(cuadro);
+}
 export function avisarListo() {
   const letra = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();
-  letra.then(() => requestAnimationFrame(() => requestAnimationFrame(quitarArranque)));
+  letra.then(() => requestAnimationFrame(() => cuandoEstePintada(() => quitarArranque())));
 }
 
