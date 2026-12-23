@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apagarDescargas, cambioDeDescargas, cicloEnDatos, empezarProximoCiclo, esSemanaDeAdaptacion, fechasDeCiclo, getWeekInfo, inicioDeSemana, salteoPendiente, semanasDelCiclo, ultimasSemanas } from "./ciclo.js";
+import { apagarDescargas, cambioDeDescargas, cicloEnDatos, corregirInicio, empezarProximoCiclo, esSemanaDeAdaptacion, fechasDeCiclo, getWeekInfo, inicioDeSemana, salteoPendiente, semanasDelCiclo, ultimasSemanas } from "./ciclo.js";
 import { localDateStr } from "./utils.js";
 
 const S = { trainWeeks: 6, deloadWeeks: 1, deloadEnabled: true };
@@ -156,5 +156,18 @@ describe("sin descarga, tus últimas semanas", () => {
   it("sin nada anotado o sin cronograma, no inventa", () => {
     expect(ultimasSemanas(new Set(), 3, hoy)).toMatchObject({ esta: 0, antes: null });
     expect(ultimasSemanas(new Set(["2026-10-13"]), null, hoy).antes.planeados).toBe(null);
+  });
+});
+
+describe("corregir cuándo empezó el ciclo en curso", () => {
+  it("sigue siendo el mismo ciclo, con otra semana", () => {
+    const hoy = el(12, 9); // ciclo 2 (desde el 23/11), semana 3
+    const nuevo = corregirInicio(inicio, S, new Date(2026, 10, 30), hoy);
+    expect(getWeekInfo(nuevo, S, hoy)).toMatchObject({ cycleNumber: 2, weekInCycle: 2 });
+    expect(fechasDeCiclo(nuevo, S, 2, hoy).desde).toBe("2026-11-30");
+  });
+  it("sin ciclo todavía, es esa fecha", () => {
+    const d = new Date(2026, 10, 30);
+    expect(corregirInicio(null, S, d)).toBe(d);
   });
 });

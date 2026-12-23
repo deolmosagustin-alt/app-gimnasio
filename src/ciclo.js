@@ -85,6 +85,13 @@ export function fechasDeCiclo(cycleStart, settings, numero, ahora = new Date()) 
   const n = Math.max(1, Math.min(numero || info.cycleNumber, info.cycleNumber));
   return { numero: n, desde: localDateStr(inicioDeCiclo(cycleStart, settings, n, info)), hasta: localDateStr(inicioDeCiclo(cycleStart, settings, n + 1, info)), enCurso: n === info.cycleNumber && !info.isDeload, semanas: info.trainWeeks };
 }
+// "El ciclo actual empezó el día X": corre la cuenta los días de diferencia.
+export function corregirInicio(cycleStart, settings, fecha, ahora = new Date()) {
+  const actual = fechasDeCiclo(cycleStart, settings, null, ahora);
+  if (!actual) return fecha;
+  const d = new Date(cycleStart); d.setDate(d.getDate() + diaUTC(fecha) - diaUTC(actual.desde));
+  return d;
+}
 // El día en que empezó la semana `n` del ciclo en curso (1 es la primera).
 export const inicioDeSemana = (cycleStart, info, n) => masSemanas(cycleStart, (info.cycleNumber - 1) * info.cycleWeeks + n - 1);
 
@@ -185,7 +192,8 @@ function diasEntre(dias, desde) {
 // SIN DESCARGA, TUS ÚLTIMAS SEMANAS contra lo que te propusiste (los días de tu
 // cronograma): ocho, de lunes a domingo, y la última es ésta. A quien empezó hace
 // menos le quedan lugares por delante, no semanas vacías detrás. `antes` es la
-// suma de las que ya cerraron: ésta todavía no terminó.
+// suma de las que ya cerraron: ésta todavía no terminó. Un día de más no tapa la
+// falta de otra semana (nunca "23 de 21").
 export const SEMANAS_A_LA_VISTA = 8;
 export function ultimasSemanas(dias, meta = null, ahora = new Date(), cuantas = SEMANAS_A_LA_VISTA) {
   const lunes = lunesDe(ahora);
@@ -201,7 +209,7 @@ export function ultimasSemanas(dias, meta = null, ahora = new Date(), cuantas = 
   const cerradas = semanas.filter((s) => s.estado === "pasada");
   return {
     semanas, esta: semanas[pasaron].sesiones, desde: semanas[0].desde, hasta: localDateStr(masSemanas(lunes, 1)),
-    antes: cerradas.length ? { semanas: cerradas.length, fuiste: cerradas.reduce((t, s) => t + s.sesiones, 0), planeados: meta ? meta * cerradas.length : null } : null,
+    antes: cerradas.length ? { semanas: cerradas.length, fuiste: cerradas.reduce((t, s) => t + (meta ? Math.min(meta, s.sesiones) : s.sesiones), 0), planeados: meta ? meta * cerradas.length : null } : null,
   };
 }
 

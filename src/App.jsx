@@ -73,7 +73,7 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
-import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, esSemanaDeAdaptacion, semanasDelCiclo, ultimasSemanas, cambioDeDescargas, apagarDescargas, cicloEnDatos } from "./ciclo.js";
+import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, esSemanaDeAdaptacion, semanasDelCiclo, ultimasSemanas, cambioDeDescargas, apagarDescargas, cicloEnDatos, corregirInicio } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
@@ -9145,7 +9145,7 @@ button.estante-lugar:active .pesa-rusa { scale: .92; }
 .cajones { position: relative; display: flex; align-items: stretch; gap: 6px; }
 /* Qué es la semana distinta (22/12): escrito con tiza en la pared, parado
    arriba de su cajón, que es más bajo. Es parte del dibujo: no crece con la letra. */
-.cajon-nombre { align-self: center; margin-bottom: 3px; writing-mode: vertical-rl; rotate: 180deg; font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: calc(16px * 1); line-height: 1; font-weight: 600; white-space: nowrap; color: var(--tiza); }
+.cajon-nombre { align-self: center; margin-bottom: 7px; writing-mode: vertical-rl; rotate: 180deg; font-family: 'Caveat Variable', 'Caveat', 'Segoe Print', cursive; font-size: calc(16px * 1); line-height: 1; font-weight: 600; white-space: nowrap; color: var(--tiza); }
 /* Sin descarga: la raya de tiza es lo que te propusiste por semana. Los cajones
    que llegan van en el tono; los que no, en gris, sin nada que los rete. */
 .cajones-raya { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--tiza-suave); }
@@ -15677,7 +15677,7 @@ function capitulosGuia(sinCiclo = false) {
         },
         {
           titulo: "Seguí un plan",
-          texto: "En Tu plan, la hoja de arriba de todo en Rutina, cargás cuánto levantar cada semana, o le pedís a la IA que lo arme. Sube de a poco, como con un entrenador: una rep más por semana y, al llegar al tope del rango, un salto de peso con las reps de vuelta abajo. Cada serie viene escrita con la meta de su semana y lo que hiciste la vez pasada. Si no llegás a una meta, la próxima la repetís; si te trabás tres veces seguidas, baja un poco para volver a subir. Cuando termina el ciclo, la hoja te ofrece seguir el plan desde donde quedaste.",
+          texto: `En Tu plan, la hoja de arriba de todo en Rutina, cargás cuánto levantar cada semana, o le pedís a la IA que lo arme. Sube de a poco, como con un entrenador: una rep más por semana y, al llegar al tope del rango, un salto de peso con las reps de vuelta abajo. Cada serie viene escrita con la meta de su semana y lo que hiciste la vez pasada. Si no llegás a una meta, la próxima la repetís; si te trabás tres veces seguidas, baja un poco para volver a subir. ${sinCiclo ? "Pasada la última semana, sigue solo." : "Cuando termina el ciclo, la hoja te ofrece seguir el plan desde donde quedaste."}`,
           dibujo: (
             <div className="guia-ancho plan-en-tarjeta" style={{ "--tono": verde }} role="img" aria-label="Un plan de siete semanas: 8, 9 y 10 reps con 60 kilos, después 8, 9 y 10 con 62,5, y 8 con 65">
               <div className="plan-mini chico">
@@ -15699,7 +15699,7 @@ function capitulosGuia(sinCiclo = false) {
       pasos: [
         sinCiclo ? {
           titulo: "Tus semanas, en cajones",
-          texto: "Un cajón por semana, y el último es esta. El número son los días que fuiste; la raya de tiza, los de tu cronograma: los que llegan van en color. Si algún día querés sumar semanas de descarga, se prenden en tu perfil, en Tus semanas.",
+          texto: "Un cajón por semana, y el último es esta. El número son los días que fuiste; la raya de tiza, los de tu cronograma: los que llegan van en color, y el de esta semana también. Si algún día querés sumar semanas de descarga, se prenden en tu perfil, en Tus semanas.",
           dibujo: <div className="guia-cajones" style={{ "--tono": azul }}><CajonesSemanas semanas={SEMANAS_DE_MUESTRA} meta={4} alto={100} /></div>,
         } : {
           titulo: "Tu ciclo, en cajones",
@@ -18345,7 +18345,7 @@ function CajonesSemanas({ semanas = [], meta = null, alto = 100, animar = false 
         {semanas.map((s, i) => (
           <div key={s.desde || i} className="cajon-lugar">
             <div className={`cajon ${s.estado} ${s.cumplida ? "cumplida" : ""} ${s.estado !== "futura" && !s.sesiones ? "vacia" : ""} ${animar ? "sube" : ""}`}
-              style={{ height: s.estado === "futura" ? raya : !s.sesiones ? 24 : Math.round(meta && s.sesiones > meta ? alto : Math.max(26, raya * (s.sesiones / tope))), ...(animar ? { animationDelay: `${i * 70}ms` } : null) }}>
+              style={{ height: s.estado === "futura" || !s.sesiones ? 24 : Math.round(meta && s.sesiones > meta ? alto : Math.max(26, raya * (s.sesiones / tope))), ...(animar ? { animationDelay: `${i * 70}ms` } : null) }}>
               {s.sesiones / tope > 0.45 && <i className="cajon-agarre" />}
               {s.estado !== "futura" && <b className="cajon-numero">{s.sesiones}</b>}
             </div>
@@ -18503,7 +18503,7 @@ function TusSemanas({ logs, sessions, metaSemanal = null }) {
   useEffect(() => { const t = setTimeout(() => setYaAnimado(true), 900); return () => clearTimeout(t); }, []);
   const dias = useMemo(() => getTrainedDateSet(logs, sessions), [logs, sessions]);
   const { semanas, esta, antes } = ultimasSemanas(dias, metaSemanal);
-  const enAntes = antes && (antes.semanas === 1 ? "la semana pasada" : `en las ${antes.semanas} anteriores`);
+  const enAntes = antes && (antes.semanas === 1 ? "la semana pasada" : `en las ${antes.semanas} semanas anteriores`);
   const cuenta = antes && (antes.planeados ? `${antes.fuiste} de ${antes.planeados} días` : `${antes.fuiste} ${antes.fuiste === 1 ? "día" : "días"}`);
   return (
     <section className="tarjeta-tonal escalera-ciclo ciclo-cajones en-pared" aria-label={`Tus semanas. Esta semana, ${esta}${metaSemanal ? ` de ${metaSemanal}` : ""} ${esta === 1 && !metaSemanal ? "día" : "días"}.${antes ? ` ${enAntes[0].toUpperCase()}${enAntes.slice(1)}, ${cuenta}.` : ""}`}>
@@ -28132,7 +28132,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
           sesiones={full?.trainingSessions || null}
           // La semana del ciclo DEL ALUMNO, no la tuya: el planificador abre
           // en la semana que está viviendo quien va a entrenar.
-          weekInCycle={full?.cycleStart ? getWeekInfo(new Date(full.cycleStart), { ...DEFAULT_SETTINGS, ...(full?.settings || {}) })?.weekInCycle ?? null : null}
+          weekInCycle={full?.cycleStart || full?.settings?.sinCiclo ? getWeekInfo(new Date(full.cycleStart || `${full.settings.sinCiclo.desde}T12:00:00`), { ...DEFAULT_SETTINGS, ...(full?.settings || {}) })?.weekInCycle ?? null : null}
           sinCiclo={full?.settings?.deloadEnabled === false}
           studentName={basic?.name}
           onClose={() => setShowProgressionComposer(false)}
@@ -31172,7 +31172,7 @@ function planDeLoDemas(action, ctx) {
       settingsChanges: [...cambios.map((c) => ({ campo: c.campo, label: c.label, value: `${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}` })), ...(inicio ? [{ campo: "trainWeeks", label: "Empezó", value: `${cycleStart ? `${fechaTexto(localDateStr(new Date(cycleStart)))} → ` : ""}${fechaTexto(inicio)}` }] : [])],
       confirmLabel: "Aplicar", accion: inicio ? { ...action, inicioDelCiclo: inicio } : action,
       ...(!inicio && ["trainWeeks", "deloadWeeks", "deloadEnabled"].some((c) => c in patch) ? { sinDeshacer: "Tu ciclo se reacomoda a la semana en la que estás: no se deshace con un botón, se cambia de nuevo." } : {}),
-      ...(inicio ? { sinDeshacer: "La fecha del ciclo no se deshace con un botón: se cambia de nuevo. Las metas del plan que tenías pueden quedar de otro ciclo." } : {}),
+      ...(inicio ? { sinDeshacer: "La fecha del ciclo no se deshace con un botón: se cambia de nuevo." } : {}),
       confirm: () => {
         if (patch.reminderEnabled || patch.weeklyRecapEnabled || patch.avisoAmigoEntrena) pedirPermisoDeAvisos();
         if (Object.keys(patch).length) onUpdateSettings(patch);
@@ -31301,12 +31301,15 @@ function esSemanaDeDescarga(cycleStart, settings) {
 function balanceDelPerfil(profile, cycleStart) {
   const settings = getProfileSettings(profile), activa = modeloActivo(profile), u = settings.weightUnit || "kg";
   const conPlan = new Set(settings.trainingMode === "planned" && activa ? copiasDeRutina(activa.model).filter((c) => c.sets.some((s) => s.plannedProgression?.length && !s.plannedPaused && !planTerminado(s))).map((c) => c.id) : []);
-  return planeadoContraHecho({
+  const balance = planeadoContraHecho({
     logs: profile?.logs || {}, sesiones: profile?.trainingSessions || [], modelo: activa?.model || null, cronograma: cronogramaDe(profile), rutinaId: activa?.id || null, hoy: todayStr(),
     grupoDe: (id) => EXERCISE_LIBRARY_BY_ID[id]?.group || null, enDescarga: esSemanaDeDescarga(cycleStart, settings), conPlan,
     unidad: u, peso: (k) => kgToDisplay(k, u), saltoKg: (id) => displayToKg(saltoDe(settings, id, u), u),
     puedeEmpezar: !profile?.activeSession && !(profile?.trainingSessions || []).some((s) => s?.date === todayStr()),
   });
+  // Con las descargas apagadas no hay una que ofrecer.
+  if (settings.deloadEnabled === false) delete balance.descarga;
+  return balance;
 }
 // LO QUE KETTLE TENDRÍA PARA DECIR EN ESA PANTALLA (22/12), sin la IA y sin
 // gastar cupo: { id, texto, etiqueta, accion, pregunta, prioridad } o null. La
@@ -31826,7 +31829,7 @@ function buildActionPlan(action, ctx) {
   // vuelve sola la semana siguiente. Con "activar": false, la deshace.
   if (action.type === "descarga_esta_semana") {
     const info = cycleStart ? getWeekInfo(cycleStart, settings) : null;
-    if (!info || !onCambiarDescarga) return null;
+    if (!info || info.continuo || !onCambiarDescarga) return null;
     const activar = action.activar !== false;
     // El mismo camino que el sello (cambiarDescarga, en App).
     const saltea = info.isDeload && !activar;
@@ -32222,7 +32225,7 @@ const ATAJOS_IA = [
   { icon: <Zap size={17} />, label: "Plan de hoy", titulo: "Qué hago hoy", bajada: "Y con qué pesos arrancar", color: "#F59E0B", prompt: "¿Qué me toca entrenar hoy y con qué pesos me conviene arrancar?", autoSend: true },
   { icon: <ClipboardCheck size={16} />, label: "Planificar semana", prompt: "Planificame las cargas de esta semana para toda mi rutina activa, basándote en mi historial reciente", autoSend: true },
   { icon: <Flame size={16} />, label: "Calentamiento", prompt: "Armame un calentamiento general para mi día de hoy", autoSend: true },
-  { icon: <Calendar size={16} />, label: "Ciclo y descarga", prompt: "¿Cómo vengo estas semanas? ¿Me conviene una descarga?", autoSend: true },
+  { icon: <Calendar size={16} />, label: "Mis semanas", prompt: "¿Cómo vengo estas semanas? ¿Me conviene una descarga?", autoSend: true },
   { icon: <Save size={16} />, label: "Anotar una marca", askExercise: true },
 ];
 
@@ -38208,6 +38211,9 @@ export default function App() {
   // suma sin pisar lo que cambiaste mientras tanto.
   useEffect(() => {
     registrarUnionConNube((uid, unido, antes) => {
+      // El inicio del ciclo va con los ajustes del otro teléfono (apagar, prender
+      // o saltear la descarga lo corren): sueltos daban otra semana.
+      if (unido.cycleStart && unido.cycleStart !== antes.cycleStart) { const d = new Date(unido.cycleStart); if (!isNaN(d)) { setCycleStartState(d); saveCycleStart(d); } }
       setProfiles((prev) => {
         const nombre = Object.keys(prev).find((k) => prev[k]?.googleUid === uid);
         if (!nombre) return prev;
@@ -38257,6 +38263,8 @@ export default function App() {
   // se anota dónde quedó la cuenta, así el plan sigue y no da la vuelta.
   const ajustesCiclo = profile ? getProfileSettings(profile) : null;
   const faltaSinCiclo = ajustesCiclo?.deloadEnabled === false && (!ajustesCiclo.sinCiclo?.desde || !cycleStart);
+  // Prendidas desde un teléfono con la versión de antes: la cuenta vieja se borra.
+  const sobraSinCiclo = !!ajustesCiclo && ajustesCiclo.deloadEnabled !== false && !!ajustesCiclo.sinCiclo;
 
   // EL RESUMEN DEL CICLO: se abre al pedirlo (el botón de "Tu ciclo") y solo,
   // una vez, cuando terminan las semanas de entrenamiento de un ciclo (al
@@ -38367,7 +38375,9 @@ export default function App() {
   };
   // Elegir a mano cuándo empezó el ciclo (Perfil y Kettle): las descargas
   // salteadas eran de la cuenta anterior.
-  const elegirInicioDelCiclo = (d) => { handleSetCycleStart(d); handleUpdateProfile((p) => ({ settings: { ...getProfileSettings(p), descargasSalteadas: null, cicloPrevio: null } })); };
+  // La fecha es la del ciclo EN CURSO: se corre la cuenta entera, así el número
+  // del ciclo y su plan siguen (22/12: antes corregirla te devolvía al ciclo 1).
+  const elegirInicioDelCiclo = (d) => handleSetCycleStart(corregirInicio(cycleStart, profile ? getProfileSettings(profile) : {}, d));
   // HACER LA DESCARGA O SALTEARLA, por un solo camino (22/12): lo usan el sello
   // de la placa del día y Kettle. Con `true`, esta semana pasa a descarga sin
   // correr el ciclo; con `false`, vuelve a entrenamiento o, si es la descarga
@@ -38409,15 +38419,16 @@ export default function App() {
 
   // Ver faltaSinCiclo, más arriba.
   useEffect(() => {
-    if (!faltaSinCiclo) return undefined;
+    if (!faltaSinCiclo && !sobraSinCiclo) return undefined;
     const t = setTimeout(() => {
+      if (sobraSinCiclo) { handleUpdateSettings({ sinCiclo: null }); return; }
       const st = getProfileSettings(profile), a = apagarDescargas(cycleStart, { ...st, cicloPrevio: null });
       if (!cycleStart) handleSetCycleStart(a.cycleStart);
       if (!st.sinCiclo?.desde) handleUpdateSettings(a.settings);
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [faltaSinCiclo, activeProfile]);
+  }, [faltaSinCiclo, sobraSinCiclo, activeProfile]);
 
   // Resúmenes de MES y AÑO: se muestran una sola vez por período, la primera
   // vez que abrís la app con el período ya cerrado. Qué período ya viste se
