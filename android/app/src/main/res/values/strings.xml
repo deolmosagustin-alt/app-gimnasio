@@ -33,5 +33,5 @@
     <string name="w_sup_semana_d">Un renglón por suplemento, con los últimos siete días. Tocás uno y queda tomado.</string>
     <string name="w_kettle">Kettle</string>
     <string name="w_kettle_d">Kettle te dice qué te conviene hoy, con tus datos.</string>
-    <string name="w_ajustes">Aspecto del widget</string>
+    <string name="w_ajustes">Fondo del widget</string>
 </resources>

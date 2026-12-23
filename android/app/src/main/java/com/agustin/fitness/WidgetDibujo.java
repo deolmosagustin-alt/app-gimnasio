@@ -40,9 +40,8 @@ import java.util.List;
  * El único otro color es ORO, y sólo en la copa de un récord.
  *
  * Acá están las cuentas y las piezas comunes. Cómo se ve cada uno está en
- * WidgetDiscos (cortado en piezas, como la mancuerna del ícono) y
- * WidgetEsfera (un panel con un instrumento redondo): se elige por widget en
- * WidgetAjustes. Todo se dibuja en dp: el lienzo ya viene escalado.
+ * WidgetDiscos (cortado en piezas, como la mancuerna del ícono). Todo se dibuja
+ * en dp: el lienzo ya viene escalado.
  */
 public final class WidgetDibujo {
     private WidgetDibujo() {}
@@ -52,10 +51,6 @@ public final class WidgetDibujo {
     static final int NEGRO2 = 0xFF1A1B24, NEGRO3 = 0xFF2B2D39, CANTO = 0xFF22232E;
     static final int VERDE_HONDO = 0xFF11483A;
     static final int CLARO = 0xFFF1F4F3, SUAVE = 0xFFA3A8B3, ORO = 0xFFE2BC62;
-
-    static final String DISCOS = "discos", ESFERA = "esfera";
-    /** El estilo de fábrica, y el de los widgets que ya estaban puestos. */
-    static final String ESTILO = DISCOS;
 
     /** Lo que ModusWidget necesita para armar el widget alrededor de la imagen. */
     static final class Plano {
@@ -98,7 +93,11 @@ public final class WidgetDibujo {
         boolean media() { return w < 215; }
         boolean alto() { return h >= 140; }
         /** El color de una placa: con "traslúcido" deja ver el fondo de pantalla. */
-        int placa(int color) { return trasluz && (color == NEGRO || color == NEGRO2) ? (color & 0xFFFFFF) | 0xB8000000 : color; }
+        int placa(int color) {
+            // Lo que falta (rayitas, el fondo de un ícono), en blanco suave: en gris se perdía.
+            if (trasluz && color == NEGRO3) return 0x40FFFFFF;
+            return trasluz && (color == NEGRO || color == NEGRO2) ? (color & 0xFFFFFF) | 0xB8000000 : color;
+        }
 
         void zonas(float x0, float y0, float x1, float y1, int... cols) {
             p.filas = cols.length;
@@ -119,7 +118,10 @@ public final class WidgetDibujo {
             Paint m = new Paint();
             m.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
             m.setTextSize(tam);
-            float ancho = m.measureText(v.fin ? "+00:00" : "00:00") + 4, x0 = centrado ? x - ancho / 2f : x - 2;
+            // La caja deja lugar para el signo también mientras baja: sin alarmas
+            // exactas Android avisa tarde y el reloj sigue de largo ("−00:12").
+            float cifras = m.measureText(v.fin ? "+00:00" : "00:00") + 4, ancho = m.measureText("+00:00") + 6;
+            float medio = centrado ? x : x - 2 + cifras / 2f, x0 = medio - ancho / 2f;
             p.crono = true;
             p.cronoBase = SystemClock.elapsedRealtime() + (v.termina - v.ahora);
             p.cronoBaja = !v.fin;
@@ -276,7 +278,7 @@ public final class WidgetDibujo {
      * @param indice  cuál de los suplementos le toca a un bloque suelto
      * @param quieto  true en una vista previa: el reloj se dibuja en la imagen
      */
-    public static Plano plano(Context ctx, String tipo, int w, int h, JSONObject estado, String hoy, JSONObject tomas, JSONObject vivo, int indice, boolean quieto, String estilo, boolean trasluz) {
+    public static Plano plano(Context ctx, String tipo, int w, int h, JSONObject estado, String hoy, JSONObject tomas, JSONObject vivo, int indice, boolean quieto, boolean trasluz) {
         fuentes(ctx);
         Lienzo l = new Lienzo();
         l.d = ctx.getResources().getDisplayMetrics().density;
@@ -292,29 +294,28 @@ public final class WidgetDibujo {
         l.trasluz = trasluz;
         if (estado == null) estado = new JSONObject();
         if (tomas == null) tomas = new JSONObject();
-        boolean esfera = ESFERA.equals(estilo);
         if ("sup".equals(tipo) || "sup1".equals(tipo)) {
             Sups s = new Sups(estado, tomas, hoy, indice);
             boolean suelto = "sup1".equals(tipo);
-            if (esfera) WidgetEsfera.suplementos(l, s, suelto); else WidgetDiscos.suplementos(l, s, suelto);
+            WidgetDiscos.suplementos(l, s, suelto);
         } else if ("descanso".equals(tipo)) {
             Tiempos t = new Tiempos(estado);
             Reloj v = vivo == null ? null : new Reloj(vivo);
-            if (esfera) WidgetEsfera.descanso(l, t, v, quieto); else WidgetDiscos.descanso(l, t, v, quieto);
+            WidgetDiscos.descanso(l, t, v, quieto);
         } else if (tipo.startsWith("semana")) {
             Semana s = new Semana(estado, hoy);
             if (tipo.length() > 7) s.foco = tipo.substring(7);
-            if (esfera) WidgetEsfera.semana(l, s); else WidgetDiscos.semana(l, s);
+            WidgetDiscos.semana(l, s);
         } else if ("kettle".equals(tipo)) {
             Dicho k = new Dicho(estado, hoy);
             l.p.raiz = "abrir:kettle";
             l.p.dice = "Kettle: " + k.texto;
-            if (esfera) WidgetEsfera.kettle(l, k); else WidgetDiscos.kettle(l, k);
+            WidgetDiscos.kettle(l, k);
         } else {
             Dia e = new Dia(estado, hoy);
             l.p.raiz = e.accion;
             l.p.dice = e.dice();
-            if (esfera) WidgetEsfera.hoy(l, e); else WidgetDiscos.hoy(l, e);
+            WidgetDiscos.hoy(l, e);
         }
         return l.p;
     }
@@ -381,9 +382,10 @@ public final class WidgetDibujo {
             if (vacio) return corto ? "y ves tu día" : "Hace días que no la abrís: ahí se pone al día";
             if (descansa) return viene.isEmpty() ? "Sin días cargados" : cuando + ", " + viene;
             if (sesion) return sigueEj.isEmpty() ? hechas + " de " + series + " series" : corto || sigueMeta.isEmpty() ? sigueSerie : sigueSerie + ", " + sigueMeta;
-            if (listo) return corto ? "Listo" : "Listo por hoy, " + hechas + " series";
+            if (listo) return corto ? "Listo" : "Listo por hoy, " + cuantas();
             return corto ? cuantoCorto() : cuanto();
         }
+        String cuantas() { return hechas == 1 ? "1 serie" : hechas + " series"; }
         String boton() { return listo ? "Listo" : sesion ? "Seguir" : vacio ? "Abrir" : "Empezar"; }
         String icono() { return listo ? "tilde" : "play"; }
         String dice() { return vacio ? "Modus Fit. Abrí la app para ver tu día" : descansa ? "Hoy, descanso. " + chico(false) : (sesion ? "Entrenando. " : "Hoy, ") + grande() + ". " + chico(false) + (listo ? "" : ". Tocá para " + boton().toLowerCase()); }
@@ -399,8 +401,9 @@ public final class WidgetDibujo {
         int van(int i) {
             int[] s = seriesPorEjercicio();
             if (i < 0 || i >= s.length) return 0;
-            if (listo) return s[i];
+            // Terminado con series sin hacer: se llenan sólo las que hiciste.
             if (por != null) return entre(por.optInt(i, 0), 0, s[i]);
+            if (listo) return s[i];
             int q = hechas;
             for (int k = 0; k < i; k++) q -= s[k];
             return entre(q, 0, s[i]);

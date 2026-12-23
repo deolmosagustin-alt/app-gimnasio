@@ -165,7 +165,7 @@ public abstract class ModusWidget extends AppWidgetProvider {
         // Los últimos siete días de los suplementos salen de las tomas del teléfono.
         if (tipo.startsWith("sup")) { try { est.put("_tomas", WidgetAcciones.tomas(ctx)); } catch (Exception e) { /* sin historia */ } }
         WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, tipo, w, h, est, hoy, WidgetAcciones.tomasDe(ctx, hoy), "descanso".equals(tipo) ? descansoVivo(ctx) : null,
-            tipo.startsWith("sup") ? lugar(ctx, mgr, id) : 0, false, WidgetAjustes.estilo(ctx, id), WidgetAjustes.trasluz(ctx, id));
+            tipo.startsWith("sup") ? lugar(ctx, mgr, id) : 0, false, WidgetAjustes.trasluz(ctx, id));
 
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_zonas);
         v.setImageViewBitmap(R.id.modus_widget_imagen, p.bmp);

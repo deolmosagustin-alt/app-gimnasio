@@ -19,10 +19,10 @@ public class WidgetBordesTest {
     @Test public void raros() throws Exception {
         // Ningún tamaño ni dato raro puede romper el dibujo.
         int[] ws = {40, 100, 130, 214, 216, 300, 600}, hs = {40, 65, 110, 139, 141, 240, 330};
-        for (String s : new String[]{"discos", "esfera"}) for (String tipo : new String[]{"hoy", "descanso", "sup", "sup1", "semana", "semana:record", "semana:volumen", "kettle"}) for (int w : ws) for (int h : hs)
+        for (String tipo : new String[]{"hoy", "descanso", "sup", "sup1", "semana", "semana:record", "semana:volumen", "kettle"}) for (int w : ws) for (int h : hs)
             for (String e : new String[]{"normal", "vacio", "largo", "sesion"}) {
-                WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.estado(e), HOY, null, null, 9, true, s, false);
-                if ("descanso".equals(tipo)) WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.base(), HOY, null, WidgetFotosTest.vivo("corre"), 0, false, s, false);
+                WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.estado(e), HOY, null, null, 9, true, false);
+                if ("descanso".equals(tipo)) WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.base(), HOY, null, WidgetFotosTest.vivo("corre"), 0, false, false);
             }
     }
 }

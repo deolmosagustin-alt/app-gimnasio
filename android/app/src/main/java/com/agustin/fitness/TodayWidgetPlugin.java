@@ -24,7 +24,7 @@ import java.io.ByteArrayOutputStream;
  * anotados desde la pantalla de inicio; el evento "accion" le avisa a la web
  * lo que se tocó ("iniciar" con el día, "rutina", "suplementos", "tomas").
  * v5 (22/12/2026): los widgets del menú son cinco (ver ModusWidget.TABLA) y
- * cada uno elige su estilo y su fondo (WidgetAjustes).
+ * cada uno elige su fondo (WidgetAjustes).
  * "vista" devuelve cualquier widget como PNG, para probarlos y para sacar las
  * vistas previas del menú de widgets.
  */
@@ -132,7 +132,7 @@ public class TodayWidgetPlugin extends Plugin {
 
     /**
      * Un widget como PNG. tipo: hoy, descanso, sup, sup1, semana o kettle; ancho
-     * y alto en dp; estilo (discos o esfera) y trasluz; estado, el de muestra (o
+     * y alto en dp; trasluz, el fondo; estado, el de muestra (o
      * el guardado); vivo, un descanso de muestra; indice, cuál suplemento en un
      * bloque suelto.
      */
@@ -157,7 +157,7 @@ public class TodayWidgetPlugin extends Plugin {
             if (tipo.startsWith("sup") && estado == null) datos.put("_tomas", WidgetAcciones.tomas(getContext()));
             JSONObject vivoD = v != null ? new JSONObject(v.toString()) : estado != null ? null : ModusWidget.descansoVivo(getContext());
             if (vivoD != null && vivoD.has("faltan")) vivoD.put("fin", System.currentTimeMillis() + vivoD.optLong("faltan") * 1000L);
-            Bitmap bmp = WidgetDibujo.plano(getContext(), tipo, Math.min(w, 1400), Math.min(h, 1000), datos, hoy, tomas, vivoD, call.getInt("indice", 0), true, call.getString("estilo", WidgetDibujo.ESTILO), Boolean.TRUE.equals(call.getBoolean("trasluz", false))).bmp;
+            Bitmap bmp = WidgetDibujo.plano(getContext(), tipo, Math.min(w, 1400), Math.min(h, 1000), datos, hoy, tomas, vivoD, call.getInt("indice", 0), true, Boolean.TRUE.equals(call.getBoolean("trasluz", false))).bmp;
             ByteArrayOutputStream salida = new ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.PNG, 100, salida);
             JSObject ret = new JSObject();

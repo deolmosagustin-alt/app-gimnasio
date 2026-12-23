@@ -58,7 +58,7 @@ final class WidgetDiscos {
             int v = s[i];
             float a = Math.max(an, alto * v / max), lleno = v <= 0 ? 0 : (float) e.van(i) / v;
             RectF rr = new RectF(x, base - a, x + an, base);
-            l.c.drawRoundRect(rr, 2.5f, 2.5f, pincel(NEGRO3));
+            l.c.drawRoundRect(rr, 2.5f, 2.5f, pincel(l.placa(NEGRO3)));
             if (lleno > 0) {
                 l.c.save();
                 l.c.clipRect(x, base - a * lleno, x + an, base);
@@ -128,7 +128,7 @@ final class WidgetDiscos {
                 texto(l, mayuscula(e.sigueMeta), M, corte - CORTE - 11, 12.5f, CLARO, TEXTO, -1, w - 2 * M);
             } else if (!e.descansa && !e.vacio) {
                 float b = barras(l, e, w - M, corte - CORTE - 12, Math.min(34, corte - CORTE - M - 28 - alto), 7);
-                texto(l, e.listo ? e.hechas + " series" : e.cuantoCorto(), M, corte - CORTE - 13, 12.5f, SUAVE, TEXTO, -1, w - 2 * M - b - 6);
+                texto(l, e.listo ? e.cuantas() : e.cuantoCorto(), M, corte - CORTE - 13, 12.5f, SUAVE, TEXTO, -1, w - 2 * M - b - 6);
             } else if (e.vacio) texto(l, "para ver tu día", M, corte - CORTE - 13, 12.5f, SUAVE, TEXTO, -1, w - 2 * M);
             if (e.descansa) {
                 pieza(l, 0, corte, w, h, NEGRO);
@@ -142,7 +142,7 @@ final class WidgetDiscos {
         boolean conBoton = !e.descansa;
         float x1 = conBoton ? w - an - CORTE : w;
         pieza(l, 0, 0, x1, ch, NEGRO);
-        float b = e.sesion || e.listo ? barras(l, e, x1 - M, 43, 28, 6) + 10 : 0;
+        float b = (e.sesion || e.listo) && (e.lista == null || ancho(e.grande(), 19, ANGOSTA) + e.lista.length() * 9 + 10 <= x1 - 2 * M) ? barras(l, e, x1 - M, 43, 28, 6) + 10 : 0;
         // Entrenando manda la serie que sigue; abajo quedan los que faltan.
         texto(l, e.grande(), M, 31, 25, fuerte, ANGOSTA, -1, x1 - 2 * M - b);
         texto(l, e.descansa ? "Hoy, " + e.dia : e.chico(x1 - 2 * M - b), M, 48, 12.5f, SUAVE, TEXTO, -1, x1 - 2 * M - b);
@@ -185,7 +185,7 @@ final class WidgetDiscos {
             float xr = w - M, ap = texto(l, x.optString("p", ""), xr, cy + 0.5f, 15.5f, CLARO, ANGOSTA, 1, 80);
             xr -= Math.max(ap, 52) + 12;
             int ss = entre(x.optInt("s", 0), 0, 8);
-            for (int k = 0; k < ss; k++) l.c.drawRoundRect(new RectF(xr - (ss - k) * 6.5f, y + fh / 2f - 5.5f, xr - (ss - k) * 6.5f + 4, y + fh / 2f + 5.5f), 1.5f, 1.5f, pincel(k < van ? VERDE : NEGRO3));
+            for (int k = 0; k < ss; k++) l.c.drawRoundRect(new RectF(xr - (ss - k) * 6.5f, y + fh / 2f - 5.5f, xr - (ss - k) * 6.5f + 4, y + fh / 2f + 5.5f), 1.5f, 1.5f, pincel(k < van ? VERDE : l.placa(NEGRO3)));
             xr -= ss * 6.5f + 10;
             texto(l, x.optString("n", ""), M, cy, 13, CLARO, TEXTO, -1, xr - M);
         }
@@ -290,7 +290,7 @@ final class WidgetDiscos {
     private static void disco(Lienzo l, Sups.Uno u, float cx, float cy, float an, float al) {
         RectF rr = new RectF(cx - an / 2f, cy - al / 2f, cx + an / 2f, cy + al / 2f);
         float r = Math.min(9, al / 3f);
-        l.c.drawRoundRect(rr, r, r, pincel(NEGRO3));
+        l.c.drawRoundRect(rr, r, r, pincel(l.placa(NEGRO3)));
         if (u.van > 0) {
             l.c.save();
             l.c.clipRect(rr.left, rr.bottom - al * u.parte(), rr.right, rr.bottom);
@@ -320,7 +320,7 @@ final class WidgetDiscos {
                 texto(l, n == 0 ? "Suplemento" : "Otro", w / 2f, h / 2f + 20, 11, SUAVE, TEXTO, 0, w - 8);
             } else if (l.alto()) {
                 pieza(l, 0, 0, w, h - 52, NEGRO);
-                icono(l.c, "scoop", M + 14, M + 16, 30, NEGRO3);
+                icono(l.c, "scoop", M + 14, M + 16, 30, l.placa(NEGRO3));
                 parrafo(l, "Tus suplementos, a un toque", M, M + 34, w - 2 * M, h - 52 - M - 46, 22, 14, CLARO, ANGOSTA, -1, 0);
                 botonIcono(l, 0, h - 48, w, h, "mas", 22, true);
             } else {
@@ -356,13 +356,16 @@ final class WidgetDiscos {
                 for (int j = 0; j < 7; j++) {
                     float x = izq + CORTE + j * (cel + 3);
                     boolean esHoy = j == 6;
-                    pieza(l, x, y, x + cel, y + al, esHoy && u.lleno() ? VERDE : NEGRO);
-                    // Los días de antes, una marca chica: el verde lleno queda para lo de hoy.
-                    if (u.siete[j] > 0 && !(esHoy && u.lleno())) {
-                        float mw = (cel - 12) * u.siete[j], my = y + al - 15;
-                        l.c.drawRoundRect(new RectF(x + 6, my, x + 6 + mw, my + 7), 2.5f, 2.5f, pincel(VERDE));
+                    // Tomado, la pieza llena (a medias si faltan tomas): el verde fuerte es lo de hoy,
+                    // los días de antes van en el hondo.
+                    Path q = pieza(l, x, y, x + cel, y + al, NEGRO);
+                    if (u.siete[j] > 0) {
+                        l.c.save();
+                        l.c.clipPath(q);
+                        l.c.drawRect(x, y + al * (1 - u.siete[j]), x + cel, y + al, pincel(esHoy ? VERDE : VERDE_HONDO));
+                        l.c.restore();
                     }
-                    if (i == 0) texto(l, s.letras[j], x + cel / 2f, y + 17, 11, esHoy ? u.lleno() ? NEGRO : CLARO : SUAVE, TEXTO, 0, cel);
+                    if (i == 0) texto(l, s.letras[j], x + cel / 2f, y + 17, 11, u.siete[j] < 1 ? esHoy ? CLARO : SUAVE : esHoy ? NEGRO : CLARO, TEXTO, 0, cel);
                 }
                 // El nombre anota; los días sólo se miran, y tocarlos abre la app.
                 cols[i] = 2;
@@ -433,7 +436,7 @@ final class WidgetDiscos {
                 float paso = (w - 2 * M + 5) / s.columnas.length, base = h - 16;
                 for (int i = 0; i < s.columnas.length; i++) {
                     float a = Math.max(5, (h - 92) * s.columnas[i]), x = M + i * paso;
-                    l.c.drawRoundRect(new RectF(x, base - a, x + paso - 5, base), 3, 3, pincel(i == s.columnas.length - 1 ? VERDE : NEGRO3));
+                    l.c.drawRoundRect(new RectF(x, base - a, x + paso - 5, base), 3, 3, pincel(i == s.columnas.length - 1 ? VERDE : l.placa(NEGRO3)));
                 }
             }
     }
@@ -486,7 +489,7 @@ final class WidgetDiscos {
             if (libre - tot - 7 < ancho(s.volumen, 17, ANGOSTA)) tot = -7;
             else for (int i = 0; i < s.columnas.length; i++) {
                 float al = Math.max(3, 30 * s.columnas[i]), xx = b - 11 - tot + i * (col + 2.2f);
-                l.c.drawRoundRect(new RectF(xx, cy + 15 - al, xx + col, cy + 15), 1.8f, 1.8f, pincel(i == s.columnas.length - 1 ? VERDE : NEGRO3));
+                l.c.drawRoundRect(new RectF(xx, cy + 15 - al, xx + col, cy + 15), 1.8f, 1.8f, pincel(i == s.columnas.length - 1 ? VERDE : l.placa(NEGRO3)));
             }
             libre -= tot + 7;
             texto(l, s.volumen, x, cy + 2, 21, CLARO, ANGOSTA, -1, libre);

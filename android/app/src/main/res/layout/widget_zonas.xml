@@ -23,6 +23,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:includeFontPadding="false"
+        android:maxLines="1"
         android:fontFamily="sans-serif-condensed"
         android:textStyle="bold"
         android:textColor="#F2F2EF"

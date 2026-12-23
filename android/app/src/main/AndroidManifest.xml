@@ -160,7 +160,7 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/kettle_info"/>
         </receiver>
-        <!-- El estilo y el fondo de un widget: la abre el lanzador al configurarlo. -->
+        <!-- El fondo de un widget: la abre el lanzador al configurarlo. -->
         <activity android:name=".WidgetAjustesActivity" android:exported="true" android:label="@string/w_ajustes" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/AppTheme.NoActionBar">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>

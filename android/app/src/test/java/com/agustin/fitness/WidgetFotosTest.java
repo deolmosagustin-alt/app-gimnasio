@@ -39,7 +39,6 @@ import java.util.Scanner;
 public class WidgetFotosTest {
     private static final String HOY = "2026-12-17";
     private static final String[] TIPOS = {"hoy", "descanso", "sup", "semana", "kettle"};
-    private static final String[] ESTILOS = {"discos", "esfera"};
     private static final int[][] TAM = {{76, 84}, {164, 84}, {252, 84}, {344, 84}, {252, 176}, {164, 176}, {344, 176}};
     private Context ctx;
     private String carpeta;
@@ -62,6 +61,7 @@ public class WidgetFotosTest {
             case "desorden": e.put("ahora", new JSONObject("{\"hechas\":7,\"sesion\":true,\"por\":[0,4,1,2,0],\"sigue\":{\"ej\":\"Jalón al pecho\",\"n\":2,\"de\":3,\"meta\":\"9 × 60 kg\"}}")); return e;
             case "ultimo": e.put("ahora", new JSONObject("{\"hechas\":15,\"sesion\":true,\"por\":[3,4,3,3,2],\"sigue\":{\"ej\":\"Curl martillo\",\"n\":3,\"de\":3,\"meta\":\"12 × 16 kg\"}}")); return e;
             case "sesionvieja": e.put("ahora", new JSONObject("{\"hechas\":6,\"sesion\":true}")); return e;
+            case "cortado": e.put("ahora", new JSONObject("{\"hechas\":1,\"listo\":true,\"por\":[1,0,0,0,0]}")); e.remove("kettle"); return e;
             case "listo":
                 e.put("ahora", new JSONObject("{\"hechas\":16,\"listo\":true}")); e.remove("kettle");
                 e.getJSONObject("tira").put("planeados", 3).getJSONArray("dias").getJSONObject(3).put("s", 16);
@@ -91,9 +91,9 @@ public class WidgetFotosTest {
         try (FileOutputStream o = new FileOutputStream(new File(carpeta, nombre + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
     }
 
-    private WidgetDibujo.Plano dibujar(String nombre, String tipo, int w, int h, JSONObject e, JSONObject vivo, String estilo, boolean trasluz) throws Exception {
+    private WidgetDibujo.Plano dibujar(String nombre, String tipo, int w, int h, JSONObject e, JSONObject vivo, boolean trasluz) throws Exception {
         JSONObject sup = e.optJSONObject("sup"), todas = sup == null ? null : sup.optJSONObject("tomas");
-        WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, tipo, w * 3, h * 3, e, HOY, todas == null ? null : todas.optJSONObject(HOY), vivo, 0, true, estilo, trasluz);
+        WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, tipo, w * 3, h * 3, e, HOY, todas == null ? null : todas.optJSONObject(HOY), vivo, 0, true, trasluz);
         assertTrue(nombre, p.filas <= 4);
         for (int f = 0; f < p.filas; f++) for (int k = 0; k < p.cols[f]; k++) {
             assertNotNull(nombre + " zona " + f + "," + k, p.acciones[f * 5 + k]);
@@ -105,16 +105,16 @@ public class WidgetFotosTest {
             assertTrue(nombre + " zona de " + alto + " dp de alto", alto >= 39);
             for (int f = 0; f < p.filas; f++) { float an = (w * 3 - p.pl - p.pr) / 3f / p.cols[f]; assertTrue(tipo + " " + nombre + " zona de " + an + " dp de ancho en " + w, an >= 46); }
         }
-        guardar(estilo + "-" + tipo.split(":")[0] + "-" + nombre + "-" + w + "x" + h, p.bmp);
+        guardar("discos-" + tipo.split(":")[0] + "-" + nombre + "-" + w + "x" + h, p.bmp);
         return p;
     }
 
     @Test public void todos() throws Exception {
-        for (String s : ESTILOS) for (int[] t : TAM) {
-            for (String tipo : TIPOS) for (String e : new String[]{"normal", "vacio", "viejo", "descansa", "sesion", "desorden", "ultimo", "sesionvieja", "listo", "largo"}) dibujar(e, tipo, t[0], t[1], estado(e), null, s, false);
-            for (String v : new String[]{"corre", "pausa", "fin"}) dibujar(v, "descanso", t[0], t[1], base(), vivo(v), s, false);
-            for (String f : new String[]{"record", "racha", "volumen"}) dibujar(f, "semana:" + f, t[0], t[1], estado("normal"), null, s, false);
-            for (String tipo : TIPOS) dibujar("trasluz", tipo, t[0], t[1], base(), null, s, true);
+        for (int[] t : TAM) {
+            for (String tipo : TIPOS) for (String e : new String[]{"normal", "vacio", "viejo", "descansa", "sesion", "desorden", "ultimo", "sesionvieja", "cortado", "listo", "largo"}) dibujar(e, tipo, t[0], t[1], estado(e), null, false);
+            for (String v : new String[]{"corre", "pausa", "fin"}) dibujar(v, "descanso", t[0], t[1], base(), vivo(v), false);
+            for (String f : new String[]{"record", "racha", "volumen"}) dibujar(f, "semana:" + f, t[0], t[1], estado("normal"), null, false);
+            for (String tipo : TIPOS) dibujar("trasluz", tipo, t[0], t[1], base(), null, true);
         }
     }
 
@@ -134,13 +134,13 @@ public class WidgetFotosTest {
             assertNotNull(clase.getSimpleName(), v.getContentDescription());
         }
         Descanso.iniciarRapido(ctx, 90);
-        for (String s : ESTILOS) for (int[] t : TAM) {
+        for (int[] t : TAM) {
             int id = sh.createWidget(DescansoFilaWidget.class, R.layout.widget_zonas);
             Bundle o = new Bundle();
             o.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, t[0]);
             o.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, t[1]);
             mgr.updateAppWidgetOptions(id, o);
-            WidgetAjustes.guardar(ctx, id, s, false);
+            WidgetAjustes.guardar(ctx, id, false);
             ModusWidget.pintar(ctx, mgr, id, ModusWidget.TABLA[5]);
             View v = sh.getViewFor(id);
             assertEquals("el reloj en vivo", View.VISIBLE, v.findViewById(R.id.wcrono).getVisibility());
@@ -148,7 +148,7 @@ public class WidgetFotosTest {
             v.layout(0, 0, t[0] * 3, t[1] * 3);
             Bitmap b = Bitmap.createBitmap(t[0] * 3, t[1] * 3, Bitmap.Config.ARGB_8888);
             v.draw(new Canvas(b));
-            guardar(s + "-descanso-envivo-" + t[0] + "x" + t[1], b);
+            guardar("discos-descanso-envivo-" + t[0] + "x" + t[1], b);
         }
     }
 
@@ -162,6 +162,6 @@ public class WidgetFotosTest {
         Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(b));
         guardar("ajustes", b);
-        assertEquals(WidgetDibujo.ESTILO, WidgetAjustes.estilo(ctx, id));
+        assertEquals(false, WidgetAjustes.trasluz(ctx, id));
     }
 }

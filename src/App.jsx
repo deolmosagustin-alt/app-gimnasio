@@ -24303,7 +24303,7 @@ function WidgetsDeInicio() {
           </div>
         ))}
       </div>
-      {version >= 5 && <p className="sup-nota mt-3">Mantené apretado un widget para cambiarle el tamaño: cada uno muestra más cuanto más grande. Ahí mismo, en Configurar, elegís el estilo y el fondo.</p>}
+      {version >= 5 && <p className="sup-nota mt-3">Mantené apretado un widget para cambiarle el tamaño: cada uno muestra más cuanto más grande. Ahí mismo, en Configurar, elegís el fondo: negro o traslúcido.</p>}
       {aviso && <p className="sup-nota mt-3" role="status">{aviso}</p>}
     </CollapsibleSection>
   );
