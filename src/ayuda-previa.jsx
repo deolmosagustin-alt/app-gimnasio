@@ -179,7 +179,7 @@ function DemoSello({ alUsar }) {
   return (
     <div className="ap-demo-sello">
       <button onClick={() => { setD((x) => !x); alUsar(true); }} aria-label={d ? "Esta semana, descarga. Tocar para entrenar normal" : "Esta semana, entrenamiento. Tocar para hacer la descarga"}><span key={String(d)} className={d ? "ap-sello rojo" : "ap-sello"}>{d ? "Descarga" : "Entrenamiento"}</span></button>
-      <p className="ap-pie-demo">{d ? "Tocá el sello." : "Esta semana entrenás normal."}</p>
+      <p className="ap-pie-demo">{d ? "Tocá el sello." : "Empieza el próximo ciclo."}</p>
     </div>
   );
 }
@@ -496,7 +496,7 @@ export function KettleDice({ frase, claro, fijo = false, onHacer, onCerrar }) {
     <Capa claro={claro} tono={TONOS[frase.tab]} clase="ap-asoma" onPointerDown={() => setQuietoAca(true)} onFocus={() => setQuietoAca(true)}>
       <section className="ap-globo ap-dice" role="status">
         <p>{frase.texto}</p>
-        <div><button className="ap-tonal" onClick={() => { if (fijo) { onHacer(); return; } cerrar(); onHacer(FUNCIONES.find((f) => f.id === frase.funcion)); }}>{frase.boton}</button><button className="ap-globo-x" onClick={cerrar} aria-label="Cerrar"><X size={16} /></button></div>
+        <div><button className="ap-tonal" onClick={() => { if (fijo) { onHacer(); return; } cerrar(); onHacer(frase); }}>{frase.boton}</button><button className="ap-globo-x" onClick={cerrar} aria-label="Cerrar"><X size={16} /></button></div>
       </section>
       <span ref={kettle} data-kettle-previa="" className="ap-kettle-barra" aria-hidden="true"><Kettle tam={66} ojos={[-0.8, 0.3]} cara={frase.cara || "normal"} /></span>
     </Capa>, document.body);

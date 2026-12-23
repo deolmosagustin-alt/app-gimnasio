@@ -18,6 +18,7 @@
 
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, collectionGroup, addDoc, query, where, orderBy, limit, getDocs } from "firebase/firestore";
 import { db, auth } from "./firebase";
+import { esPerfilPrivado, perfilPublicoBasico, perfilPublicoFull } from "./privacidad.js";
 import { edadDe } from "./utils";
 
 // Social de muestra, sólo en desarrollo (ver social-demo.js): con la marca
@@ -162,55 +163,8 @@ export async function crearUsuarioAutomatico(uid, nombre) {
 // para que la lista de amigos pueda mostrar un badge de rango sin tener
 // que leer el perfil COMPLETO (public/full, con todo el historial) de
 // cada persona sólo para pintar una fila.
-function profileToPublicBasic(profile, topRank) {
-  return {
-    username: profile.username || null,
-    name: profile.name || null,
-    avatarData: profile.avatarData || null,
-    topRank: topRank || null,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-// `activeRoutineSnapshot` ya viene resuelto (resolveRoutineDef) desde
-// App.jsx — acá no se recalcula para no duplicar esa lógica.
-// Pedido: "que en el perfil vos puedas decidir si mostrar tus marcas y/o
-// rutina a amigos, pero que por default esté en que sí" — los dos flags
-// son opt-OUT (!== false, no === true): un perfil viejo que nunca tocó
-// esta opción sigue compartiendo exactamente igual que compartía antes de
-// que este toggle existiera, sin que a nadie se le apague solo.
-function profileToPublicFull(profile, activeRoutineSnapshot) {
-  const s = profile.settings || {};
-  const shareStats = s.shareStatsWithFriends !== false;
-  const shareRoutine = s.shareRoutineWithFriends !== false;
-  return {
-    activeRoutineSnapshot: shareRoutine ? (activeRoutineSnapshot || null) : null,
-    // "Marcas" acá es logs/trainingSessions/measurements/cycleStart/
-    // sexo/edad juntos: sin logs igual se podría calcular un rango vacío
-    // con sexo+edad sueltos, así que se ocultan todos juntos o ninguno.
-    logs: shareStats ? (profile.logs || {}) : {},
-    trainingSessions: shareStats ? (profile.trainingSessions || []) : [],
-    // La sesión abierta (cuándo llegó y qué día hace): con eso tus amigos te
-    // ven en la planilla de asistencia apenas tocás "Iniciar sesión", no
-    // recién al finalizar (pedido del 03/11).
-    enCurso: shareStats && profile.activeSession?.startedAt ? { startedAt: profile.activeSession.startedAt, dayKey: profile.activeSession.dayKey || null } : null,
-    measurements: shareStats ? (profile.measurements || {}) : {},
-    cycleStart: shareStats ? (profile.cycleStart || null) : null,
-    sex: shareStats ? (profile.sex || null) : null,
-    // Sólo la edad: el cumpleaños no sale del teléfono.
-    age: shareStats ? (edadDe(profile) || null) : null,
-    // Solo lo necesario para recalcular PRs/racha/rango del lado del que
-    // mira — no el objeto `settings` completo (evita filtrar cosas
-    // irrelevantes como horario de recordatorios o ajustes de la IA).
-    settings: {
-      bodyWeightKg: shareStats ? (s.bodyWeightKg || 0) : 0,
-      trainWeeks: s.trainWeeks,
-      deloadWeeks: s.deloadWeeks,
-      deloadEnabled: s.deloadEnabled,
-    },
-    updatedAt: new Date().toISOString(),
-  };
-}
+// Qué va en cada documento según lo que elegiste en Privacidad:
+// perfilPublicoBasico y perfilPublicoFull, en privacidad.js (con pruebas).
 
 // Espejo del perfil "compartible" — se llama desde syncProfileToCloud, y es
 // un no-op si el usuario nunca eligió un @handle (la enorme mayoría), para
@@ -222,25 +176,49 @@ function profileToPublicFull(profile, activeRoutineSnapshot) {
 const ULTIMO_ESPEJO = new Map();
 async function escribirSiCambio(clave, ref, datos) {
   const { updatedAt, ...resto } = datos;
-  const firma = JSON.stringify(resto);
+  // Sin fecha (updatedAt null) es otra cosa que con fecha: hay que reescribirlo.
+  const firma = JSON.stringify([resto, updatedAt === null]);
   if (ULTIMO_ESPEJO.get(clave) === firma) return;
-  await setDoc(ref, { ...JSON.parse(firma), updatedAt });
+  await setDoc(ref, JSON.parse(JSON.stringify(datos)));
   ULTIMO_ESPEJO.set(clave, firma);
 }
+// Otro dispositivo escribió la nube: el espejo puede ser el suyo, se reescribe.
+export function olvidarEspejo(uid) { ["basic", "full", "buscador"].forEach((d) => ULTIMO_ESPEJO.delete(`${uid}/${d}`)); }
 
+// Devuelve si quedó todo como lo elegiste. Cada documento por su lado: que
+// falle la ficha no puede dejar publicado lo que ocultaste.
 export async function syncPublicProfile(uid, profile, activeRoutineSnapshot, topRank) {
-  if (!profile?.username) return;
-  try {
-    const basic = JSON.parse(JSON.stringify(profileToPublicBasic(profile, topRank)));
-    const full = JSON.parse(JSON.stringify(profileToPublicFull(profile, activeRoutineSnapshot)));
-    await escribirSiCambio(`${uid}/basic`, doc(db, "users", uid, "public", "basic"), basic);
-    await escribirSiCambio(`${uid}/full`, doc(db, "users", uid, "public", "full"), full);
+  if (!profile?.username) return true;
+  const pasos = [
+    () => escribirSiCambio(`${uid}/full`, doc(db, "users", uid, "public", "full"), perfilPublicoFull(profile, activeRoutineSnapshot, { edad: edadDe(profile) })),
     // La ficha del buscador (04/11): sólo el nombre y el principio de cada
-    // palabra, en una colección propia que se puede consultar.
-    await escribirSiCambio(`${uid}/buscador`, doc(db, "buscador", uid), { name: String(profile.name || "").slice(0, 80), busqueda: tokensDeNombre(profile.name), updatedAt: new Date().toISOString() });
-  } catch (err) {
-    console.warn("[social] No se pudo sincronizar el perfil público:", err?.message || err);
+    // palabra, en una colección propia que se puede consultar. Con el perfil
+    // privado no está.
+    async () => {
+      if (!esPerfilPrivado(profile.settings)) return escribirSiCambio(`${uid}/buscador`, doc(db, "buscador", uid), { name: String(profile.name || "").slice(0, 80), busqueda: tokensDeNombre(profile.name), updatedAt: new Date().toISOString() });
+      if (ULTIMO_ESPEJO.get(`${uid}/buscador`) === "fuera") return undefined;
+      await deleteDoc(doc(db, "buscador", uid));
+      ULTIMO_ESPEJO.set(`${uid}/buscador`, "fuera");
+      return undefined;
+    },
+    () => escribirSiCambio(`${uid}/basic`, doc(db, "users", uid, "public", "basic"), perfilPublicoBasico(profile, topRank)),
+  ];
+  let bien = true;
+  for (const paso of pasos) {
+    try { await paso(); } catch (err) {
+      bien = false;
+      console.warn("[social] No se pudo sincronizar el perfil público:", err?.message || err);
+    }
   }
+  return bien;
+}
+
+// Al ocultar tus marcas se sacan los retos que mandaste: llevan tus kilos.
+// Todos, también los de semanas pasadas; si no se puede, lanza.
+export async function sacarMisRetos(uid) {
+  if (import.meta.env.DEV && demoSocialMarcado()) return;
+  const mios = await getDocs(query(collection(db, "retos"), where("fromUid", "==", uid)));
+  await Promise.all(mios.docs.map((d) => deleteDoc(d.ref)));
 }
 
 export async function getPublicBasic(uid) {

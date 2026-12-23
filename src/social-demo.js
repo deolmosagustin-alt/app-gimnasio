@@ -10,6 +10,8 @@
 // Este archivo se carga con import() desde ramas `if (import.meta.env.DEV)`:
 // en la versión publicada esas ramas no existen y este código no viaja.
 
+import { perfilPublicoFull } from "./privacidad.js";
+
 const fecha = (diasAtras) => {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
@@ -83,7 +85,13 @@ export function getPublicBasic(uid) {
 
 export function getPublicFull(uid) {
   const a = AMIGOS.find((x) => x.uid === uid);
-  return Promise.resolve(a ? perfilCompleto(a) : null);
+  if (!a) return Promise.resolve(null);
+  // `modusfit_demo_privacidad`: { uid: settings } hace que ese amigo oculte algo
+  // (con las mismas cuentas que se suben de verdad).
+  let ajustes = null;
+  try { ajustes = JSON.parse(localStorage.getItem("modusfit_demo_privacidad") || "{}")[uid]; } catch { /* sin almacenamiento */ }
+  const p = perfilCompleto(a);
+  return Promise.resolve(ajustes ? perfilPublicoFull({ ...p, settings: { ...p.settings, ...ajustes } }, RUTINA) : p);
 }
 
 export function listKudosReceived(uid) {

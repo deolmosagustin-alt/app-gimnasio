@@ -17,7 +17,7 @@ import {
   Share2, Download, Link2, Copy, BellOff, Send, Mic, Ruler, Camera, Link, Footprints, Star, SquarePlay, Upload, RefreshCw, Timer, Percent, Users, User,
   MessageCircle, Search, UserPlus, UserCheck, UserMinus, AtSign, GraduationCap, ClipboardCheck, Swords, Medal, QrCode, ArrowUpDown,
   Minus, Ellipsis, Undo2, ArrowLeftRight, ReceiptText, ClipboardList, Minimize2, BellRing,
-  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2,
+  FileText, FileSpreadsheet, ClipboardPaste, ScanText, ImagePlus, Flag, Hand, BookOpen, Volume2, Lock,
 } from "lucide-react";
 import { signInWithPopup, signInWithCredential, GoogleAuthProvider, signOut, onAuthStateChanged, deleteUser } from "firebase/auth";
 import { Capacitor, registerPlugin } from "@capacitor/core";
@@ -51,7 +51,7 @@ import {
 // de esto vive en social.js, App.jsx solo llama y dibuja el resultado.
 import {
   isValidUsername, normalizeUsername, lookupUserByUsername, buscarPorNombre, crearUsuarioAutomatico, canjearCodigo,
-  syncPublicProfile, getPublicBasic, getPublicFull,
+  syncPublicProfile, olvidarEspejo, sacarMisRetos, getPublicBasic, getPublicFull,
   sendFriendRequest, respondToFriendRequest, removeFriend, listMyFriendships,
   sendTrainerLinkRequest, respondToTrainerLink, removeTrainerLink, listTrainerLinksAsTrainer, listTrainerLinksAsStudent,
   createRoutineProposal, createProgressionProposal, respondToRoutineProposal, listRoutineProposalsForStudent, listRoutineProposalsByTrainer,
@@ -73,15 +73,20 @@ import {
 import { buscarEjercicios, mejorEjercicio, nombreCoincide, partesResaltadas, REGIONES_BUSCADOR, alternativasDe } from "./buscar-ejercicios.js";
 import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
+import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
-import { leerBloque, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
+import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
+import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
+import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
+import { leerConfig } from "./kettle-config.js";
+import { medidaValida } from "./progreso.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
+import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
-import { chequeosDeMedidas, estadoDelChequeo } from "./progreso.js";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
@@ -323,6 +328,7 @@ function perfilPublicoSeguro(full) {
       ? { startedAt: full.enCurso.startedAt, dayKey: typeof full.enCurso.dayKey === "string" ? full.enCurso.dayKey.slice(0, 120) : null }
       : null,
     updatedAt: typeof full.updatedAt === "string" ? full.updatedAt : null,
+    comparte: comparteDe(full),
   };
 }
 alLeerPerfilPublico(perfilPublicoSeguro);
@@ -553,7 +559,14 @@ const SUBIENDO = new Map(); // uid → { siguiente: perfil | null }
 const REVISION_VALE_MS = 15 * 60000;
 const REVISADO = new Map(); // uid → cuándo se miró la nube
 let OCULTA_DESDE = 0;
-const hayQueRevisar = (uid) => { const t = REVISADO.get(uid); return !t || Math.abs(Date.now() - t) > REVISION_VALE_MS; };
+// Con otro dispositivo en uso (subió algo en el último mes), cada minuto: si
+// allá ocultás algo en Privacidad, éste no lo puede volver a publicar.
+const claveOtro = (uid) => `modusfit_otro_dispositivo_${uid}`;
+const hayOtro = (uid) => { try { return Date.now() - Number(localStorage.getItem(claveOtro(uid)) || 0) < 30 * 86400000; } catch { return false; } };
+const hayQueRevisar = (uid) => { const t = REVISADO.get(uid); return !t || Math.abs(Date.now() - t) > (hayOtro(uid) ? 60000 : REVISION_VALE_MS); };
+// Los ajustes de ahora, por cuenta: una subida que salió antes de tocar
+// Privacidad escribe el perfil público con lo elegido después.
+const AJUSTES_AHORA = new Map();
 let alUnirConNube = null;
 function registrarUnionConNube(fn) { alUnirConNube = fn; }
 // Los _syncedAt de las últimas subidas de este teléfono, por cuenta: con eso se
@@ -609,7 +622,11 @@ async function subirPerfil(uid, profile, requireAuth) {
       }
       REVISADO.set(uid, Date.now());
       // Lo que hay no lo subió este teléfono: se sube aunque acá no haya cambiado nada.
-      if (!snap.exists() || !nubeEsPropia(leerSubido(uid), snap.data())) ULTIMA_SUBIDA.delete(uid);
+      if (!snap.exists() || !nubeEsPropia(leerSubido(uid), snap.data())) {
+        ULTIMA_SUBIDA.delete(uid);
+        olvidarEspejo(uid);
+        if (snap.exists() && leerSubido(uid).length) { try { localStorage.setItem(claveOtro(uid), String(Date.now())); } catch { /* sin lugar */ } }
+      }
       if (snap.exists()) {
         const unido = unirAntesDeSubir(profile, snap.data(), leerSubido(uid), cleanObsoleteOverrides);
         if (JSON.stringify(profileToCloud(unido)) !== JSON.stringify(profileToCloud(profile))) {
@@ -627,7 +644,7 @@ async function subirPerfil(uid, profile, requireAuth) {
     // El espejo público lleva además la sesión en curso (la planilla de
     // asistencia de tus amigos), que no va en el perfil de la nube: aunque el
     // perfil no haya cambiado, el espejo se revisa (escribe sólo si cambió).
-    const espejo = () => syncPublicProfile(uid, profile, resolveRoutineDef(profile.routines?.[profile.activeRoutineId], profile.activeRoutineId), computeTopRank(profile));
+    const espejo = () => syncPublicProfile(uid, { ...profile, settings: conPrivacidadDe(profile.settings, AJUSTES_AHORA.get(uid)) }, resolveRoutineDef(profile.routines?.[profile.activeRoutineId], profile.activeRoutineId), computeTopRank(profile));
     if (BORRADOS.has(uid)) return;
     if (!requireAuth && ULTIMA_SUBIDA.get(uid) === cuerpo) { await espejo(); return; }
     const bytes = tamanoEnNube(cuerpo);
@@ -742,8 +759,6 @@ applyRoutineModel(CLASSIC_PRESET);
 
 const REST_LONG = 300;
 const REST_SHORT = 180;
-const TRAIN_WEEKS = 7;
-const DELOAD_WEEKS = 1;
 const STAGNATION_DAYS = 21;
 
 // Mensaje inicial del Entrenador IA — mismo texto para la conversación
@@ -1865,43 +1880,6 @@ function GeneralWarmupCard({ exercises, warmupKeys, accent }) {
   );
 }
 
-function getWeekInfo(cycleStart, settings = DEFAULT_SETTINGS) {
-  if (!cycleStart) return null;
-  const { trainWeeks = TRAIN_WEEKS, deloadWeeks = DELOAD_WEEKS, deloadEnabled = true } = settings;
-  // Un inicio en el futuro cuenta como hoy (daba "Semana 0", 2.19).
-  const diffDays = Math.max(0, Math.floor((new Date() - cycleStart) / 86400000));
-  const totalWeek = Math.floor(diffDays / 7);
-  // Con la descarga apagada, el ciclo es continuo: cada "vuelta" dura
-  // trainWeeks nomás, nunca hay semana de descarga.
-  if (deloadEnabled === false) {
-    const weekInCycle = (totalWeek % trainWeeks) + 1;
-    return { totalWeek: totalWeek + 1, weekInCycle, isDeload: false, cycleNumber: Math.floor(totalWeek / trainWeeks) + 1, cycleWeeks: trainWeeks, trainWeeks, deloadWeeks };
-  }
-  const cycleWeeks = trainWeeks + deloadWeeks;
-  const weekInCycle = (totalWeek % cycleWeeks) + 1;
-  const isDeload = weekInCycle > trainWeeks;
-  return { totalWeek: totalWeek + 1, weekInCycle, isDeload, cycleNumber: Math.floor(totalWeek / cycleWeeks) + 1, cycleWeeks, trainWeeks, deloadWeeks };
-}
-
-// LA SEMANA DE ADAPTACIÓN (16/11, pedido: "hacé una semana de rampa al
-// volver": los pesos normales con el 70-80 % de las series, a 2 del fallo, y
-// recién la semana siguiente todo). Es la primera semana del ciclo, si en las
-// dos semanas anteriores marcaste series de descarga (quien se la salteó no
-// la necesita). Se apaga en Perfil › Tu ciclo. Rutina recibe el día con las
-// series recortadas (diaDeAdaptacion), así la barra, el dock y las tarjetas
-// cuentan lo mismo; las series guardadas llevan `adapt: true`, que es la A
-// de la gráfica de Evolución.
-function esSemanaDeAdaptacion(cycleStart, settings, logs) {
-  if (settings?.deloadEnabled === false || settings?.adaptacionTrasDescarga === false) return false;
-  const info = getWeekInfo(cycleStart, settings);
-  if (!info || info.isDeload || info.weekInCycle !== 1) return false;
-  const desde = localDateStr(new Date(Date.now() - 14 * 86400000));
-  for (const k in logs || {}) {
-    const h = logs[k];
-    if (Array.isArray(h) && h.some((e) => e?.deload && e.date >= desde)) return true;
-  }
-  return false;
-}
 function diaDeAdaptacion(dia) {
   if (!dia) return dia;
   return {
@@ -5968,6 +5946,21 @@ button.carrera-carril:active { background: var(--velo); }
 .marca-modal > * { min-width: 0; }
 .marca-modal-titulo { font-size: 16px; font-weight: 750; color: var(--text-strong); }
 .marca-modal-bajada { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+/* Privacidad (Social y Perfil). */
+.privacidad fieldset { display: grid; gap: 6px; min-width: 0; border: 0; padding: 0; margin: 0; transition: opacity .2s ease; }
+.privacidad fieldset.apagado { opacity: .5; }
+.privacidad-fila { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px 8px 16px; border-radius: 20px; text-align: left; color: var(--text-muted); background: var(--surface-1); box-shadow: var(--placa-canto); }
+.privacidad-fila svg { flex: none; }
+.privacidad-fila-nombre { flex: none; font-size: 14px; font-weight: 650; color: var(--text-strong); }
+.privacidad-fila-estado { flex: 1; min-width: 0; font-size: 13px; line-height: 1.25; text-align: right; color: var(--text-muted); }
+.no-comparte { display: grid; border-radius: 22px; background: var(--surface-1); box-shadow: var(--placa-canto); }
+.no-comparte li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 12px 16px; font-size: 14px; font-weight: 600; color: var(--text-strong); }
+.no-comparte li + li { border-top: 1px solid var(--hairline); }
+.no-comparte svg { flex: none; color: var(--text-faint); }
+.no-comparte span { flex: 1; min-width: 0; }
+.no-comparte small { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+.quienes-no { padding: 0 4px; font-size: 13px; line-height: 1.4; color: var(--text-muted); text-wrap: pretty; }
+.quienes-no svg { display: inline; vertical-align: -2px; margin-right: 2px; color: var(--text-faint); }
 .marca-rotulo { font-size: 13px; font-weight: 650; color: var(--text-muted); margin-bottom: 8px; }
 .marca-semanas { display: flex; gap: 6px; overflow-x: auto; margin: 0 -18px; padding: 0 18px 2px; scrollbar-width: none; }
 .marca-semanas::-webkit-scrollbar { display: none; }
@@ -7778,8 +7771,6 @@ label.ajuste-rotulo { display: block; }
 .light-mode .sello-semana { --sello: #b23c40; }
 .light-mode .sello-semana.entrenamiento { --sello: color-mix(in oklab, var(--c, #14B8A6) 75%, #0d3b35); }
 .sello-semana:active { transform: scale(.94); }
-.sello-saltear { display: block; min-height: 44px; margin: 0 0 -10px 34%; padding: 0 2px; background: none; font-size: 12px; font-weight: 600; color: var(--text-muted); text-align: left; }
-.sello-saltear u { text-decoration-thickness: 1px; text-underline-offset: 3px; color: var(--text-strong); }
 @keyframes selloEstampa { 0% { transform: scale(1.7); opacity: 0; } 55% { transform: scale(.94); opacity: 1; } 75% { transform: scale(1.03); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sello-semana { animation: none; } }
 
@@ -14905,7 +14896,7 @@ function useAmigosDelPeriodo(prefijo, yo) {
         const filas = await Promise.all(otros.map(async (o) => {
           const [basico, full] = await Promise.all([getPublicBasic(o), getPublicFull(o)]);
           if (!full) return null;
-          return { uid: o, nombre: String(basico?.name || "Un amigo").split(" ")[0], color: basico?.topRank?.color || null, ...delPeriodo(full, prefijo) };
+          return { uid: o, nombre: String(basico?.name || "Un amigo").split(" ")[0], color: basico?.topRank?.color || null, ...delPeriodo(full, prefijo), ...(full.comparte.entrenos ? {} : { dias: null, volumen: null }), ...(full.comparte.marcas ? {} : { volumen: null }) };
         }));
         if (vivo) setAmigos(filas.filter((f) => f && (f.dias > 0 || f.volumen > 0)));
       } catch { if (vivo) setAmigos([]); }
@@ -14919,7 +14910,7 @@ function useAmigosDelPeriodo(prefijo, yo) {
 // al aparecer la franja y se cambia entre días y toneladas.
 function CarreraAmigos({ gente, unit }) {
   const [por, setPor] = useState("dias");
-  const orden = [...gente].sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
+  const orden = gente.filter((x) => x[por] != null).sort((a, b) => b[por] - a[por] || (a.yo ? -1 : 1));
   const max = Math.max(1, ...orden.map((x) => x[por]));
   const puesto = orden.findIndex((x) => x.yo) + 1;
   const valor = (x) => (por === "dias" ? `${x.dias} ${x.dias === 1 ? "día" : "días"}` : `${numeroAR(kgToDisplay(x.volumen, unit) / 1000, 1)} ${unit === "lbs" ? "mil lb" : "t"}`);
@@ -15761,7 +15752,7 @@ function capitulosGuia() {
       pasos: [
         {
           titulo: "Tu casillero",
-          texto: "Arriba de todo está la puerta de tu casillero, con las calcomanías de tu rango, tu racha (un palito de tiza por cada día seguido que entrenás, de a cinco, como en la pizarra) y tus aplausos. Tocala y se abre como la ven tus amigos.",
+          texto: "Arriba de todo está la puerta de tu casillero, con las calcomanías de tu rango, tu racha (un palito de tiza por cada día seguido que entrenás, de a cinco, como en la pizarra) y tus aplausos. Tocala y se abre como la ven tus amigos. En Privacidad, abajo, elegís qué ven.",
           dibujo: <div className="guia-ancho" style={{ "--tono": "#8B5CF6" }}><CasilleroChico semilla="guia" nombre="Vos" rango={{ tier: "Esmeralda", sub: "II", color: "#2FB866" }} racha={7} aplausos={3} /></div>,
         },
         {
@@ -18384,15 +18375,6 @@ const EVENTO_CICLO = "modusfit:ciclo";
 function pedirResumenDeCiclo(numero = null) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(EVENTO_CICLO, { detail: { numero } }));
 }
-// Las fechas del ciclo n (1 es el primero): desde su lunes hasta el inicio del siguiente.
-function fechasDeCiclo(cycleStart, settings, numero) {
-  const info = getWeekInfo(cycleStart, settings);
-  if (!info) return null;
-  const n = Math.max(1, Math.min(numero || info.cycleNumber, info.cycleNumber));
-  const desde = new Date(cycleStart); desde.setDate(desde.getDate() + (n - 1) * info.cycleWeeks * 7);
-  const hasta = new Date(desde); hasta.setDate(hasta.getDate() + info.cycleWeeks * 7);
-  return { numero: n, desde: localDateStr(desde), hasta: localDateStr(hasta), enCurso: n === info.cycleNumber && !info.isDeload, semanas: info.trainWeeks };
-}
 // EL RESUMEN DEL CICLO es EL ABANICO (21/12, elegido de la propuesta:
 // "vamos con esa… más limpio, tiene muchas letras"): cada ejercicio sale de
 // tu mejor marca de antes del ciclo y termina en cuánto cambió (ver
@@ -18428,6 +18410,36 @@ function ResumenDeCicloModal({ numero, logs, cycleStart, settings, nombres = {},
   );
 }
 
+// TOCAR EL SELLO PREGUNTA (22/12, pedido: "que haya una confirmación; sería
+// como para pasar al otro ciclo"). El sello nuevo se estampa recién al
+// confirmar. Saltear la descarga del ciclo es empezar el que sigue; hacerla
+// esta semana, o volver de una a pedido, no corre el ciclo.
+function ConfirmarSello({ caso, settings, semana = 1, onSi, onNo }) {
+  useAndroidBack(onNo);
+  const parte = { 2: "La mitad", 3: "Un tercio", 4: "Un cuarto" }[settings?.deloadSetDivisor || 2] || "Menos";
+  const { titulo, texto, si, no } = {
+    saltear: { titulo: "¿Saltear la descarga?", texto: "Empezás el próximo ciclo: esta semana pasa a ser la 1.", si: "Empezar el ciclo", no: "Hacer la descarga" },
+    hacer: { titulo: "¿Hacer la descarga esta semana?", texto: `${parte} de las series, con el ${Math.round((settings?.deloadPct || 0.9) * 100)} % del peso. El ciclo no se corre.`, si: "Hacer la descarga", no: "Seguir entrenando" },
+    volver: { titulo: "¿Volver a entrenar esta semana?", texto: `Seguís en la semana ${semana} del ciclo.`, si: "Volver a entrenar", no: "Seguir con la descarga" },
+  }[caso];
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] bg-black/70 flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onNo}>
+      <div className="modal-rutina modal-pop-in !max-w-sm confirmar-sello" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-sello-titulo" aria-describedby="confirmar-sello-texto" onKeyDown={(e) => { if (e.key === "Escape") onNo(); }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-rutina-cabeza">
+          <div className="min-w-0">
+            <h3 id="confirmar-sello-titulo" className="ficha-titulo">{titulo}</h3>
+            <p id="confirmar-sello-texto" className="ficha-bajada">{texto}</p>
+          </div>
+        </div>
+        <div className="modal-rutina-pie !border-t-0">
+          <button autoFocus onClick={() => { haptic([0, 18, 40, 12]); onSi(); }} className="boton-pildora w-full">{si}</button>
+          <button onClick={onNo} className="boton-tonal w-full">{no}</button>
+        </div>
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
 function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS, onGoToDeload, metaSemanal = null }) {
   const weekInfo = getWeekInfo(cycleStart, settings);
   // BUG ARREGLADO: este useMemo estaba DESPUÉS del `return null` de abajo.
@@ -18441,8 +18453,10 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
   useEffect(() => { const t = setTimeout(() => setYaAnimado(true), 900); return () => clearTimeout(t); }, []);
   if (!cycleStart || !weekInfo) return null;
   const { cycleWeeks, trainWeeks } = weekInfo;
+  // Las del ciclo en curso (22/12: contaba siempre desde el primero, y en el
+  // segundo los cajones mostraban las sesiones de hace meses).
   const semanas = Array.from({ length: cycleWeeks }, (_, wi) => {
-    const ws = new Date(cycleStart); ws.setDate(ws.getDate() + wi * 7);
+    const ws = inicioDeSemana(cycleStart, weekInfo, wi + 1);
     const dias = Array.from({ length: 7 }, (_, di) => { const d = new Date(ws); d.setDate(d.getDate() + di); return localDateStr(d); });
     const n = wi + 1;
     return { n, sesiones: dias.filter((d) => trainedDays.has(d)).length, descarga: n > trainWeeks, estado: n < weekInfo.weekInCycle ? "pasada" : n === weekInfo.weekInCycle ? "actual" : "futura" };
@@ -19293,7 +19307,7 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
 let LISTA_DE_EJERCICIOS_ARMADA = false;
-function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onSaltearDescarga = null, descargaSalteada = false, descargaAPedidoDia = false, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
+function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
   // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
   // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
   // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
@@ -19477,6 +19491,8 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
   const esSemanaDescarga = hayDescarga && (semanaDescarga || !!isDeload);
   // El sello sale todas las semanas (ver LA DESCARGA A PEDIDO en App).
   const conSello = hayDescarga && !!onModoDescarga;
+  // Tocar el sello pregunta antes (22/12): "saltear", "hacer" o "volver".
+  const [preguntaSello, setPreguntaSello] = useState(null);
   const previa = hayDescarga && descargaPrevia && !esSemanaDescarga;
   const pideDescarga = previa || (esSemanaDescarga && !descargaApagada);
   const [transformada, setTransformada] = useState(() => !pideDescarga || descargaYaVistaHoy() || (typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
@@ -19658,6 +19674,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
               día quemado. Los músculos van escritos en un pedazo de cinta y
               hay magnesio donde se agarra la barra. */}
           <div className="escena-placa">
+          {preguntaSello && <ConfirmarSello caso={preguntaSello} settings={settings} semana={weekInCycle || 1} onNo={() => setPreguntaSello(null)} onSi={() => { setPreguntaSello(null); onModoDescarga(preguntaSello === "hacer"); }} />}
           {(() => { const { larga, total } = etiquetaDeDia(day.label); return <h2 className="dia-titulo barra-protagonista-titulo" style={{ "--largo": larga, "--total": total }}>{day.label}</h2>; })()}
           {/* En la semana de descarga el sello ya dice qué semana es. */}
           {modoDescarga && (previa || !conSello) ? (
@@ -19673,29 +19690,16 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
                   esta semana, como si el profe te la hubiera marcado; tocarlo
                   estampa el otro encima. */}
               {conSello && !previa && (
-                <>
                 <button
                   key={pideDescarga ? "descarga" : "entrenamiento"}
-                  onClick={() => { haptic([0, 18, 40, 12]); onModoDescarga(!pideDescarga); }}
+                  onClick={() => { haptic(10); setPreguntaSello(!pideDescarga ? "hacer" : isDeload ? "saltear" : "volver"); }}
+                  aria-haspopup="dialog"
                   className={`sello-semana ${pideDescarga ? "descarga" : "entrenamiento"}`}
                   aria-pressed={pideDescarga}
                   aria-label={pideDescarga ? "Esta semana, descarga. Tocá para entrenar normal" : "Esta semana, entrenamiento normal. Tocá para hacer la descarga"}
                 >
                   <span>{pideDescarga ? "Descarga" : "Entrenamiento"}</span>
                 </button>
-                {/* SALTEAR LA DESCARGA (21/12, pedido): en la semana de
-                    descarga del ciclo o en la anterior, una línea chica debajo
-                    del sello. Se guarda por ciclo (descargaSalteada), así no
-                    vuelve al abrir la app; antes elegir "Entrenamiento" en la
-                    semana de descarga vivía en memoria nomás. */}
-                {onSaltearDescarga && weekInfo && (weekInfo.isDeload || (weekInfo.weekInCycle === weekInfo.trainWeeks && !descargaAPedidoDia)) && (
-                  <button type="button" className="sello-saltear" onClick={() => { haptic(10); onSaltearDescarga(!descargaSalteada); }} aria-pressed={!!descargaSalteada}>
-                    {descargaSalteada
-                      ? <>{weekInfo.isDeload ? "Descarga salteada" : "Sin la próxima descarga"} · <u>Deshacer</u></>
-                      : <u>{weekInfo.isDeload ? "Saltear esta descarga" : "Saltear la próxima descarga"}</u>}
-                  </button>
-                )}
-                </>
               )}
             </div>
           )}
@@ -22084,7 +22088,8 @@ function CaraMano({ foto, inicial, nombre, rango }) {
 // directos de cada músculo.
 // Reemplaza a la "Batalla de marcas", que contaba lo mismo con un marcador
 // ámbar, coronas, manchas borrosas y letras chiquitas en mayúsculas.
-function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre, susRangos, theirSex = null, comparacion = [], miSemana = [], suSemana = [], myLogs = null, theirLogs = null, miRacha = 0, suRacha = 0, retos = null }) {
+const TODO_COMPARTIDO = comparteDe(null);
+function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre, susRangos, theirSex = null, comparacion = [], miSemana = [], suSemana = [], myLogs = null, theirLogs = null, miRacha = 0, suRacha = 0, retos = null, comparte = TODO_COMPARTIDO, suRangoDeFicha = null }) {
   const unit = useWeightUnit();
   const [vista, setVista] = useState("front");
   const [abierto, setAbierto] = useState(null);
@@ -22094,7 +22099,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
   const pierdo = comparacion.filter((r) => (r.theirs?.levelIdx ?? -1) > (r.mine?.levelIdx ?? -1)).length;
   const empates = comparacion.length - gano - pierdo;
   const miRango = useMemo(() => computeTopRankFromRanks(misRangos), [misRangos]);
-  const suRango = useMemo(() => computeTopRankFromRanks(susRangos), [susRangos]);
+  const suRango = useMemo(() => (comparte.marcas ? computeTopRankFromRanks(susRangos) : suRangoDeFicha), [susRangos, comparte.marcas, suRangoDeFicha]);
   const paraGanarle = useMemo(() => loQueFaltaParaGanar(comparacion), [comparacion]);
   // Los dos muñecos pintan lo mismo que la lista: sólo los ejercicios
   // directos de cada músculo (el rango de arriba de cada cara es el de
@@ -22162,10 +22167,11 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
             <button onClick={() => setCompartir(true)} className="boton-tonal mano-compartir" style={{ "--c": colorYo }}><Share2 size={15} /> Compartir el mano a mano</button>
           </>
         ) : (
-          <p className="text-[13px] text-slate-400 text-center px-2 pb-1">Cuando los dos tengan marcas en un mismo músculo, acá se ve quién gana.</p>
+          <p className="text-[13px] text-slate-400 text-center px-2 pb-1">{comparte.marcas ? "Cuando los dos tengan marcas en un mismo músculo, acá se ve quién gana." : `${nombre} no comparte sus marcas.`}</p>
         )}
       </section>
 
+      {comparte.entrenos ? (
       <section className="space-y-2" aria-label="Esta semana">
         <div className="flex items-baseline justify-between gap-3 px-1">
           <h3 className="seccion-titulo">Esta semana</h3>
@@ -22178,6 +22184,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
           <div><small>La de {nombre}</small><span><b className="num-display">{suRacha}</b><MarcasTiza dias={suRacha} max={5} alto={15} decorativa /></span></div>
         </div>
       </section>
+      ) : <NoComparte cosas={["entrenos"]} />}
 
       {caraACara.length > 0 && (
         <section className="space-y-2" aria-label="Cara a cara">
@@ -22274,6 +22281,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
         </section>
       )}
 
+      {comparte.marcas && (
       <section className="tarjeta-tonal p-4 space-y-3" aria-label="Los dos muñecos">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="seccion-titulo">Los dos, de cuerpo entero</h3>
@@ -22287,6 +22295,7 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
           <MiniBodyView ranks={cuerpos.suyos} sex={theirSex} label={nombre} view={vista} />
         </div>
       </section>
+      )}
 
       {compartir && (
         <ShareImageModal
@@ -23919,7 +23928,6 @@ function useSocialSummary(uid) {
 // resumen con contador de amigos y solicitudes pendientes).
 function SocialPreviewCard({ profile, uid, onGoToSocial, onUpdateProfile }) {
   const { friendCount, pendingCount } = useSocialSummary(profile?.username ? uid : null);
-  const [showSettings, setShowSettings] = useState(false);
   // "Que te encuentren por tu teléfono" se sacó: la búsqueda por contactos
   // que lo usaba ya no existe, así que guardaba tu número sin hacer nada con
   // él (y Google Play pide declarar ese dato). A quien lo había cargado se le
@@ -23956,44 +23964,8 @@ function SocialPreviewCard({ profile, uid, onGoToSocial, onUpdateProfile }) {
         {pendingCount > 0 && (
           <span className="w-5 h-5 rounded-full bg-rose-500 text-white text-[11px] font-black flex items-center justify-center shrink-0">{pendingCount}</span>
         )}
-        <button onClick={() => setShowSettings((v) => !v)} aria-label="Qué ven tus amigos" className="p-1.5 rounded-lg text-slate-600 hover:text-slate-300 transition shrink-0"><Edit3 size={13} /></button>
         <button onClick={onGoToSocial} className="text-slate-600 shrink-0"><ChevronRight size={16} /></button>
       </div>
-      {showSettings && (
-        <div className="px-4 pb-4 pt-1 border-t border-slate-800/50 space-y-3">
-          {/* Pedido: "que en el perfil vos puedas decidir si mostrar tus
-              marcas y/o rutina a amigos, pero que por default esté en que
-              sí" — !== false en vez de === true: quien nunca tocó esto
-              sigue compartiendo igual que compartía antes de que este
-              toggle existiera (ver profileToPublicFull en social.js). */}
-          <div className="pt-2 border-t border-slate-800/50 space-y-2.5">
-            {/* BUG FIX (encontrado auditando): el mismo documento público que
-                leen los amigos también lo lee tu entrenador/alumno vinculado
-                (ver firestore.rules) — el título decía "tus amigos" nada
-                más, así que apagar "Tu rutina activa" pensando solo en
-                amigos también le apagaba a tu entrenador la posibilidad de
-                planificarte la semana, sin ningún aviso de que pasaba eso. */}
-            <p className="ajuste-rotulo">Qué ven tus amigos y tu entrenador/alumno</p>
-            {[
-              { key: "shareStatsWithFriends", label: "Tus marcas y racha" },
-              { key: "shareRoutineWithFriends", label: "Tu rutina activa", hint: "Si tenés un entrenador vinculado, apagar esto también le impide planificarte la semana." },
-            ].map(({ key, label, hint }) => {
-              const enabled = profile.settings?.[key] !== false;
-              return (
-                <div key={key} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-slate-300">{label}</span>
-                    <button onClick={() => onUpdateProfile({ settings: { ...profile.settings, [key]: !enabled } })} className={`shrink-0 w-10 h-6 rounded-full transition-colors relative ${enabled ? "bg-teal-500" : "bg-slate-700"}`} aria-label={`${label}: ${enabled ? "activado" : "desactivado"}`}>
-                      <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${enabled ? "left-[18px]" : "left-0.5"}`} />
-                    </button>
-                  </div>
-                  {hint && !enabled && <p className="text-[11px] text-amber-400/80">{hint}</p>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -24454,6 +24426,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSectionSignal]);
+  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const [borrando, setBorrando] = useState(false); const [errorBorrar, setErrorBorrar] = useState("");
   const borrar = async () => {
     if (borrando) return;
@@ -24722,6 +24695,14 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         </button>
       )}
       {profile?.googleUid && <SocialPreviewCard profile={profile} uid={profile?.googleUid} onGoToSocial={onGoToSocial} onUpdateProfile={onUpdateProfile} />}
+      {profile?.googleUid && (
+        <button onClick={() => setVerPrivacidad(true)} className="ajuste-renglon boton">
+          <span className="icono-suelto"><Lock size={15} /></span>
+          <span className="ajuste-renglon-nombre">Privacidad<small>{resumenDePrivacidad(profile.settings)}</small></span>
+          <ChevronRight size={16} className="ajuste-renglon-flecha" />
+        </button>
+      )}
+      {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
         </div>
         {googleLinkError && <p className="text-rose-400 text-xs text-center pt-2">{googleLinkError}</p>}
       </section>
@@ -25064,7 +25045,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
             {[
               { t: "1. Datos que recopilamos", b: "Datos de entrenamiento (series, pesos, récords), datos de perfil (nombre, email, sexo, fecha de nacimiento, altura), medidas corporales, tu foto de perfil si elegís una, fotos de progreso (sólo en tu dispositivo) y datos de cuenta Google si iniciás sesión con Google. El micrófono y la cámara, sólo cuando los usás: el micrófono para dictarle al Entrenador IA (el reconocimiento de voz de tu teléfono pasa el audio a texto y no lo guardamos) y la cámara para leer el QR de un amigo o sacarle una foto a una rutina." },
               { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar recomendaciones del Chatbot (el texto se envía a la API de Google Gemini y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
-              { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — podés dejar de compartirlos en cualquier momento desde Perfil, en Amigos y entrenador. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
+              { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — en Privacidad (en Social y en Perfil) elegís qué se comparte: cuándo entrenás, tus marcas (con tu sexo y tu edad), tus medidas y tu rutina, cada cosa por separado. Con el perfil privado sólo se ven tu nombre, tu foto y tu rango, y no aparecés en la búsqueda por nombre. Lo que ocultás se borra de lo compartido. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
               { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos) y la API de Google Gemini (IA): lo que le escribís al Entrenador IA, junto con tu sexo, tu edad y un resumen de tu entrenamiento y tus rutinas (no tu nombre ni tu mail), y las fotos o archivos de una rutina que importes se envían a Google para generar la respuesta o leer la rutina. Hoy usamos el plan gratuito de la API: según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas al Entrenador IA nada que no quieras compartir. Cuando Gemini no puede contestar, el mismo texto (sin fotos) va a Groq, que no lo usa para entrenar sus modelos. Cada uno tiene su propia política de privacidad." },
               { t: "5. Medición del uso", b: "Para saber si la app sirve (cuánta gente vuelve, qué se usa), medimos de forma anónima algunas acciones con Google Analytics para Firebase: que abriste la app, qué pestaña miraste, que empezaste o terminaste un entrenamiento (con su duración redondeada y cuántas series, nunca los kilos ni tus medidas), que le consultaste al Entrenador IA (no lo que le escribís), que invitaste a un amigo o compartiste algo. Va con un identificador al azar de esta instalación, sin tu nombre, tu mail ni tu cuenta, y no se usa para anuncios. Firebase Remote Config usa el mismo identificador para mandarle a la app ajustes sin publicar una versión nueva. Google estima la región por la IP y anota datos técnicos del teléfono. En Europa no medimos nada hasta pedirte permiso. Podés apagarlo en Perfil › Medir el uso de la app." },
               { t: "6. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
@@ -25171,8 +25152,10 @@ function useUserStreaks(uids) {
       if (!full) return [u, null];
       const weekSchedule = full.activeRoutineSnapshot ? getRoutineWeekSchedule(full.activeRoutineSnapshot) : null;
       const dateSet = new Set((full.trainingSessions || []).map((s) => s.date));
-      const streak = computeSmartStreak(dateSet, weekSchedule);
-      const sessionsThisWeek = getSessionsForPeriod(full.trainingSessions || [], "week").length;
+      // Lo que no comparte va en null, nunca en cero (ver privacidad.js).
+      const { entrenos, marcas } = full.comparte;
+      const streak = entrenos ? computeSmartStreak(dateSet, weekSchedule) : null;
+      const sessionsThisWeek = entrenos ? getSessionsForPeriod(full.trainingSessions || [], "week").length : null;
       // Pedido: "kudos/aplausos rápidos" — la sesión más reciente, con el
       // nombre/color del día (si su rutina activa lo tiene), para poder
       // destacar "de qué entrenó" sin pedirle nada más a Firestore: ya
@@ -25196,7 +25179,7 @@ function useUserStreaks(uids) {
       });
       if (latest) {
         const dayDef = model?.days?.[latest.dayKey];
-        latestSession = { date: latest.date, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: seriesUltima, inicio: latest.startedAt || null };
+        latestSession = { date: latest.date, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: marcas ? seriesUltima : null, inicio: latest.startedAt || null };
       }
       // Entrenando ahora: la sesión abierta de hoy (de menos de seis horas) va
       // primero, con las series que lleva.
@@ -25206,11 +25189,11 @@ function useUserStreaks(uids) {
         let seriesHoy = 0;
         Object.entries(full.logs || {}).forEach(([k, arr]) => { if (!k.endsWith("_pr_override") && Array.isArray(arr)) arr.forEach((h) => { if (h?.date === hoyStr && !h.deload) seriesHoy++; }); });
         const dayDef = model?.days?.[full.enCurso.dayKey] || (full.activeRoutineSnapshot ? buildRoutineModel(full.activeRoutineSnapshot).days?.[full.enCurso.dayKey] : null);
-        latestSession = { date: hoyStr, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: seriesHoy, inicio: full.enCurso.startedAt, enCurso: true };
+        latestSession = { date: hoyStr, dayLabel: dayDef?.label || null, dayColor: dayDef?.color || null, series: marcas ? seriesHoy : null, inicio: full.enCurso.startedAt, enCurso: true };
       }
-      const semana = semanaDeSesiones(sessions, (sesion) => model?.days?.[sesion.dayKey]?.color || null);
+      const semana = entrenos ? semanaDeSesiones(sessions, (sesion) => model?.days?.[sesion.dayKey]?.color || null) : null;
       // Sus marcas: para la pizarra de récords y para avisar si te pasó en un músculo.
-      return [u, { streak, sessionsThisWeek, latestSession, semana, seriesSemana, logs: full.logs || {}, mejores: mejoresPorEjercicio(full.logs) }];
+      return [u, { comparte: full.comparte, streak, sessionsThisWeek, latestSession, semana, seriesSemana, logs: marcas ? full.logs || {} : null, mejores: marcas ? mejoresPorEjercicio(full.logs) : null }];
     }))).then((pairs) => {
       if (!cancelled) setActivity(Object.fromEntries(pairs));
     });
@@ -26325,7 +26308,7 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
     const others = friendAccepted.map((f) => {
       const other = f.users.find((u) => u !== uid);
       const a = activity?.[other];
-      if (!a) return null; // todavía no llegó public/full (o sin permiso)
+      if (!a || a.streak == null) return null; // todavía no llegó public/full, sin permiso o no la comparte
       const b = basics[other];
       return { uid: other, name: b?.name, username: b?.username, avatarData: b?.avatarData, streakDays: a.streak || 0, isMe: false };
     }).filter(Boolean);
@@ -26359,6 +26342,8 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
       .slice(0, 8);
   }, [uid, profile, friendAccepted, activity, basics]);
 
+  const sinCompartir = (cosa) => quienesNo(friendAccepted, uid, activity, basics, cosa);
+
   const list = scope === "amigos" ? friendsRanking : scope === "semana" ? streakRanking : scope === "global" ? (globalList || []) : [];
 
   return (
@@ -26381,7 +26366,7 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
           )}
         </div>
       )}
-      {scope === "semana" && streakRanking.length <= 1 && (
+      {scope === "semana" && streakRanking.length <= 1 && !sinCompartir("entrenos").length && (
         <p className="text-center text-slate-600 text-sm py-8 px-4">Todavía no hay datos de tus amigos esta semana. Puede tardar un momento en cargar.</p>
       )}
       {scope === "records" && (pizarra.length === 0 ? (
@@ -26463,6 +26448,8 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
             apenas esa fila entra en el array. */}
         {list.map((entry, i) => (list.length >= 3 && i < 3) ? null : <LeaderboardRow key={entry.uid || (entry.isMe ? "me" : i)} position={i + 1} {...entry} onClick={onViewPerson ? () => onViewPerson(entry.uid, entry.isMe) : null} />)}
       </div>
+      {scope === "semana" && <QuienesNoComparten nombres={sinCompartir("entrenos")} que="cuándo entrenan" uno="cuándo entrena" />}
+      {scope === "records" && <QuienesNoComparten nombres={sinCompartir("marcas")} que="sus marcas" />}
     </div>
   );
 }
@@ -27522,6 +27509,99 @@ function CasilleroChico({ semilla = "", nombre, foto = null, rango = null, aplau
   );
 }
 
+// Quitar a alguien vive en su perfil, abajo de todo y con confirmación (antes
+// era un ícono en cada fila de la lista, a un toque de abrir el perfil).
+function QuitarAmigo({ nombre, onQuitar = null }) {
+  const [confirmando, setConfirmando] = useState(false);
+  if (!onQuitar) return null;
+  return (
+    <div className="atleta-quitar">
+      {confirmando ? (
+        <>
+          <p>¿Quitar a {nombre} de tus amigos?</p>
+          <div className="flex gap-2 w-full">
+            <button onClick={() => setConfirmando(false)} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 42 }}>No</button>
+            <button onClick={onQuitar} className="boton-tonal flex-1" style={{ "--c": "#F43F5E", minHeight: 42 }}>Sí, quitar</button>
+          </div>
+        </>
+      ) : (
+        <button onClick={() => setConfirmando(true)} className="enlace-suave"><UserMinus size={15} /> Quitar de mis amigos</button>
+      )}
+    </div>
+  );
+}
+
+// LO QUE NO SE COMPARTE (ver privacidad.js): un renglón por cosa. Nunca un cero.
+function NoComparte({ cosas = [], esYo = false }) {
+  if (!cosas.length) return null;
+  return (
+    <ul className="no-comparte">
+      {cosas.map((c) => <li key={c}><Lock size={15} aria-hidden="true" /><span>{(esYo ? NOMBRE_PROPIO : NOMBRE_DE_COSA)[c]}</span><small>{esYo ? "No lo compartís" : "No lo comparte"}</small></li>)}
+    </ul>
+  );
+}
+// Los amigos que no comparten algo, para decirlo donde faltan (la semana, la racha, los récords).
+function quienesNo(amistades, uid, actividad, basics, cosa) {
+  return amistades.map((f) => f.users.find((u) => u !== uid)).filter((u) => actividad?.[u]?.comparte?.[cosa] === false)
+    .map((u) => String(basics[u]?.name || "Un amigo").trim().split(/\s+/)[0]);
+}
+function QuienesNoComparten({ nombres = [], que, uno = que }) {
+  if (!nombres.length) return null;
+  const lista = nombres.length > 3 ? `${nombres.length} amigos` : nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+  return <p className="quienes-no"><Lock size={13} aria-hidden="true" /> {lista} no {nombres.length === 1 ? `comparte ${uno}` : `comparten ${que}`}.</p>;
+}
+
+// PRIVACIDAD (22/12, pedido: "poder poner tu información privada… que sea una
+// opción que esté no escondida y que por default esté apagada"): la misma
+// pantalla desde Social (abajo de tu casillero) y desde Perfil › Tu cuenta.
+// Todo viene compartido. Qué se sube en cada caso, en privacidad.js; se aplica
+// en el momento (ver el efecto de EVENTO_PRIVACIDAD en App).
+const EVENTO_PRIVACIDAD = "modusfit-privacidad";
+const clavePrivacidadPendiente = (uid) => `modusfit_privacidad_pendiente_${uid}`;
+const PRIVACIDAD_FILAS = [
+  { cosa: "entrenos", icono: Calendar, desc: "Tus sesiones, tu racha y si estás entrenando" },
+  { cosa: "marcas", icono: Dumbbell, desc: "Kilos, récords, rango por músculo, sexo y edad" },
+  { cosa: "medidas", icono: Ruler, desc: "Tu peso y tus contornos" },
+  { cosa: "rutina", icono: ClipboardList, desc: "Tus días y tus ejercicios" },
+];
+function PrivacidadModal({ profile, onUpdateProfile, onClose }) {
+  useAndroidBack(onClose);
+  const p = leerPrivacidad(profile?.settings);
+  const uid = profile?.googleUid;
+  const [sinAplicar, setSinAplicar] = useState(() => { try { return !!localStorage.getItem(clavePrivacidadPendiente(uid)); } catch { return false; } });
+  useEffect(() => {
+    const alAplicar = (e) => setSinAplicar(!e.detail?.bien);
+    window.addEventListener(EVENTO_PRIVACIDAD, alAplicar);
+    return () => window.removeEventListener(EVENTO_PRIVACIDAD, alAplicar);
+  }, []);
+  const cambiar = (cambios) => {
+    haptic(10);
+    if (uid) { try { localStorage.setItem(clavePrivacidadPendiente(uid), "1"); } catch { /* sin almacenamiento: lo aplica la subida de siempre */ } }
+    onUpdateProfile((actual) => ({ settings: { ...actual?.settings, ...ajustesDePrivacidad(actual?.settings, cambios) } }));
+  };
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[140] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onClose}>
+      <div className="marca-modal privacidad modal-pop-in" role="dialog" aria-modal="true" aria-label="Privacidad" onClick={(e) => e.stopPropagation()}>
+        <p className="marca-modal-titulo">Privacidad</p>
+        <ToggleRow icon={<Lock size={18} />} label="Perfil privado" desc="Tus amigos ven sólo tu nombre, tu foto y tu rango. No aparecés si te buscan por nombre." on={p.privado} onToggle={() => cambiar({ privado: !p.privado })} />
+        <div className="privacidad-cosas" role="group" aria-labelledby="privacidad-que-ven">
+          <p className="marca-rotulo" id="privacidad-que-ven">Qué ven tus amigos</p>
+          <fieldset disabled={p.privado} className={p.privado ? "apagado" : ""}>
+            {PRIVACIDAD_FILAS.map((f) => {
+              const Icono = f.icono;
+              return <ToggleRow key={f.cosa} icon={<Icono size={18} />} label={NOMBRE_PROPIO[f.cosa]} desc={f.desc} on={p[f.cosa] && !p.privado} onToggle={() => cambiar({ [f.cosa]: !p[f.cosa] })} />;
+            })}
+          </fieldset>
+        </div>
+        {(p.privado || !p.rutina) && <p className="ficha-aviso"><Info size={15} />Si tenés un entrenador, tampoco ve tu rutina: no puede planificarte la semana.</p>}
+        {sinAplicar && <p className="ficha-aviso" role="status"><AlertTriangle size={15} />Sin conexión: se aplica cuando vuelva la señal.</p>}
+        <button onClick={onClose} className="boton-pildora w-full">Listo</button>
+      </div>
+    </div>,
+    capaDeVentanas()
+  );
+}
+
 function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, isTrainerOfThisPerson = false, openComparing = false, esYo = false, onBack, onProposalSent, onActivateRoutine, onRemoveFriend = null, aplauso = null, retos = null }) {
   // Pantalla de página completa dentro de Social: el botón atrás de Android
   // vuelve a Social en vez de salir a otra pestaña.
@@ -27542,7 +27622,6 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   const [comparing, setComparing] = useState(openComparing && !esYo);
   const [selectedMuscle, setSelectedMuscle] = useState(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
-  const [confirmandoQuitar, setConfirmandoQuitar] = useState(false);
   const [verQr, setVerQr] = useState(false);
   const friendFrontRef = useRef(null);
   const friendBackRef = useRef(null);
@@ -27567,8 +27646,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
     if (!esYo) return null;
     const p = viewerProfile || {};
     return {
+      rango: computeTopRank(p),
       basic: { name: p.name || viewerName || "Vos", username: p.username || null, avatarData: p.avatarData || null },
-      full: { activeRoutineSnapshot: resolveRoutineDef(p.routines?.[p.activeRoutineId], p.activeRoutineId) || null, logs: p.logs || {}, trainingSessions: p.trainingSessions || [], measurements: p.measurements || {}, sex: p.sex || null, age: p.age || null, settings: getProfileSettings(p) },
+      full: perfilPublicoSeguro(perfilPublicoFull(p, resolveRoutineDef(p.routines?.[p.activeRoutineId], p.activeRoutineId) || null, { edad: edadDe(p) })),
     };
   }, [esYo, viewerProfile, viewerName]);
   const basic = propio ? propio.basic : basicRemoto;
@@ -27587,7 +27667,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   // contradecirse, cada uno calculado con umbrales distintos.
   const myRanksForCompare = useMemo(() => computeAllMuscleRanks(viewerProfile?.logs, getProfileSettings(viewerProfile), viewerProfile?.sex, viewerProfile?.age, "general"), [viewerProfile]);
   const theirRanksForCompare = useMemo(() => computeAllMuscleRanks(full?.logs, full?.settings, full?.sex, full?.age, "general"), [full]);
-  const comparacion = useMemo(() => (full && !esYo ? buildRankComparison(viewerProfile?.logs, full.logs) : []), [full, viewerProfile, esYo]);
+  const comparte = full?.comparte || TODO_COMPARTIDO;
+  const privado = !!full && nadaCompartido(comparte);
+  const comparacion = useMemo(() => (full && !esYo && full.comparte.marcas ? buildRankComparison(viewerProfile?.logs, full.logs) : []), [full, viewerProfile, esYo]);
   const selectedMuscleInfo = selectedMuscle ? theirRanks[selectedMuscle] : null;
   const theirTopRank = useMemo(() => computeTopRankFromRanks(theirRanks), [theirRanks]);
   // Su mejor marca: el músculo con el rango más alto y la serie que lo sostiene.
@@ -27683,12 +27765,12 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         nombre={nombre}
         usuario={basic?.username || null}
         foto={basic?.avatarData || null}
-        rango={theirTopRank}
+        rango={esYo ? propio.rango : basic?.topRank || theirTopRank}
         desde={desde}
         accion={esYo && basic?.username ? <button onClick={() => setVerQr(true)} aria-label="Mostrar mi código QR" className="boton-redondo shrink-0"><QrCode size={17} /></button> : null}
       />
 
-      {state === "ok" && !esYo && (
+      {state === "ok" && !esYo && !privado && (
         <div className="segmentado" role="tablist" aria-label="Qué ver" style={{ "--c": SOCIAL_COLOR }}>
           <button role="tab" aria-selected={!comparing} onClick={() => setComparing(false)} className={!comparing ? "activo" : ""}><User size={15} /> Su perfil</button>
           <button role="tab" aria-selected={comparing} onClick={() => setComparing(true)} className={comparing ? "activo" : ""}><Swords size={15} /> Mano a mano</button>
@@ -27710,7 +27792,14 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         </div>
       )}
 
-      {state === "ok" && (comparing ? (
+      {state === "ok" && privado && (
+        <div className="tarjeta-tonal text-center px-5 py-8">
+          <Lock size={24} className="mx-auto mb-3 text-slate-500" aria-hidden="true" />
+          <p className="text-[14px] font-semibold text-slate-300">{comparte.privado ? (esYo ? "Tu perfil es privado" : `${primerNombre} tiene el perfil privado`) : (esYo ? "No compartís nada más" : `${primerNombre} no comparte nada más`)}</p>
+          <p className="text-[13px] mt-1 text-slate-500">{esYo ? "Tus amigos ven tu nombre, tu foto y tu rango." : "Ves su nombre, su foto y su rango."}</p>
+        </div>
+      )}
+      {state === "ok" && (privado ? <QuitarAmigo nombre={primerNombre} onQuitar={onRemoveFriend} /> : comparing ? (
         <ManoAMano
           miFoto={viewerProfile?.avatarData}
           miNombre={viewerProfile?.name || viewerName}
@@ -27727,13 +27816,15 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
           theirLogs={full.logs}
           miRacha={miRacha}
           suRacha={streak}
+          comparte={comparte}
+          suRangoDeFicha={basic?.topRank || null}
           retos={retos}
         />
       ) : (
         <>
           {/* Tres datos de un vistazo: la racha (en marcas de tiza), esta
               semana y todo lo que entrenó. */}
-          <div className="atleta-datos">
+          {comparte.entrenos && <div className="atleta-datos">
             <div className="atleta-dato">
               <span className="atleta-dato-valor"><b className="num-display">{streak}</b><MarcasTiza dias={streak} max={5} alto={16} decorativa /></span>
               <small>{streak === 1 ? "día seguido" : "días seguidos"}</small>
@@ -27746,7 +27837,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
               <span className="atleta-dato-valor"><b className="num-display">{totalSessions}</b></span>
               <small>{totalSessions === 1 ? "sesión" : "sesiones"} en total</small>
             </div>
-          </div>
+          </div>}
 
           {/* Su última sesión: qué hizo, hace cuánto y su barra cargada; si
               entrenó hoy o ayer, el aplauso está acá mismo. */}
@@ -27812,7 +27903,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             );
           })()}
 
-          {recientes.length > 0 && (
+          {recientes.length > 0 && comparte.entrenos && (
             <section className="space-y-2" aria-label={esYo ? "Tus últimos récords" : "Sus últimos récords"}>
               <h3 className="seccion-titulo px-1">{esYo ? "Tus últimos récords" : "Sus últimos récords"}</h3>
               <ul className="recientes">
@@ -27830,10 +27921,10 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             </section>
           )}
 
-          <section className="tarjeta-tonal p-4" aria-label="Rango por músculo">
+          {comparte.marcas && <section className="tarjeta-tonal p-4" aria-label="Rango por músculo">
             <div className="flex items-baseline justify-between gap-3 mb-1">
               <h3 className="seccion-titulo">Rango por músculo</h3>
-              <span className="text-[12px] text-slate-500">Tocá un músculo</span>
+              <span className="text-[12px] text-slate-500">{comparte.medidas ? "Tocá un músculo" : esYo ? "Sin contar tu peso" : "Sin contar su peso"}</span>
             </div>
             <MuscleHighlighterBody ranks={theirRanks} selected={selectedMuscle} onMuscleClick={(k) => setSelectedMuscle((s) => (s === k ? null : k))} frontRef={friendFrontRef} backRef={friendBackRef} sex={full.sex} />
             {selectedMuscleInfo && (
@@ -27845,7 +27936,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
                 <MuscleExerciseList exercises={getExerciseBestsForMuscleGroup(selectedMuscle, full.logs)} />
               </div>
             )}
-          </section>
+          </section>}
 
           {isTrainerOfThisPerson && (
             <div className="grid grid-cols-2 gap-2">
@@ -27853,6 +27944,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
               <button onClick={() => setShowProgressionComposer(true)} disabled={!full.activeRoutineSnapshot} className="boton-tonal disabled:opacity-40" style={{ "--c": "#3B82F6" }}><Target size={16} /> Planificar semana</button>
             </div>
           )}
+          {isTrainerOfThisPerson && comparte.marcas && !comparte.entrenos && <p className="text-[13px] text-slate-500 px-1">Sus marcas van sin fecha: son las mejores, no las últimas.</p>}
           {sentNote && <p className="text-center text-[13px] text-emerald-400">Propuesta enviada. La va a ver la próxima vez que abra Social.</p>}
 
           {full.activeRoutineSnapshot && (
@@ -27884,10 +27976,12 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             </section>
           )}
 
+          {comparte.entrenos && (
           <section className="space-y-2" aria-label="Historial">
             <h3 className="seccion-titulo px-1">Historial</h3>
             <FriendSessionHistory trainingSessions={full.trainingSessions} activeRoutineSnapshot={full.activeRoutineSnapshot} />
           </section>
+          )}
 
           {MEASUREMENT_TYPES.some((t) => (full.measurements?.[t.k] || []).length > 0) && (
             <section className="space-y-2" aria-label="Medidas">
@@ -27912,24 +28006,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
             </section>
           )}
 
-          {/* Quitar a alguien vive acá, abajo de todo y con confirmación (antes
-              era un ícono en cada fila de la lista, a un toque de abrir el
-              perfil). */}
-          {onRemoveFriend && (
-            <div className="atleta-quitar">
-              {confirmandoQuitar ? (
-                <>
-                  <p>¿Quitar a {primerNombre} de tus amigos?</p>
-                  <div className="flex gap-2 w-full">
-                    <button onClick={() => setConfirmandoQuitar(false)} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 42 }}>No</button>
-                    <button onClick={onRemoveFriend} className="boton-tonal flex-1" style={{ "--c": "#F43F5E", minHeight: 42 }}>Sí, quitar</button>
-                  </div>
-                </>
-              ) : (
-                <button onClick={() => setConfirmandoQuitar(true)} className="enlace-suave"><UserMinus size={15} /> Quitar de mis amigos</button>
-              )}
-            </div>
-          )}
+          <NoComparte cosas={COSAS.filter((c) => !comparte[c])} esYo={esYo} />
+
+          <QuitarAmigo nombre={primerNombre} onQuitar={onRemoveFriend} />
         </>
       ))}
 
@@ -28025,12 +28104,12 @@ function PlanillaAsistencia({ filas, enviados = {}, enviando = null, onAplaudir,
                     {f.esYo ? (
                       <span className="planilla-socio">
                         <span className="planilla-nombre">{f.nombre}</span>
-                        <span className="planilla-detalle">{f.dayLabel ? `${f.dayLabel}, ` : ""}{f.series} {f.series === 1 ? "serie" : "series"}{f.enCurso && <span className="planilla-ahora"> · entrenando</span>}</span>
+                        <span className="planilla-detalle">{[f.dayLabel, f.series != null ? `${f.series} ${f.series === 1 ? "serie" : "series"}` : null].filter(Boolean).join(", ")}{f.enCurso && <span className="planilla-ahora">{f.dayLabel || f.series != null ? " · " : ""}entrenando</span>}</span>
                       </span>
                     ) : (
                       <button onClick={() => onVer(f.uid)} className="planilla-socio">
                         <span className="planilla-nombre">{f.nombre}</span>
-                        <span className="planilla-detalle">{f.dayLabel ? `${f.dayLabel}, ` : ""}{f.series} {f.series === 1 ? "serie" : "series"}{f.enCurso && <span className="planilla-ahora"> · entrenando</span>}</span>
+                        <span className="planilla-detalle">{[f.dayLabel, f.series != null ? `${f.series} ${f.series === 1 ? "serie" : "series"}` : null].filter(Boolean).join(", ")}{f.enCurso && <span className="planilla-ahora">{f.dayLabel || f.series != null ? " · " : ""}entrenando</span>}</span>
                       </button>
                     )}
                     <span className={`planilla-firma a-mano ${f.enCurso ? "se-escribe" : ""}`} style={{ "--giro": `${giroDeFirma(f.nombre)}deg` }} aria-hidden="true">{primer}</span>
@@ -28203,6 +28282,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     return f.requestedBy === uid ? "pending_sent" : "pending_received";
   };
 
+  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const [showShareProfile, setShowShareProfile] = useState(false);
   const [showProfileQr, setShowProfileQr] = useState(false);
   const [showMyBody, setShowMyBody] = useState(false);
@@ -28270,7 +28350,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   // LA PLANILLA DE ASISTENCIA: los que entrenaron hoy y ayer, con la hora a la
   // que llegaron, y vos si también fuiste.
   const filasAsistencia = useMemo(() => {
-    const filas = kudosCandidates.map((c) => ({ uid: c.uid, nombre: basics[c.uid]?.name || "Tu amigo", daysAgo: c.daysAgo, dayLabel: c.latestSession?.dayLabel || null, series: c.latestSession?.series || 0, inicio: c.latestSession?.inicio || null, hora: horaDelTicket(c.latestSession?.inicio) || null, enCurso: !!c.latestSession?.enCurso }));
+    const filas = kudosCandidates.map((c) => ({ uid: c.uid, nombre: basics[c.uid]?.name || "Tu amigo", daysAgo: c.daysAgo, dayLabel: c.latestSession?.dayLabel || null, series: c.latestSession?.series ?? null, inicio: c.latestSession?.inicio || null, hora: horaDelTicket(c.latestSession?.inicio) || null, enCurso: !!c.latestSession?.enCurso }));
     const mias = (profile?.trainingSessions || []).filter((t) => t?.date);
     // La sesión abierta cuenta como la de hoy desde que tocás "Iniciar
     // sesión" (pedido: "cuando inicio la sesión debería aparecer y
@@ -28345,9 +28425,11 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   }, [adelanteAhora, pasoAnterior]);
   useEffect(() => {
     if (!Object.keys(adelanteAhora).length) return;
-    const foto = Object.fromEntries(Object.entries(adelanteAhora).map(([otro, lista]) => [otro, lista.map((r) => r.key)]));
+    // De quien hoy no comparte sus marcas queda lo de antes: si no, al volver a
+    // compartirlas te "pasaba" en todo.
+    const foto = { ...pasoAnterior, ...Object.fromEntries(Object.entries(adelanteAhora).map(([otro, lista]) => [otro, lista.map((r) => r.key)])) };
     try { localStorage.setItem(clavePaso, JSON.stringify(foto)); } catch { /* sin almacenamiento: no se avisa */ }
-  }, [adelanteAhora, clavePaso]);
+  }, [adelanteAhora, clavePaso, pasoAnterior]);
   // RETOS: los que te mandaron y los que mandaste esta semana. Recibido uno,
   // queda en los avisos hasta que lo descartes; si ya lo superaste, lo dice.
   const unit = useWeightUnit();
@@ -28507,7 +28589,8 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
         // Si entrenó hoy o ayer, se le puede aplaudir desde su perfil.
         aplauso={kudosCandidates.some((k) => k.uid === viewingUid) ? { hecho: !!kudosSentMap[viewingUid], enviando: kudosSendingUid === viewingUid, onAplaudir: (el) => handleSendKudos(viewingUid, el) } : null}
         // Retar desde la cara a cara, sólo a un amigo.
-        retos={friendStatus(viewingUid) === "accepted" ? { enviados: retosEnviados, paraUid: viewingUid, error: retoError, onRetar: (reto) => doRetar(viewingUid, reto) } : null}
+        // (Un reto lleva tus kilos: sin compartir tus marcas, no se ofrece.)
+        retos={friendStatus(viewingUid) === "accepted" && loCompartido(profile?.settings).marcas ? { enviados: retosEnviados, paraUid: viewingUid, error: retoError, onRetar: (reto) => doRetar(viewingUid, reto) } : null}
       />
     );
   }
@@ -28591,6 +28674,15 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             />
             {/* Sin @usuario, se elige acá mismo; sin Google, el botón te
                 lleva a Perfil a vincularlo. */}
+            {uid && (
+              <button onClick={() => setVerPrivacidad(true)} className="privacidad-fila">
+                <Lock size={16} aria-hidden="true" />
+                <span className="privacidad-fila-nombre">Privacidad</span>
+                <span className="privacidad-fila-estado">{resumenDePrivacidad(profile?.settings)}</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
+            {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
             {!uid && (
               <button onClick={onGoToProfile || undefined} disabled={!onGoToProfile} className="atleta-accion !mt-0">
                 <Link2 size={16} />
@@ -28617,6 +28709,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             })()}
           </div>
           <CarreraSemana filas={filasPizarra} onVerPersona={(u) => setViewingUid(u)} />
+          <QuienesNoComparten nombres={quienesNo(friendAccepted, uid, streaks, basics, "entrenos")} que="cuándo entrenan" uno="cuándo entrena" />
         </section>
       ) : (
         <section aria-label="Sumá amigos" className="space-y-2">
@@ -28827,7 +28920,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
         )}
 
         {section === "ranking" && (
-          <LeaderboardSection uid={uid} profile={profile} myTopRank={myTopRank} friendAccepted={friendAccepted} basics={basics} activity={streaks} retosEnviados={retosEnviados} onRetar={doRetar}
+          <LeaderboardSection uid={uid} profile={profile} myTopRank={myTopRank} friendAccepted={friendAccepted} basics={basics} activity={streaks} retosEnviados={retosEnviados} onRetar={loCompartido(profile?.settings).marcas ? doRetar : null}
             onViewPerson={(personUid, isMe) => { if (isMe) setShowMyBody(true); else { setViewingOpenComparing(true); setViewingUid(personUid); } }}
             onGoToBuscar={irABuscar} />
         )}
@@ -30497,7 +30590,8 @@ function renderChatMarkdown(text) {
 // antes se veía el JSON crudo en el chat o la propuesta se perdía sin aviso).
 function parseAction(rawText) {
   const { text, datos, roto } = leerBloque(rawText, "ACCION");
-  return { text, action: datos?.type ? datos : null, rota: roto || (!!datos && !datos.type) };
+  const action = normalizarAccion(datos, /^(config|[a-z]+_[a-z_]+|navegar|suplemento|paso)$/);
+  return { text, action, rota: roto || (!!datos && !action) };
 }
 
 // Mismo mecanismo que parseAction, para el bloque de "pregunta con
@@ -30604,7 +30698,7 @@ function planDeKettle(action, ctx) {
 }
 const noSePudo = (title, items) => ({ kind: "unresolved", title, items: items.filter(Boolean) });
 function motivoSinPlan(action, { profile, cycleStart, settings }) {
-  const conRutina = ["editar_rutina_activa", "sumar_hoy", "cambiar_dia_semana", "planificar_progresion", "planificar_semana", "generar_calentamiento", "restablecer_dia", "iniciar_sesion"];
+  const conRutina = ["editar_rutina_activa", "sumar_hoy", "cambiar_dia_semana", "planificar_progresion", "planificar_semana", "generar_calentamiento", "restablecer_dia", "iniciar_sesion", "gestionar_plan", "editar_dia"];
   const activa = modeloActivo(profile);
   if (conRutina.includes(action?.type) && !activa) return "No tenés una rutina activa. Activá una en Rutinas y pedímelo de nuevo.";
   const pedido = action?.day || action?.dia;
@@ -30613,11 +30707,514 @@ function motivoSinPlan(action, { profile, cycleStart, settings }) {
   }
   if (action?.exercise && !ejercicioDeKettle(profile, action.exercise)) return `No encontré el ejercicio "${action.exercise}".`;
   if (action?.type === "editar_rutina_activa" && action.op !== "agregar" && action.exercise) return `No encontré "${action.exercise}" en ese día, o el cambio lo deja igual.`;
-  if (action?.type === "registrar_marca" || action?.type === "corregir_record") return "Me faltan las repeticiones o el peso. Decímelos juntos, por ejemplo: press banca, 8 × 80.";
+  if (action?.type === "registrar_marca" || action?.type === "corregir_record" || /_serie$/.test(action?.type || "")) return "Me faltan las repeticiones o el peso. Decímelos juntos, por ejemplo: press banca, 8 × 80.";
   if (action?.type === "finalizar_sesion") return "No tenés una sesión iniciada.";
   if (action?.type === "descarga_esta_semana" && !getWeekInfo(cycleStart, settings)) return "Primero elegí cuándo empezó tu ciclo, en Perfil › Tu ciclo.";
   if (action?.routineName) return `No encontré una rutina guardada que se llame "${action.routineName}".`;
   return "Me faltó un dato para armarla. Contame el cambio con el nombre del ejercicio o del día y la armo de nuevo.";
+}
+
+// CORREGIR, DESHACER Y LO DEMÁS (22/12, pedido: "que pueda modificar casi
+// cualquier cosa"). Qué puede hacer Kettle y qué no: docs/kettle-funciones.md.
+// La búsqueda de la serie y los registros nuevos salen de kettle-marcas.js.
+const uCorta = (settings) => (settings?.weightUnit === "lbs" ? "lb" : "kg");
+const marcaTexto = (h, settings) => `${textoDeMarca(h, (k) => kgToDisplay(k, settings?.weightUnit || "kg"))}${h?.kg > 0 && !(h.minutes != null && !(h.reps > 0)) ? ` ${uCorta(settings)}` : ""}`;
+const fechaTexto = (d) => (d === todayStr() ? "hoy" : `${DIAS_LARGOS[new Date(`${d}T12:00:00`).getDay()]} ${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}${d.slice(0, 4) === todayStr().slice(0, 4) ? "" : `/${d.slice(2, 4)}`}`);
+const elDia = (d) => (d === todayStr() ? "hoy" : `el ${fechaTexto(d)}`);
+// Varias posibles: se elige tocando, sin gastar otra consulta.
+const elegirCual = (title, items, elegir) => ({ kind: "unresolved", title, items: items.filter(Boolean), elegir });
+// Los ejercicios que tienen marcas, con su nombre (también los propios).
+function ejerciciosConMarcas(profile) {
+  const out = {};
+  Object.entries(profile?.logs || {}).forEach(([k, v]) => {
+    if (!Array.isArray(v) || !v.length) return;
+    const { exerciseId: id } = parseLogKey(k);
+    if (out[id]) return;
+    const lib = EXERCISE_LIBRARY_BY_ID[id], ult = v[v.length - 1];
+    const name = lib?.name || ult?.exName || modeloActivo(profile)?.model.exerciseById[id]?.name;
+    if (name) out[id] = lib || { id, name, muscle: ult?.exMuscle || "Personalizado", cardio: ult?.minutes != null && !(ult.reps > 0), custom: true };
+  });
+  return out;
+}
+// El ejercicio de una marca ya anotada: el que nombra y, si ése no tiene
+// ninguna, el parecido que sí ("banca" puede ser la de mancuernas).
+function ejercicioAnotado(profile, nombre) {
+  const ej = ejercicioDeKettle(profile, nombre);
+  if (ej && filasDe(profile?.logs, ej.id).length) return ej;
+  return matchExerciseInRoutineModel({ exerciseById: ejerciciosConMarcas(profile) }, nombre || "") || ej;
+}
+// El día de la rutina de un ejercicio que está en dos, para una fecha: el que
+// dijo, el de la sesión de ese día o el del cronograma. null si está en uno solo.
+function diaDeUnaMarca(profile, exId, fecha, pedido) {
+  const activa = modeloActivo(profile);
+  const copias = activa ? copiasDeRutina(activa.model).filter((c) => c.id === exId) : [];
+  if (!copias[0]?.repetido) return null;
+  const suyos = copias.map((c) => c.dayKey);
+  const dicho = pedido ? buscarDias(activa.def.days, activa.def.dayOrder, pedido).find((dk) => suyos.includes(dk)) : null;
+  const sesion = (profile?.trainingSessions || []).find((s) => s?.date === fecha && suyos.includes(s.dayKey))?.dayKey;
+  const cronograma = cronogramaDe(profile)?.[todayWeekdayKey(new Date(`${fecha}T12:00:00`))];
+  return dicho || sesion || (suyos.includes(cronograma) ? cronograma : suyos[0]);
+}
+// Cómo queda el récord de esos ejercicios: es lo que más importa al corregir.
+function avisosDeRecord(antes, despues, ejs, settings) {
+  return ejs.flatMap((e) => {
+    const a = origenDelRecord(antes, e.id), b = origenDelRecord(despues, e.id);
+    const ta = a ? marcaTexto(a.h, settings) : null, tb = b ? marcaTexto(b.h, settings) : null;
+    const de = ejs.length > 1 ? ` de ${e.name}` : "";
+    if (ta === tb) return [];
+    if (!tb) return [`${e.name} queda sin récord.`];
+    return [ta ? `Tu récord${de} pasa de ${ta} a ${tb}.` : `Tu récord${de} es ${tb}.`];
+  });
+}
+const numeroO = (v) => (v == null || v === "" ? null : numero(v));
+// En libras, el peso que dijo es el de una marca o una meta que se lee igual: es
+// ése y no su conversión de vuelta (ver kgDeLoEscrito, la misma de la serie).
+function kgExacto(profile, exId, kg, settings) {
+  const u = settings?.weightUnit || "kg";
+  if (!(kg > 0) || u === "kg") return kg;
+  const metas = (modeloActivo(profile) ? copiasDeRutina(modeloActivo(profile).model) : []).filter((c) => c.id === exId).flatMap((c) => c.sets.flatMap((s) => s.plannedProgression || []));
+  return kgDeLoEscrito(kgToDisplay(kg, u), u, [...metas, ...filasDe(profile?.logs, exId).map((f) => f.h)]);
+}
+
+function planDeMarcas(action, ctx) {
+  const { profile, settings, onLogSet, onUpdateProfile } = ctx;
+  if (!onLogSet) return null;
+  const logs = profile?.logs || {}, hoy = todayStr(), tipo = action.type;
+  const ej = ejercicioAnotado(profile, action.exercise);
+  if (!ej) return null;
+  const fijas = Array.isArray(action.firmas) ? porFirma(logs, action.firmas) : null;
+  if (Array.isArray(action.firmas) && !fijas) return null;
+  // "Era de otro ejercicio" suele ser todo lo de ese día, no una serie.
+  const mover = tipo === "mover_serie";
+  let filas = fijas;
+  if (!filas) {
+    const fechas = fechasDe(action.fecha, hoy);
+    const antes = { kg: numeroO(action.kgAntes), reps: numeroO(action.repsAntes), minutes: numeroO(action.minutesAntes) };
+    const set = indiceDeSerie(action.setIndex);
+    const dia = action.day ? diaDeUnaMarca(profile, ej.id, fechas?.[0] || hoy, action.day) : null;
+    const r = buscarSeries(logs, ej.id, { fechas, set, antes, dia, todas: action.todas === true || (mover && set == null && antes.kg == null && antes.reps == null) });
+    if (r.nada) {
+      const cuando = (r.fechas || []).map(fechaTexto).join(", ");
+      if (r.nada === "sin-marcas") return noSePudo(`${ej.name} no tiene marcas`, ["No hay nada anotado de ese ejercicio. Si lo anotaste con otro nombre, decime cuál."]);
+      if (r.nada === "esa-serie") return noSePudo(`No encontré la serie ${set + 1}`, [`${ej.name}, ${elDia(r.fechas[0])}: anotaste ${r.hay.length === 1 ? "la serie" : "las series"} ${r.hay.map((x) => x + 1).join(", ")}.`]);
+      return noSePudo(r.nada === "fecha" ? "No entendí qué día" : `${ej.name}: nada anotado ese día`, [cuando ? `Las últimas veces fueron: ${cuando}. ¿Cuál es?` : null]);
+    }
+    if (r.varias) {
+      const conFecha = new Set(r.varias.map((x) => x.h.date)).size > 1;
+      const una = (f) => ({ texto: `${conFecha ? `${fechaTexto(f.h.date)}, s` : "S"}erie ${f.set + 1}: ${marcaTexto(f.h, settings)}`, action: { ...action, firmas: [firmaDe(f)] } });
+      const xs = r.varias.slice(0, 6).map(una);
+      if (!conFecha && action.repsIzq == null && action.repsDer == null) xs.unshift({ texto: r.varias.length === 2 ? "Las dos" : `Las ${r.varias.length}`, action: { ...action, firmas: r.varias.map(firmaDe) } });
+      return elegirCual("¿Cuál de estas?", [conFecha ? ej.name : `${ej.name}, ${elDia(r.varias[0].h.date)}`], xs);
+    }
+    filas = r.filas;
+  }
+  const nuevaFecha = action.fechaNueva ? (fechasDe(action.fechaNueva, hoy) || []).find((d) => d !== filas[0].h.date) : null;
+  const firmas = filas.map(firmaDe), accion = { ...action, firmas, ...(nuevaFecha ? { fechaNueva: nuevaFecha } : {}) };
+  const fecha = filas[0].h.date;
+  const cabeza = (f) => (filas.length > 1 || f.set > 0 ? `Serie ${f.set + 1}: ` : "");
+  const armar = (title, items, despues, ejs, confirmLabel, cambiar) => ({
+    kind: "list", title, items: [...items, ...avisosDeRecord(logs, despues, ejs, settings)], confirmLabel, accion,
+    confirm: () => onLogSet((prev) => { const fs = porFirma(prev, firmas); return (fs && cambiar(prev, fs)) || prev; }),
+  });
+  if (tipo === "borrar_serie") {
+    return armar(filas.length > 1 ? `Borrar ${filas.length} series` : "Borrar una serie", [`${ej.name}, ${fechaTexto(fecha)}`, ...filas.map((f) => `${cabeza(f)}${marcaTexto(f.h, settings)} → se borra`)], borrarSeries(logs, filas), [ej], "Borrar", borrarSeries);
+  }
+  if (action.fechaNueva && !nuevaFecha) return noSePudo("No entendí a qué día pasarla", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
+  if (mover || nuevaFecha) {
+    const otro = action.nuevoEjercicio ? ejercicioDeKettle(profile, action.nuevoEjercicio) : null;
+    if (action.nuevoEjercicio && !otro) return noSePudo(`No encontré "${String(action.nuevoEjercicio).slice(0, 40)}"`, ["Decime el nombre como está en tu rutina."]);
+    if (!nuevaFecha && (!otro || otro.id === ej.id)) return otro ? noSePudo("Ya está en ese ejercicio", [`Lo de ${elDia(fecha)} figura en ${ej.name}.`]) : null;
+    if (otro && filas.some((f) => (f.h.minutes != null && !(f.h.reps > 0)) !== !!otro.cardio)) return noSePudo("No se puede pasar de fuerza a cardio", [`${ej.name} y ${otro.name} no se anotan igual. Puedo borrarla y anotarla de nuevo.`]);
+    const id = otro?.id || ej.id, cuando = nuevaFecha || fecha;
+    const destino = { ...(otro ? { exId: otro.id, nombre: otro.name, musculo: otro.muscle } : {}), ...(nuevaFecha ? { fecha: nuevaFecha } : {}) };
+    const dia = diaDeUnaMarca(profile, id, cuando, null);
+    if (dia) destino.dia = dia;
+    const pasar = (l, fs) => moverSeries(l, fs, destino);
+    const despues = pasar(logs, filas);
+    if (!despues) return null;
+    return armar(otro ? "Pasarla al ejercicio correcto" : "Cambiarle el día", [
+      otro ? `${ej.name} → ${otro.name}${nuevaFecha ? "" : `, ${fechaTexto(fecha)}`}` : ej.name,
+      ...(nuevaFecha ? [`${fechaTexto(fecha)} → ${fechaTexto(nuevaFecha)}`] : []),
+      ...filas.map((f) => `${cabeza(f)}${marcaTexto(f.h, settings)}`),
+    ], despues, otro && otro.id !== ej.id ? [ej, otro] : [ej], filas.length > 1 ? "Pasarlas" : "Pasarla", pasar);
+  }
+  const cambio = { kg: kgExacto(profile, ej.id, numeroO(action.kg), settings), reps: numeroO(action.reps), repsIzq: numeroO(action.repsIzq), repsDer: numeroO(action.repsDer), rpe: numeroO(action.rpe), minutes: numeroO(action.minutes) };
+  if (Object.values(cambio).every((x) => x == null)) return noSePudo("¿Cómo era?", [`${ej.name}, ${fechaTexto(fecha)}: hoy dice ${marcaTexto(filas[0].h, settings)}.`, "Decime las reps o el peso correctos."]);
+  const nuevas = filas.map((f) => serieCorregida(f.h, cambio));
+  if (nuevas.some((x) => !x)) return noSePudo("Ese número no cierra", [`${ej.name}, ${fechaTexto(fecha)}: hoy dice ${marcaTexto(filas[0].h, settings)}. Revisá las reps y el peso.`]);
+  if (nuevas.every((x, i) => JSON.stringify(x) === JSON.stringify(filas[i].h))) return noSePudo("Ya está así", [`${ej.name}, ${fechaTexto(fecha)}: ${marcaTexto(filas[0].h, settings)}.`]);
+  const rpeTexto = (h) => (h.rpe != null && cambio.rpe != null ? ` · RPE ${conComa(h.rpe)}` : "");
+  void onUpdateProfile;
+  return armar(filas.length > 1 ? `Corregir ${filas.length} series` : "Corregir la marca", [`${ej.name}, ${fechaTexto(fecha)}`, ...filas.map((f, i) => `${cabeza(f)}${marcaTexto(f.h, settings)}${rpeTexto(f.h)} → ${marcaTexto(nuevas[i], settings)}${rpeTexto(nuevas[i])}`)],
+    corregirSeries(logs, filas, cambio), [ej], "Corregir", (l, fs) => corregirSeries(l, fs, cambio));
+}
+
+// Anotar series de hoy o de un día olvidado: una o el entrenamiento entero.
+function planDeAnotar(action, ctx) {
+  const { profile, settings, onLogSet } = ctx;
+  if (!onLogSet) return null;
+  const hoy = todayStr(), logs = profile?.logs || {};
+  const fechas = fechasDe(action.fecha, hoy);
+  if (fechas && !fechas.length) return noSePudo("No entendí qué día", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
+  const fecha = fechas?.[0] || hoy;
+  const pedidas = Array.isArray(action.series) && action.series.length ? action.series : [action];
+  const nuevas = [], afuera = [], ejs = {};
+  pedidas.slice(0, 40).forEach((s) => {
+    if (!s || typeof s !== "object") return;
+    const nombre = s.exercise || action.exercise, ej = ejercicioDeKettle(profile, nombre);
+    if (!ej) { afuera.push(`${String(nombre || "un ejercicio").slice(0, 40)} (no lo encontré)`); return; }
+    const minutes = numeroO(s.minutes), i = numeroO(s.repsIzq), d = numeroO(s.repsDer);
+    const reps = i > 0 && d > 0 ? Math.min(i, d) : numeroO(s.reps);
+    let kg = kgExacto(profile, ej.id, numeroO(s.kg), settings);
+    const suyas = filasDe(logs, ej.id);
+    if (kg == null && !ej.cardio && (suyas.length ? suyas.every((f) => !(f.h.kg > 0)) : suenaAPesoCorporal(ej.name))) kg = 0;
+    const base = { exId: ej.id, nombre: ej.name, musculo: ej.muscle, set: indiceDeSerie(s.setIndex), rpe: numeroO(s.rpe) >= 1 && numeroO(s.rpe) <= 10 ? numeroO(s.rpe) : null, dia: diaDeUnaMarca(profile, ej.id, fecha, action.day) };
+    const h = ej.cardio ? (minutes > 0 ? { minutes } : null) : reps > 0 && kg != null ? { reps, kg, ...(i > 0 && d > 0 ? { lados: { i, d } } : {}) } : null;
+    // El mismo control que al corregir: ni 9000 reps ni 5 toneladas.
+    if (!h || !serieCorregida({ date: fecha, ...h }, h.minutes != null ? { minutes } : { kg, reps })) { afuera.push(`${ej.name} (${ej.cardio ? "me faltan los minutos" : "me faltan las reps o el peso"})`); return; }
+    ejs[ej.id] = ej;
+    const veces = Math.min(10, Math.max(1, Math.round(numero(s.veces) || 1)));
+    for (let k = 0; k < veces; k++) nuevas.push({ ...base, ...h, ...(veces > 1 ? { set: null } : {}) });
+  });
+  if (!nuevas.length) return noSePudo("Me falta algo para anotarlo", [afuera.join(", "), "Por ejemplo: press banca, 8 × 80."]);
+  // Nombró una serie que ese día ya está anotada: es corregirla.
+  if (nuevas.length === 1 && nuevas[0].set != null && filasDe(logs, nuevas[0].exId).some((f) => f.h.date === fecha && f.set === nuevas[0].set)) {
+    const n = nuevas[0];
+    return planDeMarcas({ type: "corregir_serie", exercise: n.nombre, fecha, setIndex: n.set, kg: n.kg, minutes: n.minutes, rpe: n.rpe, ...(n.lados ? { repsIzq: n.lados.i, repsDer: n.lados.d } : { reps: n.reps }) }, ctx);
+  }
+  const listo = (l) => anotarSeries(l, fecha, nuevas.map((n) => ({ ...n, set: n.set ?? 0 })));
+  const r = listo(logs);
+  if (!r) return noSePudo("Ese día ya tiene doce series", ["No entran más de ese ejercicio."]);
+  const yaHabia = Object.keys(ejs).filter((id) => filasDe(logs, id).some((f) => f.h.date === fecha));
+  const porEj = Object.values(ejs).map((e) => `${e.name}: ${nuevas.filter((n) => n.exId === e.id).map((n) => marcaTexto(n, settings)).join(", ")}`);
+  return {
+    kind: "list", title: fecha === hoy ? "Anotar lo de hoy" : `Anotar ${elDia(fecha)}`,
+    items: [...porEj, ...(yaHabia.length ? [`Se suman a lo que ya anotaste de ${yaHabia.map((id) => ejs[id].name).join(", ")}.`] : []), ...(afuera.length ? [`Quedó afuera: ${afuera.join(", ")}`] : []), ...avisosDeRecord(logs, r.logs, Object.values(ejs), settings)],
+    confirmLabel: nuevas.length === 1 ? "Anotar" : `Anotar ${nuevas.length} series`,
+    accion: { ...action, fecha },
+    confirm: () => onLogSet((prev) => listo(prev)?.logs || prev),
+  };
+}
+
+// "Me confundí en tal récord": si salió de una serie anotada, se corrige esa
+// serie (el rango y las gráficas también estaban mal); si la marca de verdad es
+// mejor que todo lo anotado, se carga a mano como siempre.
+function planDeRecord(action, ctx) {
+  const { profile, settings, onLogSet } = ctx;
+  const ej = ejercicioAnotado(profile, action.exercise);
+  if (!ej || !onLogSet) return null;
+  const logs = profile?.logs || {}, set = indiceDeSerie(action.setIndex);
+  const origen = origenDelRecord(logs, ej.id, set);
+  const sacar = (k) => (prev) => { const n = { ...prev }; delete n[k]; return n; };
+  // Con un valor nuevo es una corrección, aunque diga "quitar".
+  if (action.quitar === true && action.kg == null && action.reps == null) {
+    if (!origen) return noSePudo(`${ej.name} no tiene récord`, ["No hay nada que sacar."]);
+    if (!origen.manual) return planDeMarcas({ type: "borrar_serie", exercise: ej.name, firmas: [firmaDe(origen.fila)] }, ctx);
+    return { kind: "list", title: "Sacar el récord cargado a mano", items: [`${ej.name}: ${marcaTexto(origen.h, settings)} → se borra`, ...avisosDeRecord(logs, sacar(origen.key)(logs), [ej], settings)], confirmLabel: "Sacar", confirm: () => onLogSet(sacar(origen.key)) };
+  }
+  const reps = numeroO(action.reps) ?? (origen?.h.reps || null);
+  const kg = kgExacto(profile, ej.id, numeroO(action.kg), settings) ?? (origen ? origen.h.kg ?? null : suenaAPesoCorporal(ej.name) ? 0 : null);
+  if (ej.cardio || !(reps > 0) || kg == null || !serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
+  const nuevo = prScore(kg, reps);
+  if (origen && !origen.manual && nuevo < origen.puntos) {
+    const iguales = filasDe(logs, ej.id).filter((f) => !f.h.deload && (set == null || f.set === set) && f.h.kg === origen.h.kg && f.h.reps === origen.h.reps);
+    const corregir = { type: "corregir_serie", exercise: ej.name, kg, reps };
+    if (iguales.length === 1) return planDeMarcas({ ...corregir, firmas: [firmaDe(iguales[0])] }, ctx);
+    return elegirCual("Ese récord está en más de una serie", [`${ej.name}, ${marcaTexto(origen.h, settings)}. ¿Cuál estaba mal?`], iguales.slice(0, 6).map((f) => ({ texto: `${fechaTexto(f.h.date)}, serie ${f.set + 1}`, action: { ...corregir, firmas: [firmaDe(f)] } })));
+  }
+  const setFinal = set ?? (origen?.manual ? origen.set : 0), prKey = `${ej.id}_${setFinal}_pr_override`;
+  const poner = (prev) => ({ ...prev, [prKey]: { kg, reps, date: todayStr(), manual: true } });
+  return {
+    kind: "record", title: "Corregir récord", items: [`${ej.name} · Serie ${setFinal + 1}: ${marcaTexto({ kg, reps }, settings)}`],
+    recordPreview: { exerciseName: ej.name, reps, kg, unit: settings?.weightUnit || "kg" },
+    avisos: avisosDeRecord(logs, poner(logs), [ej], settings),
+    confirmLabel: "Guardar récord", confirm: () => onLogSet(poner),
+  };
+}
+
+// Medidas (también el peso) y sesiones, de cualquier día.
+function planDeMedidasYSesiones(action, ctx) {
+  const { profile, settings, onUpdateProfile, onLogSet } = ctx;
+  if (!onUpdateProfile) return null;
+  const hoy = todayStr(), fechas = fechasDe(action.fecha, hoy);
+  if (fechas && !fechas.length) return noSePudo("No entendí qué día", ["Decime la fecha, por ejemplo 14/12. Tiene que ser un día que ya pasó."]);
+  if (action.type === "agregar_medida" || action.type === "corregir_medida") {
+    const meta = MEASUREMENT_TYPES.find((t) => t.k === (action.kg != null ? "weight" : action.tipo));
+    if (!meta) return null;
+    const lista = Array.isArray(profile?.measurements?.[meta.k]) ? profile.measurements[meta.k] : [];
+    const corregir = action.type === "corregir_medida";
+    const fecha = corregir ? (fechas ? fechas.find((f) => lista.some((h) => h.date === f)) : lista.map((h) => h.date).sort().pop()) : fechas?.[0] || hoy;
+    if (!fecha) return noSePudo(`${meta.l}: nada anotado ese día`, [lista.length ? `Anotaste ${lista.map((h) => h.date).sort().slice(-4).map(fechaTexto).join(", ")}.` : "Todavía no anotaste ninguna."]);
+    const antes = lista.find((h) => h.date === fecha);
+    const valor = action.borrar === true ? null : numeroO(meta.k === "weight" ? action.kg ?? action.valor : action.valor);
+    if (valor == null && action.borrar !== true) return null;
+    if (valor != null && !medidaValida(meta.k, valor)) return noSePudo("Ese número no cierra", [`${meta.l}: revisalo y pedímelo de nuevo.`]);
+    const ver = (v) => (meta.k === "weight" ? `${conComa(settings?.weightUnit === "lbs" ? Math.round(v * KG_TO_LBS * 10) / 10 : v)} ${uCorta(settings)}` : `${conComa(v)} ${meta.unit}`);
+    const nueva = medidaCorregida(lista, fecha, valor);
+    const ultimo = nueva[nueva.length - 1];
+    return {
+      kind: "list", title: valor == null ? "Borrar una medida" : antes ? "Corregir una medida" : "Agregar medida",
+      items: [`${meta.l}, ${fechaTexto(fecha)}: ${antes ? `${ver(antes.value)} → ${valor == null ? "se borra" : ver(valor)}` : ver(valor)}`],
+      confirmLabel: valor == null ? "Borrar" : antes ? "Corregir" : "Guardar", accion: { ...action, fecha },
+      // El peso del perfil es siempre el último que anotaste.
+      confirm: () => onUpdateProfile({ measurements: { ...(profile.measurements || {}), [meta.k]: nueva }, ...(meta.k === "weight" ? { settings: { ...settings, bodyWeightKg: ultimo?.value ?? 0 } } : {}) }),
+    };
+  }
+  const sesiones = Array.isArray(profile?.trainingSessions) ? profile.trainingSessions : [];
+  const conAlgo = (f) => sesiones.some((s) => s.date === f) || Object.entries(profile?.logs || {}).some(([k, v]) => !k.endsWith("_pr_override") && Array.isArray(v) && v.some((h) => h.date === f));
+  const def = modeloActivo(profile);
+  if (action.type === "borrar_dia") {
+    const fecha = (fechas || []).find(conAlgo);
+    if (!onLogSet || !fecha) return noSePudo("Ese día no tiene nada anotado", [fechas ? null : "Decime qué día querés borrar."]);
+    const con = Object.values(ejerciciosConMarcas(profile)).map((e) => ({ e, xs: filasDe(profile.logs, e.id).filter((f) => f.h.date === fecha) })).filter((x) => x.xs.length);
+    const logs = borrarSeries(profile.logs || {}, con.flatMap((x) => x.xs));
+    return {
+      kind: "list", title: `Borrar ${elDia(fecha)} entero`,
+      items: [...con.map(({ e, xs }) => `${e.name}: ${xs.map((f) => marcaTexto(f.h, settings)).join(", ")} → se borra`), ...(sesiones.some((s) => s.date === fecha) ? ["La sesión de ese día también."] : []), ...avisosDeRecord(profile.logs || {}, logs, con.map((x) => x.e), settings).slice(0, 4)],
+      confirmLabel: "Borrar el día", accion: { ...action, fecha },
+      confirm: () => onUpdateProfile({ logs, trainingSessions: sesiones.filter((s) => s.date !== fecha) }),
+    };
+  }
+  // corregir_sesion: cuánto duró o qué día de la rutina era.
+  const fecha = fechas ? fechas.find((f) => sesiones.some((s) => s.date === f)) : sesiones.map((s) => s.date).sort().pop();
+  if (!fecha) return noSePudo("No encontré esa sesión", [(fechas || []).some(conAlgo) ? "Ese día anotaste series sin iniciar la sesión, así que no tiene duración." : "Ese día no tiene una sesión guardada."]);
+  const suyas = sesiones.filter((s) => s.date === fecha);
+  const nombre = (s) => def?.def.days?.[s.dayKey]?.label || "sesión";
+  const minutosDe = (s) => (s.startedAt && s.endedAt ? Math.max(1, Math.round((new Date(s.endedAt) - new Date(s.startedAt)) / 60000)) : null);
+  if (suyas.length > 1 && !action.startedAt) return elegirCual("¿Cuál de las sesiones?", [fechaTexto(fecha)], suyas.slice(0, 6).map((s) => ({ texto: `${nombre(s)}${minutosDe(s) ? `, ${textoDuracion(minutosDe(s))}` : ""}`, action: { ...action, fecha, startedAt: s.startedAt } })));
+  const s = action.startedAt ? suyas.find((x) => x.startedAt === action.startedAt) : suyas[0];
+  if (!s) return null;
+  const minutos = numeroO(action.minutos ?? action.duracionMin);
+  const dk = action.day && def ? buscarDias(def.def.days, def.def.dayOrder, action.day)[0] : null;
+  if (action.day && !dk) return noSePudo("No encontré ese día en tu rutina", [def ? `Los tuyos son: ${def.model.dayOrder.map((d) => def.model.days[d].label).join(", ")}.` : null]);
+  if (minutos == null && !dk) return noSePudo("¿Cuánto duró?", [`La del ${fechaTexto(fecha)} dice ${textoDuracion(minutosDe(s)) || "sin duración"}.`]);
+  const nueva = sesionCorregida(s, { minutos, dayKey: dk, ids: dk ? def.model.days[dk].exercises.map((e) => e.id) : null });
+  if (!nueva) return noSePudo("Esa duración no cierra", [s.startedAt ? "Tiene que ir de 1 minuto a 10 horas." : "Esa sesión no tiene hora de inicio guardada."]);
+  return {
+    kind: "list", title: "Corregir la sesión",
+    items: [`${nombre(s)}, ${fechaTexto(fecha)}`, ...(minutos != null ? [`Duración: ${textoDuracion(minutosDe(s)) || "sin duración"} → ${textoDuracion(minutosDe(nueva))}`] : []), ...(dk && dk !== s.dayKey ? [`Día: ${nombre(s)} → ${nombre(nueva)}`] : [])],
+    confirmLabel: "Corregir", accion: { ...action, fecha, startedAt: s.startedAt },
+    confirm: () => onUpdateProfile({ trainingSessions: sesiones.map((x) => (x === s ? nueva : x)) }),
+  };
+}
+
+// Sacar uno de la lista sin dejar colgada una superserie (como el armado).
+const sinElDe = (lista, idx) => lista.filter((_, i) => i !== idx).map((e, i) => (i === idx - 1 && e.supersetNext && !lista[idx].supersetNext ? { ...e, supersetNext: false } : e));
+
+// La rutina: el orden, el día de un ejercicio, la superserie y los días.
+function planDeOrden(action, ctx, { activeId, activeDef, dayKey, exName, lugarDe }) {
+  const { onCreateRoutine } = ctx;
+  const day = activeDef.days[dayKey], lista = day.exercises || [], idx = lugarDe(lista, action.exercise);
+  if (idx < 0) return null;
+  const ex = lista[idx];
+  const receta = (title, items, dias, dk = dayKey) => ({
+    kind: "diff", title, items,
+    diffPreview: { dayLabel: activeDef.days[dk].label, dayColor: activeDef.days[dk].color, items: dias[dk].exercises.map((e) => ({ name: exName(e), status: exName(e) === exName(ex) ? "after" : "same", ...(exName(e) === exName(ex) ? { detail: items[0] } : e.supersetNext ? { detail: "superserie con el de abajo" } : {}) })) },
+    confirmLabel: "Aplicar", confirm: () => onCreateRoutine(activeId, comoPropia({ ...activeDef, days: { ...activeDef.days, ...dias } })),
+  });
+  if (action.op === "superserie") {
+    const apagar = action.activar === false;
+    if (apagar) {
+      const j = ex.supersetNext ? idx : idx > 0 && lista[idx - 1].supersetNext ? idx - 1 : -1;
+      if (j < 0) return noSePudo("No está en una superserie", [`${exName(ex)} ya se hace con su descanso.`]);
+      return receta("Separar la superserie", ["por separado"], { [dayKey]: { ...day, exercises: lista.map((e, i) => (i === j ? { ...e, supersetNext: false } : e)) } });
+    }
+    let con = action.con ? lugarDe(lista, action.con) : idx + 1;
+    if (con < 0 || con >= lista.length || con === idx) return noSePudo("¿Con cuál la hacés?", [`En ${day.label} tenés: ${lista.map(exName).join(", ")}.`]);
+    const otro = lista[con];
+    if (ex.supersetNext && con === idx + 1) return noSePudo("Ya están en superserie", [`${exName(ex)} y ${exName(otro)}.`]);
+    const resto = sinElDe(lista, con);
+    con = resto.findIndex((e) => e === ex || exName(e) === exName(ex));
+    const nueva = [...resto.slice(0, con), { ...ex, supersetNext: true }, { ...otro, supersetNext: !!ex.supersetNext }, ...resto.slice(con + 1)];
+    return receta("Hacerlos en superserie", [`seguido de ${exName(otro)}, sin descanso`], { [dayKey]: { ...day, exercises: nueva } });
+  }
+  // mover: a otro día o a otro lugar del mismo.
+  const otroDia = action.nuevoDia ? buscarDias(activeDef.days, activeDef.dayOrder, action.nuevoDia)[0] : null;
+  if (action.nuevoDia && !otroDia) return noSePudo("No encontré ese día", [`Los tuyos son: ${activeDef.dayOrder.map((d) => activeDef.days[d].label).join(", ")}.`]);
+  const suelto = { ...ex, supersetNext: false }, pos = Math.round(numero(action.posicion) || 0);
+  if (otroDia && otroDia !== dayKey) {
+    const destino = activeDef.days[otroDia].exercises || [];
+    if (destino.some((e) => exName(e) === exName(ex))) return noSePudo("Ya está en ese día", [`${activeDef.days[otroDia].label} ya tiene ${exName(ex)}.`]);
+    if (lista.length === 1) return noSePudo(`${day.label} quedaría vacío`, ["Sumale otro ejercicio antes, o sacá el día."]);
+    const en = pos > 0 ? Math.min(pos - 1, destino.length) : destino.length;
+    return receta(`Pasarlo a "${activeDef.days[otroDia].label}"`, [`${day.label} → ${activeDef.days[otroDia].label}`], { [dayKey]: { ...day, exercises: sinElDe(lista, idx) }, [otroDia]: { ...activeDef.days[otroDia], exercises: [...destino.slice(0, en), suelto, ...destino.slice(en)] } }, otroDia);
+  }
+  const en = Math.min(Math.max(pos, 1), lista.length) - 1;
+  if (!(pos >= 1)) return noSePudo("¿A qué lugar?", [`En ${day.label} hay ${lista.length} ejercicios: ${lista.map((e, i) => `${i + 1}. ${exName(e)}`).join(", ")}.`]);
+  if (en === idx) return noSePudo("Ya está en ese lugar", [`${exName(ex)} es el ${idx + 1}.º de ${day.label}.`]);
+  const resto = sinElDe(lista, idx);
+  return receta(`Cambiar el orden de "${day.label}"`, [`${idx + 1}.º → ${en + 1}.º`], { [dayKey]: { ...day, exercises: [...resto.slice(0, en), suelto, ...resto.slice(en)] } });
+}
+
+function planDeLoDemas(action, ctx) {
+  const { profile, settings, cycleStart, onCreateRoutine, onUpdateProfile, onUpdateSettings, onSetCycleStart } = ctx;
+  const activa = modeloActivo(profile);
+  // Todos los ajustes de Perfil y de Qué ves al registrar.
+  if (/^config/.test(action.type || "")) {
+    if (!onUpdateSettings) return null;
+    let pedido = action;
+    const formato = action.formato ? FORMATOS_FICHA.find((f) => f.key === String(action.formato).toLowerCase() || f.nombre.toLowerCase() === String(action.formato).toLowerCase()) : null;
+    if (formato) pedido = { ...formato.valores, ...action };
+    const { patch, cambios, iguales } = leerConfig(pedido, settings);
+    // Cuándo empezó el ciclo, o en qué semana estás.
+    let inicio = null;
+    const semana = Math.round(numero(action.semanaDelCiclo) || 0);
+    if (action.inicioDelCiclo) inicio = (fechasDe(action.inicioDelCiclo, todayStr()) || [])[0] || null;
+    else if (semana > 0 && semana <= 16) inicio = localDateStr(new Date(new Date(`${lunesIsoDe(todayStr())}T12:00:00`).getTime() - (semana - 1) * 7 * 86400000));
+    if (inicio && !onSetCycleStart) inicio = null;
+    if (!cambios.length && !inicio) return iguales ? noSePudo("Ya está así", ["No hay nada que cambiar."]) : null;
+    return {
+      kind: "settings", title: formato ? `Formato "${formato.nombre}"` : inicio ? "Cambiar tu ciclo" : cambios.length === 1 ? "Cambiar un ajuste" : "Cambiar ajustes",
+      items: [...cambios.map((c) => `${c.label}: ${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}`), ...(inicio ? [`Tu ciclo empezó el ${fechaTexto(inicio)}`] : [])],
+      settingsChanges: [...cambios.map((c) => ({ campo: c.campo, label: c.label, value: `${c.antes != null ? `${c.antes} → ` : ""}${c.ahora}` })), ...(inicio ? [{ campo: "trainWeeks", label: "Empezó", value: `${cycleStart ? `${fechaTexto(localDateStr(new Date(cycleStart)))} → ` : ""}${fechaTexto(inicio)}` }] : [])],
+      confirmLabel: "Aplicar", accion: inicio ? { ...action, inicioDelCiclo: inicio } : action,
+      ...(!inicio && ["trainWeeks", "deloadWeeks", "deloadEnabled"].some((c) => c in patch) ? { sinDeshacer: "Tu ciclo se reacomoda a la semana en la que estás: no se deshace con un botón, se cambia de nuevo." } : {}),
+      ...(inicio ? { sinDeshacer: "La fecha del ciclo no se deshace con un botón: se cambia de nuevo. Las metas del plan que tenías pueden quedar de otro ciclo." } : {}),
+      confirm: () => {
+        if (patch.reminderEnabled || patch.weeklyRecapEnabled || patch.avisoAmigoEntrena) pedirPermisoDeAvisos();
+        if (Object.keys(patch).length) onUpdateSettings(patch);
+        if (inicio) { const [y, m, d] = inicio.split("-").map(Number); onSetCycleStart(new Date(y, m - 1, d)); }
+      },
+    };
+  }
+  // Lo propio de un ejercicio: su salto, cada lado, las mancuernas y la nota.
+  if (action.type === "ajustar_ejercicio") {
+    const ej = ejercicioDeKettle(profile, action.exercise);
+    if (!ej || !onUpdateSettings) return null;
+    const patch = {}, cambios = [];
+    const v = Math.round((numero(action.salto) || 0) * 100) / 100, u = /^lb/i.test(action.unidad || settings?.weightUnit || "") ? "lbs" : "kg";
+    if (v > 0 && v <= 50) {
+      const viejo = settings?.saltosDePeso?.[ej.id];
+      patch.saltosDePeso = { ...(settings?.saltosDePeso || {}), [ej.id]: { v, u } };
+      cambios.push(`Sube de a ${viejo?.v ? `${conComa(viejo.v)} ${viejo.u === "lbs" ? "lb" : "kg"} → ` : ""}${conComa(v)} ${u === "lbs" ? "lb" : "kg"}`);
+    }
+    const seg = numeroO(action.descansoEntreLados);
+    if (!ej.cardio && (typeof action.cadaLado === "boolean" || seg != null)) {
+      const viejo = settings?.entreLados?.[ej.id], todos = { ...(settings?.entreLados || {}) };
+      if (action.cadaLado === false) delete todos[ej.id];
+      else todos[ej.id] = seg > 0 ? Math.min(90, Math.max(15, Math.round(seg))) : seg === 0 ? 0 : viejo ?? 0;
+      const ver = (x) => (x == null ? "los dos lados juntos" : x > 0 ? `cada lado, con ${x} s entre los dos` : "cada lado por separado");
+      if (todos[ej.id] !== viejo) { patch.entreLados = todos; cambios.push(`Se anota: ${ver(viejo)} → ${ver(todos[ej.id])}`); }
+    }
+    if (typeof action.dosMancuernas === "boolean" && /mancuerna/i.test(ej.name)) {
+      const f = action.dosMancuernas ? 2 : 1, viejo = settings?.dumbbellDouble?.[ej.id] || EXERCISE_LIBRARY_BY_ID[ej.id]?.loadFactor || 1;
+      if (f !== viejo) { patch.dumbbellDouble = { ...(settings?.dumbbellDouble || {}), [ej.id]: f }; cambios.push(`El peso que anotás: ${viejo === 2 ? "de cada mancuerna" : "el total"} → ${f === 2 ? "de cada mancuerna" : "el total"} (cambia tu rango)`); }
+    }
+    if (typeof action.nota === "string") {
+      const viejo = settings?.exerciseNotes?.[`${ej.id}_0`] || "", nota = action.nota.trim().slice(0, 300), notas = { ...(settings?.exerciseNotes || {}) };
+      if (nota !== viejo) { if (nota) notas[`${ej.id}_0`] = nota; else delete notas[`${ej.id}_0`]; patch.exerciseNotes = notas; cambios.push(`Nota: ${viejo ? `"${viejo}" → ` : ""}${nota ? `"${nota}"` : "se borra"}`); }
+    }
+    if (!cambios.length) return noSePudo("Ya está así", [`${ej.name} no cambia con eso.`]);
+    return { kind: "list", title: ej.name, items: cambios, confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
+  }
+  // El plan: pausarlo, reanudarlo, quitarlo o seguirlo en el ciclo nuevo.
+  if (action.type === "gestionar_plan") {
+    if (!activa || !onCreateRoutine || !onUpdateSettings) return null;
+    const conPlan = copiasDeRutina(activa.model).filter((c) => (c.sets || []).some((s) => Array.isArray(s.plannedProgression) && s.plannedProgression.length));
+    if (!conPlan.length) return noSePudo("No tenés un plan cargado", ["Cada serie persigue tu récord. Si querés, te armo uno."]);
+    const enPausa = settings?.trainingMode !== "planned";
+    if (action.op === "seguir") {
+      const planes = planesParaSeguir(activa.def, profile?.logs || {}, settings, CICLO_ACTUAL, getWeekInfo(cycleStart, settings)?.weekInCycle || 1, fechasDeSesiones(profile?.trainingSessions));
+      if (!planes.length) return noSePudo("Tu plan todavía no terminó", ["Se sigue cuando empieza un ciclo nuevo."]);
+      return { kind: "list", title: "Seguir el plan en este ciclo", items: agruparPlanes(planes).slice(0, 8).map((g) => `${activa.model.exerciseById[g.exerciseId]?.name}: desde ${textoDeMeta(g.entries[0], settings?.weightUnit || "kg")}`), confirmLabel: "Seguir el plan", confirm: () => { onCreateRoutine(activa.id, comoPropia(applyProgressionToRoutine(activa.def, planes))); onUpdateSettings({ trainingMode: "planned" }); } };
+    }
+    if (!["pausar", "reanudar", "quitar"].includes(action.op)) return null;
+    let cuales = conPlan;
+    if (action.exercise) {
+      const ej = matchExerciseInRoutineModel(activa.model, action.exercise);
+      const dks = action.day ? buscarDias(activa.def.days, activa.def.dayOrder, action.day) : null;
+      cuales = conPlan.filter((c) => c.id === ej?.id && (!dks || !c.repetido || dks.includes(c.dayKey)));
+      if (!cuales.length) return noSePudo(`${ej?.name || String(action.exercise).slice(0, 40)} no tiene plan`, [`Con plan: ${[...new Set(conPlan.map((c) => c.name))].join(", ")}.`]);
+    }
+    const lista = cuales.map((c) => ({ id: c.id, dia: c.repetido ? c.dayKey : null }));
+    const nombres = [...new Set(cuales.map((c) => c.name))].join(", ");
+    if (action.op === "quitar") return { kind: "list", title: action.exercise ? `Quitar el plan de ${nombres}` : "Quitar el plan entero", items: [`Se borran las metas de: ${nombres}.`, "Cada serie vuelve a perseguir tu récord. Tus marcas no cambian."], confirmLabel: "Quitar el plan", confirm: () => onCreateRoutine(activa.id, comoPropia(removeExercisePlan(activa.def, lista))) };
+    const pausar = action.op === "pausar";
+    if (!action.exercise) {
+      if (enPausa === pausar) return noSePudo(pausar ? "El plan ya está en pausa" : "El plan ya está activo", ["No hay nada que cambiar."]);
+      return { kind: "list", title: pausar ? "Pausar el plan" : "Reanudar el plan", items: [pausar ? "Activo → en pausa. Las metas quedan guardadas y cada serie persigue tu récord." : "En pausa → activo. Cada serie vuelve a traer su meta."], confirmLabel: pausar ? "Pausar" : "Reanudar", confirm: () => onUpdateSettings({ trainingMode: pausar ? "record" : "planned" }) };
+    }
+    if (cuales.every((c) => c.sets.some((s) => s.plannedPaused) === pausar) && (pausar || !enPausa)) return noSePudo("Ya está así", [`${nombres}: ${pausar ? "por récord" : "sigue su plan"}.`]);
+    return { kind: "list", title: pausar ? `${nombres}, por récord` : `${nombres}, de vuelta al plan`, items: [pausar ? "Sigue su plan → persigue tu récord. Las metas quedan guardadas." : "Persigue tu récord → sigue su plan."], confirmLabel: "Aplicar", confirm: () => { onCreateRoutine(activa.id, comoPropia(setExercisePlanPaused(activa.def, lista, pausar))); if (!pausar && enPausa) onUpdateSettings({ trainingMode: "planned" }); } };
+  }
+  // Los días de la rutina: el nombre, uno nuevo o sacar uno.
+  if (action.type === "editar_dia") {
+    if (!activa || !onCreateRoutine) return null;
+    const { id, def } = activa;
+    const nombre = String(action.nuevoNombre || "").trim().slice(0, 40);
+    if (action.op === "agregar") {
+      const exercises = (Array.isArray(action.exercises) ? action.exercises : []).map((e) => ({ lib: matchExerciseToLibrary(e?.name || e?.exercise || ""), e })).filter((x) => x.lib).map(({ lib, e }) => ({ libId: lib.id, sets: lib.cardio ? mkSets(1, "") : mkSets(Math.max(1, Math.min(8, Math.round(numero(e.setsCount) || 3))), String(e.repRange || "8-10").slice(0, 9)) }));
+      if (!exercises.length) return noSePudo("¿Con qué ejercicios?", ["Un día nuevo necesita al menos uno."]);
+      if (def.dayOrder.length >= 7) return noSePudo("Ya tenés siete días", ["Sacá uno antes de sumar otro."]);
+      const key = builderUid("day"), label = nombre || `Día ${def.dayOrder.length + 1}`;
+      const nueva = { ...def, dayOrder: [...def.dayOrder, key], days: { ...def.days, [key]: { label, color: BUILDER_COLOR_PALETTE[def.dayOrder.length % BUILDER_COLOR_PALETTE.length], exercises } } };
+      return { kind: "diff", title: `Sumar el día "${label}"`, items: ["Falta elegir qué día de la semana toca."], diffPreview: { dayLabel: label, dayColor: nueva.days[key].color, items: exercises.map((e) => ({ name: EXERCISE_LIBRARY_BY_ID[e.libId].name, status: "added", detail: `${e.sets.length}×${e.sets[0].repRange}` })) }, avisos: ["Todavía no toca ningún día de la semana: decime cuál o elegilo en Rutinas › Cronograma."], confirmLabel: "Sumar el día", confirm: () => onCreateRoutine(id, comoPropia(nueva)) };
+    }
+    const dk = buscarDias(def.days, def.dayOrder, action.day)[0];
+    if (!dk) return null;
+    if (action.op === "renombrar") {
+      if (!nombre || nombre === def.days[dk].label) return null;
+      return { kind: "list", title: "Renombrar un día", items: [`${def.days[dk].label} → ${nombre}`], confirmLabel: "Renombrar", confirm: () => onCreateRoutine(id, comoPropia({ ...def, days: { ...def.days, [dk]: { ...def.days[dk], label: nombre } } })) };
+    }
+    if (action.op !== "quitar") return null;
+    if (def.dayOrder.length < 2) return noSePudo("Es el único día", ["Una rutina necesita al menos uno."]);
+    if (profile?.activeSession?.dayKey === dk) return noSePudo("Estás entrenando ese día", ["Finalizá la sesión y lo sacamos."]);
+    const days = { ...def.days }; delete days[dk];
+    const cronograma = def.weekSchedule || defaultWeekSchedule(def.dayOrder || []);
+    const nueva = { ...def, days, dayOrder: def.dayOrder.filter((d) => d !== dk), weekSchedule: Object.fromEntries(Object.entries(cronograma).map(([w, d]) => [w, d === dk ? null : d])) };
+    return { kind: "list", title: `Sacar el día "${def.days[dk].label}"`, items: [`Salen: ${activa.model.days[dk].exercises.map((e) => e.name).join(", ")}.`, "Tus marcas quedan. Los días que tocaba pasan a descanso."], confirmLabel: "Sacar el día", confirm: () => onCreateRoutine(id, comoPropia(nueva)) };
+  }
+  if (action.type === "suplemento" && ["quitar", "desanotar", "dosis"].includes(action.op)) {
+    if (!onUpdateProfile) return null;
+    const lista = listaDeSuplementos(profile?.suplementos), nombre = String(action.nombre || "").trim();
+    const sup = nombre ? lista.find((x) => nombreCoincide(x.nombre, nombre) || x.nombre.toLowerCase() === nombre.toLowerCase()) : null;
+    if (!sup) return noSePudo("No encontré ese suplemento", [lista.length ? "Fijate el nombre en Perfil › Suplementos." : "Todavía no cargaste ninguno."]);
+    if (action.op === "quitar") return { kind: "list", title: `Sacar ${sup.nombre}`, items: ["Sale de tu lista y de su widget."], confirmLabel: "Sacar", confirm: () => onUpdateProfile({ suplementos: lista.filter((x) => x.id !== sup.id) }) };
+    if (action.op === "dosis") {
+      const dosis = Math.min(MAX_DOSIS, Math.max(1, Math.round(numero(action.dosis) || 0)));
+      if (!(numero(action.dosis) > 0) || dosis === sup.dosis) return noSePudo("Ya está así", [`${sup.nombre}: ${sup.dosis} por día.`]);
+      return { kind: "list", title: sup.nombre, items: [`Tomas por día: ${sup.dosis} → ${dosis}`], confirmLabel: "Aplicar", confirm: () => onUpdateProfile({ suplementos: lista.map((x) => (x.id === sup.id ? { ...x, dosis } : x)) }) };
+    }
+    const hoy = todayStr(), n = tomadas(profile?.suplementosTomas, hoy, sup.id);
+    if (!n) return noSePudo("Hoy no anotaste ninguna", [`${sup.nombre}: 0 de ${sup.dosis}.`]);
+    return { kind: "list", title: `Desanotar ${sup.nombre}`, items: [`Tomas de hoy: ${n} → ${n - 1}`], confirmLabel: "Desanotar", confirm: () => onUpdateProfile({ suplementosTomas: { ...(profile?.suplementosTomas || {}), [hoy]: { ...(profile?.suplementosTomas?.[hoy] || {}), [sup.id]: [n - 1, Date.now()] } } }) };
+  }
+  if (action.type === "sumar_hoy" && action.quitar === true) {
+    const extras = settings?.extrasDeHoy?.fecha === todayStr() ? settings.extrasDeHoy.dias || {} : {};
+    const en = Object.entries(extras).flatMap(([dk, l]) => l.map((e) => ({ dk, e }))).find((x) => nombreCoincide(x.e.name, String(action.exercise || "")));
+    if (!en || !onUpdateSettings) return noSePudo("No hay nada sumado sólo por hoy", ["Si es de tu rutina, decime que lo saque de la rutina."]);
+    return { kind: "list", title: "Quitarlo de hoy", items: [`${en.e.name} sale de hoy. Lo que ya anotaste queda.`], confirmLabel: "Quitar", confirm: () => onUpdateSettings({ extrasDeHoy: { fecha: todayStr(), dias: { ...extras, [en.dk]: extras[en.dk].filter((e) => e.id !== en.e.id) } } }) };
+  }
+  return null;
+}
+
+// LO PLANEADO CONTRA LO HECHO, con tus datos de ahora (ver kettle-balance.js).
+function esSemanaDeDescarga(cycleStart, settings) {
+  const w = cycleStart ? getWeekInfo(cycleStart, settings) : null;
+  if (!w || settings?.deloadEnabled === false) return false;
+  return w.isDeload || settings?.descargaManual === w.totalWeek;
+}
+function balanceDelPerfil(profile, cycleStart) {
+  const settings = getProfileSettings(profile), activa = modeloActivo(profile), u = settings.weightUnit || "kg";
+  const conPlan = new Set(settings.trainingMode === "planned" && activa ? copiasDeRutina(activa.model).filter((c) => c.sets.some((s) => s.plannedProgression?.length && !s.plannedPaused && !planTerminado(s))).map((c) => c.id) : []);
+  return planeadoContraHecho({
+    logs: profile?.logs || {}, sesiones: profile?.trainingSessions || [], modelo: activa?.model || null, cronograma: cronogramaDe(profile), rutinaId: activa?.id || null, hoy: todayStr(),
+    grupoDe: (id) => EXERCISE_LIBRARY_BY_ID[id]?.group || null, enDescarga: esSemanaDeDescarga(cycleStart, settings), conPlan,
+    unidad: u, peso: (k) => kgToDisplay(k, u), saltoKg: (id) => displayToKg(saltoDe(settings, id, u), u),
+    puedeEmpezar: !profile?.activeSession && !(profile?.trainingSessions || []).some((s) => s?.date === todayStr()),
+  });
+}
+// LO QUE KETTLE TENDRÍA PARA DECIR EN ESA PANTALLA (22/12), sin la IA y sin
+// gastar cupo: { id, texto, etiqueta, accion, pregunta, prioridad } o null. La
+// usa el chat del protagonismo de Kettle; todavía no se muestra en ningún lado.
+// La acción se aplica como en el chat, con planDeKettle(accion, ctx).
+function loQueDiriaKettle(profile, pantalla, { cycleStart = null } = {}) {
+  const settings = getProfileSettings(profile), nombres = ejerciciosConMarcas(profile);
+  return sugerenciaDeKettle({
+    pantalla, hoy: todayStr(), logs: profile?.logs || {}, sesiones: profile?.trainingSessions || [], modelo: modeloActivo(profile)?.model || null,
+    balance: balanceDelPerfil(profile, cycleStart), sesionActiva: !!profile?.activeSession, enDescarga: esSemanaDeDescarga(cycleStart, settings),
+    recordatorio: settings.reminderEnabled === true, nombreDe: (id) => nombres[id]?.name || EXERCISE_LIBRARY_BY_ID[id]?.name || id, escribir: (h) => marcaTexto(h, settings),
+  });
 }
 
 // A partir de la acción que propuso el modelo, arma el "plan": qué
@@ -30626,7 +31223,12 @@ function motivoSinPlan(action, { profile, cycleStart, settings }) {
 // "activar_rutina" con un nombre que no existe), devuelve null — en ese
 // caso no se muestra ninguna tarjeta, sólo el texto del mensaje.
 function buildActionPlan(action, ctx) {
-  const { profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement, onLogSet, onDeleteRoutine, onNavigate, onStartSession, onEndSession } = ctx;
+  const { profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onLogSet, onDeleteRoutine, onNavigate, onStartSession, onEndSession } = ctx;
+  if (["corregir_serie", "borrar_serie", "mover_serie"].includes(action.type)) return planDeMarcas(action, ctx);
+  if (action.type === "corregir_record") return planDeRecord(action, ctx);
+  if (["agregar_medida", "corregir_medida", "corregir_sesion", "borrar_dia"].includes(action.type)) return planDeMedidasYSesiones(action, ctx);
+  if (action.type === "registrar_marca" && (action.series || action.minutes != null || action.repsIzq != null || action.repsDer != null || numero(action.veces) > 1 || (action.fecha && (fechasDe(action.fecha, todayStr()) || [])[0] !== todayStr()))) return planDeAnotar(action, ctx);
+  if (/^config/.test(action.type || "") || ["ajustar_ejercicio", "gestionar_plan", "editar_dia"].includes(action.type) || (action.type === "suplemento" && ["quitar", "desanotar", "dosis"].includes(action.op)) || (action.type === "sumar_hoy" && action.quitar === true)) return planDeLoDemas(action, ctx);
   if (action.type === "crear_rutina") {
     // BUG FIX: mismo caso que ImportRoutineModal/el wizard — filtrar
     // días/ejercicios null antes de leer sus campos, para que un elemento
@@ -30652,7 +31254,7 @@ function buildActionPlan(action, ctx) {
       if (preset) { foundId = preset.id; foundDef = preset; isPreset = true; }
     }
     if (!foundId) return null;
-    return { kind: "routine", title: `Activar "${foundDef.name}"`, routineDef: foundDef, confirmLabel: "Activar esta rutina", confirm: () => onActivateRoutine(foundId, isPreset ? cloneRoutineDef(foundDef) : null) };
+    return { kind: "routine", ...(profile?.activeSession && foundId !== profile?.activeRoutineId ? { sinDeshacer: "Tenés una sesión en curso: al cambiar de rutina se finaliza, y eso no se puede deshacer." } : {}), title: `Activar "${foundDef.name}"`, routineDef: foundDef, confirmLabel: "Activar esta rutina", confirm: () => onActivateRoutine(foundId, isPreset ? cloneRoutineDef(foundDef) : null) };
   }
   if (action.type === "editar_perfil") {
     const patch = {}; const items = [];
@@ -30660,6 +31262,9 @@ function buildActionPlan(action, ctx) {
     if (action.sex === "M" || action.sex === "F") { patch.sex = action.sex; items.push(`Sexo: ${action.sex === "M" ? "Masculino" : "Femenino"}`); }
     // Una edad dicha en el chat manda sobre el cumpleaños guardado (que ya no cuadraría).
     if (action.age) { patch.age = parseInt(action.age, 10); patch.birthDate = null; items.push(`Edad: ${patch.age} años`); }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(action.birthDate || "") && edadDe({ birthDate: action.birthDate }) >= 10 && edadDe({ birthDate: action.birthDate }) <= 100) { patch.birthDate = action.birthDate; patch.age = edadDe({ birthDate: action.birthDate }); items.push(`Cumpleaños: ${cumpleanosEscrito(action.birthDate)}`); }
+    const altura = Math.round(numero(action.heightCm) || 0);
+    if (altura >= 100 && altura <= 230 && altura !== profile?.heightCm) { patch.heightCm = altura; items.push(`Altura: ${profile?.heightCm ? `${profile.heightCm} → ` : ""}${altura} cm`); }
     // El peso ya NO se guarda directo en settings acá — pasa por
     // onAddMeasurement, el mismo camino que si lo cargaras a mano en
     // Progreso → Medidas, así queda en su historial con fecha (y de paso
@@ -30673,64 +31278,6 @@ function buildActionPlan(action, ctx) {
       confirm: () => { if (Object.keys(patch).length) onUpdateProfile(patch); if (newWeight != null) onAddMeasurement?.("weight", newWeight); },
     };
   }
-  if (action.type === "config_ciclo") {
-    const patch = {}; const items = [];
-    if (typeof action.deloadEnabled === "boolean") { patch.deloadEnabled = action.deloadEnabled; items.push(`Semanas de descarga: ${action.deloadEnabled ? "activadas" : "desactivadas (ciclo continuo)"}`); }
-    if (action.trainWeeks) { patch.trainWeeks = Math.min(12, Math.max(2, Math.round(numero(action.trainWeeks) || 7))); items.push(`Semanas de entrenamiento: ${patch.trainWeeks}`); }
-    if (action.deloadWeeks) { patch.deloadWeeks = Math.min(4, Math.max(1, Math.round(numero(action.deloadWeeks) || 1))); items.push(`Semanas de descarga: ${patch.deloadWeeks}`); }
-    if (action.deloadPct) { const pct = numero(action.deloadPct) || 0.9; patch.deloadPct = Math.min(1, Math.max(0.5, pct > 1 ? pct / 100 : pct)); patch.descargaElegida = true; items.push(`Carga en descarga: ${Math.round(patch.deloadPct * 100)}%`); }
-    if (action.deloadSetDivisor) { patch.deloadSetDivisor = Math.min(4, Math.max(1, numero(action.deloadSetDivisor) || 2)); items.push(`Reducción de series: ÷${patch.deloadSetDivisor}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar configuración de ciclo y descarga", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar cambios", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_apariencia") {
-    if (action.theme !== "dark" && action.theme !== "light") return null;
-    const patch = { theme: action.theme };
-    return { kind: "settings", title: "Cambiar apariencia", items: [`Tema: ${action.theme === "light" ? "Claro" : "Oscuro"}`], settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_descanso") {
-    const patch = {}; const items = [];
-    if (["sound", "vibration", "both"].includes(action.alertType)) { patch.alertType = action.alertType; items.push(`Aviso al terminar: ${{ sound: "Sonido", vibration: "Vibración", both: "Ambos" }[action.alertType]}`); }
-    if (action.restLong) { patch.restLong = Math.min(600, Math.max(30, Math.round(numero(action.restLong) || 180))); items.push(`Descanso ejercicios pesados: ${patch.restLong}s`); }
-    if (action.restShort) { patch.restShort = Math.min(600, Math.max(30, Math.round(numero(action.restShort) || 90))); items.push(`Descanso resto: ${patch.restShort}s`); }
-    if (typeof action.autoStartRestTimer === "boolean") { patch.autoStartRestTimer = action.autoStartRestTimer; items.push(`Cronómetro automático: ${action.autoStartRestTimer ? "activado" : "desactivado"}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar descanso entre series", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_notificaciones") {
-    const patch = {}; const items = [];
-    if (typeof action.reminderEnabled === "boolean") { patch.reminderEnabled = action.reminderEnabled; items.push(`Avisos de entrenamiento: ${action.reminderEnabled ? "activados" : "desactivados"}`); }
-    if (/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(action.reminderTime || ""))) { patch.reminderTime = String(action.reminderTime).padStart(5, "0"); items.push(`Hora del aviso: ${patch.reminderTime}`); }
-    if (typeof action.weeklyRecapEnabled === "boolean") { patch.weeklyRecapEnabled = action.weeklyRecapEnabled; items.push(`Resumen semanal: ${action.weeklyRecapEnabled ? "activado" : "desactivado"}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar notificaciones", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  if (action.type === "config_unidad") {
-    if (action.weightUnit !== "kg" && action.weightUnit !== "lbs") return null;
-    const patch = { weightUnit: action.weightUnit };
-    return { kind: "settings", title: "Cambiar unidad de peso", items: [`Unidad: ${action.weightUnit}`], settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  // Qué ves al registrar una serie — mismos campos que el modal de Perfil
-  // ("Personalizá tu ficha"), expuestos acá para poder prenderlos/apagarlos
-  // por chat en vez de tener que ir a buscarlos.
-  if (action.type === "config_ficha") {
-    const FICHA_FIELDS = { showGeneralWarmup: "Calentamiento general", showRpe: "Esfuerzo (RPE/RIR)", showWarmup: "Aproximaciones", show1RMPercent: "Porcentaje de 1RM", showCoaching: "Consejos al guardar", showExerciseNote: "Consejos del ejercicio", showPersonalNote: "Notas por serie", showStagnation: "Aviso de estancamiento", showProgressionSuggestion: "Progresión sugerida", showMuscle: "El músculo de cada ejercicio", compactSetRow: "Filas compactas" };
-    const patch = {}; const items = [];
-    Object.keys(FICHA_FIELDS).forEach((key) => {
-      if (typeof action[key] === "boolean") { patch[key] = action[key]; items.push(`${FICHA_FIELDS[key]}: ${action[key] ? "activado" : "desactivado"}`); }
-    });
-    if (action.rpeDisplayMode === "rpe" || action.rpeDisplayMode === "rir") { patch.rpeDisplayMode = action.rpeDisplayMode; items.push(`Mostrar esfuerzo como: ${action.rpeDisplayMode.toUpperCase()}`); }
-    if (!items.length) return null;
-    return { kind: "settings", title: "Cambiar qué ves al registrar", items, settingsChanges: buildSettingsChanges(patch), confirmLabel: "Aplicar", confirm: () => onUpdateSettings(patch) };
-  }
-  // Medida corporal suelta (cintura, pecho, brazo, pierna) — el peso ya
-  // tiene su propio camino en editar_perfil (queda en el mismo historial).
-  if (action.type === "agregar_medida") {
-    const meta = MEASUREMENT_TYPES.find((t) => t.k === action.tipo);
-    const value = numero(action.valor) ?? NaN;
-    if (!meta || meta.k === "weight" || isNaN(value) || value <= 0) return null;
-    return { kind: "list", title: "Agregar medida", items: [`${meta.l}: ${value}${meta.unit}`], confirmLabel: "Guardar", confirm: () => onAddMeasurement?.(meta.k, value) };
-  }
   // Registrar una marca directo por chat/voz — sin tocar Rutina. Se guarda
   // en la MISMA serie (exerciseId_setIndex) que ve la app, así el récord,
   // el rango muscular y el historial se actualizan solos.
@@ -30739,7 +31286,7 @@ function buildActionPlan(action, ctx) {
     const reps = numero(action.reps);
     // Sin peso sólo vale a peso corporal (lo dicen sus marcas o su nombre).
     const deAntes = lib ? Object.entries(profile?.logs || {}).filter(([k, v]) => Array.isArray(v) && parseLogKey(k).exerciseId === lib.id).flatMap(([, v]) => v) : [];
-    const kg = action.kg != null ? numero(action.kg) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
+    const kg = action.kg != null ? kgExacto(profile, lib?.id, numero(action.kg), settings) : (deAntes.length ? deAntes.every((h) => !(h.kg > 0)) : suenaAPesoCorporal(lib?.name)) ? 0 : null;
     if (!lib || lib.cardio || !(reps > 0) || kg == null || kg < 0) return null;
     // Un ejercicio que está en dos días anota en el día que dijo o en el de hoy.
     const activa = modeloActivo(profile);
@@ -30755,8 +31302,11 @@ function buildActionPlan(action, ctx) {
     const rpeDicho = numero(action.rpe);
     const rpe = rpeDicho >= 1 && rpeDicho <= 10 ? rpeDicho : null;
     const key = `${lib.id}_${setIndex}`;
+    const pisa = (profile?.logs?.[key] || []).find(hoyEn);
+    if (!serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
     return {
-      kind: "set", title: "Registrar marca de hoy",
+      kind: "set", title: pisa ? "Corregir la serie de hoy" : "Registrar marca de hoy",
+      ...(pisa ? { avisos: [`Hoy dice ${marcaTexto(pisa, settings)}: queda ${marcaTexto({ reps, kg }, settings)}.`] } : {}),
       items: [`${lib.name} · S${setIndex + 1}: ${reps}×${kgToDisplay(kg, settings?.weightUnit || "kg")}${weightLabel(settings?.weightUnit || "kg")}${rpe ? ` · RPE ${rpe}` : ""}`],
       setPreview: { exerciseName: lib.name, reps, kg, rpe, unit: settings?.weightUnit || "kg", isNewPR: wouldBeNewPR(profile, lib.id, setIndex, kg, reps) },
       confirmLabel: "Guardar",
@@ -30788,22 +31338,28 @@ function buildActionPlan(action, ctx) {
     if (!dayKey) return null;
     const day = activeDef.days[dayKey];
     if (action.op === "agregar") {
-      const lib = matchExerciseToLibrary(action.exercise || "");
+      const nombrePropio = String(action.exercise || "").trim().slice(0, 60);
+      const enLista = matchExerciseToLibrary(nombrePropio);
+      // Uno que no está en el catálogo se crea, como en el armado: con sus
+      // marcas de antes si ya lo habías usado.
+      const lib = action.propio !== true && enLista ? enLista : nombrePropio.length > 2 ? { id: findExistingCustomExerciseId(profile?.logs || {}, nombrePropio) || builderUid("custom"), name: nombrePropio, muscle: MUSCLE_GROUPS.find((g) => nombreCoincide(g.label, String(action.musculo || "-")))?.label || "Personalizado", propio: true } : null;
       if (!lib) return null;
+      if ((day.exercises || []).some((e) => normalizeExerciseText(exName(e)) === normalizeExerciseText(lib.name))) return noSePudo("Ya está en ese día", [`${day.label} ya tiene ${lib.name}.`]);
       const setsCount = Math.max(1, Math.min(8, Math.round(numero(action.setsCount) || 3)));
       const repRange = String(action.repRange || "8-10").slice(0, 9);
       const sets = Array.from({ length: setsCount }, () => ({ repRange }));
       const exercises = day.exercises || [];
-      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: [...exercises, { libId: lib.id, sets }] } } };
+      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: [...exercises, lib.propio ? { id: lib.id, name: lib.name, muscle: lib.muscle, sets } : { libId: lib.id, sets }] } } };
       const diffItems = [...exercises.map((e) => ({ name: exName(e), status: "same" })), { name: lib.name, status: "added", detail: `${setsCount}×${repRange}` }];
-      return { kind: "diff", title: `Agregar a "${day.label}"`, items: [`${lib.name}: ${setsCount} series de ${repRange}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Agregar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
+      return { kind: "diff", ...(lib.propio ? { avisos: ["No está en el catálogo: se crea como tuyo."] } : {}), title: `Agregar a "${day.label}"`, items: [`${lib.name}: ${setsCount} series de ${repRange}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Agregar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
+    if (action.op === "mover" || action.op === "superserie") return planDeOrden(action, ctx, { activeId, activeDef, dayKey, exName, lugarDe });
     if (action.op === "quitar") {
       const exercises = day.exercises || [];
       const idx = lugarDe(exercises, action.exercise);
       if (idx < 0) return null;
       const removedName = exName(exercises[idx]);
-      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: exercises.filter((_, i) => i !== idx) } } };
+      const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: sinElDe(exercises, idx) } } };
       const diffItems = exercises.map((e, i) => ({ name: exName(e), status: i === idx ? "removed" : "same" }));
       return { kind: "diff", title: `Quitar de "${day.label}"`, items: [`Se saca "${removedName}"`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Quitar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
@@ -30835,16 +31391,22 @@ function buildActionPlan(action, ctx) {
       const antes = ex.sets || [];
       const nuevas = Number.isFinite(Number(action.setsCount)) && Number(action.setsCount) > 0 ? Math.max(1, Math.min(8, Math.round(Number(action.setsCount)))) : antes.length;
       const rango = action.repRange ? String(action.repRange).slice(0, 9) : null;
-      if (nuevas === antes.length && !rango) return null;
+      const TIPOS = { normal: "normal", dropset: "drop-set", restpause: "rest-pause" };
+      const tipo = TIPOS[action.tipo] ? action.tipo : null, sola = indiceDeSerie(action.setIndex);
+      if (sola != null && sola >= nuevas) return noSePudo(`No hay serie ${sola + 1}`, [`${exName(ex)} tiene ${antes.length}.`]);
+      if (nuevas === antes.length && !rango && !tipo) return null;
       const sets = Array.from({ length: nuevas }, (_, k) => {
         // Una serie nueva copia la de arriba, sin su plan.
         const base = antes[k] || serieSinPlan(antes[antes.length - 1]);
-        return { ...base, ...(rango ? { repRange: rango } : {}) };
+        if (sola != null && k !== sola) return base;
+        return { ...base, ...(rango ? { repRange: rango } : {}), ...(tipo ? { type: tipo } : {}) };
       });
       const newExercises = exercises.map((e, k) => (k === idx ? { ...e, sets } : e));
       const newDef = { ...activeDef, days: { ...activeDef.days, [dayKey]: { ...day, exercises: newExercises } } };
       const rangoAntes = antes[0]?.repRange || "";
-      const detalleAntes = `${antes.length}×${rangoAntes}`, detalleDespues = `${nuevas}×${rango || rangoAntes}`;
+      const enSerie = sola != null ? `serie ${sola + 1}: ` : "", deTipo = (t) => (t && t !== "normal" ? ` ${TIPOS[t] || t}` : "");
+      const detalleAntes = `${enSerie}${sola != null ? antes[sola]?.repRange || rangoAntes : `${antes.length}×${rangoAntes}`}${tipo ? deTipo(antes[sola ?? 0]?.type) : ""}`, detalleDespues = `${sola != null ? rango || antes[sola]?.repRange || rangoAntes : `${nuevas}×${rango || rangoAntes}`}${tipo ? deTipo(tipo) : ""}`;
+      if (detalleAntes === detalleDespues) return noSePudo("Ya está así", [`${exName(ex)}: ${detalleAntes}.`]);
       const diffItems = exercises.map((e, k) => (k === idx ? { name: exName(e), status: "after", detail: `${detalleAntes} → ${detalleDespues}` } : { name: exName(e), status: "same" }));
       return { kind: "diff", title: `Ajustar en "${day.label}"`, items: [`${exName(ex)}: ${detalleAntes} → ${detalleDespues}`], diffPreview: { dayLabel: day.label, dayColor: day.color, items: diffItems }, confirmLabel: "Ajustar", confirm: () => onCreateRoutine(activeId, comoPropia(newDef)) };
     }
@@ -30860,7 +31422,7 @@ function buildActionPlan(action, ctx) {
     const { id: foundId, def: foundDef } = halladas[0];
     if (action.op === "eliminar") {
       if (!onDeleteRoutine) return null;
-      return { kind: "list", title: `Eliminar "${foundDef.name}"`, items: ["Esta acción no se puede deshacer."], confirmLabel: "Eliminar", confirm: () => onDeleteRoutine(foundId) };
+      return { kind: "list", title: `Eliminar "${foundDef.name}"`, items: ["Sale de tus rutinas. Tus marcas quedan."], ...(foundId === profile?.activeRoutineId ? { sinDeshacer: "Es tu rutina activa: vas a tener que elegir otra para seguir, y esto no se puede deshacer." } : {}), confirmLabel: "Eliminar", confirm: () => onDeleteRoutine(foundId) };
     }
     if (action.op === "duplicar") {
       if (!onCreateRoutine) return null;
@@ -30898,23 +31460,7 @@ function buildActionPlan(action, ctx) {
   }
   if (action.type === "finalizar_sesion") {
     if (!onEndSession || !profile?.activeSession) return null;
-    return { kind: "list", title: "Finalizar sesión de hoy", items: ["Se guarda tu entrenamiento en el historial y suma a tu racha."], confirmLabel: "Finalizar sesión", confirm: () => onEndSession() };
-  }
-  // Corregir un récord a mano (mismo mecanismo que el lápiz de "editar
-  // récord" en Progreso) — para cuando el historial no refleja tu marca
-  // real (por ejemplo, la cargaste antes de usar la app).
-  if (action.type === "corregir_record") {
-    const lib = ejercicioDeKettle(profile, action.exercise);
-    const reps = numero(action.reps), kg = action.kg == null && suenaAPesoCorporal(lib?.name) ? 0 : numero(action.kg);
-    if (!lib || !(reps > 0) || kg == null || kg < 0 || !onLogSet) return null;
-    const setIndex = indiceDeSerie(action.setIndex) ?? 0;
-    const prKey = `${lib.id}_${setIndex}_pr_override`;
-    return {
-      kind: "record", title: "Corregir récord", items: [`${lib.name} · S${setIndex + 1}: ${reps}×${kgToDisplay(kg, settings?.weightUnit || "kg")}${weightLabel(settings?.weightUnit || "kg")}`],
-      recordPreview: { exerciseName: lib.name, reps, kg, unit: settings?.weightUnit || "kg" },
-      confirmLabel: "Guardar récord",
-      confirm: () => onLogSet((prev) => ({ ...prev, [prKey]: { kg, reps, date: todayStr(), manual: true } })),
-    };
+    return { kind: "list", title: "Finalizar sesión de hoy", sinDeshacer: "Una vez finalizada no se puede volver a abrir.", items: ["Se guarda tu entrenamiento en el historial y suma a tu racha."], confirmLabel: "Finalizar sesión", confirm: () => onEndSession() };
   }
   // Cargar metas de peso×reps por semana para una serie puntual de un
   // ejercicio de la rutina ACTIVA — el mismo mecanismo de "rutina
@@ -31126,7 +31672,7 @@ function buildActionPlan(action, ctx) {
     const today = todayStr();
     return {
       kind: "list", title: `Reiniciar "${day.label}" de hoy`,
-      items: ["Borra las marcas de HOY de este día, no toca otros días ni tus récords."],
+      items: [`Se borra lo que anotaste hoy en ${day.label}. Los otros días no cambian.`],
       confirmLabel: "Reiniciar día",
       confirm: () => {
         onLogSet((prev) => {
@@ -31165,7 +31711,7 @@ function buildActionPlan(action, ctx) {
     const currentSchedule = activeDef.weekSchedule || defaultWeekSchedule(activeDef.dayOrder || []);
     const newDef = { ...activeDef, weekSchedule: { ...currentSchedule, [wk]: dayKey } };
     const wkLabel = WEEKDAY_SHORT_LABELS[WEEKDAY_KEYS.indexOf(wk)];
-    return { kind: "list", title: "Cambiar cronograma semanal", items: [`${wkLabel}: ${dayLabel}`], confirmLabel: "Guardar cambio", confirm: () => onCreateRoutine(activeId, newDef) };
+    return { kind: "list", title: "Cambiar cronograma semanal", items: [`${wkLabel}: ${activeDef.days[currentSchedule[wk]]?.label || "Descanso"} → ${dayLabel}`], confirmLabel: "Guardar cambio", confirm: () => onCreateRoutine(activeId, newDef) };
   }
   // LAS ACCIONES NUEVAS DE KETTLE (18/12, pedido: "que pueda hacer más cosas
   // dentro de la app"). Cada una se confirma con su botón, como las demás.
@@ -31173,18 +31719,18 @@ function buildActionPlan(action, ctx) {
   // vuelve sola la semana siguiente. Con "activar": false, la deshace.
   if (action.type === "descarga_esta_semana") {
     const info = cycleStart ? getWeekInfo(cycleStart, settings) : null;
-    if (!info || !onUpdateSettings) return null;
+    if (!info || !onCambiarDescarga) return null;
     const activar = action.activar !== false;
-    // En la semana de descarga del ciclo, lo mismo que "Saltear esta descarga"
-    // (y volver atrás); en las demás, la descarga a pedido.
-    const salteada = settings?.descargaSalteada === info.cycleNumber;
-    const yaEsta = info.isDeload ? !salteada : settings?.descargaManual === info.totalWeek;
-    if (yaEsta === activar) return noSePudo(activar ? "Esta semana ya es de descarga" : "Esta semana ya es de entrenamiento", ["No hay nada que cambiar."]);
+    // El mismo camino que el sello (cambiarDescarga, en App).
+    const saltea = info.isDeload && !activar;
+    const esDescarga = info.isDeload || settings?.descargaManual === info.totalWeek;
+    if (esDescarga === activar) return noSePudo(activar ? "Esta semana ya es de descarga" : "Esta semana ya es de entrenamiento", ["No hay nada que cambiar."]);
     return {
-      kind: "settings", title: activar ? "Descarga esta semana" : "Volver al entrenamiento esta semana",
-      items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : ["Esta semana vuelve a ser de entrenamiento."],
-      confirmLabel: activar ? "Hacer descarga" : "Volver al entrenamiento",
-      confirm: () => onUpdateSettings(info.isDeload ? { descargaSalteada: activar ? null : info.cycleNumber } : { descargaManual: activar ? info.totalWeek : null }),
+      kind: "settings", title: activar ? "Descarga esta semana" : saltea ? "Saltear la descarga" : "Volver al entrenamiento esta semana",
+      items: activar ? ["Mitad de las series, el peso al " + Math.round((settings?.deloadPct || 0.9) * 100) + " % y menos reps.", "El ciclo no se corre: la semana que viene volvés a lo de siempre."] : [saltea ? "Empezás el próximo ciclo: esta semana pasa a ser la 1." : "Esta semana vuelve a ser de entrenamiento."],
+      confirmLabel: activar ? "Hacer descarga" : saltea ? "Empezar el ciclo" : "Volver a entrenar",
+      // Se deshace desde su propio aviso, que también devuelve el ciclo.
+      deshaceAparte: true, confirm: () => onCambiarDescarga(activar),
     };
   }
   // Una marca en la gráfica de Evolución (Progreso › Ejercicios), como "Marcar
@@ -31391,44 +31937,10 @@ function WarmupPlanPreview({ dayLabel, drillNames }) {
 // Por eso ahora en el mensaje guardado va la CLAVE del ajuste (un string) y
 // el ícono se resuelve recién al dibujar. Nada que no sobreviva a JSON entra
 // en algo que se persiste.
-const SETTINGS_FIELD_META = {
-  reminderEnabled: { icon: Bell, label: "Recordatorio diario", format: (v) => (v ? "Activado" : "Desactivado") },
-  reminderTime: { icon: Clock, label: "Hora del recordatorio", format: (v) => v },
-  weeklyRecapEnabled: { icon: Calendar, label: "Resumen semanal", format: (v) => (v ? "Activado" : "Desactivado") },
-  weightUnit: { icon: Percent, label: "Unidad de peso", format: (v) => (v === "lbs" ? "Libras (lbs)" : "Kilos (kg)") },
-  theme: { icon: Sun, label: "Tema", format: (v) => (v === "light" ? "Claro" : "Oscuro") },
-  alertType: { icon: Bell, label: "Aviso de descanso", format: (v) => ({ sound: "Sonido", vibration: "Vibración", both: "Sonido y vibración" }[v] || v) },
-  restLong: { icon: Timer, label: "Descanso largo", format: (v) => `${v}s` },
-  restShort: { icon: Timer, label: "Descanso corto", format: (v) => `${v}s` },
-  autoStartRestTimer: { icon: Play, label: "Auto-iniciar descanso", format: (v) => (v ? "Activado" : "Desactivado") },
-  deloadEnabled: { icon: Zap, label: "Semana de descarga", format: (v) => (v ? "Activada" : "Desactivada") },
-  trainWeeks: { icon: Calendar, label: "Semanas de entrenamiento", format: (v) => `${v}` },
-  deloadWeeks: { icon: Calendar, label: "Semanas de descarga", format: (v) => `${v}` },
-  deloadPct: { icon: Percent, label: "Carga en descarga", format: (v) => `${Math.round(v * 100)}%` },
-  deloadSetDivisor: { icon: Layers, label: "Series en descarga", format: (v) => `÷${v}` },
-  showRpe: { icon: Eye, label: "Mostrar RPE", format: (v) => (v ? "Sí" : "No") },
-  rpeDisplayMode: { icon: Eye, label: "Modo de esfuerzo", format: (v) => (v === "rir" ? "RIR" : "RPE") },
-  showWarmup: { icon: Flame, label: "Aproximaciones", format: (v) => (v ? "Sí" : "No") },
-  show1RMPercent: { icon: Percent, label: "% de 1RM", format: (v) => (v ? "Sí" : "No") },
-  showCoaching: { icon: Sparkles, label: "Consejos técnicos", format: (v) => (v ? "Sí" : "No") },
-  showExerciseNote: { icon: StickyNote, label: "Nota del ejercicio", format: (v) => (v ? "Sí" : "No") },
-  showPersonalNote: { icon: StickyNote, label: "Nota personal", format: (v) => (v ? "Sí" : "No") },
-  showStagnation: { icon: AlertTriangle, label: "Aviso de estancamiento", format: (v) => (v ? "Sí" : "No") },
-  showProgressionSuggestion: { icon: TrendingUp, label: "Sugerencia de progresión", format: (v) => (v ? "Sí" : "No") },
-  compactSetRow: { icon: Layers, label: "Filas compactas", format: (v) => (v ? "Sí" : "No") },
+// Sólo el ícono: el nombre y los valores de cada ajuste, en kettle-config.js.
+const ICONO_DE_AJUSTE = {
+  reminderEnabled: Bell, reminderTime: Clock, weeklyRecapEnabled: Calendar, weightUnit: Percent, theme: Sun, alertType: Bell, restLong: Timer, restShort: Timer, autoStartRestTimer: Play, deloadEnabled: Zap, trainWeeks: Calendar, deloadWeeks: Calendar, deloadPct: Percent, deloadSetDivisor: Layers, showRpe: Eye, rpeDisplayMode: Eye, showWarmup: Flame, show1RMPercent: Percent, showCoaching: Sparkles, showExerciseNote: StickyNote, showPersonalNote: StickyNote, showStagnation: AlertTriangle, showProgressionSuggestion: TrendingUp, compactSetRow: Layers, adaptacionTrasDescarga: Zap, restBetweenExercises: Timer, restBetweenExercisesSec: Timer, avisosSociales: Bell, avisoAmigoEntrena: Bell, showGeneralWarmup: Flame,
 };
-function buildSettingsChanges(action) {
-  const changes = [];
-  Object.entries(action || {}).forEach(([k, v]) => {
-    if (k === "type" || v == null) return;
-    const meta = SETTINGS_FIELD_META[k];
-    if (!meta) return;
-    // Sólo strings: esto se guarda con el mensaje y tiene que sobrevivir a
-    // JSON (ver el comentario de SETTINGS_FIELD_META).
-    changes.push({ campo: k, label: meta.label, value: meta.format(v) });
-  });
-  return changes;
-}
 function SettingsChangePreview({ changes }) {
   return (
     <ul className="ia-ajustes">
@@ -31436,7 +31948,7 @@ function SettingsChangePreview({ changes }) {
         // Las conversaciones guardadas ANTES del arreglo traen un c.icon roto
         // y sin c.campo: se ignora el ícono viejo por completo y esas filas
         // caen en el genérico en vez de tirar abajo la app.
-        const Icono = SETTINGS_FIELD_META[c.campo]?.icon || SlidersHorizontal;
+        const Icono = ICONO_DE_AJUSTE[c.campo] || SlidersHorizontal;
         return (
           <li key={i} className="ia-ajuste">
             <span className="galleta icono-galleta chica" aria-hidden="true"><Icono size={15} /></span>
@@ -31742,7 +32254,7 @@ const MAIL_SOPORTE = "deolmosagustin@gmail.com";
 // pestaña").
 const PestanaActiva = createContext(true);
 
-function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMessages, conversations = [], activeConversationId = null, onNewConversation, onSwitchConversation, onDeleteConversation, onRenameConversation, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement, onDeleteRoutine, onNavigate, onStartSession, onEndSession }) {
+function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMessages, conversations = [], activeConversationId = null, onNewConversation, onSwitchConversation, onDeleteConversation, onRenameConversation, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, onDeleteRoutine, onNavigate, onStartSession, onEndSession, onSetCycleStart }) {
   const tizaHoy = usePrimeraVezHoy("pizarra");
   const pestanaActiva = useContext(PestanaActiva);
   // EL BORRADOR (A9): con una charla nueva, el borrador pasa por la pizarra
@@ -31770,9 +32282,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   // (cambiaste de conversación, cerraste la app), buildActionPlan(action,
   // actionCtx) la reconstruye al vuelo con los handlers actuales.
   const actionCtx = useMemo(() => ({
-    profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement,
-    onLogSet: setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession,
-  }), [profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onAddMeasurement, setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession]);
+    profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement,
+    onLogSet: setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession, onSetCycleStart,
+  }), [profile, settings, cycleStart, onCreateRoutine, onActivateRoutine, onUpdateProfile, onUpdateSettings, onCambiarDescarga, onAddMeasurement, setLogs, onDeleteRoutine, onNavigate, onStartSession, onEndSession, onSetCycleStart]);
   const [input, setInput] = useState("");
   // BUG FIX (encontrado auditando): antes esto era un solo booleano
   // compartido por TODAS las conversaciones — mandar un mensaje en una y
@@ -31904,6 +32416,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   // mensaje de error, simplemente se corta.
   const abortControllerRef = useRef(null);
   const userAbortedRef = useRef(false);
+  const porDeshacerRef = useRef(null);
   const handleStopGenerating = () => {
     userAbortedRef.current = true;
     abortControllerRef.current?.abort();
@@ -32005,8 +32518,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
       const dayKeyHoy = cronogramaDe(profile)?.[todayWeekdayKey()] || null;
       const diaEnCurso = profile?.activeSession?.dayKey || dayKeyHoy;
-      const salteada = !!weekInfoForAI && settings?.descargaSalteada === weekInfoForAI.cycleNumber;
-      const esDescarga = !!weekInfoForAI && settings?.deloadEnabled !== false && ((weekInfoForAI.isDeload && !salteada) || (!weekInfoForAI.isDeload && settings?.descargaManual === weekInfoForAI.totalWeek));
+      const esDescarga = esSemanaDeDescarga(cycleStart, settings);
       const nombreDelDia = (dk) => activeResolved?.days?.[dk]?.label || null;
       let seriesDeHoy = null;
       try { seriesDeHoy = seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey: diaEnCurso, descarga: profile?.activeSession ? !!profile.activeSession.deload : esDescarga }); } catch (e) { console.warn("[IA] lo de hoy:", e); }
@@ -32019,7 +32531,6 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         ...(weekInfoForAI ? {
           ciclo: weekInfoForAI.cycleNumber, semanaDelCiclo: `${weekInfoForAI.weekInCycle} de ${weekInfoForAI.cycleWeeks}`,
           esSemanaDeDescarga: esDescarga,
-          ...(salteada ? { salteoLaDescargaDeEsteCiclo: true } : {}),
           ...(settings?.deloadEnabled !== false && !weekInfoForAI.isDeload ? { semanasHastaLaDescarga: Math.max(0, weekInfoForAI.trainWeeks - weekInfoForAI.weekInCycle + 1) } : {}),
         } : {}),
         ...(seriesDeHoy ? { series: seriesDeHoy } : {}),
@@ -32031,6 +32542,10 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const repetidos = activeResolved ? new Set(copiasDeRutina(buildRoutineModel(activeResolved)).filter((c) => c.repetido).map((c) => c.id)) : new Set();
       const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
       const diaDe = (id, d, h) => (repetidos.has(id) ? nombreDelDia(h?.dia || Object.keys(fechasPorDia).find((dk) => fechasPorDia[dk].has(d))) : null);
+      // Lo planeado contra lo hecho y los pasos que la app sabe aplicar: Kettle
+      // propone uno con {"type":"paso","id":"p1"}.
+      let balance = null;
+      try { balance = balanceDelPerfil(profile, cycleStart); } catch (e) { console.warn("[IA] balance:", e); }
       const buildAiContext = (maxEjercicios = 18, conExtra = true) => {
         let analisis = null;
         try {
@@ -32038,7 +32553,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
             logs, sesiones: profile?.trainingSessions || [], hoy: todayStr(), info: infoEj,
             factor: (id) => settings?.dumbbellDouble?.[id] || EXERCISE_LIBRARY_BY_ID[id]?.loadFactor || 1,
             planeadosPorSemana: Object.values(cronogramaDe(profile) || {}).filter(Boolean).length || null,
-            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios, unidad: unidadIA, diaDe,
+            nombreGrupo: (g) => MUSCLE_GROUP_BY_KEY[g]?.label || g, maxEjercicios, unidad: unidadIA, diaDe, conTendencias: !balance?.pasos.length,
           });
         } catch (e) { console.warn("[IA] análisis:", e); }
         return {
@@ -32048,6 +32563,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
           otrasRutinas,
           ajustes: ajustesParaIA(settings, (id) => infoEj(id)?.nombre),
           analisis,
+          planVsHecho: balanceEnTexto(balance),
           ...(conExtra ? { resumenExtra: resumenParaIA({ profile, logs, settings, routineDef: activeResolved }) } : {}),
         };
       };
@@ -32076,7 +32592,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // hablaban ni si ya estaba aplicado.
       const propuesta = [...ultimos].reverse().find((m) => m.role === "assistant" && m.action);
       if (propuesta) {
-        const estado = { confirmed: "la aplicó", discarded: "la descartó", pending: "todavía no la confirmó" }[propuesta.planStatus] || "quedó sin efecto";
+        const estado = { confirmed: "la aplicó", undone: "la aplicó y después la deshizo", discarded: "la descartó", pending: "todavía no la confirmó" }[propuesta.planStatus] || "quedó sin efecto";
         const rutinaPropuesta = propuesta.action.type === "crear_rutina" && propuesta.planStatus !== "discarded" ? ` Era: ${JSON.stringify(propuesta.action).slice(0, 2500)}` : "";
         history[history.length - 1].parts[0].text += `\n\n(Dato de la app, no lo menciones: tu última propuesta fue ${propuesta.action.type} y ${estado}.${rutinaPropuesta})`;
       }
@@ -32221,7 +32737,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         } else if (result?.cortada && !action) {
           textAfterAction = `${textAfterAction}…\n\nMe quedé a mitad de camino. Decime "seguí" y continúo.`;
         }
+        // Primero contra lo que dijo (en su unidad), después a kilos.
+        action = sinInventar(action, history.filter((h) => h.role === "user").slice(-3).map((h) => h.parts?.[0]?.text).join(" · "));
         action = accionEnKilos(action, unidadIA);
+        // Un paso ya calculado por la app: se cambia por la acción de verdad
+        // (sus pesos ya están en kilos), así la propuesta no depende de la lista.
+        if (action?.type === "paso") action = balance?.pasos.find((p) => p.id === String(action.id))?.accion || action;
         const leida = parseQuestion(textAfterAction);
         const plan = action ? planDeKettle(action, actionCtx) : null;
         const question = leida.question;
@@ -32239,7 +32760,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         // sumarlo acá cada vez que se agrega un "kind" nuevo.
         const planSummary = plan ? { ...plan } : null;
         if (planSummary) delete planSummary.confirm;
-        setMessages((prev) => [...prev, { role: "assistant", text, plan: planSummary, action: plan ? action : null, planStatus: plan ? (plan.kind === "unresolved" ? "unresolved" : "pending") : null, question, sources, date: new Date().toISOString() }], targetConvId);
+        setMessages((prev) => [...prev, { role: "assistant", text, plan: planSummary, action: plan ? plan.accion || action : null, planStatus: plan ? (plan.kind === "unresolved" ? "unresolved" : "pending") : null, question, sources, date: new Date().toISOString() }], targetConvId);
       } catch (err) {
         // Si lo cortaste vos con "Detener", no hay error que mostrar — fue
         // una acción tuya, no una falla. Solo se corta en silencio.
@@ -32371,6 +32892,9 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
     // resultado (sea sync o async) antes de festejar, y se marca error si
     // falla — mismo criterio que ya usa ExportCenterCard para el mismo caso
     // desde Perfil y la pestaña Rutinas.
+    // Para poder deshacerla: cómo estaba el perfil justo antes (ver el efecto
+    // de abajo). Si se cierra o se abre una sesión, no se ofrece.
+    porDeshacerRef.current = livePlan.sinDeshacer || livePlan.deshaceAparte || m.action?.type === "navegar" ? null : { antes: profile, indice: msgIndex, conv: activeConversationId, hasta: Date.now() + 1500 };
     Promise.resolve()
       .then(() => livePlan.confirm())
       .then(() => {
@@ -32383,6 +32907,43 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         console.error("[chat] No se pudo aplicar la acción:", err);
         setMessages((prev) => prev.map((mm, i) => (i === msgIndex ? { ...mm, planStatus: "error" } : mm)));
       });
+  };
+  // Lo que cambió al aplicar una propuesta queda con su mensaje (sólo en las
+  // tres últimas): con eso, "Deshacer" vuelve atrás sin tocar lo de después.
+  useEffect(() => {
+    const p = porDeshacerRef.current;
+    if (!p || profile === p.antes) return;
+    if (Date.now() > p.hasta) { porDeshacerRef.current = null; return; }
+    const cambio = queCambio(p.antes, profile);
+    if (!cambio) return;
+    porDeshacerRef.current = null;
+    if ((p.antes?.activeSession?.startedAt || null) !== (profile?.activeSession?.startedAt || null)) return;
+    setMessages((prev) => {
+      const con = prev.map((mm, i) => (i === p.indice ? { ...mm, deshacer: cambio } : mm));
+      const quedan = new Set(con.map((mm, i) => (mm.deshacer ? i : -1)).filter((i) => i >= 0).slice(-3));
+      return con.map((mm, i) => { if (!mm.deshacer || quedan.has(i)) return mm; const sin = { ...mm }; delete sin.deshacer; return sin; });
+    }, p.conv);
+  }, [profile, setMessages]);
+  const handleDeshacer = (msgIndex) => {
+    const parche = parcheParaDeshacer(profile, messages[msgIndex]?.deshacer);
+    // Con una sesión en curso no se cambia de rutina por atrás.
+    const ok = parche && !("activeRoutineId" in parche && profile?.activeSession);
+    if (ok) { onUpdateProfile(parche); haptic(12); }
+    setMessages((prev) => prev.map((mm, i) => { if (i !== msgIndex) return mm; const sin = { ...mm, planStatus: ok ? "undone" : mm.planStatus, noSeDeshizo: !ok }; delete sin.deshacer; return sin; }));
+  };
+  // Había más de una posible: la que toca pasa a ser la propuesta, sin
+  // preguntarle de nuevo a la IA ni gastar otra consulta.
+  const handleElegir = (msgIndex, j) => {
+    const opcion = messages[msgIndex]?.plan?.elegir?.[j];
+    if (!opcion || isSending) return;
+    const plan = planDeKettle(opcion.action, actionCtx), resumen = { ...plan };
+    delete resumen.confirm;
+    const date = new Date().toISOString();
+    setMessages((prev) => [
+      ...prev.map((mm, i) => (i === msgIndex ? { ...mm, elegida: j } : mm)),
+      { role: "user", text: opcion.texto, date },
+      { role: "assistant", text: plan.kind === "unresolved" ? "No pude con esa." : "Te lo dejo listo para confirmar.", plan: resumen, action: plan.accion || opcion.action, planStatus: plan.kind === "unresolved" ? "unresolved" : "pending", date },
+    ]);
   };
   const handleDiscardPlan = (msgIndex) => {
     setMessages((prev) => prev.map((m, i) => (i === msgIndex ? { ...m, planStatus: "discarded" } : m)));
@@ -32794,6 +33355,13 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                 <ul className="plan-ia-items">
                   {livePlan.items.map((item, j) => <li key={j}>{item}</li>)}
                 </ul>
+                {Array.isArray(m.plan.elegir) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {m.plan.elegir.map((o, j) => (
+                      <button key={j} disabled={m.elegida != null} aria-pressed={m.elegida === j} onClick={() => handleElegir(i, j)} className={`ia-opcion ${m.elegida === j ? "elegida" : ""}`}>{o.texto}</button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {m.plan && m.planStatus === "pending" && livePlan && typeof livePlan.confirm === "function" && (
@@ -32823,6 +33391,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
                       {m.plan.items.map((item, j) => <li key={j}>{item}</li>)}
                     </ul>
                   )}
+                  {(m.plan.avisos?.length > 0 || m.plan.sinDeshacer) && (
+                    <ul className="plan-ia-items mb-3">
+                      {(m.plan.avisos || []).map((x, j) => <li key={j}>{x}</li>)}
+                      {m.plan.sinDeshacer && <li><b>{m.plan.sinDeshacer}</b></li>}
+                    </ul>
+                  )}
                 </RecetaPapel>
                 <div className="receta-botones">
                   <button onClick={() => handleConfirmPlan(i)} className="boton-pildora plan-ia-boton flex-1">{m.plan.confirmLabel}</button>
@@ -32840,7 +33414,14 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
               </div>
             )}
             {m.plan && m.planStatus === "confirmed" && (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold max-w-[85%]"><Check size={12} /> Listo, aplicado.</div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[85%]">
+                <span className="flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold"><Check size={12} /> Listo, aplicado.</span>
+                {m.deshacer && <button onClick={() => handleDeshacer(i)} className="boton-tonal !min-h-11 !text-[13px]"><RotateCcw size={14} /> Deshacer</button>}
+                {m.noSeDeshizo && <span className="text-[11px] text-slate-500">No lo deshice: eso cambió después o tenés una sesión en curso.</span>}
+              </div>
+            )}
+            {m.plan && m.planStatus === "undone" && (
+              <div className="mt-2 text-[11px] text-slate-500 max-w-[85%]">Deshecho: quedó como estaba.</div>
             )}
             {/* Ver el BUG FIX en handleConfirmPlan — antes esto no podía
                 pasar nunca (siempre se marcaba "confirmed" sin esperar
@@ -35296,7 +35877,7 @@ function useAvisosSociales(uid, logs, activo, unidad = "kg") {
         for (const otro of amigos) {
           if (!Array.isArray(antes?.[otro])) continue;
           const full = await getPublicFull(otro);
-          if (!full?.logs) continue;
+          if (!full?.logs || !full.comparte.marcas) continue;
           const pasos = buildRankComparison(logs, full.logs).filter((r) => (r.theirs?.levelIdx ?? -1) > (r.mine?.levelIdx ?? -1) && !antes[otro].includes(r.key));
           for (const r of pasos) {
             const id = `paso_${otro}_${r.key}`;
@@ -35608,7 +36189,7 @@ const RECORRIDOS = {
     { sel: ".corcho", titulo: "Rutinas listas", texto: "Push/Pull/Legs, Upper/Lower, Cuerpo completo y más. Tocá una para verla entera.", accion: "Deslizá las hojas del corcho hacia los lados." },
   ],
   social: [
-    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango y tus aplausos.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
+    { sel: ".casillero-chico", titulo: "Tu casillero", texto: "Así te ven tus amigos: tu rango y tus aplausos. En Privacidad elegís qué más ven.", accion: "Tocalo para abrir tu perfil como lo ven ellos." },
     { sel: ".carrera", titulo: "La semana", texto: "Quién fue más veces al gimnasio esta semana.", accion: "Tocá a un amigo para ver su perfil." },
     { sel: ".pestanas-internas", titulo: "Actividad, ranking y amigos", texto: "Aplaudí a tus amigos, mirá los récords del grupo y sumá amigos por su nombre, por WhatsApp o con su código QR." },
   ],
@@ -35677,7 +36258,7 @@ const NOVEDADES = {
   pasos: [
     { tab: "rutina", sel: ".ejercicio.abierto .fichas-ej", toca: PRIMER_EJERCICIO, hace: (st, c) => !c.descarga, demo: "lado", titulo: "Cada lado, por separado", texto: "Tocá «A un lado» al pie del ejercicio y anotás izquierda y derecha." },
     { tab: "rutina", sel: ".ejercicio.abierto .foco-visor", toca: PRIMER_EJERCICIO, hace: (st, c) => !c.descarga, demo: "campana", titulo: "Una campana por serie", texto: "Aparece cuando superás tu récord de esa serie." },
-    { tab: "rutina", sel: ".sello-semana", hace: (st, c) => !c.vioAnterior && conDescargas(st), demo: "descarga", titulo: "Saltear la descarga", texto: "Si te toca y preferís entrenar normal, tocá el sello. El ciclo sigue igual." },
+    { tab: "rutina", sel: ".sello-semana", hace: (st, c) => !c.vioAnterior && conDescargas(st), demo: "descarga", titulo: "Saltear la descarga", texto: "Si te toca la descarga y preferís entrenar normal, tocá el sello: empezás el próximo ciclo." },
     { tab: "progreso", sel: ".grafica-tiempo", toca: '[data-seccion="chart"]', hace: (st, c) => c.vioAnterior, demo: "evolucion", titulo: "Tu evolución, con el dedo", texto: "Deslizalo por la gráfica y arriba leés cada día." },
     { tab: "progreso", sel: ".chequeo-cabeza", toca: '[data-seccion="medidas"]', demo: "chequeo", titulo: "Un chequeo cada 4 semanas", texto: "Peso, cintura y una foto. Acá ves cuándo te toca y qué cambió." },
     { tab: "rutinas", sel: ".rack-kb", hace: (st, c) => !c.vioAnterior && !conDescargas(st), demo: "pesas", titulo: "Tu semana, en las pesas", texto: "Cada una dice lo que toca ese día. Tocala y vas a entrenar." },
@@ -35733,7 +36314,10 @@ function NovedadesKettle({ pasos, onVer, onCerrar }) {
 const EN_PREVIA = typeof window !== "undefined" && (import.meta.env.DEV || /previa/.test(window.location.hostname)) && (!navigator.webdriver || new URLSearchParams(window.location.search).has("previa"));
 const pieza = (k) => React.lazy(() => import("./ayuda-previa.jsx").then((m) => ({ default: m[k] })));
 const PREVIA = { A: pieza("NovedadesProbalo"), B: pieza("NovedadesBalanceo"), C: pieza("NovedadesSeAsoma"), 1: pieza("AyudaManual"), 2: pieza("AyudaSenala"), 3: pieza("AyudaPregunta"), dice: pieza("KettleDice"), selector: pieza("SelectorPrevia") };
-function VistaPrevia({ tab, setTab, pasosNovedades, frase, ocupada, pedirAyuda }) {
+function VistaPrevia({ tab, setTab, pasosNovedades, profile, cycleStart, ocupada, pedirAyuda }) {
+  // Lo que dice sale de tus datos (loQueDiriaKettle, sin gastar cupo); en
+  // plena sesión, nada.
+  const frase = useMemo(() => { const h = profile?.activeSession ? null : loQueDiriaKettle(profile, tab, { cycleStart }); return h ? { tab, texto: h.texto, boton: h.etiqueta || "Verlo con Kettle" } : null; }, [profile, tab, cycleStart]);
   const [que, setQue] = useState(null); // "A".."C", "1".."3" o "dice"
   const [ayuda, setAyuda] = useState("2");
   const [guia, setGuia] = useState(null); // { tab, pasos, vuelve }
@@ -35758,7 +36342,7 @@ function VistaPrevia({ tab, setTab, pasosNovedades, frase, ocupada, pedirAyuda }
       {/[123]/.test(que) && <V {...comun} tab={tab} nombre={NOMBRE_RECORRIDO[tab] || "Perfil"} recorrido={recorrido} memoria={memoria} buscar={buscarVisible} olvidar={() => { setMemoria({}); }}
         onRapido={(p) => mostrar((p ? [p] : recorrido).map((x) => ({ ...x, tab })))}
         onVer={(f, m = {}) => { setMemoria({ ...m }); mostrar([{ tab: f.tab, sel: f.sel, toca: f.toca, titulo: f.n, texto: f.d, cuando: f.cuando, prende: f.prende }], que); }} />}
-      {que === "dice" && frase && <V {...comun} frase={frase} onHacer={(f) => mostrar([{ tab: f.tab, sel: f.sel, toca: f.toca, titulo: f.n, texto: f.d, cuando: f.cuando }])} />}
+      {que === "dice" && frase && <V {...comun} frase={frase} onHacer={() => setTab("entrenador_ia")} />}
       {guia && guia.tab === tab && <GuiaPrevia key={guia.pasos[0].sel} guia={guia} onTerminar={() => setGuia(null)} onVolver={volver} onPrender={(p) => { const g = { ...guia, tab: p.prende.tab, pasos: [{ tab: p.prende.tab, sel: p.prende.sel, titulo: p.titulo, texto: p.cuando }] }; setGuia(null); setTab(g.tab); setTimeout(() => setGuia(g), 500); }} />}
     </React.Suspense>
   );
@@ -36327,13 +36911,6 @@ export default function App() {
   useEffect(() => despuesDelArranque(() => { iniciarMedicion(); }), []);
   const [tab, setTab] = useState(() => (import.meta.env.DEV && (new URLSearchParams(window.location.search).get("demo") || new URLSearchParams(window.location.search).get("pestana"))) || "rutina");
   useEffect(() => { medir("screen_view", { firebase_screen: tab }); }, [tab]);
-  // En la semana de descarga, Rutina se transforma en la descarga (ver
-  // RoutineView, `modoDescarga`). "deloadDismissed" es elegir "Entrenamiento"
-  // en el selector del día: vive en memoria nomás, así que cada vez que abrís
-  // la app de nuevo vuelve a la descarga; es para esta sesión, no para
-  // siempre. (El cálculo real de isDeloadWeek va más abajo, una vez que
-  // "profile" y "cycleStart" ya están declarados.)
-  const [deloadDismissed, setDeloadDismissed] = useState(false);
   // La semana de descarga mirada antes de tiempo (ver RoutineView, `descargaPrevia`).
   const [descargaPrevia, setDescargaPrevia] = useState(false);
 
@@ -36583,6 +37160,43 @@ export default function App() {
   useEffect(() => {
     if (activeProfile && profiles[activeProfile]) debouncedSync(profiles, activeProfile, cycleStart);
   }, [profiles, activeProfile, cycleStart]);
+  // LA PRIVACIDAD SE APLICA EN EL MOMENTO, sin esperar la subida del perfil
+  // (que puede tardar, o no salir si el historial no entra en la nube). Si no
+  // se pudo, queda anotado y se intenta al volver la señal o al abrir.
+  const privacidadActual = JSON.stringify(leerPrivacidad(profiles[activeProfile]?.settings));
+  useEffect(() => {
+    const p = profiles[activeProfile], uid = p?.googleUid;
+    if (!uid) return undefined;
+    const clave = clavePrivacidadPendiente(uid);
+    AJUSTES_AHORA.set(uid, p.settings);
+    const conTope = (promesa) => Promise.race([promesa, new Promise((_, no) => setTimeout(() => no(new Error("tiempo")), 10000))]);
+    const aplicar = async () => {
+      try { if (!localStorage.getItem(clave)) return; } catch { return; }
+      let bien = false;
+      try {
+        if (navigator.onLine !== false && auth.currentUser?.uid === uid) {
+          // Quedó pendiente de hace rato: puede que en otro dispositivo hayas
+          // elegido otra cosa después; en ese caso manda aquello.
+          const deHaceRato = Date.now() - Date.parse(p.settings?.privacidadEn || 0) > 60000;
+          const enLaNube = deHaceRato ? (await conTope(getDocFromServer(doc(db, "users", uid)))).data()?.settings : null;
+          if ((enLaNube?.privacidadEn || "") > (p.settings?.privacidadEn || "")) bien = true;
+          else {
+            const def = resolveRoutineDef(p.routines?.[p.activeRoutineId], p.activeRoutineId);
+            bien = await conTope(syncPublicProfile(uid, { ...p, name: activeProfile, cycleStart: cycleStart?.toISOString() ?? null }, def, computeTopRank(p)));
+            if (bien && !loCompartido(p.settings).marcas) await conTope(sacarMisRetos(uid));
+          }
+        }
+      } catch (e) { bien = false; console.warn("[privacidad] no se pudo aplicar:", e?.message || e); }
+      if (bien) { try { localStorage.removeItem(clave); } catch { /* sin almacenamiento */ } }
+      window.dispatchEvent(new CustomEvent(EVENTO_PRIVACIDAD, { detail: { bien } }));
+    };
+    aplicar();
+    const t = setTimeout(aplicar, 8000);
+    window.addEventListener("online", aplicar);
+    return () => { clearTimeout(t); window.removeEventListener("online", aplicar); };
+    // Sólo al cambiar lo elegido: lo demás lo lleva la subida de siempre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProfile, privacidadActual]);
   // Al irte de la app se sube lo que estaba esperando los 4 s (cerrarla justo
   // después de finalizar dejaba la sesión sólo en el teléfono, análisis 2.11);
   // al volver la señal, lo que no se pudo; y al volver a la app después de un
@@ -36761,19 +37375,18 @@ export default function App() {
   // semana desde el inicio, `totalWeek`); la semana siguiente vuelve sola.
   const infoSemana = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile)) : null;
   const descargaAPedido = !!infoSemana && !infoSemana.isDeload && getProfileSettings(profile).descargaManual === infoSemana.totalWeek;
-  // SALTEAR LA DESCARGA (21/12): `descargaSalteada` es el número del ciclo
-  // cuya descarga te salteás; esa semana se entrena normal y no vuelve al
-  // abrir la app. El ciclo sigue contando igual.
-  const descargaSalteada = !!infoSemana && getProfileSettings(profile).descargaSalteada === infoSemana.cycleNumber;
-  const isDeloadWeek = (!!infoSemana?.isDeload && !descargaSalteada) || descargaAPedido;
+  // SALTEAR LA DESCARGA (22/12) es empezar el próximo ciclo (cambiarDescarga,
+  // más abajo). Mientras se pasa lo guardado con la versión anterior, esta
+  // semana ya se muestra como de entrenamiento.
+  const salteo = profile ? salteoPendiente(cycleStart, getProfileSettings(profile)) : null;
+  const isDeloadWeek = (!!infoSemana?.isDeload && salteo !== "empezar") || descargaAPedido;
   // El ciclo en curso: con él se sella cada plan nuevo (ver metaDeHoy).
   const cicloEnCurso = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile))?.cycleNumber ?? null : null;
   useEffect(() => { CICLO_ACTUAL = cicloEnCurso; }, [cicloEnCurso]);
   // La semana de descarga se hace en Rutina misma (ver RoutineView,
-  // `modoDescarga`): esta semana la podés pasar a entrenamiento normal
-  // (deloadDismissed) y, antes de que llegue, mirarla (descargaPrevia). Antes
+  // `modoDescarga`); antes de que llegue la podés mirar (descargaPrevia). Antes
   // era una pantalla aparte (DeloadView) que reemplazaba a Rutina.
-  const enDescarga = isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false && !deloadDismissed;
+  const enDescarga = isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false;
   // En Rutina el tinte lo pone el día que estás mirando (RoutineView); en
   // las demás pestañas, el color de la pestaña.
   // Un cuadro después de que se ve la pestaña nueva: el recálculo de estilos
@@ -36787,7 +37400,7 @@ export default function App() {
   // descarga en curso): es Rutina en modo descarga; antes de que toque, su
   // vista previa. La vieja pestaña "descarga" ya no existe.
   const irADescarga = () => {
-    if (isDeloadWeek) setDeloadDismissed(false); else setDescargaPrevia(true);
+    if (!isDeloadWeek) setDescargaPrevia(true);
     setTab("rutina");
   };
   const irAPestanaYa = (t) => (t === "descarga" ? irADescarga() : (setDescargaPrevia(false), setTab(t)));
@@ -37256,25 +37869,6 @@ export default function App() {
   // Cronograma semanal de la rutina activa (lunes a domingo → día de rutina
   // o descanso) — ver getRoutineWeekSchedule más arriba en el archivo.
   const weekSchedule = activeRoutineDef ? getRoutineWeekSchedule(activeRoutineDef) : {};
-  // Sólo para la vista previa: una frase con tus datos para cada pestaña. La
-  // función de verdad la escribe el chat de Kettle; ésta prueba el lugar. En
-  // plena sesión no dice nada.
-  // Habla sólo si tiene un dato tuyo: sin nada que decir, no aparece.
-  const fraseDeKettle = () => {
-    if (!profile || profile.activeSession) return null;
-    if (tab === "progreso") {
-      const { faltan } = estadoDelChequeo(chequeosDeMedidas(profile.measurements || {}, []), todayStr());
-      if (!faltan) return { tab, texto: "Hoy te toca el chequeo: peso, cintura y una foto.", boton: "Mostrámelo", funcion: "chequeo" };
-      if (faltan <= 7) return { tab, texto: `En ${faltan} ${faltan === 1 ? "día" : "días"} te toca el chequeo.`, boton: "Mostrámelo", funcion: "chequeo" };
-    }
-    if (tab === "rutinas" && activeRoutineDef) {
-      const flojo = seriesSemanalesPorMusculo(activeRoutineDef).musculos.filter((m) => m.series > 0 && m.series < 10).pop();
-      if (flojo) return { tab, texto: `${flojo.musculo}: ${numeroAR(flojo.series)} series por semana. Para que crezca, apuntá a 10.`, boton: "Ver el balance", funcion: "balance" };
-    }
-    if (tab === "rutina" && enDescarga) return { tab, texto: "Esta semana va liviana. Si preferís entrenar normal, tocá el sello.", boton: "Mostrámelo", funcion: "sello" };
-    if (tab === "rutina" && descansaHoy && !copiasDeRutina(activeRoutineDef).some((x) => (x.sets || []).some((s) => s.plannedProgression?.length))) return { tab, texto: "Hoy descansás. Buen momento para poner las metas de la semana.", boton: "Ver el plan", funcion: "plan" };
-    return null;
-  };
   // Hoy es descanso en tu cronograma: lo dice la fecha de Rutina (TituloPestana).
   const descansaHoy = !!activeRoutineDef && !DAY_ORDER.includes(weekSchedule[todayWeekdayKey()]);
 
@@ -37735,8 +38329,48 @@ export default function App() {
     const corrimiento = (info.totalWeek - 1) - objetivo;
     if (corrimiento) handleSetCycleStart(new Date(new Date(cycleStart).getTime() + corrimiento * 7 * 86400000));
     setDescargaPrevia(false);
-    setDeloadDismissed(false);
   };
+  // Elegir a mano cuándo empezó el ciclo (Perfil y Kettle): las descargas
+  // salteadas eran de la cuenta anterior.
+  const elegirInicioDelCiclo = (d) => { handleSetCycleStart(d); if (getProfileSettings(profile).descargasSalteadas) handleUpdateSettings({ descargasSalteadas: null }); };
+  // HACER LA DESCARGA O SALTEARLA, por un solo camino (22/12): lo usan el sello
+  // de la placa del día y Kettle. Con `true`, esta semana pasa a descarga sin
+  // correr el ciclo; con `false`, vuelve a entrenamiento o, si es la descarga
+  // del ciclo, empieza el que sigue: el plan termina con el ciclo, como siempre,
+  // y lo que ya anotaste esta semana como descarga queda en el historial. El
+  // aviso deja deshacerlo (`antes`). Devuelve false si no había nada que cambiar.
+  const [avisoDescarga, setAvisoDescarga] = useState(null);
+  const conLaSesion = (p, deload) => (p.activeSession ? { activeSession: { ...p.activeSession, deload } } : {});
+  const cambiarDescarga = (hacer) => {
+    const st = getProfileSettings(profile);
+    const info = cycleStart ? getWeekInfo(cycleStart, st) : null;
+    if (!info || st.deloadEnabled === false || hacer === isDeloadWeek && salteo !== "empezar") return false;
+    const sigue = hacer ? null : empezarProximoCiclo(cycleStart, st);
+    const antes = {
+      cycleStart, deload: !!profile.activeSession?.deload,
+      settings: { descargaManual: st.descargaManual ?? null, descargaSalteada: null, descargasSalteadas: st.descargasSalteadas ?? null },
+    };
+    if (sigue) handleSetCycleStart(sigue.cycleStart);
+    const cambios = sigue ? sigue.settings : { descargaManual: hacer ? info.totalWeek : null };
+    handleUpdateProfile((p) => ({ settings: { ...getProfileSettings(p), ...cambios }, ...conLaSesion(p, hacer) }));
+    setDescargaPrevia(false);
+    setAvisoDescarga({ antes, titulo: sigue ? `Empezaste el ciclo ${sigue.ciclo}` : hacer ? "Esta semana, descarga" : "Esta semana, entrenamiento", texto: sigue ? "Esta semana es la 1." : `Seguís en la semana ${info.weekInCycle} del ciclo.` });
+    return true;
+  };
+  const deshacerDescarga = () => {
+    const { antes } = avisoDescarga;
+    handleSetCycleStart(antes.cycleStart);
+    handleUpdateProfile((p) => ({ settings: { ...getProfileSettings(p), ...antes.settings }, ...conLaSesion(p, antes.deload) }));
+    setAvisoDescarga(null);
+  };
+  // Lo guardado con la versión del 21/12 (ver salteoPendiente): si toca, pasa de
+  // ciclo con el mismo aviso; si ya pasó, se olvida.
+  useEffect(() => {
+    if (!salteo) return undefined;
+    const t = setTimeout(() => { if (salteo === "empezar") cambiarDescarga(false); else handleUpdateSettings({ descargaSalteada: null }); }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [salteo, activeProfile]);
 
   // Resúmenes de MES y AÑO: se muestran una sola vez por período, la primera
   // vez que abrís la app con el período ya cerrado. Qué período ya viste se
@@ -37914,7 +38548,6 @@ export default function App() {
     // app te lleva a donde vas a entrenar, que es lo único que vas a hacer
     // los próximos cuarenta minutos.
     if (tab !== "rutina") setTab("rutina");
-    if (deload) setDeloadDismissed(false);
     setSessionStarted(true); // el molinete de entrada
     if (getProfileSettings(profile).alertType !== "vibration") sonarMolinete();
     haptic([0, 40, 60, 40]);
@@ -38121,7 +38754,7 @@ export default function App() {
             {/* Durante una sesión activa, el chip de "entrenando X" ocupa el
                 lugar del "?" (así no lo tapa). Sin sesión, el "?" normal. */}
             {sessionTintColor && sessionDayLabel ? (
-              <ChipSesion startedAt={profile.activeSession.startedAt} color={sessionTintColor} dia={sessionDayLabel} done={sessionProgress.done} total={sessionProgress.total} onClick={tab === "rutina" ? null : () => { if (profile.activeSession.deload) setDeloadDismissed(false); setDescargaPrevia(false); setTab("rutina"); }} />
+              <ChipSesion startedAt={profile.activeSession.startedAt} color={sessionTintColor} dia={sessionDayLabel} done={sessionProgress.done} total={sessionProgress.total} onClick={tab === "rutina" ? null : () => { setDescargaPrevia(false); setTab("rutina"); }} />
             ) : (
               (tab !== "perfil" || EN_PREVIA) && <button onClick={() => { if (EN_PREVIA && ayudaPrevia.current) ayudaPrevia.current(); else if (RECORRIDOS[tab]) setBienvenidaRecorrido(tab); else { setHelpStartTab(tab); setShowHelp(true); } }} aria-label="Ayuda: recorrido de esta pestaña" className="boton-redondo"><HelpCircle size={18} /></button>
             )}
@@ -38142,17 +38775,10 @@ export default function App() {
             }} /></PestanaGuardada>}
             {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
-            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={deloadDismissed || descargaSalteada} descargaPrevia={descargaPrevia} onModoDescarga={(on) => {
-              if (on) setDescargaPrevia(false);
-              if (infoSemana && !infoSemana.isDeload) { handleUpdateSettings({ descargaManual: on ? infoSemana.totalWeek : null }); setDeloadDismissed(false); return; }
-              // En la semana de descarga del ciclo, el sello es saltearla y
-              // queda guardado (antes era en memoria y volvía al abrir la app).
-              if (infoSemana) { handleUpdateSettings({ descargaSalteada: on ? null : infoSemana.cycleNumber }); setDeloadDismissed(false); return; }
-              setDeloadDismissed(!on);
-            }} descargaSalteada={descargaSalteada} descargaAPedidoDia={descargaAPedido} onSaltearDescarga={infoSemana ? (si) => { handleUpdateSettings({ descargaSalteada: si ? infoSemana.cycleNumber : null }); setDeloadDismissed(false); if (si) setDescargaPrevia(false); } : null} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
+            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
             {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={handleSetCycleStart} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
             {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialView onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
@@ -38179,7 +38805,7 @@ export default function App() {
             total={sessionProgress.total}
             conProgreso
             enRutina={tab === "rutina"}
-            onGoToRoutine={() => { if (profile.activeSession.deload) setDeloadDismissed(false); setDescargaPrevia(false); setTab("rutina"); }}
+            onGoToRoutine={() => { setDescargaPrevia(false); setTab("rutina"); }}
             onEnd={() => (profile.activeSession.deload ? handleFinishDeloadSession(profile.activeSession.dayKey) : handleEndSession())}
             onCancel={handleCancelSession}
           />
@@ -38212,7 +38838,7 @@ export default function App() {
         setNovedades(null); setTab(orden[0]); setTimeout(() => setNovedades(ruta), 450);
       }} />}
       {novedades && novedades !== "carta" && novedades.orden[novedades.i] === tab && <Recorrido key={`nov${novedades.i}`} pasos={novedades.pasos.filter((p) => p.tab === tab)} onTerminar={() => setNovedades(null)} siguiente={novedades.orden[novedades.i + 1] || null} onSeguir={(t) => { const sig = { ...novedades, i: novedades.i + 1 }; setNovedades(null); setTab(t); setTimeout(() => setNovedades(sig), 450); }} />}
-      {EN_PREVIA && profile && <VistaPrevia tab={tab} setTab={setTab} pasosNovedades={pasosDeNovedades(getProfileSettings(profile), enDescarga)} frase={fraseDeKettle()} ocupada={!!(novedades || recorrido || showWelcome || showHelp || sessionStarted || sessionSummary || tuAnio || weeklyRecap || periodRecap || cicloResumen || showFieldIntro || salidaPendiente)} pedirAyuda={pedirAyudaPrevia} />}
+      {EN_PREVIA && profile && <VistaPrevia tab={tab} setTab={setTab} pasosNovedades={pasosDeNovedades(getProfileSettings(profile), enDescarga)} profile={profile} cycleStart={cycleStart} ocupada={!!(novedades || recorrido || showWelcome || showHelp || sessionStarted || sessionSummary || tuAnio || weeklyRecap || periodRecap || cicloResumen || showFieldIntro || salidaPendiente)} pedirAyuda={pedirAyudaPrevia} />}
       {showHelp && <HelpModal startTab={helpStartTab} onClose={() => setShowHelp(false)} onRecorrido={(t) => { setShowHelp(false); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
       {bienvenidaRecorrido && bienvenidaRecorrido === tab && <BienvenidaRecorrido tab={bienvenidaRecorrido} onCerrar={() => setBienvenidaRecorrido(null)} onEmpezar={() => { setRecorrido(bienvenidaRecorrido); setBienvenidaRecorrido(null); }} onGuia={() => { setBienvenidaRecorrido(null); setHelpStartTab(tab); setShowHelp(true); }} />}
       {recorrido && recorrido === tab && RECORRIDOS[recorrido] && <Recorrido key={recorrido} pasos={RECORRIDOS[recorrido]} onTerminar={() => setRecorrido(null)} siguiente={siguienteRecorrido(recorrido)} onSeguir={(t) => { setRecorrido(null); setTab(t); setTimeout(() => setRecorrido(t), 450); }} />}
@@ -38225,13 +38851,14 @@ export default function App() {
       )}
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
       {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
+      {avisoDescarga && <AvisoDescarga key={avisoDescarga.titulo} {...avisoDescarga} onDeshacer={deshacerDescarga} onClose={() => setAvisoDescarga(null)} />}
       {cycleCompleteNotice && !showCycleShareImage && (
         <div className="fixed inset-0 z-[125] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={() => setCycleCompleteNotice(null)}>
           <div className="modal-rutina modal-pop-in !max-w-sm" role="dialog" aria-modal="true" aria-label={`Cerraste el ciclo ${cycleCompleteNotice.cycleNumber}`} onClick={(e) => e.stopPropagation()}>
             <div className="modal-rutina-cabeza">
               <div className="min-w-0">
                 <h3 className="ficha-titulo">Cerraste el ciclo {cycleCompleteNotice.cycleNumber}</h3>
-                <p className="ficha-bajada">El entrenamiento y la descarga, hechos. Arranca uno nuevo con tus marcas de ahora.</p>
+                <p className="ficha-bajada">{(getProfileSettings(profile).descargasSalteadas || []).some((s) => s.ciclo === cycleCompleteNotice.cycleNumber) ? "Pasaste directo al que sigue, sin la descarga." : "El entrenamiento y la descarga, hechos."} Arranca uno nuevo con tus marcas de ahora.</p>
               </div>
               <button onClick={() => setCycleCompleteNotice(null)} aria-label="Cerrar" className="boton-redondo shrink-0"><X size={17} /></button>
             </div>
@@ -38450,6 +39077,14 @@ function AvisoSesionPerdida({ googleUid, profile, nombre, cycleStart, onUpdatePr
   );
 }
 
+// Cambiaste la semana con el sello (o con Kettle): se puede volver atrás.
+function AvisoDescarga({ titulo, texto, onDeshacer, onClose }) {
+  const cerrar = useRef(onClose);
+  useEffect(() => { cerrar.current = onClose; });
+  useEffect(() => { const t = setTimeout(() => cerrar.current(), 12000); return () => clearTimeout(t); }, []);
+  return <AvisoArriba tipo="ok" icono={<Check size={18} />} titulo={titulo} onCerrar={onClose} texto={<>{texto} <button onClick={onDeshacer} className="aviso-arriba-accion">Deshacer</button></>} />;
+}
+
 // Sin lugar en el teléfono (2.3): lo avisa una vez por apertura.
 function AvisoSinEspacio() {
   const [ver, setVer] = useState(SIN_ESPACIO);
@@ -38476,11 +39111,12 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
   window.__dibujos = { drawPRShareCard, drawCycleShareCard, drawPeriodShareCard, drawMuscleRankShareCard, drawSocialProfileShareCard, drawSocialProfileQrCard, dibujarTicket, dibujarManoAMano, dibujarPizarra, dibujarHojaRutina, armarTicket: typeof armarTicket === "function" ? armarTicket : null, MUSCLE_GROUPS, RANK_TIERS };
 }
 
-// Lo que usan los resúmenes de src/resumenes.jsx (se cargan aparte, con React.lazy).
+// Lo que usan los resúmenes de src/resumenes.jsx (se cargan aparte, con React.lazy)
+// y loQueDiriaKettle, para el chat que le va a dar pantalla a Kettle.
 /* eslint-disable react-refresh/only-export-components */
 export {
   ANTERIOR_POLY_ORDER, ANTERIOR_POLY_POINTS, POSTERIOR_POLY_ORDER, POSTERIOR_POLY_POINTS, MUJER_ANTERIOR_POLY_POINTS, MUJER_POSTERIOR_POLY_POINTS,
   BODY_HIGHLIGHTER_SLUG_MAP, MarcaPesa, MarcasTiza, MedallaMes, NOMBRES_MES, LETRAS_SEMANA, DIAS_DE_LA_SEMANA, capaDeVentanas, capitalizar, computePrefixRecap,
-  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal,
+  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal, loQueDiriaKettle,
 };
 /* eslint-enable react-refresh/only-export-components */
