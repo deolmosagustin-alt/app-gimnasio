@@ -49,6 +49,7 @@ import {
 } from "./utils";
 // Feature social (amigos + entrenador/alumno) — todo el acceso a Firestore
 // de esto vive en social.js, App.jsx solo llama y dibuja el resultado.
+import { permisoIA, cumpleValido, conectarPermiso } from "./ia-permiso.js";
 import {
   isValidUsername, normalizeUsername, lookupUserByUsername, buscarPorNombre, crearUsuarioAutomatico, canjearCodigo,
   syncPublicProfile, olvidarEspejo, sacarMisRetos, getPublicBasic, getPublicFull,
@@ -972,7 +973,8 @@ const mensajeSinCupoIA = () => `Llegaste a los ${cupoDeHoy()} pedidos de IA de h
 // tosco"): el servidor manda una línea JSON por pedazo de texto (ver api/ia.js,
 // `enVivo`). Se va pasando el texto acumulado a `alTexto` para dibujarlo; al
 // final devuelve lo mismo que la respuesta de siempre ({ text, sources, modelo }).
-const mensajeSinCupoGlobal = (vuelve) => {
+const mensajeSinCupoGlobal = (vuelve, enUnRato = false) => {
+  if (enUnRato) return "Kettle está con mucha gente. Probá de nuevo en un par de minutos. No se te descontó esta consulta.";
   const hora = vuelve ? horaAR(vuelve) : null;
   return `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
 };
@@ -996,7 +998,7 @@ async function leerRespuestaEnVivo(response, alTexto) {
       else if (ev.t === "fin") fin = ev;
       else if (ev.t === "error") {
         // La consulta la devuelve quien llama, una sola vez (ver enviarMensajeIA).
-        throw new Error(ev.sinCupoGlobal ? mensajeSinCupoGlobal(ev.vuelve) : ev.error || "La IA no pudo contestar.", { cause: "server" });
+        throw new Error(ev.sinCupoGlobal ? mensajeSinCupoGlobal(ev.vuelve, ev.enUnRato) : ev.error || "La IA no pudo contestar.", { cause: "server" });
       }
     }
   }
@@ -1012,6 +1014,9 @@ async function leerRespuestaEnVivo(response, alTexto) {
 // una de las seis pantallas que usan IA — si mañana aparece una séptima, el
 // cupo la cubre sola.
 async function fetchIA(payload, { gratis = false, tipo = null, reintento = false, ...opts } = {}) {
+  // Desde los 18 (23/12, ver ia-permiso.js). Cada pantalla ya lo pidió antes de
+  // arrancar su reloj; acá es la red de seguridad, y no gasta cupo.
+  await permisoIA();
   // `gratis`: el segundo pedido automático cuando a una rutina le faltó su
   // bloque (ver enviarMensajeIA): no es otra pregunta de la persona.
   if (!gratis) actualizarUsoIA({ sumarme: true });
@@ -1026,7 +1031,7 @@ async function fetchIA(payload, { gratis = false, tipo = null, reintento = false
   const res = await fetch(apiUrl("/api/ia"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, adulto: true }),
     ...opts,
   });
   // Sin cupo para todos (la cuota gratis del día se terminó): la consulta no
@@ -1036,8 +1041,7 @@ async function fetchIA(payload, { gratis = false, tipo = null, reintento = false
     const datos = await res.clone().json().catch(() => null);
     if (datos?.sinCupoGlobal) {
       if (!gratis) devolverCupoIA();
-      const hora = datos.vuelve ? horaAR(datos.vuelve) : null;
-      const error = `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
+      const error = mensajeSinCupoGlobal(datos.vuelve, datos.enUnRato);
       return new Response(JSON.stringify({ ...datos, error }), { status: 503, headers: { "Content-Type": "application/json" } });
     }
   }
@@ -1804,6 +1808,7 @@ function pickWarmupDrills(exercises) {
 // siempre — mismo patrón de "chat de una sola pasada, pedí JSON puro"
 // que ya usa PersonalizedRoutineWizard.generateRoutine.
 async function generateWarmupWithAI(dayExercises, dayLabel) {
+  await permisoIA("calentamiento");
   const catalog = MOBILITY_DRILLS.map((d) => `${d.key}: ${d.name} (${d.dur})`).join("\n");
   const exList = (dayExercises || []).map((e) => `${e.name} (${e.muscle})`).join(", ") || "sin ejercicios cargados todavía";
   const prompt = [
@@ -18000,6 +18005,50 @@ function ConfirmarSello({ caso, settings, semana = 1, onSi, onNo }) {
     capaDeVentanas()
   );
 }
+// EL CUMPLEAÑOS, ANTES DE LA PRIMERA CONSULTA (23/12): la IA es desde los 18.
+// Se pide una vez, con el mismo campo de Editar perfil, y queda guardado. No
+// dice desde qué edad se puede, para no invitar a poner otra fecha.
+function EdadParaIA({ profile, onUpdateProfile }) {
+  const [abierta, setAbierta] = useState(null); // { contestar }
+  const contestarRef = useRef(null);
+  const abrir = useCallback(() => new Promise((contestar) => { contestarRef.current = contestar; setAbierta({ contestar }); }), []);
+  useLayoutEffect(() => { conectarPermiso(profile, abrir); }, [profile, abrir]);
+  // Si se desarma con la pregunta abierta (salir del perfil), nadie queda esperando.
+  useEffect(() => () => { contestarRef.current?.(null); conectarPermiso(null, null); }, []);
+  const responder = (fecha) => {
+    if (fecha) onUpdateProfile({ birthDate: fecha, age: edadDe({ birthDate: fecha }) });
+    abierta.contestar(fecha);
+    setAbierta(null);
+  };
+  return abierta ? <VentanaCumple onListo={responder} onCerrar={() => responder(null)} /> : null;
+}
+function VentanaCumple({ onListo, onCerrar }) {
+  const [fecha, setFecha] = useState("");
+  const [error, setError] = useState(false);
+  useAndroidBack(onCerrar);
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[150] bg-black/70 flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onCerrar}>
+      <form className="modal-rutina modal-pop-in !max-w-sm" role="dialog" aria-modal="true" aria-labelledby="edad-ia-titulo" aria-describedby="edad-ia-texto" noValidate onKeyDown={(e) => { if (e.key === "Escape") onCerrar(); }} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (cumpleValido(fecha)) onListo(fecha); else setError(true); }}>
+        <div className="modal-rutina-cabeza">
+          <div className="min-w-0">
+            <h3 id="edad-ia-titulo" className="ficha-titulo">¿Cuándo es tu cumpleaños?</h3>
+            <p id="edad-ia-texto" className="ficha-bajada">Lo necesitamos una sola vez, para saber si podés usar la IA. Queda en tu perfil y la fecha no se le manda a la IA.</p>
+          </div>
+        </div>
+        <div className="px-[18px] pb-2">
+          <label htmlFor="edad-ia-fecha" className="ajuste-rotulo mb-1.5 block">Cumpleaños</label>
+          <input id="edad-ia-fecha" autoFocus type="date" value={fecha} min="1920-01-01" max={todayStr()} aria-invalid={error} aria-describedby={error ? "edad-ia-error" : undefined} onChange={(e) => { setFecha(e.target.value); setError(false); }} className="w-full min-w-0 bg-slate-800 border border-slate-700/50 rounded-xl px-3 py-3 text-white text-sm focus:outline-none" />
+          {error && <p id="edad-ia-error" role="alert" className="text-[12px] text-amber-400 mt-1.5">Revisá la fecha: día, mes y año.</p>}
+        </div>
+        <div className="modal-rutina-pie !border-t-0">
+          <button type="submit" className="boton-pildora w-full">Listo</button>
+          <button type="button" onClick={onCerrar} className="boton-tonal w-full">Ahora no</button>
+        </div>
+      </form>
+    </div>,
+    capaDeVentanas()
+  );
+}
 function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS, onGoToDeload, metaSemanal = null }) {
   const weekInfo = getWeekInfo(cycleStart, settings);
   // BUG ARREGLADO: este useMemo estaba DESPUÉS del `return null` de abajo.
@@ -18270,6 +18319,9 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
   };
 
   const generar = async () => {
+    // Sin IA (por la edad), el plan sale igual con la regla del entrenador.
+    let sinIA = null;
+    try { await permisoIA("plan"); } catch (e) { sinIA = e; }
     setEstado("generando"); setError("");
     guardarPrefs();
     // A la IA, cada ejercicio una vez (devuelve por nombre); después se arma el
@@ -18330,6 +18382,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
     // estaban el chat y el asistente de rutinas.
     const timeoutId = setTimeout(() => controller.abort(), 65000);
     try {
+      if (sinIA) throw sinIA;
       const res = await fetchIA(
         { action: "chat", systemPrompt: "Sos un entrenador de fuerza experto en periodización. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] },
         { signal: controller.signal, tipo: "planificar" },
@@ -18389,10 +18442,10 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
       setEstado("preview");
     } catch (e) {
       console.error("[planificador IA]", e);
-      if (!e?.sinCupo) registrarFalloIA("planificador", e, null, prompt?.length ?? null);
+      if (!e?.sinCupo && !e?.sinEdad) registrarFalloIA("planificador", e, null, prompt?.length ?? null);
       const locales = planLocal();
       if (locales.length) {
-        setPlan({ planes: locales, noReconocidos: [], local: e?.sinCupo ? "La IA no tiene cupo ahora: lo armamos con la regla del entrenador, desde tu última vez." : "La IA no respondió: lo armamos con la regla del entrenador, desde tu última vez." });
+        setPlan({ planes: locales, noReconocidos: [], local: e?.sinEdad ? e.message : e?.sinCupo ? "La IA no tiene cupo ahora: lo armamos con la regla del entrenador, desde tu última vez." : "La IA no respondió: lo armamos con la regla del entrenador, desde tu última vez." });
         setDescartados(new Set());
         setEstado("preview");
         return;
@@ -24278,13 +24331,13 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
             <p>Modus Fit respeta tu privacidad. Esta política explica qué datos recopilamos, cómo los usamos y cuáles son tus derechos.</p>
             {[
               { t: "1. Datos que recopilamos", b: "Datos de entrenamiento (series, pesos, récords), datos de perfil (nombre, email, sexo, fecha de nacimiento, altura), medidas corporales, tu foto de perfil si elegís una, fotos de progreso (sólo en tu dispositivo) y datos de cuenta Google si iniciás sesión con Google. El micrófono y la cámara, sólo cuando los usás: el micrófono para dictarle al Entrenador IA (el reconocimiento de voz de tu teléfono pasa el audio a texto y no lo guardamos) y la cámara para leer el QR de un amigo o sacarle una foto a una rutina." },
-              { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar recomendaciones del Chatbot (el texto se envía a la API de Google Gemini y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
+              { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar las respuestas de Kettle (el texto se envía a una IA, la de Google Gemini o la de Groq según tu país, y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
               { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — en Privacidad (en Social y en Perfil) elegís qué se comparte: cuándo entrenás, tus marcas (con tu sexo y tu edad), tus medidas y tu rutina, cada cosa por separado. Con el perfil privado sólo se ven tu nombre, tu foto y tu rango, y no aparecés en la búsqueda por nombre. Lo que ocultás se borra de lo compartido. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
-              { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos) y la API de Google Gemini (IA): lo que le escribís al Entrenador IA, junto con tu sexo, tu edad y un resumen de tu entrenamiento y tus rutinas (no tu nombre ni tu mail), y las fotos o archivos de una rutina que importes se envían a Google para generar la respuesta o leer la rutina. Hoy usamos el plan gratuito de la API: según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas al Entrenador IA nada que no quieras compartir. Cuando Gemini no puede contestar, el mismo texto (sin fotos) va a Groq, que no lo usa para entrenar sus modelos. Cada uno tiene su propia política de privacidad." },
+              { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos), Vercel (el servidor) y una inteligencia artificial, sólo para mayores de 18. Se le envía lo que le escribís a Kettle, tu sexo, tu edad en años y un resumen de tu entrenamiento, tus medidas y tus rutinas (no tu nombre, tu mail ni tu fecha de nacimiento), y las fotos o archivos de una rutina que importes. Cuál es depende del país desde el que te conectás, que vemos por la conexión y no guardamos. Donde el plan gratuito de Google Gemini está disponible, como Argentina, va a Google, que según sus términos puede usar esos datos para mejorar sus servicios y hacerlos revisar por personas: no escribas nada que no quieras compartir. En Europa, el Reino Unido, Suiza y los demás países va sólo a Groq, que no entrena sus modelos con eso. En el resto, Groq contesta si Gemini no puede, sin fotos." },
               { t: "5. Medición del uso", b: "Para saber si la app sirve (cuánta gente vuelve, qué se usa), medimos de forma anónima algunas acciones con Google Analytics para Firebase: que abriste la app, qué pestaña miraste, que empezaste o terminaste un entrenamiento (con su duración redondeada y cuántas series, nunca los kilos ni tus medidas), que le consultaste al Entrenador IA (no lo que le escribís), que invitaste a un amigo o compartiste algo. Va con un identificador al azar de esta instalación, sin tu nombre, tu mail ni tu cuenta, y no se usa para anuncios. Firebase Remote Config usa el mismo identificador para mandarle a la app ajustes sin publicar una versión nueva. Google estima la región por la IP y anota datos técnicos del teléfono. En Europa no medimos nada hasta pedirte permiso. Podés apagarlo en Perfil › Medir el uso de la app." },
               { t: "6. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
               { t: "7. Retención y eliminación", b: "Los datos locales permanecen hasta que desinstalás la app o eliminás tu perfil. Al eliminar tu perfil (Perfil › Eliminar perfil) se borran tus datos en la nube, tu perfil público y tu cuenta. También podés pedirlo por mail, sin la app: app-gimnasio-two.vercel.app/eliminar-cuenta.html, o escribiendo a deolmosagustin@gmail.com." },
-              { t: "8. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos." },
+              { t: "8. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos. Las funciones con inteligencia artificial son sólo para mayores de 18: si falta tu fecha de nacimiento te la pedimos antes de la primera consulta, la edad se calcula en tu teléfono y al servidor le llega sólo si sos mayor." },
               { t: "9. Tus derechos", b: "Podés acceder, corregir o eliminar tus datos desde la configuración de la app en cualquier momento. Si una respuesta de la IA te parece inapropiada, reportala con la banderita que tiene debajo." },
               { t: "10. Contacto", b: "Para preguntas sobre privacidad o solicitudes de eliminación de datos: deolmosagustin@gmail.com" },
             ].map(({ t, b }) => (
@@ -31885,6 +31938,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // antes que este corte.
       userAbortedRef.current = false;
       try {
+        await permisoIA(opciones.rutina ? "rutina" : "chat");
         // Reintento automático (una sola vez, con una pequeña pausa): la
         // mayoría de los "la IA no responde" eran una falla de RED/timeout
         // puntual (una conexión que cortó un instante), no un problema real
@@ -32042,6 +32096,10 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         if (err.name === "AbortError" && userAbortedRef.current) return;
         // Quedarse sin cupo no es una falla de la IA: no ensucia la
         // bitácora de fallos ni se disfraza de error de conexión.
+        if (err.sinEdad) {
+          setMessages((prev) => [...prev, { role: "assistant", text: err.message, local: true, date: new Date().toISOString() }], targetConvId);
+          return;
+        }
         if (err.sinCupo) {
           const conPremium = necesitaPremium();
           setMessages((prev) => [...prev, { role: "assistant", text: conPremium ? `${mensajeSinCupoIA()} Con Premium tenés ${cupoPremium()} por día.` : mensajeSinCupoIA() }], targetConvId);
@@ -32057,7 +32115,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         setMessages((prev) => [...prev, {
           role: "assistant",
           text: isTimeout
-            ? "Tardé demasiado en responder (más de un minuto). El plan gratuito de Gemini tiene momentos pico: esperá un poco y volvé a intentar."
+            ? "Tardé demasiado en responder (más de un minuto). Hay momentos con mucha gente: esperá un poco y volvé a intentar."
             : serverMsg
               ? serverMsg
               : "Uy, no me pude conectar. Revisá tu conexión o probá de nuevo en un momento."
@@ -32273,7 +32331,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
   // mucho que me haga esa encuesta y después ya me muestre el mensaje
   // interactivo en el que si confirmás te agrega la rutina de una vez"). Todo
   // en una tarjeta, sin ida y vuelta con la IA: un solo pedido al final.
-  const abrirEncuestaRutina = (pedido = null) => {
+  const abrirEncuestaRutina = async (pedido = null) => {
+    // Antes de la encuesta y no al final: nadie la completa para enterarse de que no.
+    try { await permisoIA("rutina"); } catch (e) {
+      setMessages([...messages, { role: "user", text: pedido || "Armame una rutina", date: new Date().toISOString() }, { role: "assistant", text: e.message, local: true, date: new Date().toISOString() }]);
+      return;
+    }
     const dias = Object.values(cronogramaDe(profile) || {}).filter(Boolean).length;
     const nivel = { principiante: "nuevo", intermedio: "1a3", avanzado: "mas3" }[settings?.planNivel] || "1a3";
     const objetivo = { fuerza: "fuerza", hipertrofia: "musculo", mantenimiento: "forma" }[settings?.planObjetivo] || "musculo";
@@ -33080,6 +33143,8 @@ function ImportRoutineModal({ onImport, onEditar = null, onClose, inicial = null
   // Con la IA: el texto y las fotos que se le pasan (no los del estado, que
   // puede no estar al día todavía).
   const leerConIA = async ({ texto, fotos, nombre }) => {
+    setNotice("");
+    try { await permisoIA("importar"); } catch (e) { setNotice(e.message); return; }
     const control = new AbortController();
     abortRef.current = control;
     setNotice(""); setEstado("ia");
@@ -33760,7 +33825,8 @@ function PersonalizedRoutineWizard({ profile, onUpdateProfile, onCreateRoutine, 
       chips: [{ v: "hipertrofia", l: "💪 Ganar músculo" }, { v: "fuerza", l: "🏋️ Ganar fuerza" }, { v: "potencia", l: "⚡ Potencia" }, { v: "grasa", l: "🔥 Perder grasa" }, { v: "resistencia", l: "🏃 Resistencia" }, { v: "salud", l: "❤️ Salud general" }] },
     { key: "focus", icon: <Flame size={18} />, q: "¿Querés priorizar algún grupo muscular?", hint: "Opcional, podés elegir varios o saltear", multi: true, optional: true,
       chips: [{ v: "pecho", l: "Pecho" }, { v: "espalda", l: "Espalda" }, { v: "hombros", l: "Hombros" }, { v: "brazos", l: "Brazos" }, { v: "piernas", l: "Piernas" }, { v: "gluteo", l: "Glúteos" }, { v: "core", l: "Core / Abs" }] },
-  ];
+  // Con el cumpleaños cargado (se pide antes de entrar acá), la edad ya se sabe.
+  ].filter((s) => s.key !== "age" || !profile?.birthDate);
   const current = STEPS[step];
   const isLastQuestion = step === STEPS.length - 1;
   // BUG FIX (encontrado auditando): pantalla de página completa, sin esto
@@ -34362,6 +34428,12 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
   const [mode, setMode] = useState("catalog");
 
   const [showWizard, setShowWizard] = useState(false);
+  // La edad se mira antes de las preguntas, no al final (ver ia-permiso.js).
+  const [avisoSinIA, setAvisoSinIA] = useState("");
+  const abrirWizard = async () => {
+    setAvisoSinIA("");
+    try { await permisoIA("rutina"); setShowWizard(true); } catch (e) { setAvisoSinIA(e.message); }
+  };
   const [createOpen, setCreateOpen] = useState(false);
   const [showPresetsForced, setShowPresetsForced] = useState(false);
   const [editingRoutineId, setEditingRoutineId] = useState(null);
@@ -34593,11 +34665,12 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             </button>
             {createOpen && (
               <div className="eleccion-sub tab-fade-in">
-                <button onClick={() => setShowWizard(true)} className="eleccion-fila sub">
+                <button onClick={abrirWizard} className="eleccion-fila sub">
                   <span className="icono-suelto"><Sparkles size={17} /></span>
                   <span className="flex-1 min-w-0"><b>Con la IA</b><small>Respondé unas preguntas y arma tu plan</small></span>
                   <ChevronRight size={16} className="eleccion-chevron" />
                 </button>
+                {avisoSinIA && <p className="ficha-aviso" role="status"><Info size={15} /> {avisoSinIA}</p>}
                 <button onClick={() => { setEditingRoutineId(null); setMode("builder"); }} className="eleccion-fila sub">
                   <span className="icono-suelto"><Edit3 size={16} /></span>
                   <span className="flex-1 min-w-0"><b>A mano</b><small>Elegís cada día, ejercicio y serie</small></span>
@@ -37670,6 +37743,7 @@ export default function App() {
         </div>
       </div>
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
+      <EdadParaIA profile={profile} onUpdateProfile={handleUpdateProfile} />
       {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
     </>
   );
@@ -37798,6 +37872,7 @@ export default function App() {
         />
       )}
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
+      <EdadParaIA profile={profile} onUpdateProfile={handleUpdateProfile} />
       {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
       {avisoDescarga && <AvisoDescarga key={avisoDescarga.titulo} {...avisoDescarga} onDeshacer={deshacerDescarga} onClose={() => setAvisoDescarga(null)} />}
       {cycleCompleteNotice && !showCycleShareImage && (
