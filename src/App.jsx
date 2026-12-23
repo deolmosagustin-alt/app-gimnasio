@@ -18516,7 +18516,7 @@ function TusSemanas({ logs, sessions, metaSemanal = null }) {
       </div>
       <CajonesSemanas semanas={semanas} meta={metaSemanal} alto={118} animar={!yaAnimado && cajonesHoy} />
       <PisoGoma>
-        <button onClick={() => pedirResumenDeCiclo()} className="enlace-suave escalera-enlace"><Trophy size={13} /> Mis marcas de estas semanas</button>
+        <button onClick={() => pedirResumenDeCiclo()} className="enlace-suave escalera-enlace"><Trophy size={13} /> Mis marcas</button>
       </PisoGoma>
     </section>
   );
@@ -24477,6 +24477,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
   const cronograma = cronogramaDe(profile);
   const metaSemanal = cronograma ? Object.values(cronograma).filter(Boolean).length || null : null;
   const semanasCiclo = sinCiclo ? [] : semanasDelCiclo(cycleStart, settings, { logs: profile?.logs });
+  const inicioDelCiclo = !sinCiclo && cycleStart ? fechasDeCiclo(cycleStart, settings).desde : null;
   const ultimas = sinCiclo ? ultimasSemanas(getTrainedDateSet(profile?.logs || {}, profile?.trainingSessions || []), metaSemanal) : null;
   const updateSettings = (patch) => onUpdateProfile({ settings: { ...settings, ...patch } });
   const adjustRest = (key, delta) => updateSettings({ [key]: Math.min(600, Math.max(30, settings[key] + delta)) });
@@ -24822,16 +24823,16 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
           : weekInfo && <div className="ciclo-perfil"><CajonesCiclo semanas={semanasCiclo} trainWeeks={weekInfo.trainWeeks} alto={104} /></div>}
         {!sinCiclo && <>
         <div className="ciclo-inicio">
-          <p className="min-w-0 flex-1">{cycleStart ? <>Ciclo {weekInfo?.cycleNumber || 1}, desde el <b>{fechaLargaAR(cycleStart)}</b></> : "Todavía no elegiste cuándo empezó tu ciclo."}</p>
+          <p className="min-w-0 flex-1">{cycleStart ? <>Ciclo {weekInfo?.cycleNumber || 1}, desde el <b>{fechaLargaAR(new Date(`${inicioDelCiclo}T12:00:00`))}</b></> : "Todavía no elegiste cuándo empezó tu ciclo."}</p>
           {!showCycleSetup && <button onClick={() => setShowCycleSetup(true)} className="boton-tonal shrink-0 !min-h-10 !text-[13px]">{cycleStart ? "Cambiar" : "Elegir"}</button>}
         </div>
         {showCycleSetup && (
           <div className="ciclo-fecha bounce-in">
             <label htmlFor="cycle-date-input" className="ciclo-fecha-rotulo">¿Cuándo empezaste el ciclo actual?</label>
-            <input ref={cicloFechaRef} type="date" id="cycle-date-input" className="ciclo-fecha-campo" defaultValue={cycleStart ? localDateStr(new Date(cycleStart)) : todayStr()} />
+            <input ref={cicloFechaRef} type="date" id="cycle-date-input" className="ciclo-fecha-campo" defaultValue={inicioDelCiclo || todayStr()} />
             <div className="flex gap-2">
               <button onClick={() => setShowCycleSetup(false)} className="boton-tonal flex-1">Cancelar</button>
-              <button onClick={() => { const val = cicloFechaRef.current?.value; if (val) { const [y, m, d] = val.split("-").map(Number); onSetCycleStart(new Date(y, m - 1, d)); setShowCycleSetup(false); } }} className="boton-pildora flex-1">Guardar</button>
+              <button onClick={() => { const val = cicloFechaRef.current?.value; if (val && val === inicioDelCiclo) setShowCycleSetup(false); else if (val) { const [y, m, d] = val.split("-").map(Number); onSetCycleStart(new Date(y, m - 1, d)); setShowCycleSetup(false); } }} className="boton-pildora flex-1">Guardar</button>
             </div>
           </div>
         )}
@@ -31163,6 +31164,7 @@ function planDeLoDemas(action, ctx) {
     if (action.inicioDelCiclo) inicio = (fechasDe(action.inicioDelCiclo, todayStr()) || [])[0] || null;
     else if (semana > 0 && semana <= 16) inicio = localDateStr(new Date(new Date(`${lunesIsoDe(todayStr())}T12:00:00`).getTime() - (semana - 1) * 7 * 86400000));
     if (inicio && !onSetCycleStart) inicio = null;
+    if (inicio && (patch.deloadEnabled ?? settings?.deloadEnabled) === false) return noSePudo("Sin descarga no hay ciclo", ["Entrenás de corrido y tu plan sigue solo.", "Si querés entrenar por ciclos, pedime que prenda las semanas de descarga."]);
     if (!cambios.length && !inicio) return iguales ? noSePudo("Ya está así", ["No hay nada que cambiar."]) : null;
     return {
       kind: "settings", title: formato ? `Formato "${formato.nombre}"` : inicio ? "Cambiar tu ciclo" : cambios.length === 1 ? "Cambiar un ajuste" : "Cambiar ajustes",
@@ -31215,9 +31217,10 @@ function planDeLoDemas(action, ctx) {
     if (!conPlan.length) return noSePudo("No tenés un plan cargado", ["Cada serie persigue tu récord. Si querés, te armo uno."]);
     const enPausa = settings?.trainingMode !== "planned";
     if (action.op === "seguir") {
-      const planes = planesParaSeguir(activa.def, profile?.logs || {}, settings, CICLO_ACTUAL, getWeekInfo(cycleStart, settings)?.weekInCycle || 1, fechasDeSesiones(profile?.trainingSessions));
-      if (!planes.length) return noSePudo("Tu plan todavía no terminó", ["Se sigue cuando empieza un ciclo nuevo."]);
-      return { kind: "list", title: "Seguir el plan en este ciclo", items: agruparPlanes(planes).slice(0, 8).map((g) => `${activa.model.exerciseById[g.exerciseId]?.name}: desde ${textoDeMeta(g.entries[0], settings?.weightUnit || "kg")}`), confirmLabel: "Seguir el plan", confirm: () => { onCreateRoutine(activa.id, comoPropia(applyProgressionToRoutine(activa.def, planes))); onUpdateSettings({ trainingMode: "planned" }); } };
+      const infoPlan = getWeekInfo(cycleStart, settings);
+      const planes = planesParaSeguir(activa.def, profile?.logs || {}, settings, CICLO_ACTUAL, infoPlan?.continuo ? 1 : infoPlan?.weekInCycle || 1, fechasDeSesiones(profile?.trainingSessions));
+      if (!planes.length) return noSePudo("Tu plan todavía no terminó", [infoPlan?.continuo ? "Sin descargas no termina: sigue de a poco." : "Se sigue cuando empieza un ciclo nuevo."]);
+      return { kind: "list", title: infoPlan?.continuo ? "Seguir el plan" : "Seguir el plan en este ciclo", items: agruparPlanes(planes).slice(0, 8).map((g) => `${activa.model.exerciseById[g.exerciseId]?.name}: desde ${textoDeMeta(g.entries[0], settings?.weightUnit || "kg")}`), confirmLabel: "Seguir el plan", confirm: () => { onCreateRoutine(activa.id, comoPropia(applyProgressionToRoutine(activa.def, correrPlanes(planes, semanasAntes(infoPlan))))); onUpdateSettings({ trainingMode: "planned" }); } };
     }
     if (!["pausar", "reanudar", "quitar"].includes(action.op)) return null;
     let cuales = conPlan;
@@ -32619,7 +32622,6 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const otrasRutinas = Object.entries(profile?.routines || {}).filter(([id]) => id !== activeRoutineId).map(([id, entry]) => resolveRoutineDef(entry, id)?.name).filter(Boolean);
       // Semana actual del ciclo y qué toca hoy: los calcula LA APP (no se le
       // pide a la IA que los deduzca).
-      const weekInfoForAI = cycleStart ? getWeekInfo(cycleStart, settings) : null;
       const dayKeyHoy = cronogramaDe(profile)?.[todayWeekdayKey()] || null;
       const diaEnCurso = profile?.activeSession?.dayKey || dayKeyHoy;
       const esDescarga = esSemanaDeDescarga(cycleStart, settings);
@@ -38226,7 +38228,7 @@ export default function App() {
   const cambiosDeCiclo = (t, updates) => {
     if (+t.cycleStart !== +(cycleStart || 0)) { setCycleStartState(t.cycleStart); saveCycleStart(t.cycleStart); }
     try { localStorage.setItem(`modusfit_ciclo_resumen_${activeProfile}`, String(Math.max(t.ciclo - 1, Number(localStorage.getItem(`modusfit_ciclo_resumen_${activeProfile}`)) || 0))); } catch { /* sin almacenamiento */ }
-    return { ...updates, settings: { ...updates.settings, ...t.settings }, lastSeenCycleNumber: t.ciclo, ...(profile.activeSession?.deload ? { activeSession: { ...profile.activeSession, deload: false } } : {}) };
+    return { ...updates, settings: { ...updates.settings, ...t.settings }, lastSeenCycleNumber: t.ciclo, ...(profile?.activeSession?.deload ? { activeSession: { ...profile.activeSession, deload: false } } : {}) };
   };
   const handleUpdateProfile = (updates) => {
     const cambio = updates?.settings ? cambioDeDescargas(cycleStart, getProfileSettings(profile), updates.settings) : null;
@@ -38251,9 +38253,14 @@ export default function App() {
     });
   };
 
+  // Las descargas apagadas desde antes del 22/12 (o en la bienvenida, sin fecha):
+  // se anota dónde quedó la cuenta, así el plan sigue y no da la vuelta.
+  const ajustesCiclo = profile ? getProfileSettings(profile) : null;
+  const faltaSinCiclo = ajustesCiclo?.deloadEnabled === false && (!ajustesCiclo.sinCiclo?.desde || !cycleStart);
+
   // EL RESUMEN DEL CICLO: se abre al pedirlo (el botón de "Tu ciclo") y solo,
   // una vez, cuando terminan las semanas de entrenamiento de un ciclo (al
-  // entrar en la descarga o, sin descarga, al empezar el siguiente).
+  // entrar en la descarga). Sin descarga no hay ciclo y sólo se abre al pedirlo.
   const nombresDeEjercicios = useMemo(() => {
     const mapa = {};
     Object.entries(profile?.routines || {}).forEach(([id, entrada]) => {
@@ -38360,7 +38367,7 @@ export default function App() {
   };
   // Elegir a mano cuándo empezó el ciclo (Perfil y Kettle): las descargas
   // salteadas eran de la cuenta anterior.
-  const elegirInicioDelCiclo = (d) => { handleSetCycleStart(d); if (getProfileSettings(profile).descargasSalteadas) handleUpdateSettings({ descargasSalteadas: null }); };
+  const elegirInicioDelCiclo = (d) => { handleSetCycleStart(d); handleUpdateProfile((p) => ({ settings: { ...getProfileSettings(p), descargasSalteadas: null, cicloPrevio: null } })); };
   // HACER LA DESCARGA O SALTEARLA, por un solo camino (22/12): lo usan el sello
   // de la placa del día y Kettle. Con `true`, esta semana pasa a descarga sin
   // correr el ciclo; con `false`, vuelve a entrenamiento o, si es la descarga
@@ -38400,10 +38407,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salteo, activeProfile]);
 
-  // Las descargas apagadas desde antes del 22/12 (o en la bienvenida, sin fecha):
-  // se anota dónde quedó la cuenta, así el plan sigue y no da la vuelta.
-  const ajustesCiclo = profile ? getProfileSettings(profile) : null;
-  const faltaSinCiclo = ajustesCiclo?.deloadEnabled === false && (!ajustesCiclo.sinCiclo?.desde || !cycleStart);
+  // Ver faltaSinCiclo, más arriba.
   useEffect(() => {
     if (!faltaSinCiclo) return undefined;
     const t = setTimeout(() => {
