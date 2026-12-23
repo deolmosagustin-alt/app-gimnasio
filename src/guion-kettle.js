@@ -11,7 +11,7 @@ export const GUION = {
     { sel: ".dia-hero .barra-cargada", di: "Por cada serie que hacés, cargo un disco. Barra llena, día terminado." },
     { sel: '[data-recorrido="iniciar"]', di: "Cuando llegues al gimnasio, tocá este botón y arranco el reloj." },
     { sel: ".ejercicio.abierto .foco-visor", toca: EJ, di: "Acá ya te escribí las reps y los kilos de hoy. Hacés la serie y tocás el ✓." },
-    { sel: ".ejercicio.abierto .foco-refs", toca: EJ, di: "El reloj es lo que hiciste la vez pasada. La copa, tu récord." },
+    { sel: ".ejercicio.abierto .foco-refs", toca: EJ, di: "El reloj es lo que hiciste la vez pasada. Tocalo y te muestro tu récord." },
     { sel: 'section[aria-label="Tu plan"]', di: "Y esta es tu hoja. Si querés una meta para cada semana, la armamos." },
   ],
   progreso: [

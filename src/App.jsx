@@ -7417,8 +7417,7 @@ label.ajuste-rotulo { display: block; }
 .light-mode .tq-madera { fill: #b48f62; }
 
 /* Rutinas: el rack de dos pisos, sobre el cemento, sin espejo. */
-.rutina-activa.rack-nuevo { background: linear-gradient(#23252a, #1d1f23) !important; padding-left: 16px; padding-right: 16px; }
-.light-mode .rutina-activa.rack-nuevo { background: linear-gradient(#e3e5e9, #d7d9de) !important; }
+.rutina-activa.rack-nuevo { background: var(--surface-1) !important; padding-left: 16px; padding-right: 16px; }
 .rutina-activa.rack-nuevo::before, .rutina-activa.rack-nuevo::after { display: none; }
 /* El marco: dos caños ovalados negros que bajan hasta el piso, con regatón. */
 .bandeja { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0 6px; list-style: none; position: relative; }
@@ -7506,7 +7505,7 @@ label.ajuste-rotulo { display: block; }
 /* Rutinas: la pared con personalidad. El marco de la placa como el del
    casillero, el "Tu rutina" en un pedazo de cinta, la banda elástica y el
    magnesio de una mano. */
-.rutina-activa.rack-nuevo { box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 0 6px rgba(0,0,0,.2), inset 0 0 0 7px rgba(255,255,255,.05), 0 12px 30px -18px rgba(0,0,0,.8) !important; }
+.rutina-activa.rack-nuevo { box-shadow: var(--placa-canto) !important; }
 .light-mode .rutina-activa.rack-nuevo { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 0 0 6px rgba(255,255,255,.4), inset 0 0 0 7px rgba(0,0,0,.06), 0 12px 30px -18px rgba(0,0,0,.35) !important; }
 .pared-cinta { display: inline-block; padding: 2px 12px 3px; font-size: 19px; font-weight: 700; color: #23232a; background: linear-gradient(#e9e2cc, #dcd3b8); box-shadow: 0 2px 3px rgba(0,0,0,.4); rotate: -3deg;
   clip-path: polygon(0 4%, 6% 0, 14% 5%, 24% 0, 34% 4%, 46% 0, 58% 5%, 70% 0, 82% 4%, 92% 0, 100% 5%, 100% 95%, 93% 100%, 84% 96%, 72% 100%, 60% 95%, 48% 100%, 36% 96%, 24% 100%, 12% 95%, 0 100%); }
@@ -7710,7 +7709,11 @@ label.ajuste-rotulo { display: block; }
 .light-mode .rutina-activa.rack-nuevo > .rack-escena { box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 1px 0 rgba(0,0,0,.12); }
 .rutina-activa.rack-nuevo > .rack-escena > * { position: relative; z-index: 1; }
 /* El dibujo del Balance en su recuadro hundido, del alto de los cajones del ciclo. */
-.balance-escena { padding: 14px 14px 10px; border-radius: 18px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+.balance-escena { padding: 14px 14px 10px; }
+.recuadro-hundido.lista { padding: 4px 10px 12px; }
+.recuadro-hundido .cronograma-fila { grid-template-columns: 2.2em minmax(0, 1fr); gap: 8px; }
+.recuadro-hundido .cronograma-opciones { gap: 5px; }
+.recuadro-hundido .cronograma-op { padding: 0 9px; }
 .balance-escena .barra-equilibrio { max-width: 260px; }
 /* ── RUTINAS Y KETTLE, LO ELEGIDO EL 21/12 ── */
 /* El nombre fundido en la bocha: relieve de la misma goma. */
@@ -7758,8 +7761,9 @@ label.ajuste-rotulo { display: block; }
 
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
-.rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: min(calc(15px * var(--escala-letra, 1)), 4.4vw); font-weight: 700; background: color-mix(in oklab, var(--c, var(--tono)) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--tono)) 22%, transparent); }
-.rack-acciones .boton-tonal[aria-expanded="true"] { background: color-mix(in oklab, var(--c, var(--tono)) 24%, var(--surface-2)); }
+.rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: min(calc(15px * var(--escala-letra, 1)), 4.4vw); font-weight: 700; color: var(--text-strong); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+.rack-acciones .boton-tonal > svg { color: var(--text-muted); }
+.rack-acciones .boton-tonal[aria-expanded="true"] { background: var(--surface-3); }
 
 
 /* ── QUÉ VES AL REGISTRAR, APLICADO (04/11) ── */
@@ -8105,6 +8109,13 @@ label.ajuste-rotulo { display: block; }
 .foco-refs .foco-ref { margin-left: 0; align-items: center; gap: 4px; }
 .foco-ref.antes .foco-ref-icono { color: var(--text-faint); }
 .foco-ref.record .foco-ref-icono { color: var(--record); opacity: 1; }
+button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
+.ref-interruptor { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque); }
+.ref-interruptor > span { display: grid; place-items: center; width: 24px; height: 20px; border-radius: 999px; color: var(--text-faint); transition: background var(--dur-chico), color var(--dur-chico); }
+.ref-interruptor > span.on { background: var(--surface-3); color: var(--text-strong); }
+.foco-ref.record .ref-interruptor > span.on { color: var(--record); }
+.foco-corregir { position: relative; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-faint); }
+.foco-corregir::after { content: ""; position: absolute; inset: -10px -3px -10px -17px; }
 
 /* ── LA LISTA DE EJERCICIOS (13/11): a la derecha, qué cargar; las rayitas de
    las series un poco más grandes y la flecha más callada. El ejercicio
@@ -16541,24 +16552,37 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         ) : !lastSession && !recordVisto ? (
           <span className="foco-ref">primera vez</span>
         ) : (
-          <span className="foco-refs" data-recorrido="marcas-serie">
-            {lastSession && !pasadaEsRecord && (
-              <span className="foco-ref antes" aria-label={`La vez pasada${lastSession.deSerie ? `, en la serie ${lastSession.deSerie}` : ""}: ${marcaDicha(lastSession)}`}>
-                <History size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(lastSession, pesoApp)}</b>
+          // La vez pasada ⇄ el récord (23/12, pedido: "antes se switchaba
+          // tocándolo… a mí me gustaba eso"): se ve uno y se toca para ver el
+          // otro, en todas las series (`settings.refDelPlan`). Con el récord a
+          // la vista, el lápiz lo corrige. Con uno solo no hay qué alternar.
+          (() => {
+            const hayDos = !!(lastSession && recordVisto && !pasadaEsRecord);
+            const verRecord = !lastSession || pasadaEsRecord || (hayDos && fieldSettings?.refDelPlan === "record");
+            const ref = verRecord ? recordVisto : lastSession, alterna = hayDos && !!onUpdateSettings;
+            const dicho = `${pasadaEsRecord ? "La vez pasada hiciste tu récord" : verRecord ? "Tu récord" : "La vez pasada"}${ref.deSerie ? `, en la serie ${ref.deSerie}` : ""}: ${marcaDicha(ref)}`;
+            const Tag = alterna ? "button" : "span";
+            return (
+              <span className="foco-refs" data-recorrido="marcas-serie">
+                {verRecord && currentPR && (
+                  <button onClick={abrirCorreccion} className="foco-corregir" aria-label="Corregir tu récord"><Edit3 size={13} aria-hidden="true" /></button>
+                )}
+                <Tag className={`foco-ref ${verRecord ? "record" : "antes"} ${alterna ? "alterna" : ""}`} aria-label={`${dicho}${alterna ? `. Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}`}
+                  {...(alterna ? { onClick: () => { haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); } } : { role: "img" })}>
+                  {alterna ? (
+                    <span className="ref-interruptor" aria-hidden="true">
+                      <span className={verRecord ? "" : "on"}><History size={12} /></span>
+                      <span className={verRecord ? "on" : ""}><Trophy size={12} /></span>
+                    </span>
+                  ) : <>
+                    {(!verRecord || pasadaEsRecord) && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
+                    {verRecord && <Trophy size={12} className="foco-ref-icono" aria-hidden="true" />}
+                  </>}
+                  <b aria-hidden="true">{textoDeMarca(ref, pesoApp)}</b>
+                </Tag>
               </span>
-            )}
-            {!currentPR && recordVisto && (
-              <span className="foco-ref record" aria-label={`Tu récord en la serie ${recordVisto.deSerie}: ${marcaDicha(recordVisto)}`}>
-                <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(recordVisto, pesoApp)}</b>
-              </span>
-            )}
-            {currentPR && (
-              <button onClick={abrirCorreccion} className="foco-ref record" aria-label={`${pasadaEsRecord ? "La vez pasada hiciste tu récord" : "Tu récord"}: ${marcaDicha(currentPR)}. Tocá para corregirlo`}>
-                {pasadaEsRecord && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
-                <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(currentPR, pesoApp)}</b>{override?.manual && <Edit3 size={11} className="opacity-60 self-center" aria-hidden="true" />}
-              </button>
-            )}
-          </span>
+            );
+          })()
         )}
       </div>
 
@@ -26932,7 +26956,7 @@ function PrivacidadModal({ profile, onUpdateProfile, onClose }) {
   );
 }
 
-function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, isTrainerOfThisPerson = false, openComparing = false, esYo = false, onBack, onProposalSent, onActivateRoutine, onRemoveFriend = null, aplauso = null, retos = null }) {
+function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, isTrainerOfThisPerson = false, openComparing = false, esYo = false, onUpdateProfile = null, onBack, onProposalSent, onActivateRoutine, onRemoveFriend = null, aplauso = null, retos = null }) {
   // Pantalla de página completa dentro de Social: el botón atrás de Android
   // vuelve a Social en vez de salir a otra pestaña.
   useAndroidBackHandler(onBack);
@@ -26953,6 +26977,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   const [selectedMuscle, setSelectedMuscle] = useState(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
   const [verQr, setVerQr] = useState(false);
+  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const friendFrontRef = useRef(null);
   const friendBackRef = useRef(null);
 
@@ -27099,6 +27124,17 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         desde={desde}
         accion={esYo && basic?.username ? <button onClick={() => setVerQr(true)} aria-label="Mostrar mi código QR" className="boton-redondo shrink-0"><QrCode size={17} /></button> : <MenuPersona uid={uid} miUid={esYo ? null : viewerUid} nombre={basic?.name} origen="perfil" />}
       />
+      {/* La privacidad vive acá adentro (23/12, pedido: "metámoslo adentro del
+          casillero… así no queda ahí medio expuesto"); también en Perfil. */}
+      {esYo && uid && onUpdateProfile && (
+        <button onClick={() => setVerPrivacidad(true)} className="privacidad-fila">
+          <Lock size={16} aria-hidden="true" />
+          <span className="privacidad-fila-nombre">Privacidad</span>
+          <span className="privacidad-fila-estado">{resumenDePrivacidad(viewerProfile?.settings)}</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      )}
+      {verPrivacidad && <PrivacidadModal profile={viewerProfile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
 
       {state === "ok" && !esYo && !privado && (
         <div className="segmentado" role="tablist" aria-label="Qué ver" style={{ "--c": SOCIAL_COLOR }}>
@@ -27622,7 +27658,6 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     return f.requestedBy === uid ? "pending_sent" : "pending_received";
   };
 
-  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const [showShareProfile, setShowShareProfile] = useState(false);
   const [showProfileQr, setShowProfileQr] = useState(false);
   const [showMyBody, setShowMyBody] = useState(false);
@@ -27912,7 +27947,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   };
 
   if (viendoMiPerfil) {
-    return <FriendProfileView key="yo" esYo uid={uid} viewerUid={uid} viewerProfile={profile} viewerName={profileName} onBack={() => setViendoMiPerfil(false)} />;
+    return <FriendProfileView key="yo" esYo uid={uid} viewerUid={uid} viewerProfile={profile} viewerName={profileName} onUpdateProfile={onUpdateProfile} onBack={() => setViendoMiPerfil(false)} />;
   }
   if (viewingUid) {
     return (
@@ -28014,15 +28049,6 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             />
             {/* Sin @usuario, se elige acá mismo; sin Google, el botón te
                 lleva a Perfil a vincularlo. */}
-            {uid && (
-              <button onClick={() => setVerPrivacidad(true)} className="privacidad-fila">
-                <Lock size={16} aria-hidden="true" />
-                <span className="privacidad-fila-nombre">Privacidad</span>
-                <span className="privacidad-fila-estado">{resumenDePrivacidad(profile?.settings)}</span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            )}
-            {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
             {!uid && (
               <button onClick={onGoToProfile || undefined} disabled={!onGoToProfile} className="atleta-accion !mt-0">
                 <Link2 size={16} />
@@ -34809,7 +34835,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             <div className="space-y-4 tab-fade-in">
               {/* Empuje contra tracción, en la balanza: si una pesa más, la
                   barra se inclina. Abajo, el detalle por músculo. */}
-              <div className="balance-escena"><BarraEquilibrio routineDef={activeDef} /></div>
+              <div className="balance-escena recuadro-hundido"><BarraEquilibrio routineDef={activeDef} /></div>
               <BalanceMuscular routineDef={activeDef} />
               <AnaliticaRutina routineDef={activeDef} />
             </div>
@@ -34818,7 +34844,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
           {showSchedule && (
             <div className="tab-fade-in">
               <p className="text-[13px] text-slate-400 mb-2.5">Elegí qué día de tu rutina (o descanso) le toca a cada día de la semana. Podés repetir días.</p>
-              <WeeklyScheduleEditor dayOrder={activeDef.dayOrder} days={activeDef.days} schedule={activeSchedule} onChange={updateActiveScheduleDay} />
+              <div className="recuadro-hundido lista"><WeeklyScheduleEditor dayOrder={activeDef.dayOrder} days={activeDef.days} schedule={activeSchedule} onChange={updateActiveScheduleDay} /></div>
             </div>
           )}
           {/* El rack se para en el piso de goma, de punta a punta. */}
@@ -35789,8 +35815,7 @@ function FichaEjemplo({ s }) {
                 <div className="foco-cabecera">
                   <p className="foco-titulo"><span className="foco-rango">8–10</span>{on("showProgressionSuggestion") && <span className="foco-hoy bounce-in">+1 rep</span>}</p>
                   <span className="foco-refs">
-                    <span className="foco-ref antes"><History size={12} className="foco-ref-icono" /><b>8 × {k(77.5)}</b></span>
-                    <span className="foco-ref record"><Trophy size={12} className="foco-ref-icono" /><b>8 × {k(80)}</b></span>
+                    <span className="foco-ref antes"><span className="ref-interruptor"><span className="on"><History size={12} /></span><span><Trophy size={12} /></span></span><b>8 × {k(77.5)}</b></span>
                   </span>
                 </div>
                 <div className="foco-visor">

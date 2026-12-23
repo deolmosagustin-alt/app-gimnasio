@@ -72,20 +72,19 @@ function Flecha({ der }) { return <svg width="18" height="18" viewBox="0 0 16 16
 const DIA = 86400000, LADO = 10, ARRIBA = 28, ABAJO = 14;
 const PERIODOS = [{ k: "4s", l: "4 sem", largo: "4 semanas", dias: 28 }, { k: "3m", l: "3 meses", dias: 91 }, { k: "1a", l: "1 año", dias: 365 }];
 
-// Dónde va cada punto. La descarga no entra en la escala ni en la línea.
+// Dónde va cada punto: todos a su altura, también la descarga (23/12, reporte:
+// "98 kilos a la misma altura que 126,7": antes se dibujaba sobre la línea, sin
+// bajar). Su punto va hueco y nunca es récord.
 function medir(puntos, w, alto) {
-  const todos = puntos.map((p, i) => ({ ...p, i })), buenos = todos.filter((p) => !p.descarga), lista = buenos.length ? buenos : todos;
-  const vs = lista.map((p) => p.v), t0 = ms(puntos[0].fecha), t1 = ms(puntos[puntos.length - 1].fecha);
+  const vs = puntos.map((p) => p.v), t0 = ms(puntos[0].fecha), t1 = ms(puntos[puntos.length - 1].fecha);
   // Medio kilo no puede parecer una caída: la escala abarca al menos un 5 %.
   let lo = Math.min(...vs), hi = Math.max(...vs); const falta = hi * 0.05 - (hi - lo); if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
   const y = (v) => ARRIBA + (1 - (v - lo) / (hi - lo)) * (alto - ARRIBA - ABAJO);
   const xs = puntos.map((p) => LADO + (t1 === t0 ? 0.5 : (ms(p.fecha) - t0) / (t1 - t0)) * (w - LADO * 2));
-  // Una descarga se lee tocándola: su punto va a la altura de la línea.
-  const enLinea = (px) => { const k = lista.findIndex((p) => xs[p.i] >= px); if (k <= 0) return y(lista[k < 0 ? lista.length - 1 : 0].v); const a = lista[k - 1], b = lista[k], f = (px - xs[a.i]) / (xs[b.i] - xs[a.i] || 1); return y(a.v + (b.v - a.v) * f); };
-  const ys = puntos.map((p, i) => (p.descarga ? enLinea(xs[i]) : y(p.v)));
-  const d = lista.map((p, k) => `${k ? "L" : "M"}${xs[p.i].toFixed(1)} ${ys[p.i].toFixed(1)}`).join("");
-  let r = -1; lista.forEach((p) => { if (p.record) r = p.i; });
-  const area = `${d}L${xs[lista[lista.length - 1].i].toFixed(1)} ${alto}L${xs[lista[0].i].toFixed(1)} ${alto}Z`;
+  const ys = vs.map(y);
+  const d = puntos.map((p, i) => `${i ? "L" : "M"}${xs[i].toFixed(1)} ${ys[i].toFixed(1)}`).join("");
+  let r = -1; puntos.forEach((p, i) => { if (p.record) r = i; });
+  const area = `${d}L${xs[xs.length - 1].toFixed(1)} ${alto}L${xs[0].toFixed(1)} ${alto}Z`;
   return { w, alto, xs, ys, d, area, r, puntos, entran: (w - LADO * 2) / puntos.length >= 9 };
 }
 const Dibujo = memo(function Dibujo({ m, decimales, id }) {
@@ -180,14 +179,17 @@ export function Evolucion({ filas, cardio, uLabel = "kg", marcas = SIN_MARCAS, n
 
 export const CSS_HISTORIAL_EVOLUCION = `
 /* EL RECUADRO DE PROGRESO (23/12, pedido: "una especie de borde, de una manera
-   similar a la del muñeco"): el muñeco, el mes y la evolución comparten las
-   esquinas, el hundido y el canto. Lo de adentro no toca el borde. */
-.rango-escena, .mes, .ev-escena { border-radius: 22px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25), inset 0 0 0 1px var(--hairline); }
-.light-mode .rango-escena, .light-mode .mes, .light-mode .ev-escena { box-shadow: inset 0 1px 2px rgba(20, 24, 34, .06), inset 0 0 0 1px var(--hairline); }
-/* EL MES. Un gris más claro que las tarjetas (--mes-fondo), con los
-   casilleros vacíos hundidos: ni negro ni blanco, a pedido. */
-.mes { --mes-fondo: #33353a; --mes-hueco: #242529; --mes-tinta: #f4f4f1; --mes-suave: #c0c2c7; padding: 14px 14px 16px; background: var(--mes-fondo); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.light-mode .mes { --mes-fondo: #dadce0; --mes-hueco: #ebecef; --mes-tinta: #131315; --mes-suave: #4b4d52; }
+   similar a la del muñeco"): el muñeco, el mes, la evolución y las listas de
+   Medidas comparten las esquinas, el hundido y el canto. Lo de adentro no toca
+   el borde. Balance y Cronograma, en Rutinas, usan el mismo. */
+.rango-escena, .mes, .ev-escena, .chequeo .chequeo-pasos, .chequeo .chequeo-tabla, .chequeo .chequeo-lista, .recuadro-hundido { border-radius: 22px; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25), inset 0 0 0 1px var(--hairline); }
+.chequeo .chequeo-pasos, .chequeo .chequeo-tabla, .chequeo .chequeo-lista, .recuadro-hundido { background: var(--panel-sunken); }
+.chequeo .chequeo-anotar { background: var(--surface-2); }
+.light-mode .rango-escena, .light-mode .mes, .light-mode .ev-escena, .light-mode .chequeo :is(.chequeo-pasos, .chequeo-tabla, .chequeo-lista), .light-mode .recuadro-hundido { box-shadow: inset 0 1px 2px rgba(20, 24, 34, .06), inset 0 0 0 1px var(--hairline); }
+/* EL MES, en el mismo recuadro oscuro que Rango y Evolución (23/12, pedido:
+   "el mismo formato que rango, más oscuro todavía, no clarito"). */
+.mes { --mes-fondo: var(--panel-sunken); --mes-hueco: var(--surface-2); --mes-tinta: var(--text-strong); --mes-suave: var(--text-muted); padding: 14px 14px 16px; background: var(--mes-fondo); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.light-mode .mes { --mes-hueco: #e3e4e2; }
 .mes-cabeza { display: flex; align-items: center; justify-content: space-between; }
 .mes-cabeza p { flex: 1; text-align: center; white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--mes-tinta); }
 .mes-cabeza button { width: 44px; height: 44px; color: var(--mes-tinta); background: var(--mes-hueco); } .mes-cabeza button:disabled { opacity: .35; }
