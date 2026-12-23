@@ -92,6 +92,11 @@ await espera("propuesta: no la acepto cambiando la rutina", () => responder("rut
 await espera("propuesta: acepto una rutina", () => responder("rutina-si", "accepted"), true);
 await espera("propuesta: no la contesto dos veces", () => responder("rutina-si", "rejected"), false);
 await espera("propuesta: rechazo una rutina", () => responder("rutina-no", "rejected"), true);
+await propuesta("vieja-si", { proposedRoutine: RUTINA });
+await propuesta("vieja-no", { proposedRoutine: RUTINA });
+await espera("propuesta vieja, sin el campo: no le agrego un plan", () => responder("vieja-si", "accepted", { progressionPlan: { exerciseId: "a" } }), false);
+await espera("propuesta vieja, sin el campo: la acepto", () => responder("vieja-si", "accepted"), true);
+await espera("propuesta vieja, sin el campo: la rechazo", () => responder("vieja-no", "rejected"), true);
 await espera("propuesta: acepto un plan", () => responder("plan-si", "accepted"), true);
 await espera("no reservo un @usuario con campos de más", () => setDoc(doc(db, "usernames", "prueba_1234"), { uid: u, basura: "x" }), false);
 await espera("reservo un @usuario", () => setDoc(doc(db, "usernames", "prueba_1234"), { uid: u }), true);

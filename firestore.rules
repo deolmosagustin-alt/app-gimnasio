@@ -271,8 +271,10 @@ service cloud.firestore {
         && (request.resource.data.status == 'accepted' || request.resource.data.status == 'rejected')
         && request.resource.data.trainerUid == resource.data.trainerUid
         && request.resource.data.studentUid == resource.data.studentUid
-        && request.resource.data.proposedRoutine == resource.data.proposedRoutine
-        && request.resource.data.progressionPlan == resource.data.progressionPlan
+        // .get con null (23/12): las propuestas de rutina de antes no llevaban
+        // progressionPlan, y leer un campo que falta rechazaba la respuesta.
+        && request.resource.data.get('proposedRoutine', null) == resource.data.get('proposedRoutine', null)
+        && request.resource.data.get('progressionPlan', null) == resource.data.get('progressionPlan', null)
         && (request.resource.data.status == 'rejected' ||
             (exists(trainerLinkPath(resource.data.trainerUid, resource.data.studentUid)) &&
              get(trainerLinkPath(resource.data.trainerUid, resource.data.studentUid)).data.status == 'accepted'));
