@@ -52,6 +52,12 @@ describe("hasta dónde le contamos", () => {
   it("con marca manda la marca, aunque haya abierto la app mil veces sin verlas", () => { expect(de({ marca: 3, sesiones: 90, ultimaSesion: "2026-12-23" })).toBe(3); });
   it("la marca 0 es una marca", () => { expect(de({ marca: 0, sesiones: 90 })).toBe(0); });
   it("nunca: quien recién empieza arranca al día", () => { expect(de({ sesiones: 0 })).toBe(7); expect(de({ sesiones: 2 })).toBe(7); });
+  it("quien empezó con la app nueva: desde donde arrancó, aunque pasen los meses", () => { expect(de({ sesiones: 30, inicio: { n: 5, dia: "2026-12-22" }, antesDelInicio: 1, ultimaSesion: "2026-12-23" })).toBe(5); });
+  it("reinstaló y vinculó su cuenta de siempre: el arranque del teléfono nuevo no le tapa nada", () => {
+    const u = unirPerfiles({ settings: { novedadInicio: { n: 7, dia: "2026-12-23" } } }, { settings: { novedadVista: 3 } }).settings;
+    expect(de({ marca: u.novedadVista, inicio: u.novedadInicio, sesiones: 80, antesDelInicio: 80 })).toBe(3);
+    expect(de({ inicio: { n: 7, dia: "2026-12-23" }, sesiones: 80, antesDelInicio: 80, tanda: "2026-12-21" })).toBe(3);
+  });
   it("sin el dato nuevo, desde la última tanda que vio", () => {
     expect(de({ sesiones: 40, tanda: "2026-12-21" })).toBe(3);
     expect(de({ sesiones: 40, tanda: "2026-12-21", tandaLocal: "2026-12-22" })).toBe(5);

@@ -36242,12 +36242,12 @@ function BienvenidaRecorrido({ tab, onEmpezar, onGuia, onCerrar }) {
 // y modusfit_novedad_vista_<perfil>), no una fecha. Lo que mira, puesto por App:
 const CLAVE_NOVEDADES = "modusfit_novedades_vistas"; // las tandas de antes del historial
 const CLAVE_NOVEDAD = "modusfit_novedad_vista", CLAVE_ASOMO = "modusfit_novedad_asomo";
-const PARA_NOVEDADES = { sesiones: 0, perfil: "", ajustes: null, ultima: "", google: false };
+const PARA_NOVEDADES = { sesiones: 0, fechas: [], perfil: "", ajustes: null, ultima: "", google: false };
 const leerLocal = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 function novedadesParaVos(desde = null) {
-  const { sesiones, perfil, ajustes, ultima, google } = PARA_NOVEDADES;
-  const marca = desde ?? hastaDonde({ marca: ajustes?.novedadVista ?? null, local: leerLocal(`${CLAVE_NOVEDAD}_${perfil}`), tanda: ajustes?.novedadesVistas, tandaLocal: leerLocal(`${CLAVE_NOVEDADES}_${perfil}`), sesiones, ultimaSesion: ultima });
+  const { sesiones, fechas, perfil, ajustes, ultima, google } = PARA_NOVEDADES, inicio = ajustes?.novedadInicio;
+  const marca = desde ?? hastaDonde({ marca: ajustes?.novedadVista ?? null, local: leerLocal(`${CLAVE_NOVEDAD}_${perfil}`), tanda: ajustes?.novedadesVistas, tandaLocal: leerLocal(`${CLAVE_NOVEDADES}_${perfil}`), inicio, antesDelInicio: inicio ? fechas.filter((f) => f < inicio.dia).length : 0, sesiones, ultimaSesion: ultima });
   const st = { ...DEFAULT_SETTINGS, ...ajustes }, ctx = { descargas: st.deloadEnabled !== false && (st.deloadWeeks || 0) > 0, google, android: !!window.Capacitor?.isNativePlatform?.() };
   return { marca, ...novedadesDesde(marca, ctx, { tabDe: (x) => x.tab || FUNCIONES_DE_LA_APP.find((f) => f.id === x.f)?.tab }), historial: novedadesDesde(0, ctx).todas };
 }
@@ -36269,25 +36269,27 @@ const EN_PREVIA = typeof window !== "undefined" && (import.meta.env.DEV || /prev
 const pieza = (k) => React.lazy(() => import("./ayuda-previa.jsx").then((m) => ({ default: m[k] })));
 const PREVIA = { guia: pieza("KettleGuia"), asoma: pieza("KettleSeAsoma"), selector: pieza("SelectorPrevia") };
 function VistaPrevia({ tab, setTab, profile, cycleStart, ocupada, pedirAyuda, avisar, onAvisado, onVistas }) {
+  // Si la unión con la nube trajo que ya las vio en el otro teléfono, no sale.
+  const yaVio = profile?.settings?.novedadVista >= ULTIMA_NOVEDAD;
   // Lo que dice suelto sale de tus datos (loQueDiriaKettle, sin gastar cupo);
   // en plena sesión, nada.
   const frase = useMemo(() => { const h = profile?.activeSession ? null : loQueDiriaKettle(profile, tab, { cycleStart }); return h ? { texto: h.texto, boton: h.etiqueta || "Verlo con Kettle" } : null; }, [profile, tab, cycleStart]);
-  const [forma, setForma] = useState(() => leerLocal("previa_forma") || "globo");
+  const [forma, setForma] = useState(() => leerLocal("previa_forma") || "cuelga");
   const [que, setQue] = useState(null); // { ver: "hola" | "nuevo" | "todas" | "asoma" | "dice", nov }
   const claro = temaClaro();
   useEffect(() => pedirAyuda(() => setQue({ ver: "hola", nov: novedadesParaVos() })), [pedirAyuda]);
-  const ver = que || (avisar && !ocupada ? { ver: "asoma", nov: avisar } : null);
+  const ver = que || (avisar && !ocupada && !yaVio ? { real: true, ver: "asoma", nov: avisar } : null);
   const cerrar = () => { setQue(null); onAvisado(); };
   const n = ver?.nov?.todas.length;
-  // Lo que vio de verdad: recién al pedirlo se corre la marca. La lista ya
-  // está fija en `que`, así no cambia mientras se la cuenta.
-  const contar = (cual) => { const nov = ver.nov; onAvisado(); onVistas(); setQue({ ver: cual, nov }); };
+  // La lista queda fija en `que`: no cambia mientras se la cuenta. La marca se
+  // corre recién cuando llegó al final o a la lista entera (onVistas).
+  const contar = (cual) => { const nov = ver.nov; onAvisado(); setQue({ ver: cual, nov }); };
   return (
     <React.Suspense fallback={null}>
       {!ver && !ocupada && <PREVIA.selector claro={claro} forma={forma} setForma={(f) => { setForma(f); guardarLocal("previa_forma", f); }} dice={!!frase} onVer={(v, desde) => setQue({ ver: v, nov: novedadesParaVos(desde ?? null) })} />}
-      {ver?.ver === "asoma" && <PREVIA.asoma claro={claro} tab={tab} cara="feliz" onCerrar={cerrar} frase={n === 1 ? "Cambió una cosa desde la última vez. ¿Te la muestro?" : `Cambiaron ${n} cosas desde la última vez.${n > 4 ? " ¿Te muestro las más importantes?" : " ¿Te las muestro?"}`} botones={[["Mostrame", () => contar("nuevo")], ...(n > 4 ? [["Ver todas", () => contar("todas")]] : [])]} />}
+      {ver?.ver === "asoma" && <PREVIA.asoma claro={claro} tab={tab} cara="feliz" onSalio={ver.real ? anotarQueSeAsomo : null} onCerrar={cerrar} frase={n === 1 ? "Cambió una cosa desde la última vez. ¿Te la muestro?" : `Cambiaron ${n} cosas desde la última vez.${n > 4 ? " ¿Te muestro las más importantes?" : " ¿Te las muestro?"}`} botones={[["Mostrame", () => contar("nuevo")], ...(n > 4 ? [["Ver todas", () => contar("todas")]] : [])]} />}
       {ver?.ver === "dice" && frase && <PREVIA.asoma claro={claro} tab={tab} onCerrar={cerrar} frase={frase.texto} botones={[[frase.boton, () => setTab("entrenador_ia")]]} />}
-      {ver && !["asoma", "dice"].includes(ver.ver) && <PREVIA.guia forma={forma} inicio={ver.ver} tab={tab} setTab={setTab} claro={claro} atras={useAndroidBackHandler} buscar={buscarVisible} novedades={ver.nov} onCerrar={cerrar} />}
+      {ver && !["asoma", "dice"].includes(ver.ver) && <PREVIA.guia forma={forma} inicio={ver.ver} tab={tab} setTab={setTab} claro={claro} atras={useAndroidBackHandler} buscar={buscarVisible} novedades={ver.nov} onVistas={onVistas} onCerrar={cerrar} />}
     </React.Suspense>
   );
 }
@@ -36386,7 +36388,6 @@ function Recorrido({ pasos, onTerminar, siguiente = null, onSeguir = null }) {
     window.addEventListener("scroll", alMover, { passive: true });
     window.addEventListener("resize", alMover);
     return () => { clearTimeout(t); cancelAnimationFrame(cuadro); observador?.disconnect(); window.removeEventListener("scroll", alMover); window.removeEventListener("resize", alMover); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paso, abierto]);
   // Mientras dura el recorrido, la página se aliviana (ver .en-recorrido):
   // todos los bloques dibujados (sus altos no cambian a mitad de un paso) y
@@ -37040,7 +37041,6 @@ export default function App() {
         // Una vuelta más, por si en ese instante se abrió un resumen.
         t = setTimeout(() => {
           if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .recorrido")) { t = setTimeout(probar, 4000); return; }
-          anotarQueSeAsomo();
           setNovedades((n) => n || novedadesParaVos());
         }, 600);
         return;
@@ -37241,17 +37241,17 @@ export default function App() {
 
   const profile = profiles[activeProfile], logs = profile?.logs || {}, drafts = profile?.drafts || {};
   useEffect(() => {
-    PARA_NOVEDADES.sesiones = profile?.trainingSessions?.length || 0;
+    // Los días que anotó algo: también cuenta quien nunca inicia la sesión.
+    const dias = new Set((profile?.trainingSessions || []).map((x) => x?.date).filter(Boolean));
+    if (dias.size < 3) for (const l of Object.values(logs)) if (Array.isArray(l)) for (const x of l) if (x?.date) dias.add(x.date);
+    PARA_NOVEDADES.fechas = [...dias];
+    PARA_NOVEDADES.sesiones = dias.size;
     PARA_NOVEDADES.perfil = activeProfile || "";
     PARA_NOVEDADES.ajustes = profile?.settings || null;
     PARA_NOVEDADES.google = !!profile?.googleUid;
     PARA_NOVEDADES.ultima = (profile?.trainingSessions || []).reduce((m, x) => (x?.date > m ? x.date : m), "");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.trainingSessions?.length, activeProfile, profile?.settings, profile?.googleUid]);
-  // Quien recién empieza arranca al día: para esa persona todo es nuevo, y
-  // desde acá se le cuenta sólo lo que salga después.
-  const sinMarcaNueva = !!profile && (profile.trainingSessions?.length || 0) < 3 && profile.settings?.novedadVista == null;
-  useEffect(() => { if (sinMarcaNueva) handleUpdateSettings({ novedadVista: ULTIMA_NOVEDAD }); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [sinMarcaNueva]);
   // TU AÑO (ver TuAnio): sale solo una vez, desde la fecha del Wrapped de
   // Spotify (fechaDelAnio) hasta fin de enero, si entrenaste al menos 5 días.
   // ARMAR LAS PESTAÑAS DE ANTEMANO (10/12, pedido: "la primera vez que paso
@@ -38233,6 +38233,10 @@ export default function App() {
   // resto — lo usa, por ejemplo, el selector "General" / "Según tu contexto"
   // y el campo de peso corporal en Progreso → Rango.
   const handleUpdateSettings = (patch) => handleUpdateProfile({ settings: { ...getProfileSettings(profile), ...patch } });
+  // Quien recién empieza arranca al día, y desde acá se le cuenta sólo lo que
+  // salga después (hastaDonde, en novedades.js).
+  const sinInicio = EN_PREVIA && !!profile && profile.settings?.novedadVista == null && !profile.settings?.novedadInicio;
+  useEffect(() => { if (sinInicio && PARA_NOVEDADES.sesiones < 3) handleUpdateSettings({ novedadInicio: { n: ULTIMA_NOVEDAD, dia: todayStr() } }); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [sinInicio]);
   // Único camino por el que la app guarda metas en la rutina propia (a mano,
   // con IA, o desde el chat). Además de escribir el plan, deja el modo en
   // "planned": planificar y que después no se vea nada porque el interruptor

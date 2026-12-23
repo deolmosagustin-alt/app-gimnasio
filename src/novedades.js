@@ -50,15 +50,19 @@ const hastaLaFecha = (h, f, incluye) => h.reduce((m, x) => (x.fecha < f || (incl
 
 // HASTA DÓNDE LE CONTAMOS. Con marca, la más adelantada entre los ajustes (que
 // viajan a la nube) y la del teléfono. Sin marca:
-//  - quien recién empieza arranca al día: todo es nuevo para esa persona;
+//  - quien recién empieza arranca al día: todo es nuevo para esa persona. Queda
+//    anotado cuándo y en qué número (`inicio`), aparte de la marca: si después
+//    vincula una cuenta de antes, con entrenamientos anteriores a ese día, ese
+//    inicio no vale y no le tapa nada;
 //  - quien vio una tanda de las de antes, desde esa tanda;
 //  - quien no vio ninguna, desde la última vez que entrenó, y a lo sumo desde
 //    antes de la primera tanda. La fecha de una sesión la pone el teléfono: si
 //    está en el futuro o rota, el tope la corrige.
-export function hastaDonde({ marca = null, local = null, tanda = null, tandaLocal = null, sesiones = 0, ultimaSesion = "" } = {}, historial = HISTORIAL) {
+export function hastaDonde({ marca = null, local = null, tanda = null, tandaLocal = null, inicio = null, sesiones = 0, antesDelInicio = 0, ultimaSesion = "" } = {}, historial = HISTORIAL) {
   const marcas = [marca, local].map((x) => (x === null || x === "" ? NaN : Number(x))).filter((x) => Number.isFinite(x) && x >= 0);
   if (marcas.length) return Math.max(...marcas);
   if (sesiones < 3) return ultimo(historial);
+  if (Number.isFinite(inicio?.n) && antesDelInicio < 3) return inicio.n;
   const vista = [tanda, tandaLocal].filter((x) => FECHA.test(x || "")).sort().pop();
   if (vista) return hastaLaFecha(historial, vista, true);
   const desde = FECHA.test(ultimaSesion || "") && ultimaSesion < PRIMERA_TANDA ? ultimaSesion : PRIMERA_TANDA;

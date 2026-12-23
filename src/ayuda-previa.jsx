@@ -28,6 +28,7 @@ const BOCAS = { normal: "M13 24.2 Q16 27.4 19 24.2", feliz: "M12 23.6 Q16 29 20 
 function Cara({ ojos, cara, habla, desde = 0 }) {
   const [cierra, setCierra] = useState(false);
   useEffect(() => {
+    if (quieto()) return undefined;
     let a = 0, b = 0;
     const ciclo = () => { a = setTimeout(() => { setCierra(true); b = setTimeout(() => { setCierra(false); ciclo(); }, 140); }, 2600 + Math.random() * 3200); };
     ciclo();
@@ -108,8 +109,9 @@ function useFoco() {
       const f = [...ref.current.querySelectorAll("button, input")].filter((x) => !x.disabled && x.checkVisibility({ visibilityProperty: true }));
       const p = f[0], u = f[f.length - 1];
       if (!p) return;
-      if (e.shiftKey && (document.activeElement === p || !ref.current.contains(document.activeElement) || document.activeElement === ref.current)) { e.preventDefault(); u.focus(); }
-      else if (!e.shiftKey && document.activeElement === u) { e.preventDefault(); p.focus(); }
+      const a = document.activeElement, afuera = !ref.current.contains(a) || a === ref.current;
+      if (e.shiftKey && (a === p || afuera)) { e.preventDefault(); u.focus(); }
+      else if (!e.shiftKey && (a === u || afuera)) { e.preventDefault(); p.focus(); }
     };
     window.addEventListener("keydown", tecla);
     return () => { window.removeEventListener("keydown", tecla); antes?.focus?.({ preventScroll: true }); };
@@ -124,7 +126,7 @@ function useFoco() {
    siguiente, avanza. */
 const deFuncion = (f) => ({ tab: f.tab, sel: f.sel, toca: f.toca, di: f.d, cuando: f.cuando, prende: f.prende });
 
-export function KettleGuia({ forma, inicio, tab, setTab, claro, atras, buscar, novedades, onCerrar }) {
+export function KettleGuia({ forma, inicio, tab, setTab, claro, atras, buscar, novedades, onVistas, onCerrar }) {
   const [escena, setEscena] = useState(() => abrir(inicio));
   const [i, setI] = useState(0);
   const ir = (e) => { setI(0); setEscena(e); };
@@ -137,19 +139,19 @@ export function KettleGuia({ forma, inicio, tab, setTab, claro, atras, buscar, n
       const pasos = GUION[t].map((p) => ({ ...p, tab: t, opcional: true }));
       return { pasos: [...pasos, { di: t === "perfil" ? "Y eso es toda la app. Si te perdés, tocá el signo de pregunta." : t === "entrenador_ia" ? "Y ese soy yo." : `Eso es ${NOMBRES[t]}.`, cara: "feliz", opciones: [...(s ? [[`Seguir con ${NOMBRES[s]}`, "recorrido", { tab: s }]] : []), ["Listo", null]] }] };
     }
-    if (que === "nuevo") return { pasos: [...novedades.pasos.map(deNovedad), { di: "Eso es lo más importante.", cara: "feliz", opciones: [...(novedades.todas.length > novedades.pasos.length ? [["Ver todas", "todas"]] : []), ["Listo", null]] }] };
+    if (que === "nuevo") return { pasos: [...novedades.pasos.map(deNovedad), { vistas: true, di: "Eso es lo más importante.", cara: "feliz", opciones: [...(novedades.todas.length > novedades.pasos.length ? [["Ver todas", "todas"]] : []), ["Listo", null]] }] };
     if (que === "una") { const p = extra.f ? deFuncion(extra.f) : deNovedad(extra.x); return { pasos: [{ ...p, opciones: [["Volver a la lista", extra.vuelve, extra.memoria], ["Listo", null]] }] }; }
     return { panel: que, memoria: extra };
   }
   const elegir = ([, que, extra]) => { if (!que) { cerrar(); return; } ir(abrir(que, extra)); };
   const comun = { claro, atras, cerrar };
-  if (escena.panel) return <Lista key={escena.panel} {...comun} que={escena.panel} tab={tab} memoria={escena.memoria} novedades={novedades} onUna={(extra) => ir(abrir("una", extra))} />;
-  return <Escena key={escena.pasos[0].di} {...comun} forma={forma} pasos={escena.pasos} i={i} setI={setI} tab={tab} setTab={setTab} buscar={buscar} elegir={elegir} />;
+  if (escena.panel) return <Lista key={escena.panel} {...comun} que={escena.panel} tab={tab} memoria={escena.memoria} novedades={novedades} onVistas={onVistas} onUna={(extra) => ir(abrir("una", extra))} />;
+  return <Escena key={escena.pasos[0].di} {...comun} forma={forma} pasos={escena.pasos} i={i} setI={setI} tab={tab} setTab={setTab} buscar={buscar} elegir={elegir} onVistas={onVistas} />;
 }
 const deNovedad = (x) => { const f = FUNCION[x.f] || {}; return { tab: x.tab || f.tab, sel: x.sel || f.sel, toca: x.toca || f.toca, di: x.di, prende: f.prende, cuando: f.cuando }; };
 
 const ANCHO = 460; // la columna de la app en una pantalla ancha
-function Escena({ forma, pasos: todos, i, setI, tab, setTab, buscar, elegir, claro, atras, cerrar }) {
+function Escena({ forma, pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, claro, atras, cerrar }) {
   atras(cerrar);
   const ref = useFoco(), voz = useRef(null), tabAhora = useRef(tab), sentido = useRef(1);
   useEffect(() => { tabAhora.current = tab; }, [tab]);
@@ -183,7 +185,7 @@ function Escena({ forma, pasos: todos, i, setI, tab, setTab, buscar, elegir, cla
     const t = setTimeout(async () => {
       let el = await buscarPieza(paso), di = paso.di;
       if (!vivo) return;
-      if (paso.sel && !el && paso.opcional) { setSaltados((s) => [...s, i]); setI(Math.max(0, i + sentido.current)); return; }
+      if (paso.sel && !el && paso.opcional) { setSaltados((s) => [...s, i]); if (i + sentido.current < 0) sentido.current = 1; setI(i + sentido.current); return; }
       if (paso.sel && !el) {
         const donde = paso.prende && FUNCION[paso.prende];
         if (donde) { el = await buscarPieza(deFuncion(donde)); if (!vivo) return; }
@@ -220,6 +222,12 @@ function Escena({ forma, pasos: todos, i, setI, tab, setTab, buscar, elegir, cla
     return () => { cancelAnimationFrame(c); clearTimeout(t); o.disconnect(); window.removeEventListener("resize", remedir); window.removeEventListener("scroll", remedir); };
   }, [llego, en, forma]);
 
+  // El botón que tenías enfocado se fue con el paso anterior: el foco vuelve a
+  // la ventana. Y las novedades cuentan como vistas recién al final.
+  useEffect(() => { if (llego && document.activeElement === document.body) ref.current?.focus({ preventScroll: true }); }, [llego, ref]);
+  const alFinal = llego && paso.vistas;
+  useEffect(() => { if (alFinal) onVistas(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [alFinal]);
+
   // 3. AVANZAR.
   const opciones = ultimaFrase ? paso.opciones : null;
   const sigue = () => { if (!llego) return; if (!ultimaFrase) { setJ(j + 1); return; } if (!ultimo) { sentido.current = 1; setI(i + 1); } };
@@ -244,6 +252,7 @@ function Escena({ forma, pasos: todos, i, setI, tab, setTab, buscar, elegir, cla
   return createPortal(
     <Capa claro={claro} tono={TONOS[paso.tab || tab]} clase={`kh kh-${forma} ${lugar ? "listo" : "viaja"}`} onClick={tocar}>
       <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Kettle te explica">
+        <p className="sr-only" aria-live="polite">{frase}</p>
         {l?.hueco ? <div className="kh-hueco" aria-hidden="true" style={{ transform: `translate(${l.hueco.x}px, ${l.hueco.y}px)`, width: l.hueco.w, height: l.hueco.h, borderRadius: l.hueco.r }} /> : <div className="kh-velo" aria-hidden="true" />}
         {lugar?.hueco && <svg key={i} className="kh-trazo" aria-hidden="true" style={{ transform: `translate(${lugar.hueco.x}px, ${lugar.hueco.y}px)` }} width={lugar.hueco.w} height={lugar.hueco.h}><rect x="1.500" y="1.500" width={Math.max(0, lugar.hueco.w - 3)} height={Math.max(0, lugar.hueco.h - 3)} rx={lugar.hueco.r} pathLength="1" /></svg>}
         <span className="kh-x" style={{ transform: `translateX(${cx}px)` }}><span className="kh-y" style={{ transform: `translateY(${cy}px)` }}>
@@ -253,7 +262,6 @@ function Escena({ forma, pasos: todos, i, setI, tab, setTab, buscar, elegir, cla
         </span></span>
         {llego && <div ref={voz} className={`kh-voz ${lugar?.debajo ? "debajo" : "arriba"} ${lugar?.lado || ""}`} style={lugar ? { left: lugar.v.x, top: lugar.v.y, width: lugar.v.w, "--ox": `${lugar.v.ox ?? 50}%` } : { left: 0, top: 0, width: FORMAS[forma].ancho(Math.min(window.innerWidth, ANCHO)), visibility: "hidden" }}>
           <F cara={cara} ojos={ojos} habla={habla} desde={j === 0 ? 420 : 0} key={i}>
-            <p className="sr-only" aria-live="polite">{frase}</p>
             <div className="kh-frases" aria-hidden="true">{en.frases.map((f, n) => <p key={n} className={n === j ? "" : "otra"}>{n === j && lugar ? <Voz key={`${i}-${n}`} frase={f} ya={ya} desde={j === 0 ? 420 : 0} /> : f}</p>)}</div>
             {opciones && <div className="kh-opciones">{opciones.map((o, n) => <button key={o[0]} className={n ? "ap-tonal" : "ap-fuerte"} onClick={() => elegir(o)}>{o[0]}</button>)}</div>}
             {(todos.length > 1 || en.frases.length > 1) && <div className="kh-mandos">
@@ -322,8 +330,9 @@ const FORMAS = {
 /* ══ TODA LA APP y LO NUEVO ════════════════════════════════════════════════
    La lista para encontrar rápido. Kettle presenta cada tema; tocás un renglón
    y te lo explica en su lugar. */
-function Lista({ que, tab, memoria, novedades, claro, atras, cerrar, onUna }) {
+function Lista({ que, tab, memoria, novedades, claro, atras, cerrar, onUna, onVistas }) {
   atras(cerrar);
+  useEffect(() => { if (que === "todas") onVistas(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [que]);
   const ref = useFoco(), lista = useRef(null), nuevas = que === "todas";
   useEffect(() => { const t = (e) => { if (e.key === "Escape") cerrar(); }; window.addEventListener("keydown", t); return () => window.removeEventListener("keydown", t); }, [cerrar]);
   const [q, setQ] = useState(memoria?.q || ""), [zona, setZona] = useState(memoria?.zona || tab);
@@ -370,9 +379,13 @@ function Lista({ que, tab, memoria, novedades, claro, atras, cerrar, onUna }) {
 /* ══ KETTLE SE ASOMA ═══════════════════════════════════════════════════════
    Sin frenar la pantalla: una frase sobre el título, con uno o dos botones. Se
    va solo (a los 12 s, o si bajás) salvo que lo toques. */
-export function KettleSeAsoma({ frase, botones, cara = "normal", claro, tab, onCerrar }) {
+export function KettleSeAsoma({ frase, botones, cara = "normal", claro, tab, onSalio, onCerrar }) {
   const kettle = useRef(null), [tocado, setTocado] = useState(false);
-  const cerrar = useCallback(() => { volverALaBarra(); onCerrar(); }, [onCerrar]);
+  // Los 12 s corren desde que salió, aunque la app se redibuje mientras tanto.
+  const alCerrar = useRef(onCerrar);
+  useEffect(() => { alCerrar.current = onCerrar; });
+  const cerrar = useCallback(() => { volverALaBarra(); alCerrar.current(); }, []);
+  useEffect(() => { onSalio?.(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, []);
   useAfuera();
   const [ya, habla, completar] = useHablar(frase, true, 520);
   useLayoutEffect(() => {
@@ -446,7 +459,7 @@ const CSS = escalar(`
 .kh-pico { position: absolute; top: 19px; left: -10px; border: 8px solid transparent; border-right: 11px solid #f1f2f3; border-left: 0; } .izq .kh-pico { left: auto; right: -10px; border-right: 0; border-left: 11px solid #f1f2f3; } .arriba .kh-pico { top: auto; bottom: 19px; }
 .kh-globo .debajo { padding-bottom: 50px; } .kh-globo .arriba { padding-top: 50px; } .globo-voz .kh-mandos { position: absolute; left: 0; bottom: -48px; color: #e8eaed; border-radius: 22px; background: rgba(6,7,9,.55); } .kh .kh-mandos button { opacity: 1; } .kh .kh-mandos button:disabled { opacity: .3; } .arriba .globo-voz .kh-mandos { bottom: auto; top: -48px; }
 
-.kh-primerplano .kh-hueco { box-shadow: 0 0 0 200vmax rgba(6,7,9,.9) !important; } .kh-primerplano .kh-velo { background: rgba(6,7,9,.9) !important; } .kh-letras { color: #fff; } .kh-letras .kh-frases > p { font-size: 28px; font-weight: 760; font-stretch: 84%; line-height: 1.12; letter-spacing: -.005em; }
+.kh-primerplano .kh-hueco { box-shadow: 0 0 0 200vmax rgba(6,7,9,.94) !important; } .kh-primerplano .kh-velo { background: rgba(6,7,9,.94) !important; } .kh-letras { color: #fff; } .kh-letras .kh-frases > p { font-size: 28px; font-weight: 760; font-stretch: 84%; line-height: 1.12; letter-spacing: -.005em; }
 .kh-letras .kh-opciones { flex-direction: column; align-items: flex-start; } .kh-letras .ap-tonal { background: rgba(255,255,255,.12); color: #fff; }
 .debajo .kh-letras { padding-bottom: 172px; } .arriba .kh-letras { padding-top: 172px; } .kh-letras .kh-mandos { position: absolute; left: -12px; bottom: 6px; } .arriba .kh-letras .kh-mandos { left: auto; right: 0; bottom: auto; top: 84px; }
 
