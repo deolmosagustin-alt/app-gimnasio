@@ -18477,10 +18477,10 @@ function PiezaDeSemana({ tipo, n, estado, alto, animar, demora, manera = MANERA_
     </div>
   );
 }
-// Vista previa (23/12): `modusfit_objeto` en piedras, sacos o mancuernas.
-const OBJETO_DEL_CICLO = (() => { try { const o = localStorage.getItem("modusfit_objeto"); return ["piedras", "sacos", "mancuernas"].includes(o) ? o : null; } catch { return null; } })();
+// Vista previa (23/12): `modusfit_objeto` en muneco, shaker o banda.
+const OBJETO_DEL_CICLO = (() => { try { const o = localStorage.getItem("modusfit_objeto"); return ["muneco", "shaker", "banda"].includes(o) ? o : null; } catch { return null; } })();
 function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, animar = false, meta = null }) {
-  if (OBJETO_DEL_CICLO) return <PiezasCiclo objeto={OBJETO_DEL_CICLO} semanas={semanas.map((s) => ({ ...s, tipo: s.tipo || (s.descarga ? "descarga" : "entrenamiento") }))} trainWeeks={trainWeeks} meta={meta} animar={animar} />;
+  if (OBJETO_DEL_CICLO) return <PiezasCiclo objeto={OBJETO_DEL_CICLO} cuerpo={ANTERIOR_POLY_POINTS} semanas={semanas.map((s) => ({ ...s, tipo: s.tipo || (s.descarga ? "descarga" : "entrenamiento") }))} trainWeeks={trainWeeks} meta={meta} animar={animar} />;
   const conTiza = semanas.some((s) => s.sesiones != null);
   const lugar = alto - (conTiza ? 16 : 0);
   const altura = (wi, tipo) => Math.round(lugar * (ALTO_DE_PIEZA[MANERA_DE_SEMANA]?.[tipo] ?? 0.45 + (Math.min(wi, trainWeeks - 1) / Math.max(1, trainWeeks - 1)) * 0.55));
@@ -18515,7 +18515,7 @@ function CajonesCiclo({ semanas = [], trainWeeks = TRAIN_WEEKS, alto = 100, anim
 // meta de la semana), sin su racha que vuelve a cero; y ver el avance contra lo
 // que te propusiste ayuda a cumplirlo (metaanálisis de Harkin et al., 2016).
 function CajonesSemanas({ semanas = [], meta = null, alto = 100, animar = false }) {
-  if (OBJETO_DEL_CICLO) return <PiezasSemanas objeto={OBJETO_DEL_CICLO} semanas={semanas} meta={meta} animar={animar} />;
+  if (OBJETO_DEL_CICLO) return <PiezasSemanas objeto={OBJETO_DEL_CICLO} cuerpo={ANTERIOR_POLY_POINTS} semanas={semanas} meta={meta} animar={animar} />;
   const tope = Math.max(1, meta || 0, ...(meta ? [] : semanas.map((s) => s.sesiones)));
   const raya = Math.round(alto * 0.88);
   return (
