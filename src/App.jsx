@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, useTransition, startTransition } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, startTransition } from "react";
 import { createPortal, flushSync } from "react-dom";
 // Terminación: los dígitos de los relojes ruedan (NumberFlow) y las series se
 // acomodan deslizándose al guardar (Motion), en vez de saltar.
@@ -89,6 +89,7 @@ import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettl
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
 import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
+import { vistaEstable } from "./vista-estable.jsx";
 import { anotarBajas, bajasDelReseteo, unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
@@ -2011,6 +2012,7 @@ function getPlannedTargetForWeek(set, weekInCycle, trainingMode = "planned") {
 ============================================================================ */
 // El ciclo en curso: lo fija App (null sin fecha de inicio del ciclo).
 let CICLO_ACTUAL = null;
+function ponerCicloActual(n) { CICLO_ACTUAL = n; }
 // `ahora`: el mismo sello para todas las copias de un ejercicio que está en
 // dos días (21/12: cada copia tomaba su propio Date.now() y las series
 // guardadas con `planDe` de un día no coincidían con el plan del otro, que
@@ -4772,9 +4774,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   color: var(--text-faint);
 }
 .barra-pestanas .indicador {
-  width: 44px; height: 30px; border-radius: 999px;
+  /* Ancho fijo: animarlo obligaba a recalcular la disposición en cada cuadro
+     del cambio de pestaña. La píldora crece con transform. */
+  width: 54px; height: 30px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
-  transition: width .5s var(--resorte), background-color .25s ease, color .2s ease;
+  transition: color .2s ease;
 }
 /* Las etiquetas sin elegir, un punto más claras que --text-faint: con 11 px
    tienen que llegar a 4,5:1 sobre la barra (WCAG 1.4.3; daba 4,47). */
@@ -4788,7 +4792,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .barra-pestanas .indicador-fondo { position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: color-mix(in oklab, var(--c, var(--tono)) 72%, white); opacity: 0; transform: scaleX(.4); transition: opacity var(--dur-chico, .24s) ease, transform .42s var(--resorte, ease-out); }
 .barra-pestanas [aria-current="page"] .indicador-fondo { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .barra-pestanas .indicador-fondo { transition: none; } }
-.barra-pestanas [aria-current="page"] .indicador { width: 54px; color: color-mix(in oklab, var(--c, var(--tono)) 18%, #07080a); }
+.barra-pestanas [aria-current="page"] .indicador { color: color-mix(in oklab, var(--c, var(--tono)) 18%, #07080a); }
 .barra-pestanas [aria-current="page"] .etiqueta { font-weight: 650; }
 .barra-pestanas button:focus-visible { outline: none; }
 .barra-pestanas button:focus-visible .indicador { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
@@ -35006,6 +35010,10 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   const precalentando = !activa && etapa === 1;
   return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
+// Las vistas de cada pestaña, que se redibujan sólo si cambió un dato suyo
+// (vista-estable.jsx). Lo que lean por afuera de sus props va en `alDia`.
+const RoutineViewQuieta = vistaEstable(RoutineView), ProgressViewQuieta = vistaEstable(ProgressView), SocialViewQuieta = vistaEstable(SocialView);
+const RoutinesViewQuieta = vistaEstable(RoutinesView), EntrenadorIAChatQuieta = vistaEstable(EntrenadorIAChat), ProfileViewQuieta = vistaEstable(ProfileView);
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
 function buscarVisible(sel) {
   if (typeof document === "undefined") return null;
@@ -35425,8 +35433,24 @@ function useMantenerPantalla(activo) {
 // lleva una píldora detrás del ícono (el patrón de Android y de iOS 18) y el
 // rótulo pasa a minúscula y más grande, que se lee sin esfuerzo.
 // Cada pestaña conserva su color propio (ver NAV_TABS): la píldora lo toma.
-function BottomBar({ tab, setTab }) {
+// La barra contesta el toque sola (24/12): lo tocado es estado suyo, así el
+// primer cuadro la muestra movida sin redibujar App ni la pestaña que dejás
+// (eran 0,1 a 0,3 s antes de que se viera algo). La pestaña se cambia recién
+// cuando ese cuadro ya salió (web.dev, "Optimize INP": ceder antes del trabajo
+// largo).
+function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   useTecladoAbierto();
+  const [pedida, setPedida] = useState(null);
+  const turno = useRef(0);
+  useEffect(() => { setPedida((p) => (p === tabActual ? null : p)); }, [tabActual]);
+  // Si el cambio no llegó (algo lo frenó), la barra vuelve a decir la verdad.
+  useEffect(() => { if (!pedida) return undefined; const t = setTimeout(() => setPedida(null), 4000); return () => clearTimeout(t); }, [pedida]);
+  const tab = pedida || tabActual;
+  const setTab = (t) => {
+    const n = ++turno.current;
+    setPedida(t === tabActual ? null : t);
+    requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
+  };
   return (
     <nav className="barra-pestanas" aria-label="Secciones de la app">
       <div className="max-w-xl mx-auto flex">
@@ -36473,7 +36497,9 @@ export default function App() {
   const isDeloadWeek = (!!infoSemana?.isDeload && salteo !== "empezar") || descargaAPedido;
   // El ciclo en curso: con él se sella cada plan nuevo (ver metaDeHoy).
   const cicloEnCurso = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile))?.cycleNumber ?? null : null;
-  useEffect(() => { CICLO_ACTUAL = cicloEnCurso; }, [cicloEnCurso]);
+  // Al dibujar, como applyRoutineModel: las pestañas se redibujan una sola vez
+  // cuando cambia el ciclo y tienen que encontrarlo ya puesto.
+  ponerCicloActual(cicloEnCurso);
   // La semana de descarga se hace en Rutina misma (ver RoutineView,
   // `modoDescarga`); antes de que llegue la podés mirar (descargaPrevia). Antes
   // era una pantalla aparte (DeloadView) que reemplazaba a Rutina.
@@ -36499,14 +36525,12 @@ export default function App() {
   // siempre (tab-slide, sin desvanecer). La transición de vista de pantalla
   // entera dejaba, a veces, un cuadro negro al entrar al Chatbot (03/11,
   // medido): queda sólo para el objeto que viaja desde Rutinas.
-  const [cambiandoPestana, iniciarCambio] = useTransition();
-  const [pestanaPedida, setPestanaPedida] = useState(null);
+  // Sin estado de "cambiando" acá: cada estado de App redibuja la pestaña que
+  // estás dejando. Lo tocado lo muestra la barra (BottomBar).
   const irAPestana = (t) => {
     if (t === tab) { irAPestanaYa(t); return; }
-    setPestanaPedida(t);
-    iniciarCambio(() => irAPestanaYa(t));
+    startTransition(() => irAPestanaYa(t));
   };
-  const tabDeLaBarra = cambiandoPestana && pestanaPedida ? pestanaPedida : tab;
   const themeClass = getProfileSettings(profile).theme === "light" ? "light-mode" : "";
   // tint() (utils.js) arma los "badges" de color según el tema — necesita
   // saber cuál está activo, pero es una función de módulo (la llaman
@@ -36522,6 +36546,9 @@ export default function App() {
   // Mismo patrón que ya usa applyRoutineModel() más abajo para ROUTINE/
   // DAY_ORDER.
   setThemeMode(themeClass === "light-mode");
+  // Lo que las pestañas leen por afuera de sus props: el día (todayStr), el
+  // tema (tint), la rutina en uso (ROUTINE) y el ciclo (CICLO_ACTUAL).
+  const alDia = { dia: todayStr(), tema: themeClass, ciclo: cicloEnCurso, rutina: profile?.routines?.[profile?.activeRoutineId] || null };
 
   // Limpieza automática de récords-override obsoletos (datos fantasma). Corre
   // una vez cuando entrás con un perfil: si hay un override viejo que tu
@@ -37176,6 +37203,7 @@ export default function App() {
   const perfilDeLasFotos = useRef(activeProfile);
   useEffect(() => {
     let alive = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sin perfil no hay fotos; no cambia nada si ya estaba vacío
     if (!activeProfile) { setProgressPhotos((p) => (p.length ? [] : p)); return; }
     // Otro perfil: fuera las fotos del anterior mientras se leen las suyas.
     if (perfilDeLasFotos.current !== activeProfile) {
@@ -37891,22 +37919,22 @@ export default function App() {
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
             <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession && !(tab === "social" && faltanNormas(profile?.googleUid, profile?.settings))} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
-            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesView openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
+            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
               const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .dia-rutina") || null;
               cambiarConTransicion(() => goToSection("rutina", "go-to-day", dayKey), { direccion: "izq", viaja: tocado, destino: ".dia-hero" });
             }} /></PestanaGuardada>}
             {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
-            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
-            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
-            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialView onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
+            <RoutineViewQuieta alDia={alDia} sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
+            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
       </div>
       <div className="contents" data-tono-afuera="" style={{ "--tono": TONO_ACTUAL }}>
-      <BottomBar tab={tabDeLaBarra} setTab={irAPestana} />
+      <BottomBar tab={tab} setTab={irAPestana} />
       {/* Siempre montado: es el único que garantiza que un descanso avise
           aunque la tarjeta dueña del cronómetro esté cerrada. */}
       <VigilanteDescansos alertType={getProfileSettings(profile).alertType} sonidos={getProfileSettings(profile).sonidosGimnasio === true} />
