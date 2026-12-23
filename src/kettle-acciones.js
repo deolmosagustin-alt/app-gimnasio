@@ -67,6 +67,36 @@ export function borradorVisible(texto) {
   return s.replace(/#{1,3}\s?[A-ZÓ]{0,8}$/, "").trimEnd();
 }
 
+// Con el modelo de respaldo, la acción llega con otra forma (visto el 22/12):
+// {"config":{…}} en vez de "type", o "ejercicio" en vez de "exercise".
+const OTRO_NOMBRE = { ejercicio: "exercise", tipo_de_accion: "type", accion: "type", repeticiones: "reps", peso: "kg", serie: "setIndex", fecha_nueva: "fechaNueva", nuevo_ejercicio: "nuevoEjercicio", operacion: "op" };
+export function normalizarAccion(datos, tipos) {
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) return null;
+  const arreglar = (o) => (o && typeof o === "object" && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => { const n = Object.hasOwn(OTRO_NOMBRE, k) && !(OTRO_NOMBRE[k] in o) ? OTRO_NOMBRE[k] : k; return [n, ["series", "sets", "metas"].includes(n) && Array.isArray(v) ? v.map(arreglar) : v]; })) : o);
+  let out = arreglar(datos);
+  const suelta = Object.keys(out).filter((k) => tipos.test(k) && out[k] && typeof out[k] === "object" && !Array.isArray(out[k]));
+  if (!out.type && suelta.length === 1) out = { ...arreglar(out[suelta[0]]), type: suelta[0] };
+  // Una rutina entera sin "type" (22/12): antes se la volvía a pedir a la IA.
+  if (!out.type && typeof out.name === "string" && Array.isArray(out.days) && out.days.length && tipos.test("crear_rutina")) out = { ...out, type: "crear_rutina" };
+  return typeof out.type === "string" && out.type ? out : null;
+}
+// Lo que el modelo completa por su cuenta al corregir o borrar y la persona no
+// dijo: qué serie era, "todas", o las reps de antes. Sin eso, si hay más de una
+// posible, la app pregunta cuál. `dicho`: sus últimos mensajes.
+export function sinInventar(accion, dicho) {
+  if (!["corregir_serie", "borrar_serie"].includes(accion?.type)) return accion;
+  const t = String(dicho || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), out = { ...accion };
+  const tiene = (v) => new RegExp(`(^|[^\\d])${String(v).replace(".", "[.,]")}([^\\d]|$)`).test(t);
+  if (out.setIndex != null && !/seri|primer|segund|tercer|cuart|quint|ultim|\b(la|s) ?\d\b/.test(t)) delete out.setIndex;
+  if (out.todas && !/tod[ao]s|ambas|las (dos|tres|cuatro|\d)\b|series/.test(t)) delete out.todas;
+  if (out.todas) delete out.setIndex;
+  // Las mismas reps de antes no son un cambio (y a "todas" se las pisaría).
+  if (out.reps != null && String(out.reps) === String(out.repsAntes ?? "")) delete out.reps;
+  if (out.repsAntes != null && !tiene(out.repsAntes)) delete out.repsAntes;
+  if (out.reps != null && !tiene(out.reps) && !/(una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|\d) ?(rep|mas|menos|x|por)?/.test(t)) delete out.reps;
+  return out;
+}
+
 /* ------------------------- los números y los pesos ------------------------ */
 // "82,5", "82.5 kg" y 82.5 son lo mismo; lo que no es un número, null.
 export function numero(v) {
@@ -81,13 +111,16 @@ export const indiceDeSerie = (v) => { const n = numero(v); return n != null && n
 export function accionEnKilos(accion, unidad) {
   if (!accion || unidad !== "lbs") return accion;
   const aKg = (v) => { const n = numero(v); return n == null ? v : displayToKg(n, "lbs"); };
-  const conKg = (o) => (o && typeof o === "object" && o.kg != null ? { ...o, kg: aKg(o.kg) } : o);
+  const conKg = (o) => (o && typeof o === "object" ? { ...o, ...(o.kg != null ? { kg: aKg(o.kg) } : {}), ...(o.kgAntes != null ? { kgAntes: aKg(o.kgAntes) } : {}) } : o);
   const out = conKg(accion);
   return {
     ...out,
+    // El peso corporal a veces llega como una medida más ("valor").
+    ...(out.tipo === "weight" && out.valor != null ? { valor: aKg(out.valor) } : {}),
     ...(out.bodyWeightKg != null ? { bodyWeightKg: aKg(out.bodyWeightKg) } : {}),
     ...(Array.isArray(out.metas) ? { metas: out.metas.map(conKg) } : {}),
     ...(Array.isArray(out.sets) ? { sets: out.sets.map(conKg) } : {}),
+    ...(Array.isArray(out.series) ? { series: out.series.map(conKg) } : {}),
   };
 }
 

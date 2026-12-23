@@ -84,3 +84,17 @@ export function medidaValida(tipo, valor) {
   const [min, max] = RANGO_MEDIDA[tipo] || [1, 999];
   return Number.isFinite(valor) && valor >= min && valor <= max;
 }
+
+// Las fotos para comparar, de la más vieja a la más nueva, cada una con su
+// fecha corta (con el año si no es éste, y numeradas si hay varias ese día).
+export function fotosEnOrden(photos, hoy) {
+  // Llegan de la más nueva a la más vieja: a igual fecha, la última de la lista es la primera que se sacó.
+  const orden = (photos || []).filter((f) => f?.date && f.dataUrl).map((f, i) => ({ f, i })).sort((a, b) => (a.f.date === b.f.date ? b.i - a.i : a.f.date < b.f.date ? -1 : 1)).map((x) => x.f);
+  const cuantas = {}, va = {};
+  orden.forEach((f) => { cuantas[f.date] = (cuantas[f.date] || 0) + 1; });
+  return orden.map((f) => {
+    va[f.date] = (va[f.date] || 0) + 1;
+    const dia = `${Number(f.date.slice(8, 10))}/${Number(f.date.slice(5, 7))}${f.date.slice(0, 4) === hoy.slice(0, 4) ? "" : `/${f.date.slice(2, 4)}`}`;
+    return { ...f, rotulo: cuantas[f.date] > 1 ? `${dia} (${va[f.date]})` : dia };
+  });
+}
