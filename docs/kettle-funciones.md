@@ -112,3 +112,19 @@ La recomendación de que corregir sea fácil viene de la guía 9 de Microsoft pa
 ## Lo que contesta sin IA
 
 `respuestaExacta` (`src/kettle-pregunta.js`): el récord de un ejercicio, la última vez que lo hizo, qué toca hoy, con cuánto peso arranca hoy, cuántos días entrenó (esta semana, la pasada, un mes, el año) y el último pesaje. No gasta cupo y anda sin señal. Si la pregunta tiene algo más, va a la IA.
+
+## Quién puede usar la IA, y con cuál
+
+Desde los 18 años (23/12/2026). `src/ia-permiso.js` lo calcula en el teléfono con el cumpleaños; si falta, se pide una vez antes de la primera consulta (`EdadParaIA`). Al servidor le llega sólo `adulto: true`; sin eso contesta 403 y no llama a nadie. Toda llamada nueva a la IA pasa por `fetchIA`, y llama antes a `permisoIA(lugar)` para decir qué se puede hacer sin ella.
+
+| Sin IA | Qué queda |
+|---|---|
+| Kettle | El récord, la última vez, qué toca hoy (`respuestaExacta`), el "?" y las novedades |
+| Planificar con IA | El plan con la regla del entrenador (`planDeEntrenador`) |
+| Importar una foto | Pegar el texto |
+| Crear una rutina | Las rutinas armadas, o a mano |
+| Calentamiento | El que propone la app, o elegirlo de la lista |
+
+El país lo mira el servidor (`api/_region.js`, la cabecera de Vercel). Gemini, donde su plan gratis se puede usar; en el Espacio Económico Europeo, el Reino Unido, Suiza, los demás países y cuando no se sabe, sólo Groq, con el pedido recortado (`api/_liviano.js`: su plan gratis no acepta más de 8.000 tokens por minuto) y hasta dos fotos por vez. En Cuba, Irán y Corea del Norte, ninguna.
+
+Fuentes, leídas el 23/12/2026: aistudio.google.com/docs/terms y /docs/available-regions; console.groq.com/docs/legal/services-agreement.

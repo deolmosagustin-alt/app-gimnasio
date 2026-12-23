@@ -1,3 +1,4 @@
+/* global process */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { iaDelPais, paisDe } from "../api/_region.js";
 import { aligerar, tokensDe } from "../api/_liviano.js";
