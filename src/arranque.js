@@ -66,7 +66,7 @@ if (typeof window !== "undefined") {
   // pantalla apagada no hay cuadros): a los 6,6 s corre igual.
   setTimeout(terminarArranque, 6600);
 }
-// Que la primera pantalla ya esté PINTADA, no sólo armada (22/12, filmado y
+// Que la primera pantalla ya esté PINTADA, no sólo armada (22/12,
 // trazado en Android): el primer pintado de Rutina lo hace la GPU y no se ve
 // en ninguna tarea larga del hilo principal. Con la mancuerna opaca, el
 // navegador lo dejaba para cuando empezaba a irse, y la salida quedaba
