@@ -93,6 +93,10 @@ function unirAjustes(base, otro) {
   ["exerciseNotes", "marcasSemana"].forEach((k) => {
     if (esMapa(base[k]) && esMapa(otro[k])) out[k] = { ...otro[k], ...base[k] };
   });
+  // Hasta qué novedad le contamos: la más adelantada, así no se repite en el
+  // otro teléfono (novedades.js).
+  const vistas = [base.novedadVista, otro.novedadVista].filter(Number.isFinite);
+  if (vistas.length) out.novedadVista = Math.max(...vistas);
   // Tu año sale una sola vez, aunque uses dos teléfonos.
   if (base.tuAnioVisto || otro.tuAnioVisto) out.tuAnioVisto = Math.max(base.tuAnioVisto || 0, otro.tuAnioVisto || 0);
   // La privacidad va entera y manda la última vez que se tocó, no el lado más
@@ -229,7 +233,7 @@ export function aplicarUnion(antes, unido, ahora, campos) {
   const out = { ...ahora, ...cambiosDeLaNube(antes, unido, ahora, campos.filter((k) => !MAPAS.includes(k) && k !== "trainingSessions")) };
   out.logs = mapaUnido(antes.logs, unido.logs, ahora.logs, (a, b, k) => mergeLogs({ [k]: a }, { [k]: b })[k]);
   out.measurements = mapaUnido(antes.measurements, unido.measurements, ahora.measurements, (a, b) => unirMedidas({ x: a }, { x: b }).x);
-  out.settings = mapaUnido(antes.settings, unido.settings, ahora.settings);
+  out.settings = mapaUnido(antes.settings, unido.settings, ahora.settings, (a, b, k) => (k === "novedadVista" ? Math.max(a, b) : a));
   if (unido.routines || ahora.routines) out.routines = mapaUnido(antes.routines, unido.routines, ahora.routines);
   if (igual(antes.trainingSessions, ahora.trainingSessions)) out.trainingSessions = unido.trainingSessions;
   else {

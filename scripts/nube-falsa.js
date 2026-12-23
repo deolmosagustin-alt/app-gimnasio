@@ -59,3 +59,4 @@ export const reauthenticateWithPopup = async (u) => {
   return { user: u };
 };
 export const reauthenticateWithCredential = reauthenticateWithPopup;
+export const runTransaction = async (_db, f) => f({ get: getDoc, set: setDoc, update: updateDoc, delete: deleteDoc });
