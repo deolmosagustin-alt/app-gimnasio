@@ -38,7 +38,7 @@ function useAncho(ref) {
 /* ============================================================================
    EL ABANICO
    ========================================================================== */
-export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
+export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe, sinCiclo = false }) {
   const datos = useMemo(() => resumenDeCiclo(logs, fechas.desde, fechas.hasta), [logs, fechas]);
   const filas = datos.filas.map((f) => ({ ...f, nombre: nombreDe(f.id) })).filter((f) => f.nombre);
   const lineas = filas.filter((f) => f.cambio != null).sort((a, b) => b.cambio - a.cambio);
@@ -49,12 +49,12 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
   const u = unidad === "lbs" ? "lb" : "kg";
   const marca = (m, corporal, conUnidad = true) => (corporal ? `${m.reps} reps` : `${m.reps} × ${coma(kgToDisplay(m.kg, unidad))}${conUnidad ? ` ${u}` : ""}`);
 
-  if (!filas.length) return <p className="abanico-vacio">Todavía no hay series anotadas en este ciclo.</p>;
+  if (!filas.length) return <p className="abanico-vacio">Todavía no hay series anotadas en {sinCiclo ? "estas semanas" : "este ciclo"}.</p>;
   // El primer ciclo no tiene con qué compararse: sus marcas, y nada más.
   if (!lineas.length) {
     return (
       <div className="abanico">
-        <div className="abanico-titular"><b className="num-display">{nuevos.length}</b><span>{nuevos.length === 1 ? "primera marca" : "primeras marcas"}<small>El próximo ciclo vas a ver cuánto subiste</small></span></div>
+        <div className="abanico-titular"><b className="num-display">{nuevos.length}</b><span>{nuevos.length === 1 ? "primera marca" : "primeras marcas"}<small>{sinCiclo ? "Más adelante" : "El próximo ciclo"} vas a ver cuánto subiste</small></span></div>
         <ul className="abanico-lista">
           {nuevos.map((f) => <li key={f.id} className="abanico-fila"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-marca num-display">{marca(f.ahora, f.corporal)}</span></li>)}
         </ul>
@@ -67,7 +67,7 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
         <b className="num-display">{records}</b>
         <span>{records === 1 ? "récord" : "récords"}<small>de {lineas.length} {lineas.length === 1 ? "ejercicio" : "ejercicios"}</small></span>
       </div>
-      <Abanico lineas={lineas} elegida={elegida} onElegir={setSel} />
+      <Abanico lineas={lineas} elegida={elegida} onElegir={setSel} sinCiclo={sinCiclo} />
       <div className={`abanico-foco ${elegida.esRecord ? "record" : ""}`} aria-live="polite">
         <p className="abanico-foco-nombre">{elegida.nombre}</p>
         <p className="abanico-foco-marca num-display"><span>{marca(elegida.antes, elegida.corporal, false)}</span> <span><span aria-hidden="true">→ </span><span className="sr-only">a </span>{marca(elegida.ahora, elegida.corporal, false)}{!elegida.corporal && <small> {u}</small>}</span></p>
@@ -97,7 +97,7 @@ function Cambio({ valor }) {
 // El dibujo: todas las líneas salen del mismo punto (tu marca de antes) y
 // terminan en su cambio. Lo que se escapa de la escala (ver escalaAbanico)
 // queda en el borde, con una flecha. La elegida se dibuja otra vez, encima.
-function Abanico({ lineas, elegida, onElegir }) {
+function Abanico({ lineas, elegida, onElegir, sinCiclo = false }) {
   const ref = useRef(null);
   const w = useAncho(ref);
   const esc = escalaAbanico(lineas.map((f) => f.cambio));
@@ -130,7 +130,7 @@ function Abanico({ lineas, elegida, onElegir }) {
           {linea(elegida, elegida.esRecord ? "record" : "elegida", 4.5)}
           <circle cx={x0} cy={y(0)} r="4" className="abanico-origen" />
           <text x={x0} y={H - 5} className="abanico-eje">antes</text>
-          <text x={x1} y={H - 5} textAnchor="end" className="abanico-eje">este ciclo</text>
+          <text x={x1} y={H - 5} textAnchor="end" className="abanico-eje">{sinCiclo ? "ahora" : "este ciclo"}</text>
         </svg>
       )}
     </div>

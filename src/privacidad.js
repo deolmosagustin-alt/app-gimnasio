@@ -142,7 +142,7 @@ export function perfilPublicoFull(profile, rutina, { edad = null, ahora = new Da
     age: c.marcas ? (edad || null) : null,
     settings: {
       bodyWeightKg: c.medidas ? (s.bodyWeightKg || 0) : 0,
-      ...(nadaCompartido(c) ? {} : { trainWeeks: s.trainWeeks, deloadWeeks: s.deloadWeeks, deloadEnabled: s.deloadEnabled }),
+      ...(nadaCompartido(c) ? {} : { trainWeeks: s.trainWeeks, deloadWeeks: s.deloadWeeks, deloadEnabled: s.deloadEnabled, ...(s.sinCiclo?.desde ? { sinCiclo: s.sinCiclo } : {}) }),
     },
     // Cuándo se actualizó también dice cuándo entrenaste.
     updatedAt: c.entrenos ? ahora.toISOString() : null,

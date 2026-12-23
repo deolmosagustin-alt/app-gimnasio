@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { empezarProximoCiclo, esSemanaDeAdaptacion, fechasDeCiclo, getWeekInfo, inicioDeSemana, salteoPendiente } from "./ciclo.js";
+import { apagarDescargas, cambioDeDescargas, cicloEnDatos, empezarProximoCiclo, esSemanaDeAdaptacion, fechasDeCiclo, getWeekInfo, inicioDeSemana, salteoPendiente, semanasDelCiclo, ultimasSemanas } from "./ciclo.js";
 import { localDateStr } from "./utils.js";
 
 const S = { trainWeeks: 6, deloadWeeks: 1, deloadEnabled: true };
@@ -65,4 +65,96 @@ describe("lo guardado con la versión anterior", () => {
   it("marcada de antes, espera a que llegue", () => expect(salteoPendiente(inicio, { ...S, descargaSalteada: 1 }, el(11, 10))).toBe(null));
   it("ya pasada, se olvida sin mover nada", () => expect(salteoPendiente(inicio, { ...S, descargaSalteada: 1 }, el(12, 1))).toBe("limpiar"));
   it("sin nada guardado, nada", () => expect(salteoPendiente(inicio, S, enDescarga)).toBe(null));
+});
+
+// Apagar o prender, como lo hace App: los ajustes nuevos más lo que cambia.
+const cambiar = (start, st, hay, ahora) => { const n = { ...st, deloadEnabled: hay }, c = cambioDeDescargas(start, st, n, ahora); return { ...c, st: { ...n, ...c.settings } }; };
+
+describe("sin descarga no hay ciclo", () => {
+  it("apagarla a mitad de camino: el número queda quieto y la semana sigue creciendo", () => {
+    const r = cambiar(inicio, S, false, el(10, 22)); // semana 3
+    expect(getWeekInfo(r.cycleStart, r.st, el(10, 22))).toMatchObject({ continuo: true, isDeload: false, cycleNumber: 1, weekInCycle: 3 });
+    expect(getWeekInfo(r.cycleStart, r.st, el(12, 30))).toMatchObject({ cycleNumber: 1, weekInCycle: 13 });
+  });
+  it("en el segundo ciclo también, y conserva el inicio", () => {
+    const r = cambiar(inicio, S, false, el(12, 1)); // ciclo 2, semana 2
+    expect(r.cycleStart).toBe(inicio);
+    expect(getWeekInfo(r.cycleStart, r.st, el(12, 1))).toMatchObject({ cycleNumber: 2, weekInCycle: 2 });
+    expect(getWeekInfo(r.cycleStart, r.st, new Date(2027, 1, 23, 12))).toMatchObject({ cycleNumber: 2, weekInCycle: 14 });
+  });
+  it("apagada desde antes del 22/12: sigue en la semana que mostraba", () => {
+    const viejo = { ...S, deloadEnabled: false }, antes = getWeekInfo(inicio, viejo, el(12, 1));
+    const a = apagarDescargas(inicio, viejo, el(12, 1));
+    expect(getWeekInfo(a.cycleStart, { ...viejo, ...a.settings }, el(12, 1))).toMatchObject({ cycleNumber: antes.cycleNumber, weekInCycle: antes.weekInCycle });
+  });
+  it("apagada sin fecha (la bienvenida): esta semana es la 1", () => {
+    const a = apagarDescargas(null, { ...S, deloadEnabled: false }, el(10, 22));
+    expect(getWeekInfo(a.cycleStart, { ...S, deloadEnabled: false, ...a.settings }, el(10, 22))).toMatchObject({ cycleNumber: 1, weekInCycle: 1 });
+  });
+  it("si no cambia nada, no toca nada; y prenderla sin fecha deja elegirla", () => {
+    expect(cambioDeDescargas(inicio, S, { ...S, trainWeeks: 5 }, el(10, 22))).toBe(null);
+    expect(cambioDeDescargas(null, { ...S, deloadEnabled: false }, S, el(10, 22))).toBe(null);
+  });
+  it("no hay cajones de ciclo ni datos de ciclo para Kettle", () => {
+    const r = cambiar(inicio, S, false, el(10, 22));
+    expect(semanasDelCiclo(r.cycleStart, r.st, { ahora: el(10, 22) })).toEqual([]);
+    expect(cicloEnDatos(r.cycleStart, r.st, {}, el(10, 22))).not.toHaveProperty("semanaDelCiclo");
+  });
+});
+
+describe("volver a prender la descarga", () => {
+  it("dentro del mismo ciclo, sigue donde iba", () => {
+    const a = cambiar(inicio, S, false, el(10, 14)), r = cambiar(a.cycleStart, a.st, true, el(10, 29));
+    expect(getWeekInfo(r.cycleStart, r.st, el(10, 29))).toMatchObject({ cycleNumber: 1, weekInCycle: 4 });
+    expect(localDateStr(r.cycleStart)).toBe("2026-10-05");
+  });
+  it("mucho después, esta semana es la 1 de otro y el de antes conserva su comienzo", () => {
+    const a = cambiar(inicio, S, false, el(12, 1)), hoy = new Date(2027, 2, 3, 18); // ciclo 2 apagado; miércoles 3/3
+    const r = cambiar(a.cycleStart, a.st, true, hoy);
+    expect(getWeekInfo(r.cycleStart, r.st, hoy)).toMatchObject({ cycleNumber: 3, weekInCycle: 1, isDeload: false });
+    expect(fechasDeCiclo(r.cycleStart, r.st, 1, hoy)).toMatchObject({ desde: "2026-10-05", hasta: "2026-11-23" });
+    expect(fechasDeCiclo(r.cycleStart, r.st, 2, hoy)).toMatchObject({ desde: "2026-11-23", hasta: "2027-03-01" });
+  });
+  it("prenderla y apagarla la misma semana deja todo como estaba", () => {
+    const a = cambiar(inicio, S, false, el(10, 14)), hoy = new Date(2027, 2, 3, 18);
+    const b = cambiar(a.cycleStart, a.st, true, hoy), c = cambiar(b.cycleStart, b.st, false, hoy);
+    expect(getWeekInfo(c.cycleStart, c.st, hoy)).toEqual(getWeekInfo(a.cycleStart, a.st, hoy));
+  });
+});
+
+describe("qué es cada semana del ciclo", () => {
+  const con = (date) => ({ x_0: [{ date, reps: 5, kg: 70, deload: true }] });
+  const tipos = (...a) => semanasDelCiclo(...a).map((s) => s.tipo[0]).join("");
+  it("la primera es de adaptación sólo si venís de una descarga, y se sigue viendo después", () => {
+    expect(tipos(inicio, S, { logs: con("2026-11-18"), ahora: el(12, 10) })).toBe("aeeeeed");
+    expect(tipos(inicio, S, { logs: {}, ahora: el(12, 10) })).toBe("eeeeeed");
+    expect(tipos(inicio, { ...S, adaptacionTrasDescarga: false }, { logs: con("2026-11-18"), ahora: el(12, 10) })).toBe("eeeeeed");
+  });
+  it("una descarga a pedido se ve en su semana", () => {
+    expect(tipos(inicio, { ...S, descargaManual: 3 }, { ahora: el(10, 22) })).toBe("eedeeed");
+  });
+  it("cuenta los días de cada una", () => {
+    const s = semanasDelCiclo(inicio, S, { dias: new Set(["2026-10-05", "2026-10-07", "2026-10-22"]), ahora: el(10, 22) });
+    expect(s.map((x) => x.sesiones)).toEqual([2, 0, 1, 0, 0, 0, 0]);
+  });
+});
+
+describe("sin descarga, tus últimas semanas", () => {
+  const hoy = el(10, 22); // jueves de la semana del lunes 19/10
+  it("ocho, la última es ésta, y las cerradas se suman aparte", () => {
+    const u = ultimasSemanas(new Set(["2026-07-01", "2026-10-12", "2026-10-14", "2026-10-16", "2026-10-20"]), 3, hoy);
+    expect(u.semanas).toHaveLength(8);
+    expect(u.semanas.at(-1)).toMatchObject({ desde: "2026-10-19", estado: "actual", sesiones: 1, cumplida: false });
+    expect(u.semanas.at(-2)).toMatchObject({ sesiones: 3, cumplida: true });
+    expect(u).toMatchObject({ esta: 1, desde: "2026-08-31", hasta: "2026-10-26", antes: { semanas: 7, fuiste: 3, planeados: 21 } });
+  });
+  it("quien empezó hace dos semanas tiene lugar por delante, no ceros detrás", () => {
+    const u = ultimasSemanas(new Set(["2026-10-13", "2026-10-20"]), 3, hoy);
+    expect(u.semanas.map((s) => s.estado[0]).join("")).toBe("paffffff");
+    expect(u.antes).toEqual({ semanas: 1, fuiste: 1, planeados: 3 });
+  });
+  it("sin nada anotado o sin cronograma, no inventa", () => {
+    expect(ultimasSemanas(new Set(), 3, hoy)).toMatchObject({ esta: 0, antes: null });
+    expect(ultimasSemanas(new Set(["2026-10-13"]), null, hoy).antes.planeados).toBe(null);
+  });
 });
