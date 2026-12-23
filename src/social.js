@@ -14,9 +14,11 @@
 //   friendships/{friendshipId(a,b)} → { users:[a,b], status, requestedBy }.
 //   trainerLinks/{trainerUid}_{studentUid} → { trainerUid, studentUid, status, requestedBy }.
 //   routineProposals/{autoId} → propuesta de rutina de un entrenador a un alumno.
+//   bloqueos/{de}_{a} → a quién bloqueaste (sólo lo ves vos).
+//   reportes_social/{de}_{sobre}_{motivo}_{dia} → sólo se crean.
 //   retos/{toUid}_{fromUid}_{exerciseId}_{lunes} → que un amigo supere tu mejor serie en la semana.
 
-import { doc, getDoc, runTransaction, setDoc, updateDoc, deleteDoc, collection, collectionGroup, addDoc, query, where, orderBy, limit, getDocs } from "firebase/firestore";
+import { doc, getDoc, runTransaction, setDoc, updateDoc, deleteDoc, collection, collectionGroup, addDoc, query, where, orderBy, limit, getDocs, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "./firebase";
 import { esPerfilPrivado, perfilPublicoBasico, perfilPublicoFull } from "./privacidad.js";
 import { edadDe } from "./utils";
@@ -27,6 +29,103 @@ import { regaloDeCodigo, regaloVigente } from "./suscripcion.js";
 // de ir a Firestore. En la versión publicada import.meta.env.DEV es false y
 // estas ramas desaparecen, con su import() incluido.
 const demoSocialMarcado = () => typeof localStorage !== "undefined" && localStorage.getItem("modusfit_demo_social") === "1";
+
+// ============================== BLOQUEOS ==============================
+// (23/12; lo pide Google Play a las apps con contenido de usuarios:
+// support.google.com/googleplay/android-developer/answer/9876937. Como en
+// Strava, corta el vínculo en los dos sentidos, no se avisa y se deshace desde
+// la privacidad.) Lo que impide que el otro te escriba o te lea son las reglas;
+// acá se saca a los bloqueados de TODAS las listas, así ninguna pantalla ni
+// aviso tiene que acordarse. Queda una copia en el teléfono: si no se puede
+// leer (sin señal), nadie bloqueado reaparece.
+export const EVENTO_BLOQUEOS = "modusfit-bloqueos";
+const claveBloqueos = (uid) => `modusfit_bloqueados_${uid}`;
+const BLOQUEOS = new Map(); // uid → { t, lista, pidiendo }
+const VIDA_BLOQUEOS_MS = 90 * 1000;
+const enElTelefono = (uid) => { try { const l = JSON.parse(localStorage.getItem(claveBloqueos(uid)) || "[]"); return Array.isArray(l) ? l.filter((x) => typeof x?.uid === "string") : []; } catch { return []; } };
+function guardarBloqueos(uid, lista) {
+  BLOQUEOS.set(uid, { t: Date.now(), lista });
+  try { localStorage.setItem(claveBloqueos(uid), JSON.stringify(lista)); } catch { /* sin almacenamiento: queda en memoria */ }
+  return lista;
+}
+export async function listBloqueados(uid) {
+  if (!uid) return [];
+  if (import.meta.env.DEV && demoSocialMarcado()) return enElTelefono(uid);
+  const hay = BLOQUEOS.get(uid);
+  if (hay?.pidiendo) return hay.pidiendo;
+  if (hay && Date.now() - hay.t < VIDA_BLOQUEOS_MS) return hay.lista;
+  const pidiendo = getDocs(query(collection(db, "bloqueos"), where("de", "==", uid)))
+    .then((s) => (BLOQUEOS.get(uid)?.pidiendo === pidiendo ? guardarBloqueos(uid, s.docs.map((d) => ({ uid: d.data().a, nombre: String(d.data().nombre || "").slice(0, 80) }))) : listBloqueados(uid)))
+    .catch(() => { if (BLOQUEOS.get(uid)?.pidiendo === pidiendo) BLOQUEOS.delete(uid); return enElTelefono(uid); });
+  BLOQUEOS.set(uid, { t: 0, lista: enElTelefono(uid), pidiendo });
+  return pidiendo;
+}
+async function sinBloqueados(uid, lista, elOtro) {
+  const fuera = new Set((await listBloqueados(uid)).map((b) => b.uid));
+  return fuera.size ? lista.filter((x) => !fuera.has(elOtro(x))) : lista;
+}
+
+// Primero el bloqueo, en una transacción (sin señal falla en vez de quedarse
+// esperando); si no se pudo, lanza y no se tocó nada. Con el bloqueo puesto
+// las reglas ya frenan todo: lo que sigue ordena lo que quedó.
+export async function bloquear(uid, otroUid, nombre = "") {
+  const quien = { uid: otroUid, nombre: String(nombre || "").slice(0, 80) }, antes = await listBloqueados(uid);
+  if (!(import.meta.env.DEV && demoSocialMarcado())) {
+    await runTransaction(db, async (t) => {
+      const ref = doc(db, "bloqueos", `${uid}_${otroUid}`);
+      if (!(await t.get(ref)).exists()) t.set(ref, { de: uid, a: otroUid, nombre: quien.nombre, creadoEn: serverTimestamp() });
+    });
+    CACHE_FULL.delete(`${uid}:${otroUid}`);
+    await Promise.race([cortarCon(uid, otroUid), new Promise((ok) => { setTimeout(ok, 8000); })]);
+  }
+  guardarBloqueos(uid, [...antes.filter((b) => b.uid !== otroUid), quien]);
+}
+export async function desbloquear(uid, otroUid) {
+  const antes = await listBloqueados(uid);
+  if (!(import.meta.env.DEV && demoSocialMarcado())) {
+    await runTransaction(db, async (t) => { const ref = doc(db, "bloqueos", `${uid}_${otroUid}`); if ((await t.get(ref)).exists()) t.delete(ref); });
+  }
+  guardarBloqueos(uid, antes.filter((b) => b.uid !== otroUid));
+}
+// La amistad, el vínculo de entrenador en los dos sentidos, los retos entre los
+// dos y las propuestas pendientes (la que te mandó se rechaza: borrarla no le toca a uno).
+async function cortarCon(uid, otroUid) {
+  const buscar = (col, ...f) => getDocs(query(collection(db, col), ...f.map(([c, v]) => where(c, "==", v)))).then((s) => s.docs).catch(() => []);
+  const borrar = (ref) => deleteDoc(ref).catch(() => {});
+  const [suyos, mios, meMando, leMande] = await Promise.all([
+    buscar("retos", ["toUid", uid], ["fromUid", otroUid]), buscar("retos", ["fromUid", uid], ["toUid", otroUid]),
+    buscar("routineProposals", ["studentUid", uid], ["status", "pending"]), buscar("routineProposals", ["trainerUid", uid]),
+  ]);
+  await Promise.all([
+    borrar(doc(db, "friendships", friendshipId(uid, otroUid))),
+    borrar(doc(db, "trainerLinks", trainerLinkId(uid, otroUid))), borrar(doc(db, "trainerLinks", trainerLinkId(otroUid, uid))),
+    ...[...suyos, ...mios].map((d) => borrar(d.ref)),
+    ...meMando.filter((d) => d.data().trainerUid === otroUid).map((d) => respondToRoutineProposal(d.id, false).catch(() => {})),
+    ...leMande.filter((d) => d.data().studentUid === otroUid && d.data().status === "pending").map((d) => borrar(d.ref)),
+  ]);
+}
+
+// ============================== REPORTES ==============================
+// Uno por persona, motivo y día. Devuelve "mandado" o "ya"; si no se puede,
+// lanza (la pantalla ofrece el mail a soporte). El motivo va con su código,
+// que es el que aceptan las reglas.
+export async function reportar(uid, { sobre, nombre = "", origen, motivo, detalle = "", propuesta = null }) {
+  const h = new Date(), dia = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(h.getDate()).padStart(2, "0")}`;
+  const id = `${uid}_${sobre}_${motivo}_${dia}`, clave = "modusfit_reportes_social";
+  let hechos = [];
+  try { hechos = JSON.parse(localStorage.getItem(clave) || "[]") || []; } catch { /* sin almacenamiento */ }
+  if (hechos.includes(id)) return "ya";
+  if (!(import.meta.env.DEV && demoSocialMarcado())) {
+    // Las reglas no dejan leerlos, así que no va en una transacción: sin señal, corta a los 8 s.
+    if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("SIN_SENAL");
+    await Promise.race([
+      setDoc(doc(db, "reportes_social", id), { de: uid, sobre, nombre: String(nombre || "").slice(0, 80), origen, motivo, detalle: String(detalle || "").trim().slice(0, 500), propuesta, dia, creadoEn: serverTimestamp() }),
+      new Promise((_, no) => { setTimeout(() => no(new Error("SIN_SENAL")), 8000); }),
+    ]);
+  }
+  try { localStorage.setItem(clave, JSON.stringify([...hechos, id].slice(-100))); } catch { /* sin almacenamiento */ }
+  return "mandado";
+}
 
 // ============================== USERNAME (@handle) ==============================
 
@@ -119,13 +218,14 @@ export async function buscarPorNombre(texto, myUid) {
     return palabras.every((w) => suyas.some((s) => s.startsWith(w)));
   };
   if (import.meta.env.DEV && demoSocialMarcado()) {
-    return (await import("./social-demo.js")).buscarPorNombre(palabras).filter((x) => coincide(x.basic.name));
+    return (await import("./social-demo.js")).buscarPorNombre(palabras).filter((x) => coincide(x.basic.name) && !enElTelefono(myUid).some((b) => b.uid === x.uid));
   }
+  const fuera = new Set((await listBloqueados(myUid)).map((b) => b.uid));
   const resultados = new Map();
   // Quien escribe el @usuario de alguien (por costumbre o porque se lo
   // pasaron) también lo encuentra.
   const porUsuario = await lookupUserByUsername(limpio);
-  if (porUsuario && porUsuario.uid !== myUid) {
+  if (porUsuario && porUsuario.uid !== myUid && !fuera.has(porUsuario.uid)) {
     const basic = await getPublicBasic(porUsuario.uid);
     if (basic) resultados.set(porUsuario.uid, { uid: porUsuario.uid, basic });
   }
@@ -136,7 +236,7 @@ export async function buscarPorNombre(texto, myUid) {
       // principio de cada palabra); después, el perfil público de los que
       // coinciden, para la foto y el rango.
       const snap = await getDocs(query(collection(db, "buscador"), where("busqueda", "array-contains", clave), limit(25)));
-      const uids = snap.docs.filter((d) => d.id !== myUid && coincide(d.data().name)).map((d) => d.id).slice(0, 15);
+      const uids = snap.docs.filter((d) => d.id !== myUid && !fuera.has(d.id) && coincide(d.data().name)).map((d) => d.id).slice(0, 15);
       const basics = await Promise.all(uids.map((u) => getPublicBasic(u)));
       uids.forEach((u, k) => { if (basics[k] && !resultados.has(u)) resultados.set(u, { uid: u, basic: basics[k] }); });
     } catch (err) {
@@ -398,9 +498,14 @@ export async function removeFriend(myUid, otherUid) {
 // profile?.googleUid, que para un perfil local es undefined).
 export async function listMyFriendships(uid) {
   if (!uid) return [];
-  if (import.meta.env.DEV && demoSocialMarcado()) return (await import("./social-demo.js")).listMyFriendships(uid);
+  const elOtro = (f) => f.users.find((u) => u !== uid);
+  if (import.meta.env.DEV && demoSocialMarcado()) return sinBloqueados(uid, await (await import("./social-demo.js")).listMyFriendships(uid), elOtro);
   const snap = await getDocs(query(collection(db, "friendships"), where("users", "array-contains", uid)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const todas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const quedan = await sinBloqueados(uid, todas, elOtro);
+  // Una que sobrevivió al bloqueo (se cortó la señal en el medio): se borra ahora.
+  if (quedan.length < todas.length) todas.filter((f) => !quedan.includes(f)).forEach((f) => { deleteDoc(doc(db, "friendships", f.id)).catch(() => {}); });
+  return quedan;
 }
 
 // ============================== ENTRENADOR / ALUMNO ==============================
@@ -435,14 +540,14 @@ export async function listTrainerLinksAsTrainer(uid) {
   if (import.meta.env.DEV && demoSocialMarcado()) return [];
   if (!uid) return [];
   const snap = await getDocs(query(collection(db, "trainerLinks"), where("trainerUid", "==", uid)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return sinBloqueados(uid, snap.docs.map((d) => ({ id: d.id, ...d.data() })), (l) => l.studentUid);
 }
 
 export async function listTrainerLinksAsStudent(uid) {
   if (import.meta.env.DEV && demoSocialMarcado()) return [];
   if (!uid) return [];
   const snap = await getDocs(query(collection(db, "trainerLinks"), where("studentUid", "==", uid)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return sinBloqueados(uid, snap.docs.map((d) => ({ id: d.id, ...d.data() })), (l) => l.trainerUid);
 }
 
 // ============================== PROPUESTAS DE RUTINA ==============================
@@ -498,14 +603,14 @@ export async function listRoutineProposalsForStudent(studentUid) {
   if (import.meta.env.DEV && demoSocialMarcado()) return [];
   if (!studentUid) return [];
   const snap = await getDocs(query(collection(db, "routineProposals"), where("studentUid", "==", studentUid), where("status", "==", "pending")));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return sinBloqueados(studentUid, snap.docs.map((d) => ({ id: d.id, ...d.data() })), (p) => p.trainerUid);
 }
 
 export async function listRoutineProposalsByTrainer(trainerUid) {
   if (import.meta.env.DEV && demoSocialMarcado()) return [];
   if (!trainerUid) return [];
   const snap = await getDocs(query(collection(db, "routineProposals"), where("trainerUid", "==", trainerUid)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return sinBloqueados(trainerUid, snap.docs.map((d) => ({ id: d.id, ...d.data() })), (p) => p.studentUid);
 }
 
 // ============================== KUDOS (aplausos rápidos) ==============================
@@ -542,10 +647,10 @@ export async function sendKudos(toUid, fromUid, date) {
 // así que no hace falta publicar reglas nuevas.
 export async function listKudosReceived(uid, sinceDate) {
   if (!uid) return [];
-  if (import.meta.env.DEV && demoSocialMarcado()) return (await import("./social-demo.js")).listKudosReceived(uid);
+  if (import.meta.env.DEV && demoSocialMarcado()) return sinBloqueados(uid, await (await import("./social-demo.js")).listKudosReceived(uid), (k) => k.fromUid);
   try {
     const snap = await getDocs(query(collection(db, "kudos"), where("toUid", "==", uid), where("date", ">=", sinceDate)));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return await sinBloqueados(uid, snap.docs.map((d) => ({ id: d.id, ...d.data() })), (k) => k.fromUid);
   } catch (err) {
     console.warn("[social] No se pudieron leer los aplausos recibidos:", err?.message || err);
     return [];
@@ -572,14 +677,14 @@ async function listarRetos(campo, uid, semana) {
   if (!uid) return [];
   try {
     const snap = await getDocs(query(collection(db, "retos"), where(campo, "==", uid), where("semana", "==", semana)));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return await sinBloqueados(uid, snap.docs.map((d) => ({ id: d.id, ...d.data() })), (r) => (r.fromUid === uid ? r.toUid : r.fromUid));
   } catch (err) {
     console.warn("[social] No se pudieron leer los retos:", err?.message || err);
     return [];
   }
 }
 export async function listRetosRecibidos(uid, semana) {
-  if (import.meta.env.DEV && demoSocialMarcado()) return (await import("./social-demo.js")).listRetosRecibidos(uid, semana);
+  if (import.meta.env.DEV && demoSocialMarcado()) return sinBloqueados(uid, await (await import("./social-demo.js")).listRetosRecibidos(uid, semana), (r) => r.fromUid);
   return listarRetos("toUid", uid, semana);
 }
 export async function listRetosEnviados(uid, semana) {
@@ -617,19 +722,25 @@ export async function cleanupSocialData(uid, usernameLower, phoneHash = null) {
     // contestadas no las deja borrar la regla).
     const propuestas = await lista("las propuestas", () => getDocs(query(collection(db, "routineProposals"), where("trainerUid", "==", uid))).then((s) => s.docs));
     await Promise.all(propuestas.filter((d) => d.data().status === "pending").map((d) => deleteDoc(d.ref).catch(() => {})));
-    const [asFriendA, asTrainer, asStudent, retosMios, retosParaMi] = await Promise.all([
-      lista("las amistades", () => listMyFriendships(uid)),
-      lista("tus alumnos", () => listTrainerLinksAsTrainer(uid)),
-      lista("tu entrenador", () => listTrainerLinksAsStudent(uid)),
+    // Directo de la nube, sin sacar a los bloqueados: acá se borra todo.
+    const crudo = (col, campo, op = "==") => getDocs(query(collection(db, col), where(campo, op, uid))).then((s) => s.docs);
+    const [asFriendA, asTrainer, asStudent, bloqueos, retosMios, retosParaMi] = await Promise.all([
+      lista("las amistades", () => crudo("friendships", "users", "array-contains")),
+      lista("tus alumnos", () => crudo("trainerLinks", "trainerUid")),
+      lista("tu entrenador", () => crudo("trainerLinks", "studentUid")),
+      lista("tus bloqueos", () => crudo("bloqueos", "de")),
       getDocs(query(collection(db, "retos"), where("fromUid", "==", uid))).catch(() => null),
       getDocs(query(collection(db, "retos"), where("toUid", "==", uid))).catch(() => null),
     ]);
     await Promise.all([
+      ...bloqueos.map((d) => deleteDoc(d.ref).catch(() => {})),
       ...asFriendA.map((f) => deleteDoc(doc(db, "friendships", f.id)).catch(() => {})),
       ...asTrainer.map((l) => deleteDoc(doc(db, "trainerLinks", l.id)).catch(() => {})),
       ...asStudent.map((l) => deleteDoc(doc(db, "trainerLinks", l.id)).catch(() => {})),
       ...[retosMios, retosParaMi].flatMap((snap) => (snap?.docs || []).map((d) => deleteDoc(d.ref).catch(() => {}))),
     ]);
+    BLOQUEOS.delete(uid);
+    try { localStorage.removeItem(claveBloqueos(uid)); } catch { /* sin almacenamiento */ }
   } catch (err) {
     console.warn("[social] Limpieza al eliminar perfil incompleta:", err?.message || err);
   }

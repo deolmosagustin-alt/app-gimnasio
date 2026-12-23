@@ -61,7 +61,7 @@ async function telefono(nube, { p = perfil(), extra = {}, hora = null } = {}) {
   await page.goto(`${url}/?pestana=rutina`);
   await page.locator(".dia-hero").first().waitFor({ timeout: 40000 });
   // Según la fecha del perfil de muestra puede salir "Cerraste el ciclo": se cierra sola.
-  await page.addLocatorHandler(page.locator(".modal-overlay").getByText(/^Cerraste el ciclo/), async () => { await page.locator(".modal-overlay").getByRole("button", { name: /cerrar/i }).first().click(); });
+  await page.addLocatorHandler(page.locator(".modal-overlay").getByText(/^Cerraste el ciclo/), async () => { await page.locator("#arranque").waitFor({ state: "detached", timeout: 14000 }); await page.locator(".modal-overlay").getByRole("button", { name: /cerrar/i }).first().click(); });
   return { page, context, local: () => page.evaluate((n) => JSON.parse(localStorage.getItem("gym_profiles_v2"))[n], NOMBRE) };
 }
 const hasta = async (f, ms = 15000) => { const fin = Date.now() + ms; while (Date.now() < fin) { try { if (await f()) return true; } catch { /* todavía no */ } await new Promise((r) => setTimeout(r, 200)); } return false; };

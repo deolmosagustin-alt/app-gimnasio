@@ -99,6 +99,7 @@
 - **Pagos y códigos de regalo.**
 - **Mandar algo a otras personas** (compartir, invitar, aplaudir, retar, proponer una rutina) **y tocar datos de amigos.**
 - **Qué ven tus amigos (la privacidad de Social).** Se decide mirándolo, no por chat.
+- **Reportar, bloquear y desbloquear a una persona, y aceptar las normas de Social.** Es sobre otra persona: lo hace uno mismo, desde los tres puntos de su perfil. A Kettle no le llega nada de Social.
 - **El nombre y la foto, el PIN, vincular Google, "Medir el uso de la app" y los permisos del teléfono.** Son de la identidad o la privacidad de la persona.
 - **Marcar una semana como enfermedad o lesión.** Sería un dato de salud, que no está declarado en Play.
 

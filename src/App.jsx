@@ -60,8 +60,10 @@ import {
   cleanupSocialData, listGlobalLeaderboard, alLeerPerfilPublico,
   clearDiscoverablePhone,
   hasSentKudosToday, sendKudos, listKudosReceived,
-  sendReto, listRetosRecibidos, listRetosEnviados, borrarReto,
+  sendReto, listRetosRecibidos, listRetosEnviados, borrarReto, EVENTO_BLOQUEOS,
 } from "./social";
+import { MenuPersona, Bloqueados, NormasSocial, CSS_SEGURIDAD } from "./social-seguridad.jsx";
+import { faltanNormas, normasAceptadas } from "./social-normas.js";
 // Catálogo de ejercicios, grupos musculares y rutinas preestablecidas —
 // movidos a data.js para que este archivo quede más liviano. RANK_TIERS
 // sigue acá abajo, sin tocar.
@@ -6608,6 +6610,9 @@ label.ajuste-rotulo { display: block; }
   .balanza-pesa { transition: none; }
 }
 /* La fila de una persona (amigos, solicitudes, alumnos). */
+.amigo-acciones { flex: none; display: flex; align-items: center; gap: 8px; }
+.sumar-amigos .amigo, .vincular-profe .amigo { flex-wrap: wrap; justify-content: flex-end; }
+.sumar-amigos .amigo-cuerpo, .vincular-profe .amigo-cuerpo { flex: 1 1 calc(130px * var(--escala-letra, 1)); }
 .amigo { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border-radius: 22px; background: var(--surface-2); }
 .amigo-cuerpo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 .amigo-aro { position: relative; width: 50px; height: 50px; --galleta-fondo: color-mix(in oklab, var(--rango) 80%, white); }
@@ -7430,8 +7435,7 @@ label.ajuste-rotulo { display: block; }
 .light-mode .tq-madera { fill: #b48f62; }
 
 /* Rutinas: el rack de dos pisos, sobre el cemento, sin espejo. */
-.rutina-activa.rack-nuevo { background: linear-gradient(#23252a, #1d1f23) !important; padding-left: 16px; padding-right: 16px; }
-.light-mode .rutina-activa.rack-nuevo { background: linear-gradient(#e3e5e9, #d7d9de) !important; }
+.rutina-activa.rack-nuevo { background: var(--surface-1) !important; padding-left: 16px; padding-right: 16px; }
 .rutina-activa.rack-nuevo::before, .rutina-activa.rack-nuevo::after { display: none; }
 /* El marco: dos caños ovalados negros que bajan hasta el piso, con regatón. */
 .bandeja { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0 6px; list-style: none; position: relative; }
@@ -7519,7 +7523,7 @@ label.ajuste-rotulo { display: block; }
 /* Rutinas: la pared con personalidad. El marco de la placa como el del
    casillero, el "Tu rutina" en un pedazo de cinta, la banda elástica y el
    magnesio de una mano. */
-.rutina-activa.rack-nuevo { box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 0 6px rgba(0,0,0,.2), inset 0 0 0 7px rgba(255,255,255,.05), 0 12px 30px -18px rgba(0,0,0,.8) !important; }
+.rutina-activa.rack-nuevo { box-shadow: var(--placa-canto) !important; }
 .light-mode .rutina-activa.rack-nuevo { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 0 0 6px rgba(255,255,255,.4), inset 0 0 0 7px rgba(0,0,0,.06), 0 12px 30px -18px rgba(0,0,0,.35) !important; }
 .pared-cinta { display: inline-block; padding: 2px 12px 3px; font-size: 19px; font-weight: 700; color: #23232a; background: linear-gradient(#e9e2cc, #dcd3b8); box-shadow: 0 2px 3px rgba(0,0,0,.4); rotate: -3deg;
   clip-path: polygon(0 4%, 6% 0, 14% 5%, 24% 0, 34% 4%, 46% 0, 58% 5%, 70% 0, 82% 4%, 92% 0, 100% 5%, 100% 95%, 93% 100%, 84% 96%, 72% 100%, 60% 95%, 48% 100%, 36% 96%, 24% 100%, 12% 95%, 0 100%); }
@@ -7723,7 +7727,11 @@ label.ajuste-rotulo { display: block; }
 .light-mode .rutina-activa.rack-nuevo > .rack-escena { box-shadow: inset 0 0 0 1px rgba(255,255,255,.4), 0 1px 0 rgba(0,0,0,.12); }
 .rutina-activa.rack-nuevo > .rack-escena > * { position: relative; z-index: 1; }
 /* El dibujo del Balance en su recuadro hundido, del alto de los cajones del ciclo. */
-.balance-escena { padding: 14px 14px 10px; border-radius: 18px; background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); }
+.balance-escena { padding: 14px 14px 10px; }
+.recuadro-hundido.lista { padding: 4px 10px 12px; }
+.recuadro-hundido .cronograma-fila { grid-template-columns: 2.2em minmax(0, 1fr); gap: 8px; }
+.recuadro-hundido .cronograma-opciones { gap: 5px; }
+.recuadro-hundido .cronograma-op { padding: 0 9px; }
 .balance-escena .barra-equilibrio { max-width: 260px; }
 /* ── RUTINAS Y KETTLE, LO ELEGIDO EL 21/12 ── */
 /* El nombre fundido en la bocha: relieve de la misma goma. */
@@ -7771,8 +7779,9 @@ label.ajuste-rotulo { display: block; }
 
 .rutina-activa.rack-nuevo { padding-bottom: 16px !important; }
 .rack-acciones { margin-top: 6px; }
-.rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: min(calc(15px * var(--escala-letra, 1)), 4.4vw); font-weight: 700; background: color-mix(in oklab, var(--c, var(--tono)) 12%, var(--surface-2)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c, var(--tono)) 22%, transparent); }
-.rack-acciones .boton-tonal[aria-expanded="true"] { background: color-mix(in oklab, var(--c, var(--tono)) 24%, var(--surface-2)); }
+.rack-acciones .boton-tonal { min-height: 48px; border-radius: 14px; font-size: min(calc(15px * var(--escala-letra, 1)), 4.4vw); font-weight: 700; color: var(--text-strong); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+.rack-acciones .boton-tonal > svg { color: var(--text-muted); }
+.rack-acciones .boton-tonal[aria-expanded="true"] { background: var(--surface-3); }
 
 
 /* ── QUÉ VES AL REGISTRAR, APLICADO (04/11) ── */
@@ -7876,7 +7885,7 @@ label.ajuste-rotulo { display: block; }
 .light-mode .podio-escalon { color: transparent; background: linear-gradient(180deg, color-mix(in oklab, var(--medalla) 30%, #e6e7ea) 0 6px, color-mix(in oklab, var(--medalla) 18%, #d3d5d9) 6px); }
 
 /* Sumar amigos: el buscador por nombre y las otras dos formas. */
-.sumar-amigos { display: grid; gap: 10px; }
+.sumar-amigos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .buscador-amigos { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 8px 0 16px; border-radius: 999px; background: var(--surface-2); box-shadow: var(--placa-canto); color: var(--text-faint); }
 .buscador-amigos:focus-within { box-shadow: var(--placa-canto), inset 0 0 0 1.5px color-mix(in oklab, var(--tono) 70%, white); }
 .buscador-amigos input { flex: 1; min-width: 0; height: 48px; background: transparent; border: 0; outline: none; font-size: 16px; color: var(--text-strong); }
@@ -8118,6 +8127,13 @@ label.ajuste-rotulo { display: block; }
 .foco-refs .foco-ref { margin-left: 0; align-items: center; gap: 4px; }
 .foco-ref.antes .foco-ref-icono { color: var(--text-faint); }
 .foco-ref.record .foco-ref-icono { color: var(--record); opacity: 1; }
+button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
+.ref-interruptor { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--panel-sunken); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque); }
+.ref-interruptor > span { display: grid; place-items: center; width: 24px; height: 20px; border-radius: 999px; color: var(--text-faint); transition: background var(--dur-chico), color var(--dur-chico); }
+.ref-interruptor > span.on { background: var(--surface-3); color: var(--text-strong); }
+.foco-ref.record .ref-interruptor > span.on { color: var(--record); }
+.foco-corregir { position: relative; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-faint); }
+.foco-corregir::after { content: ""; position: absolute; inset: -10px -3px -10px -17px; }
 
 /* ── LA LISTA DE EJERCICIOS (13/11): a la derecha, qué cargar; las rayitas de
    las series un poco más grandes y la flecha más callada. El ejercicio
@@ -9119,6 +9135,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
 @media (prefers-reduced-motion: reduce) { .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
 ${CSS_HISTORIAL_EVOLUCION}
+${CSS_SEGURIDAD}
 `);
 
 // La hoja de estilos se inyecta una sola vez (04/12, "la app se sigue
@@ -16533,24 +16550,37 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         ) : !lastSession && !recordVisto ? (
           <span className="foco-ref">primera vez</span>
         ) : (
-          <span className="foco-refs" data-recorrido="marcas-serie">
-            {lastSession && !pasadaEsRecord && (
-              <span className="foco-ref antes" aria-label={`La vez pasada${lastSession.deSerie ? `, en la serie ${lastSession.deSerie}` : ""}: ${marcaDicha(lastSession)}`}>
-                <History size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(lastSession, pesoApp)}</b>
+          // La vez pasada ⇄ el récord (23/12, pedido: "antes se switchaba
+          // tocándolo… a mí me gustaba eso"): se ve uno y se toca para ver el
+          // otro, en todas las series (`settings.refDelPlan`). Con el récord a
+          // la vista, el lápiz lo corrige. Con uno solo no hay qué alternar.
+          (() => {
+            const hayDos = !!(lastSession && recordVisto && !pasadaEsRecord);
+            const verRecord = !lastSession || pasadaEsRecord || (hayDos && fieldSettings?.refDelPlan === "record");
+            const ref = verRecord ? recordVisto : lastSession, alterna = hayDos && !!onUpdateSettings;
+            const dicho = `${pasadaEsRecord ? "La vez pasada hiciste tu récord" : verRecord ? "Tu récord" : "La vez pasada"}${ref.deSerie ? `, en la serie ${ref.deSerie}` : ""}: ${marcaDicha(ref)}`;
+            const Tag = alterna ? "button" : "span";
+            return (
+              <span className="foco-refs" data-recorrido="marcas-serie">
+                {verRecord && currentPR && (
+                  <button onClick={abrirCorreccion} className="foco-corregir" aria-label="Corregir tu récord"><Edit3 size={13} aria-hidden="true" /></button>
+                )}
+                <Tag className={`foco-ref ${verRecord ? "record" : "antes"} ${alterna ? "alterna" : ""}`} aria-label={`${dicho}${alterna ? `. Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}`}
+                  {...(alterna ? { onClick: () => { haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); } } : { role: "img" })}>
+                  {alterna ? (
+                    <span className="ref-interruptor" aria-hidden="true">
+                      <span className={verRecord ? "" : "on"}><History size={12} /></span>
+                      <span className={verRecord ? "on" : ""}><Trophy size={12} /></span>
+                    </span>
+                  ) : <>
+                    {(!verRecord || pasadaEsRecord) && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
+                    {verRecord && <Trophy size={12} className="foco-ref-icono" aria-hidden="true" />}
+                  </>}
+                  <b aria-hidden="true">{textoDeMarca(ref, pesoApp)}</b>
+                </Tag>
               </span>
-            )}
-            {!currentPR && recordVisto && (
-              <span className="foco-ref record" aria-label={`Tu récord en la serie ${recordVisto.deSerie}: ${marcaDicha(recordVisto)}`}>
-                <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(recordVisto, pesoApp)}</b>
-              </span>
-            )}
-            {currentPR && (
-              <button onClick={abrirCorreccion} className="foco-ref record" aria-label={`${pasadaEsRecord ? "La vez pasada hiciste tu récord" : "Tu récord"}: ${marcaDicha(currentPR)}. Tocá para corregirlo`}>
-                {pasadaEsRecord && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
-                <Trophy size={12} className="foco-ref-icono" aria-hidden="true" /><b aria-hidden="true">{textoDeMarca(currentPR, pesoApp)}</b>{override?.manual && <Edit3 size={11} className="opacity-60 self-center" aria-hidden="true" />}
-              </button>
-            )}
-          </span>
+            );
+          })()
         )}
       </div>
 
@@ -24335,11 +24365,11 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
             {[
               { t: "1. Datos que recopilamos", b: "Datos de entrenamiento (series, pesos, récords), datos de perfil (nombre, email, sexo, fecha de nacimiento, altura), medidas corporales, tu foto de perfil si elegís una, fotos de progreso (sólo en tu dispositivo) y datos de cuenta Google si iniciás sesión con Google. El micrófono y la cámara, sólo cuando los usás: el micrófono para dictarle al Entrenador IA (el reconocimiento de voz de tu teléfono pasa el audio a texto y no lo guardamos) y la cámara para leer el QR de un amigo o sacarle una foto a una rutina." },
               { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar las respuestas de Kettle (el texto se envía a una IA, la de Google Gemini o la de Groq según tu país, y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
-              { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — en Privacidad (en Social y en Perfil) elegís qué se comparte: cuándo entrenás, tus marcas (con tu sexo y tu edad), tus medidas y tu rutina, cada cosa por separado. Con el perfil privado sólo se ven tu nombre, tu foto y tu rango, y no aparecés en la búsqueda por nombre. Lo que ocultás se borra de lo compartido. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
+              { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — en Privacidad (en Social y en Perfil) elegís qué se comparte: cuándo entrenás, tus marcas (con tu sexo y tu edad), tus medidas y tu rutina, cada cosa por separado. Con el perfil privado sólo se ven tu nombre, tu foto y tu rango, y no aparecés en la búsqueda por nombre. A quién bloqueás o reportás en Social se guarda con el motivo y lo que nos cuentes: la otra persona no se entera. Lo que ocultás se borra de lo compartido. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
               { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos), Vercel (el servidor) y una inteligencia artificial, sólo para mayores de 18. Se le envía lo que le escribís a Kettle, tu sexo, tu edad en años y un resumen de tu entrenamiento, tus medidas y tus rutinas (no tu nombre, tu mail ni tu fecha de nacimiento), y las fotos o archivos de una rutina que importes. Cuál es depende del país desde el que te conectás, que vemos por la conexión y no guardamos. Donde el plan gratuito de Google Gemini está disponible, como Argentina, va a Google, que según sus términos puede usar esos datos para mejorar sus servicios y hacerlos revisar por personas: no escribas nada que no quieras compartir. En Europa, el Reino Unido, Suiza y los demás países va sólo a Groq, que no entrena sus modelos con eso. En el resto, Groq contesta si Gemini no puede, sin fotos." },
               { t: "5. Medición del uso", b: "Para saber si la app sirve (cuánta gente vuelve, qué se usa), medimos de forma anónima algunas acciones con Google Analytics para Firebase: que abriste la app, qué pestaña miraste, que empezaste o terminaste un entrenamiento (con su duración redondeada y cuántas series, nunca los kilos ni tus medidas), que le consultaste al Entrenador IA (no lo que le escribís), que invitaste a un amigo o compartiste algo. Va con un identificador al azar de esta instalación, sin tu nombre, tu mail ni tu cuenta, y no se usa para anuncios. Firebase Remote Config usa el mismo identificador para mandarle a la app ajustes sin publicar una versión nueva. Google estima la región por la IP y anota datos técnicos del teléfono. En Europa no medimos nada hasta pedirte permiso. Podés apagarlo en Perfil › Medir el uso de la app." },
               { t: "6. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
-              { t: "7. Retención y eliminación", b: "Los datos locales permanecen hasta que desinstalás la app o eliminás tu perfil. Al eliminar tu perfil (Perfil › Eliminar perfil) se borran tus datos en la nube, tu perfil público y tu cuenta. También podés pedirlo por mail, sin la app: app-gimnasio-two.vercel.app/eliminar-cuenta.html, o escribiendo a deolmosagustin@gmail.com." },
+              { t: "7. Retención y eliminación", b: "Los datos locales permanecen hasta que desinstalás la app o eliminás tu perfil. Al eliminar tu perfil (Perfil › Eliminar perfil) se borran tus datos en la nube, tu perfil público, tus bloqueos y tu cuenta. Los reportes de Social quedan para prevenir abusos: podés pedirnos por mail que saquemos los tuyos. También podés pedirlo por mail, sin la app: app-gimnasio-two.vercel.app/eliminar-cuenta.html, o escribiendo a deolmosagustin@gmail.com." },
               { t: "8. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos. Las funciones con inteligencia artificial son sólo para mayores de 18: si falta tu fecha de nacimiento te la pedimos antes de la primera consulta, la edad se calcula en tu teléfono y al servidor le llega sólo si sos mayor." },
               { t: "9. Tus derechos", b: "Podés acceder, corregir o eliminar tus datos desde la configuración de la app en cualquier momento. Si una respuesta de la IA te parece inapropiada, reportala con la banderita que tiene debajo." },
               { t: "10. Contacto", b: "Para preguntas sobre privacidad o solicitudes de eliminación de datos: deolmosagustin@gmail.com" },
@@ -24714,7 +24744,7 @@ function ScanQrCamera({ onResult, onClose, onFoto = null }) {
 // EL QR DE UN AMIGO, ABIERTO CON LA CÁMARA DEL TELÉFONO: la app se abre con
 // #amigo=<usuario> (ver buildProfileQrPayload) y esto lo busca y ofrece
 // agregarlo, sin tener que ir a Social › Amigos › Buscar.
-function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
+function AmigoDelLink({ username, myUid = null, faltaAceptar = false, onAceptar = null, onClose, onIrA }) {
   useAndroidBack(onClose);
   const [estado, setEstado] = useState(myUid ? "buscando" : "sin-cuenta"); // buscando | encontrado | no-esta | vos | enviada | ya | sin-cuenta
   const [persona, setPersona] = useState(null);
@@ -24728,11 +24758,16 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
       if (hit.uid === myUid) { setEstado("vos"); return; }
       const basic = await getPublicBasic(hit.uid);
       if (!vivo) return;
+      // Sin ficha a la vista no hay a quién agregar (no la publicó, o no es para vos).
+      if (!basic) { setEstado("no-esta"); return; }
       setPersona({ uid: hit.uid, basic });
       setEstado("encontrado");
     })();
     return () => { vivo = false; };
   }, [username, myUid]);
+  // Bloqueado desde acá mismo: no queda nada para agregar.
+  useEffect(() => { window.addEventListener(EVENTO_BLOQUEOS, onClose); return () => window.removeEventListener(EVENTO_BLOQUEOS, onClose); }, [onClose]);
+  const conNormas = estado === "encontrado" && faltaAceptar;
   const agregar = async () => {
     if (!persona) return;
     try { await sendFriendRequest(myUid, persona.uid); setEstado("enviada"); haptic(15); medir("amigo_agregado", { canal: "link" }); }
@@ -24741,7 +24776,7 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
   const nombre = persona?.basic?.name?.split(" ")[0] || `@${username}`;
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[125] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={onClose}>
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[125] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onClose}>
       <div className="modal-rutina modal-pop-in" role="dialog" aria-modal="true" aria-label="Agregar a un amigo" onClick={(e) => e.stopPropagation()}>
         <div className="modal-rutina-cabeza">
           <div className="min-w-0">
@@ -24752,19 +24787,20 @@ function AmigoDelLink({ username, myUid = null, onClose, onIrA }) {
         </div>
         <div className="modal-rutina-cuerpo" role="status">
           {estado === "buscando" && <p className="compartir-generando"><span className="plan-ia-girando" aria-hidden="true" /> Buscando a @{username}…</p>}
-          {persona && (estado === "encontrado" || estado === "enviada" || estado === "ya") && <PublicUserCard uid={persona.uid} basic={persona.basic} />}
-          {estado === "no-esta" && <p className="ficha-aviso"><AlertTriangle size={15} />No encontramos a @{username}. Puede que haya cambiado su usuario.</p>}
+          {persona && (estado === "encontrado" || estado === "enviada" || estado === "ya") && <PublicUserCard uid={persona.uid} basic={persona.basic}><MenuPersona uid={persona.uid} miUid={myUid} nombre={persona.basic?.name} origen="link" /></PublicUserCard>}
+          {conNormas && <NormasSocial onAceptar={onAceptar} boton="Aceptar y seguir" />}
+          {estado === "no-esta" && <p className="ficha-aviso"><AlertTriangle size={15} />No encontramos a @{username}. Pedile que te pase su link de nuevo.</p>}
           {estado === "vos" && <p className="ficha-aviso"><Info size={15} />Es tu propio código: compartilo para que te agreguen.</p>}
           {estado === "enviada" && <p className="ficha-aviso"><Check size={15} />Le mandamos la solicitud a {nombre}. Cuando la acepte, aparece en Social.</p>}
           {estado === "ya" && <p className="ficha-aviso"><Info size={15} />Ya son amigos o tienen una solicitud pendiente. Fijate en Social.</p>}
           {estado === "sin-cuenta" && <p className="ficha-aviso"><Info size={15} />Para sumar amigos, vinculá tu cuenta de Google en Perfil.</p>}
         </div>
-        <div className="modal-rutina-pie">
-          {estado === "encontrado" && <button onClick={agregar} className="boton-pildora w-full"><UserPlus size={16} /> Agregar a {nombre}</button>}
+        {!conNormas && <div className="modal-rutina-pie">
+          {estado === "encontrado" && !conNormas && <button onClick={agregar} className="boton-pildora w-full"><UserPlus size={16} /> Agregar a {nombre}</button>}
           {(estado === "enviada" || estado === "ya") && <button onClick={() => onIrA("social")} className="boton-pildora w-full">Ir a Social</button>}
           {estado === "sin-cuenta" && <button onClick={() => onIrA("perfil")} className="boton-pildora w-full">Ir a Perfil</button>}
           {(estado === "no-esta" || estado === "vos") && <button onClick={onClose} className="boton-tonal w-full">Cerrar</button>}
-        </div>
+        </div>}
       </div>
     </div>,
     capaDeVentanas()
@@ -24801,6 +24837,12 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
     setResultados(lista); setPorQr(false);
     setState("done");
   };
+  // A quien bloqueás desde los resultados, se va de la lista.
+  useEffect(() => {
+    const alBloquear = (e) => setResultados((l) => l.filter((x) => x.uid !== e.detail?.uid));
+    window.addEventListener(EVENTO_BLOQUEOS, alBloquear);
+    return () => window.removeEventListener(EVENTO_BLOQUEOS, alBloquear);
+  }, []);
   // Busca solo, un rato después de que dejás de escribir.
   useEffect(() => {
     const t = setTimeout(() => { runSearch(raw); }, 350);
@@ -24813,11 +24855,11 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
     const username = parseProfileQrPayload(texto);
     if (username) {
       const hit = await lookupUserByUsername(username);
-      if (hit && hit.uid !== myUid) {
-        const basic = await getPublicBasic(hit.uid);
+      const basic = hit && hit.uid !== myUid ? await getPublicBasic(hit.uid) : null;
+      if (basic) {
         setRaw(""); pedido.current++;
         setResultados([{ uid: hit.uid, basic }]); setPorQr(true); setState("done");
-      } else setState(hit ? "idle" : "qr_ajeno");
+      } else { setResultados([]); setState(hit?.uid === myUid ? "idle" : hit ? "done" : "qr_ajeno"); }
       return;
     }
     const rutina = linkDeRutinaEnQr(texto);
@@ -24861,18 +24903,19 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
       {resultados.length > 0 && state !== "searching" && (
         <div className="lista-placa" aria-live="polite">
           {resultados.map((r) => (
-            <PublicUserCard key={r.uid} uid={r.uid} basic={r.basic}>
+            <PublicUserCard key={r.uid} uid={r.uid} basic={r.basic}><span className="amigo-acciones">
               {(() => {
                 const st = friendStatus(r.uid);
                 if (st === "accepted") return <span className="chip-plan shrink-0"><UserCheck size={12} /> Amigos</span>;
                 if (st === "pending_sent") return <span className="chip-plan shrink-0">Enviada</span>;
                 if (st === "pending_received") return <span className="chip-plan sigue shrink-0">Te escribió</span>;
                 return (
-                  <button onClick={() => onSendFriendRequest(r.uid, porQr ? "qr" : "buscador")} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 40, paddingInline: 14 }} aria-label={`Agregar a ${r.basic?.name || "esta persona"}`}>
+                  <button onClick={() => onSendFriendRequest(r.uid, porQr ? "qr" : "buscador")} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 44, paddingInline: 14 }} aria-label={`Agregar a ${r.basic?.name || "esta persona"}`}>
                     <UserPlus size={15} /> Agregar
                   </button>
                 );
               })()}
+              <MenuPersona uid={r.uid} miUid={myUid} nombre={r.basic?.name} origen="buscador" /></span>
             </PublicUserCard>
           ))}
         </div>
@@ -24902,7 +24945,7 @@ function SocialSearchSection({ myUid, friendStatus, onSendFriendRequest, miUsuar
 // Tarjeta de una propuesta de rutina de un entrenador, del lado del
 // alumno: colapsada muestra quién la mandó, expandida deja ver la rutina
 // completa (RoutinePreview) y aceptar/rechazar.
-function RoutineProposalCard({ proposal, basic, onRespond }) {
+function RoutineProposalCard({ proposal, basic, onRespond, myUid = null }) {
   // El alumno lee el plan en SU unidad; viaja en kg, como siempre.
   const unitProp = useWeightUnit();
   const [expanded, setExpanded] = useState(false);
@@ -24993,6 +25036,7 @@ function RoutineProposalCard({ proposal, basic, onRespond }) {
             <button disabled={busy} onClick={() => responder(true)} className="flex-1 py-2.5 rounded-xl !text-white text-xs font-bold disabled:opacity-50" style={{ backgroundColor: accentColor }}>{isProgression ? "Aceptar metas" : "Aceptar y activar"}</button>
           </div>
           {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
+          <MenuPersona enlace uid={proposal.trainerUid} miUid={myUid} nombre={basic?.name} origen="propuesta" propuesta={proposal.id} />
         </div>
       )}
     </div>
@@ -25179,6 +25223,11 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
   // mientras que la lista la mirás siempre — empujaba lo importante abajo
   // del pliegue. Ahora va al final y plegado, salvo que no tengas ningún
   // vínculo todavía: ahí es lo único que hay para hacer.
+  useEffect(() => {
+    const alBloquear = (e) => { if (e.detail?.uid) { setFound(null); setOpciones([]); setSearchState("idle"); } };
+    window.addEventListener(EVENTO_BLOQUEOS, alBloquear);
+    return () => window.removeEventListener(EVENTO_BLOQUEOS, alBloquear);
+  }, []);
   const [vinculando, setVinculando] = useState(() => studentsAccepted.length + trainersAccepted.length + trainerIncoming.length === 0);
 
   const handleSearch = async () => {
@@ -25244,7 +25293,7 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
         <div className="space-y-2">
           <TrainerSectionLabel n={proposals.length}>Te esperan</TrainerSectionLabel>
           {proposals.map((p) => (
-            <RoutineProposalCard key={p.id} proposal={p} basic={basics[p.trainerUid]} onRespond={(accept) => onRespondProposal(p, accept)} />
+            <RoutineProposalCard key={p.id} myUid={myUid} proposal={p} basic={basics[p.trainerUid]} onRespond={(accept) => onRespondProposal(p, accept)} />
           ))}
         </div>
       )}
@@ -25268,6 +25317,7 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
                           del nombre y a tamaño legible. */}
                       <p className="text-[13px] leading-snug" style={{ color: "var(--text-muted)" }}>{l.trainerUid === myUid ? "Quiere que seas su entrenador" : "Se ofrece como tu entrenador"}</p>
                     </div>
+                    <MenuPersona uid={l.requestedBy} miUid={myUid} nombre={basics[l.requestedBy]?.name} origen="entrenador" />
                   </div>
                   <div className="flex gap-2 mt-2.5">
                     <button onClick={() => onRespondLink(l, false)} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 44 }}>Rechazar</button>
@@ -25343,8 +25393,9 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
             {searchState === "elegir" && (
               <div className="lista-placa">
                 {opciones.map((o) => (
-                  <PublicUserCard key={o.uid} uid={o.uid} basic={o.basic}>
-                    <button onClick={() => { setFound(o); setSearchState("found"); }} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 40, paddingInline: 14 }}>Elegir</button>
+                  <PublicUserCard key={o.uid} uid={o.uid} basic={o.basic}><span className="amigo-acciones">
+                    <button onClick={() => { setFound(o); setSearchState("found"); }} className="boton-tonal shrink-0" style={{ "--c": SOCIAL_COLOR, minHeight: 44, paddingInline: 14 }}>Elegir</button>
+                    <MenuPersona uid={o.uid} miUid={myUid} nombre={o.basic?.name} origen="buscador" /></span>
                   </PublicUserCard>
                 ))}
               </div>
@@ -25377,10 +25428,11 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
                 return <PublicUserCard uid={found.uid} basic={found.basic}><span className="text-[11px] font-bold text-slate-500 shrink-0">Invitación enviada</span></PublicUserCard>;
               }
               return (
-                <PublicUserCard uid={found.uid} basic={found.basic}>
+                <PublicUserCard uid={found.uid} basic={found.basic}><span className="amigo-acciones">
                   <button onClick={() => { onSendLink(found.uid, role); setFound(null); setRaw(""); setSearchState("idle"); }} className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[11px] font-bold hover:bg-blue-500/25 transition">
                     <UserPlus size={12} /> Invitar
                   </button>
+                  <MenuPersona uid={found.uid} miUid={myUid} nombre={found.basic?.name} origen="buscador" /></span>
                 </PublicUserCard>
               );
             })()}
@@ -26893,6 +26945,7 @@ function PrivacidadModal({ profile, onUpdateProfile, onClose }) {
           </fieldset>
         </div>
         {(p.privado || !p.rutina) && <p className="ficha-aviso"><Info size={15} />Si tenés un entrenador, tampoco ve tu rutina: no puede planificarte la semana.</p>}
+        <Bloqueados uid={uid || (import.meta.env.DEV ? "demo-yo" : null)} />
         {sinAplicar && <p className="ficha-aviso" role="status"><AlertTriangle size={15} />Sin conexión: se aplica cuando vuelva la señal.</p>}
         <button onClick={onClose} className="boton-pildora w-full">Listo</button>
       </div>
@@ -26901,7 +26954,7 @@ function PrivacidadModal({ profile, onUpdateProfile, onClose }) {
   );
 }
 
-function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, isTrainerOfThisPerson = false, openComparing = false, esYo = false, onBack, onProposalSent, onActivateRoutine, onRemoveFriend = null, aplauso = null, retos = null }) {
+function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, isTrainerOfThisPerson = false, openComparing = false, esYo = false, onUpdateProfile = null, onBack, onProposalSent, onActivateRoutine, onRemoveFriend = null, aplauso = null, retos = null }) {
   // Pantalla de página completa dentro de Social: el botón atrás de Android
   // vuelve a Social en vez de salir a otra pestaña.
   useAndroidBackHandler(onBack);
@@ -26922,6 +26975,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   const [selectedMuscle, setSelectedMuscle] = useState(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
   const [verQr, setVerQr] = useState(false);
+  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const friendFrontRef = useRef(null);
   const friendBackRef = useRef(null);
 
@@ -27066,8 +27120,19 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         foto={basic?.avatarData || null}
         rango={esYo ? propio.rango : basic?.topRank || theirTopRank}
         desde={desde}
-        accion={esYo && basic?.username ? <button onClick={() => setVerQr(true)} aria-label="Mostrar mi código QR" className="boton-redondo shrink-0"><QrCode size={17} /></button> : null}
+        accion={esYo && basic?.username ? <button onClick={() => setVerQr(true)} aria-label="Mostrar mi código QR" className="boton-redondo shrink-0"><QrCode size={17} /></button> : <MenuPersona uid={uid} miUid={esYo ? null : viewerUid} nombre={basic?.name} origen="perfil" />}
       />
+      {/* La privacidad vive acá adentro (23/12, pedido: "metámoslo adentro del
+          casillero… así no queda ahí medio expuesto"); también en Perfil. */}
+      {esYo && uid && onUpdateProfile && (
+        <button onClick={() => setVerPrivacidad(true)} className="privacidad-fila">
+          <Lock size={16} aria-hidden="true" />
+          <span className="privacidad-fila-nombre">Privacidad</span>
+          <span className="privacidad-fila-estado">{resumenDePrivacidad(viewerProfile?.settings)}</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      )}
+      {verPrivacidad && <PrivacidadModal profile={viewerProfile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
 
       {state === "ok" && !esYo && !privado && (
         <div className="segmentado" role="tablist" aria-label="Qué ver" style={{ "--c": SOCIAL_COLOR }}>
@@ -27491,6 +27556,16 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     return () => window.removeEventListener(EVENTO_SESION_GOOGLE, refresh);
   }, [refresh]);
 
+  // Bloqueaste o desbloqueaste a alguien (social-seguridad.jsx): las listas ya
+  // vienen sin los bloqueados, así que alcanza con volver a leer todo.
+  const [bloqueos, setBloqueos] = useState({ n: 0, nombre: null });
+  useEffect(() => {
+    const alCambiar = (e) => { setBloqueos((b) => ({ n: b.n + 1, nombre: e.detail?.nombre || null })); if (e.detail?.uid) setViewingUid(null); refresh(); };
+    window.addEventListener(EVENTO_BLOQUEOS, alCambiar);
+    return () => window.removeEventListener(EVENTO_BLOQUEOS, alCambiar);
+  }, [refresh]);
+  const sinNormas = faltanNormas(uid, profile?.settings);
+
   const otherUidOf = (f) => f.users.find((u) => u !== uid);
   // BUG FIX (encontrado probando kudos/chaser): esto era un .filter() sin
   // useMemo — una referencia NUEVA en cada render. Como kudosCandidates y
@@ -27581,7 +27656,6 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     return f.requestedBy === uid ? "pending_sent" : "pending_received";
   };
 
-  const [verPrivacidad, setVerPrivacidad] = useState(false);
   const [showShareProfile, setShowShareProfile] = useState(false);
   const [showProfileQr, setShowProfileQr] = useState(false);
   const [showMyBody, setShowMyBody] = useState(false);
@@ -27743,7 +27817,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
       if (!cancelled) { setRetosRecibidos(recibidos); setRetosEnviados(enviados); }
     });
     return () => { cancelled = true; };
-  }, [uid]);
+  }, [uid, bloqueos.n]);
   const misMejores = useMemo(() => mejoresPorEjercicio(profile?.logs), [profile]);
   const doRetar = async (toUid, reto) => {
     if (!uid) return;
@@ -27786,7 +27860,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     const desde = localDateStr(new Date(Date.now() - KUDOS_MAX_DAYS_AGO * 86400000));
     listKudosReceived(uid, desde).then((list) => { if (!cancelled) setKudosReceived(list); });
     return () => { cancelled = true; };
-  }, [uid]);
+  }, [uid, bloqueos.n]);
   useEffect(() => {
     if (!uid || kudosCandidates.length === 0) return;
     let cancelled = false;
@@ -27826,7 +27900,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     try { await sendFriendRequest(uid, otherUid); medir("amigo_agregado", { canal }); setFriendSendError(""); refresh(); }
     catch (err) {
       console.warn("[social] No se pudo enviar la solicitud de amistad:", err?.message || err);
-      setFriendSendError("Esa persona ya tiene una solicitud pendiente o aceptada con vos. Revisá más abajo.");
+      setFriendSendError("No pudimos mandar la solicitud. Fijate si ya tenés una pendiente más abajo, o probá más tarde.");
       refresh();
     }
   };
@@ -27855,7 +27929,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
       refresh();
     } catch (err) {
       console.warn("[social] No se pudo enviar la invitación de entrenador/alumno:", err?.message || err);
-      setLinkSendError("Esa persona ya tiene un vínculo pendiente o aceptado con vos. Revisá más abajo.");
+      setLinkSendError("No pudimos mandar la invitación. Fijate si ya tenés una pendiente, o probá más tarde.");
       refresh();
     }
   };
@@ -27871,7 +27945,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   };
 
   if (viendoMiPerfil) {
-    return <FriendProfileView key="yo" esYo uid={uid} viewerUid={uid} viewerProfile={profile} viewerName={profileName} onBack={() => setViendoMiPerfil(false)} />;
+    return <FriendProfileView key="yo" esYo uid={uid} viewerUid={uid} viewerProfile={profile} viewerName={profileName} onUpdateProfile={onUpdateProfile} onBack={() => setViendoMiPerfil(false)} />;
   }
   if (viewingUid) {
     return (
@@ -27973,15 +28047,6 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             />
             {/* Sin @usuario, se elige acá mismo; sin Google, el botón te
                 lleva a Perfil a vincularlo. */}
-            {uid && (
-              <button onClick={() => setVerPrivacidad(true)} className="privacidad-fila">
-                <Lock size={16} aria-hidden="true" />
-                <span className="privacidad-fila-nombre">Privacidad</span>
-                <span className="privacidad-fila-estado">{resumenDePrivacidad(profile?.settings)}</span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            )}
-            {verPrivacidad && <PrivacidadModal profile={profile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
             {!uid && (
               <button onClick={onGoToProfile || undefined} disabled={!onGoToProfile} className="atleta-accion !mt-0">
                 <Link2 size={16} />
@@ -27993,6 +28058,9 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
         );
       })()}
 
+      {bloqueos.nombre && <p className="bloqueo-hecho" role="status"><Check size={15} aria-hidden="true" /> Bloqueaste a {bloqueos.nombre}.</p>}
+      {/* Antes de usar Social se aceptan las normas (lo pide Google Play). */}
+      {sinNormas ? <NormasSocial onAceptar={() => { haptic(10); onUpdateProfile((p) => ({ settings: { ...p?.settings, terminosSocial: normasAceptadas() } })); }} /> : (<>
       {/* ESTA SEMANA: la carrera del grupo. Quién lleva más sesiones, cada
           uno en su carril, con el color de cada día que entrenó. Reemplaza a
           la pizarra (qué día fue cada uno) y al "3º en tu grupo": se ve de
@@ -28154,10 +28222,10 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
                       el lugar al nombre. */}
                   {friendIncoming.map((f) => { const other = otherUidOf(f); const quien = String(basics[other]?.name || "esta persona").split(" ")[0]; return (
                     <div key={f.id} className="solicitud">
-                      <PublicUserCard uid={other} basic={basics[other]} />
+                      <PublicUserCard uid={other} basic={basics[other]}><MenuPersona uid={other} miUid={uid} nombre={basics[other]?.name} origen="solicitud" /></PublicUserCard>
                       <div className="solicitud-botones">
-                        <button onClick={() => doRespondFriend(other, false)} aria-label={`Rechazar a ${quien}`} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 42 }}>Rechazar</button>
-                        <button onClick={() => doRespondFriend(other, true)} aria-label={`Aceptar a ${quien}`} className="boton-pildora flex-1" style={{ "--c": SOCIAL_COLOR, minHeight: 42 }}><Check size={16} /> Aceptar</button>
+                        <button onClick={() => doRespondFriend(other, false)} aria-label={`Rechazar a ${quien}`} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 44 }}>Rechazar</button>
+                        <button onClick={() => doRespondFriend(other, true)} aria-label={`Aceptar a ${quien}`} className="boton-pildora flex-1" style={{ "--c": SOCIAL_COLOR, minHeight: 44 }}><Check size={16} /> Aceptar</button>
                       </div>
                     </div>
                   ); })}
@@ -28298,6 +28366,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
         )}
         </div>
       </div>
+      </>)}
 
       {showShareProfile && (
         <ProfileShareModal
@@ -34764,7 +34833,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             <div className="space-y-4 tab-fade-in">
               {/* Empuje contra tracción, en la balanza: si una pesa más, la
                   barra se inclina. Abajo, el detalle por músculo. */}
-              <div className="balance-escena"><BarraEquilibrio routineDef={activeDef} /></div>
+              <div className="balance-escena recuadro-hundido"><BarraEquilibrio routineDef={activeDef} /></div>
               <BalanceMuscular routineDef={activeDef} />
               <AnaliticaRutina routineDef={activeDef} />
             </div>
@@ -34773,7 +34842,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
           {showSchedule && (
             <div className="tab-fade-in">
               <p className="text-[13px] text-slate-400 mb-2.5">Elegí qué día de tu rutina (o descanso) le toca a cada día de la semana. Podés repetir días.</p>
-              <WeeklyScheduleEditor dayOrder={activeDef.dayOrder} days={activeDef.days} schedule={activeSchedule} onChange={updateActiveScheduleDay} />
+              <div className="recuadro-hundido lista"><WeeklyScheduleEditor dayOrder={activeDef.dayOrder} days={activeDef.days} schedule={activeSchedule} onChange={updateActiveScheduleDay} /></div>
             </div>
           )}
           {/* El rack se para en el piso de goma, de punta a punta. */}
@@ -35764,8 +35833,7 @@ function FichaEjemplo({ s }) {
                 <div className="foco-cabecera">
                   <p className="foco-titulo"><span className="foco-rango">8–10</span>{on("showProgressionSuggestion") && <span className="foco-hoy bounce-in">+1 rep</span>}</p>
                   <span className="foco-refs">
-                    <span className="foco-ref antes"><History size={12} className="foco-ref-icono" /><b>8 × {k(77.5)}</b></span>
-                    <span className="foco-ref record"><Trophy size={12} className="foco-ref-icono" /><b>8 × {k(80)}</b></span>
+                    <span className="foco-ref antes"><span className="ref-interruptor"><span className="on"><History size={12} /></span><span><Trophy size={12} /></span></span><b>8 × {k(77.5)}</b></span>
                   </span>
                 </div>
                 <div className="foco-visor">
@@ -37339,7 +37407,8 @@ export default function App() {
 
   // Tu @usuario de adentro se crea solo (04/11, pedido: "olvidarnos del
   // arroba"): es el del QR y el link para sumarte; te encuentran por nombre.
-  const usuarioPendiente = activeProfile && profiles[activeProfile]?.googleUid && !profiles[activeProfile]?.username ? profiles[activeProfile].googleUid : null;
+  // Es lo que empieza a publicar tu ficha: recién después de aceptar las normas.
+  const usuarioPendiente = activeProfile && profiles[activeProfile]?.googleUid && !profiles[activeProfile]?.username && !faltanNormas(profiles[activeProfile].googleUid, profiles[activeProfile].settings) ? profiles[activeProfile].googleUid : null;
   useEffect(() => {
     if (!usuarioPendiente) return;
     let vivo = true;
@@ -37784,7 +37853,7 @@ export default function App() {
       </div>
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
       <EdadParaIA profile={profile} onUpdateProfile={handleUpdateProfile} />
-      {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
+      {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} faltaAceptar={faltanNormas(profile?.googleUid, profile?.settings)} onAceptar={() => handleUpdateProfile((p) => ({ settings: { ...p?.settings, terminosSocial: normasAceptadas() } }))} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
     </>
   );
 
@@ -37842,7 +37911,7 @@ export default function App() {
           <div className="relative">
             <div key={tab} className={tabSlideClass}>
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
-            <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
+            <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession && !(tab === "social" && faltanNormas(profile?.googleUid, profile?.settings))} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
             {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
               const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .dia-rutina") || null;
@@ -37913,7 +37982,7 @@ export default function App() {
       )}
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
       <EdadParaIA profile={profile} onUpdateProfile={handleUpdateProfile} />
-      {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
+      {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} faltaAceptar={faltanNormas(profile?.googleUid, profile?.settings)} onAceptar={() => handleUpdateProfile((p) => ({ settings: { ...p?.settings, terminosSocial: normasAceptadas() } }))} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
       {avisoDescarga && <AvisoDescarga key={avisoDescarga.titulo} {...avisoDescarga} onDeshacer={deshacerDescarga} onClose={() => setAvisoDescarga(null)} />}
       {cycleCompleteNotice && !showCycleShareImage && (
         <div className="fixed inset-0 z-[125] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 modal-bg-in modal-overlay" onClick={() => setCycleCompleteNotice(null)}>
@@ -38180,6 +38249,6 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
 export {
   ANTERIOR_POLY_ORDER, ANTERIOR_POLY_POINTS, POSTERIOR_POLY_ORDER, POSTERIOR_POLY_POINTS, MUJER_ANTERIOR_POLY_POINTS, MUJER_POSTERIOR_POLY_POINTS,
   BODY_HIGHLIGHTER_SLUG_MAP, MarcaPesa, MarcasTiza, MedallaMes, NOMBRES_MES, LETRAS_SEMANA, DIAS_DE_LA_SEMANA, capaDeVentanas, capitalizar, computePrefixRecap,
-  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal, loQueDiriaKettle,
+  conComa, numeroAR, loadActive, loadProfiles, lunesDe, useAndroidBack, useWeightUnit, letraEscalable, TarjetaSemana, musculoPrincipal, loQueDiriaKettle, API_ORIGIN, MAIL_SOPORTE,
 };
 /* eslint-enable react-refresh/only-export-components */

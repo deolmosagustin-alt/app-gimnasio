@@ -1,7 +1,7 @@
 // Prueba de las reglas del buscador en el emulador (sin tocar producción).
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, signInAnonymously, signOut } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, updateDoc, deleteDoc, getDocs, query, collection, where, limit } from "firebase/firestore";
+import { getFirestore, connectFirestoreEmulator, doc, setDoc, getDoc, updateDoc, deleteDoc, getDocs, query, collection, where, limit, serverTimestamp, runTransaction } from "firebase/firestore";
 const app = initializeApp({ projectId: "demo-gymapp", apiKey: "fake-key", authDomain: "localhost" });
 const auth = getAuth(app); connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
 const db = getFirestore(app); connectFirestoreEmulator(db, "127.0.0.1", 8080);
@@ -92,8 +92,91 @@ await espera("propuesta: no la acepto cambiando la rutina", () => responder("rut
 await espera("propuesta: acepto una rutina", () => responder("rutina-si", "accepted"), true);
 await espera("propuesta: no la contesto dos veces", () => responder("rutina-si", "rejected"), false);
 await espera("propuesta: rechazo una rutina", () => responder("rutina-no", "rejected"), true);
+await propuesta("vieja-si", { proposedRoutine: RUTINA });
+await propuesta("vieja-no", { proposedRoutine: RUTINA });
+await espera("propuesta vieja, sin el campo: no le agrego un plan", () => responder("vieja-si", "accepted", { progressionPlan: { exerciseId: "a" } }), false);
+await espera("propuesta vieja, sin el campo: la acepto", () => responder("vieja-si", "accepted"), true);
+await espera("propuesta vieja, sin el campo: la rechazo", () => responder("vieja-no", "rejected"), true);
 await espera("propuesta: acepto un plan", () => responder("plan-si", "accepted"), true);
 await espera("no reservo un @usuario con campos de más", () => setDoc(doc(db, "usernames", "prueba_1234"), { uid: u, basura: "x" }), false);
 await espera("reservo un @usuario", () => setDoc(doc(db, "usernames", "prueba_1234"), { uid: u }), true);
+// 23/12: BLOQUEOS Y REPORTES. Ana bloquea a Beto; Caro mira de afuera. En una
+// segunda app, cada quien con su sesión.
+{
+  const persona = async (n) => { const x = initializeApp({ projectId: "demo-gymapp", apiKey: "fake-key" }, n); const a2 = getAuth(x); connectAuthEmulator(a2, "http://127.0.0.1:9099", { disableWarnings: true }); const d = getFirestore(x); connectFirestoreEmulator(d, "127.0.0.1", 8080); return { d, uid: (await signInAnonymously(a2)).user.uid }; };
+  const ana = await persona("ana"), beto = await persona("beto"), caro = await persona("caro");
+  const lunes = (() => { const x = new Date(); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); })();
+  const bloquear = (q, o, extra = {}) => setDoc(doc(q.d, "bloqueos", `${q.uid}_${o.uid}`), { de: q.uid, a: o.uid, nombre: "Beto", creadoEn: serverTimestamp(), ...extra });
+  const amistad = (q, o) => setDoc(doc(q.d, "friendships", par(q.uid, o.uid)), { users: [q.uid, o.uid].sort(), status: "pending", requestedBy: q.uid, createdAt: hoy, respondedAt: null });
+  const vinculo = (q, t, s) => setDoc(doc(q.d, "trainerLinks", `${t.uid}_${s.uid}`), { trainerUid: t.uid, studentUid: s.uid, status: "pending", requestedBy: q.uid, createdAt: hoy, respondedAt: null });
+  const reto = (q, o) => setDoc(doc(q.d, "retos", `${o.uid}_${q.uid}_press_${lunes}`), { fromUid: q.uid, toUid: o.uid, exerciseId: "press", exerciseName: "Press", kg: 80, reps: 8, semana: lunes, createdAt: hoy });
+  const aplauso = (q, o) => setDoc(doc(q.d, "kudos", `${o.uid}_${q.uid}_${HOY}`), { toUid: o.uid, fromUid: q.uid, date: HOY, createdAt: hoy });
+  const proponer = (q, o, id) => setDoc(doc(q.d, "routineProposals", id), { trainerUid: q.uid, studentUid: o.uid, proposedRoutine: { name: "R" }, progressionPlan: null, note: "", status: "pending", createdAt: hoy, respondedAt: null });
+  const ficha = (q, o) => getDoc(doc(q.d, "users", o.uid, "public", "basic")), completo = (q, o) => getDoc(doc(q.d, "users", o.uid, "public", "full"));
+  for (const x of [ana, beto]) { await setDoc(doc(x.d, "users", x.uid, "public", "basic"), { name: "X" }); await setDoc(doc(x.d, "users", x.uid, "public", "full"), { logs: {} }); }
+  // Amigos y entrenador aceptados de antes, con todo andando.
+  await admin(`friendships/${par(ana.uid, beto.uid)}`, { users: { arrayValue: { values: [ana.uid, beto.uid].sort().map(texto) } }, status: texto("accepted"), requestedBy: texto(ana.uid) });
+  await admin(`trainerLinks/${beto.uid}_${ana.uid}`, { trainerUid: texto(beto.uid), studentUid: texto(ana.uid), status: texto("accepted"), requestedBy: texto(beto.uid) });
+  await espera("sin bloqueo: el amigo lee el perfil entero", () => completo(beto, ana), true);
+  await espera("sin bloqueo: reto a un amigo", () => reto(beto, ana), true);
+  await espera("sin bloqueo: el entrenador propone", () => proponer(beto, ana, "antes"), true);
+  // El bloqueo.
+  await espera("bloqueo: no en nombre de otro", () => setDoc(doc(beto.d, "bloqueos", `${ana.uid}_${beto.uid}`), { de: ana.uid, a: beto.uid, nombre: "", creadoEn: serverTimestamp() }), false);
+  await espera("bloqueo: no a mí", () => bloquear(ana, ana), false);
+  await espera("bloqueo: no con campos de más", () => bloquear(ana, beto, { x: 1 }), false);
+  await espera("bloqueo: no con otra hora", () => bloquear(ana, beto, { creadoEn: new Date(0) }), false);
+  await espera("bloqueo: no con un nombre enorme", () => bloquear(ana, beto, { nombre: "x".repeat(81) }), false);
+  await espera("bloqueo: no con otro id", () => setDoc(doc(ana.d, "bloqueos", `${ana.uid}_otro`), { de: ana.uid, a: beto.uid, nombre: "", creadoEn: serverTimestamp() }), false);
+  await espera("bloqueo: lo creo, en una transacción como la app", () => runTransaction(ana.d, async (t) => { const r = doc(ana.d, "bloqueos", `${ana.uid}_${beto.uid}`); const s = await t.get(r); if (!s.exists()) t.set(r, { de: ana.uid, a: beto.uid, nombre: "Beto", creadoEn: serverTimestamp() }); }), true);
+  await espera("bloqueo: no lo edito", () => updateDoc(doc(ana.d, "bloqueos", `${ana.uid}_${beto.uid}`), { nombre: "Otro" }), false);
+  await espera("bloqueo: listo los míos", async () => { const s = await getDocs(query(collection(ana.d, "bloqueos"), where("de", "==", ana.uid))); if (s.size !== 1) throw new Error(`salieron ${s.size}`); }, true);
+  await espera("bloqueo: no listo todos", () => getDocs(collection(ana.d, "bloqueos")), false);
+  await espera("bloqueo: el bloqueado no lo ve", () => getDoc(doc(beto.d, "bloqueos", `${ana.uid}_${beto.uid}`)), false);
+  await espera("bloqueo: ni se entera preguntando por uno que no existe", () => getDoc(doc(beto.d, "bloqueos", `${caro.uid}_${beto.uid}`)), false);
+  await espera("bloqueo: el bloqueado no busca los que le hicieron", () => getDocs(query(collection(beto.d, "bloqueos"), where("a", "==", beto.uid))), false);
+  await espera("bloqueo: el bloqueado no lo borra", () => deleteDoc(doc(beto.d, "bloqueos", `${ana.uid}_${beto.uid}`)), false);
+  // Con el vínculo todavía ahí (no llegó a borrarse): igual no pasa nada.
+  await espera("bloqueado: no lee mi ficha", () => ficha(beto, ana), false);
+  await espera("bloqueado: no lee mi perfil entero", () => completo(beto, ana), false);
+  await espera("quien bloquea tampoco lee el del otro", () => completo(ana, beto), false);
+  await espera("quien bloquea sí ve su ficha", () => ficha(ana, beto), true);
+  await espera("los demás me siguen viendo", () => ficha(caro, ana), true);
+  await espera("yo leo mi ficha", () => ficha(ana, ana), true);
+  await espera("bloqueado: no me aplaude", () => aplauso(beto, ana), false);
+  await espera("bloqueado: yo tampoco lo aplaudo", () => aplauso(ana, beto), false);
+  await espera("bloqueado: ya no me reta", async () => { await deleteDoc(doc(beto.d, "retos", `${ana.uid}_${beto.uid}_press_${lunes}`)); await reto(beto, ana); }, false);
+  await espera("bloqueado: no me propone una rutina", () => proponer(beto, ana, "despues"), false);
+  await espera("bloqueado: no le acepto la que quedó", () => updateDoc(doc(ana.d, "routineProposals", "antes"), { status: "accepted", respondedAt: hoy }), false);
+  await espera("bloqueado: sí la rechazo", () => updateDoc(doc(ana.d, "routineProposals", "antes"), { status: "rejected", respondedAt: hoy }), true);
+  await espera("bloqueo: corto la amistad", () => deleteDoc(doc(ana.d, "friendships", par(ana.uid, beto.uid))), true);
+  await espera("bloqueo: corto el vínculo", () => deleteDoc(doc(ana.d, "trainerLinks", `${beto.uid}_${ana.uid}`)), true);
+  await espera("bloqueado: no me pide amistad", () => amistad(beto, ana), false);
+  await espera("bloqueado: ni yo a él", () => amistad(ana, beto), false);
+  await espera("bloqueado: no se ofrece de entrenador", () => vinculo(beto, beto, ana), false);
+  await espera("bloqueado: no me pide que lo entrene", () => vinculo(beto, ana, beto), false);
+  await admin(`friendships/${par(ana.uid, beto.uid)}`, { users: { arrayValue: { values: [ana.uid, beto.uid].sort().map(texto) } }, status: texto("pending"), requestedBy: texto(ana.uid) });
+  await espera("bloqueado: no acepta una solicitud vieja", () => updateDoc(doc(beto.d, "friendships", par(ana.uid, beto.uid)), { status: "accepted", respondedAt: hoy }), false);
+  await deleteDoc(doc(ana.d, "friendships", par(ana.uid, beto.uid)));
+  await espera("un tercero sigue pudiendo pedirme amistad", () => amistad(caro, ana), true);
+  await espera("desbloqueo", () => deleteDoc(doc(ana.d, "bloqueos", `${ana.uid}_${beto.uid}`)), true);
+  await espera("desbloqueado: vuelve a ver mi ficha", () => ficha(beto, ana), true);
+  await espera("desbloqueado: vuelve a pedirme amistad", () => amistad(beto, ana), true);
+  // Los reportes.
+  const reportar = (q, o, extra = {}, id = null) => { const x = { de: q.uid, sobre: o.uid, nombre: "Beto", origen: "perfil", motivo: "acoso", detalle: "", propuesta: null, dia: HOY, creadoEn: serverTimestamp(), ...extra }; return setDoc(doc(q.d, "reportes_social", id || `${x.de}_${x.sobre}_${x.motivo}_${x.dia}`), x); };
+  await espera("reporte: lo creo", () => reportar(ana, beto), true);
+  await espera("reporte: no el mismo dos veces en el día", () => reportar(ana, beto), false);
+  await espera("reporte: otro motivo, sí", () => reportar(ana, beto, { motivo: "spam", detalle: "Vende cosas", origen: "propuesta", propuesta: "abc123" }), true);
+  await espera("reporte: no en nombre de otro", () => reportar(beto, ana, { de: caro.uid }), false);
+  await espera("reporte: no de mí", () => reportar(ana, ana), false);
+  await espera("reporte: no con un motivo inventado", () => reportar(ana, beto, { motivo: "x" }), false);
+  await espera("reporte: no con otro origen", () => reportar(ana, beto, { motivo: "otro", origen: "x" }), false);
+  await espera("reporte: no con un texto enorme", () => reportar(ana, beto, { motivo: "otro", detalle: "x".repeat(501) }), false);
+  await espera("reporte: no con otra fecha", () => reportar(ana, beto, { motivo: "otro", dia: "2025-01-15" }), false);
+  await espera("reporte: no con otro id", () => reportar(ana, beto, { motivo: "otro" }, "loquesea"), false);
+  await espera("reporte: no con campos de más", () => reportar(ana, beto, { motivo: "otro", x: 1 }), false);
+  await espera("reporte: nadie lo lee", () => getDoc(doc(ana.d, "reportes_social", `${ana.uid}_${beto.uid}_acoso_${HOY}`)), false);
+  await espera("reporte: ni los lista", () => getDocs(query(collection(ana.d, "reportes_social"), where("de", "==", ana.uid))), false);
+  await espera("reporte: ni lo borra", () => deleteDoc(doc(ana.d, "reportes_social", `${ana.uid}_${beto.uid}_acoso_${HOY}`)), false);
+}
 console.log(`\n${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);
