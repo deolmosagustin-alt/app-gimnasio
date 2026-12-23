@@ -51,8 +51,12 @@
     <h2>4. Con quién se comparten</h2>
     <ul>
       <li><strong>Google Firebase</strong> (inicio de sesión y base de datos).</li>
-      <li><strong>La API de Google Gemini</strong> (inteligencia artificial): lo que le escribís al Entrenador IA, junto con tu sexo, tu edad y un resumen de tu entrenamiento y tus rutinas (no tu nombre ni tu mail), y las fotos o archivos de una rutina que importes se envían a Google para generar la respuesta o leer la rutina. No guardamos la conversación en nuestros servidores. Hoy usamos el plan gratuito de la API: según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas al Entrenador IA nada que no quieras compartir.</li>
-      <li><strong>Groq</strong> (inteligencia artificial, de respaldo): cuando Gemini no puede contestar, el mismo texto del Entrenador IA (sin fotos) se envía a Groq, Inc. para generar la respuesta. Groq no guarda esos datos para entrenar sus modelos.</li>
+      <li><strong>La inteligencia artificial</strong> (Kettle, el Entrenador IA; Planificar con IA; armar una rutina o un calentamiento con IA; y leer una rutina que importes). Es sólo para mayores de 18. Se envía lo que escribís, tu sexo, tu edad en años y un resumen de tu entrenamiento, tus medidas y tus rutinas (no tu nombre, tu mail ni tu fecha de nacimiento), y las fotos o archivos de una rutina que importes, para generar la respuesta. No guardamos la conversación en nuestros servidores. Quién la procesa depende del país desde el que te conectás, que vemos por la conexión y no guardamos:
+        <ul>
+          <li><strong>Google Gemini</strong>, donde su plan gratuito está disponible (por ejemplo, Argentina y el resto de Latinoamérica). Según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas a Kettle nada que no quieras compartir.</li>
+          <li><strong>Groq, Inc.</strong> (Estados Unidos), en el Espacio Económico Europeo, el Reino Unido, Suiza y los demás países: ahí no se le envía nada a Gemini. En el resto es el respaldo, sólo con texto, para cuando Gemini no puede contestar. Groq no usa esos datos para entrenar sus modelos; puede guardarlos hasta 30 días si los necesita para revisar una falla o un abuso.</li>
+        </ul>
+      </li>
       <li><strong>Vercel</strong>, donde está publicada la app y el servidor que habla con la IA.</li>
     </ul>
     <p>Cada uno tiene su propia política; la de Google está en <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
@@ -76,6 +80,7 @@
 
     <h2>8. Menores de edad</h2>
     <p>Modus Fit no está pensada para menores de 13 años y no recopilamos a sabiendas sus datos. Si sos madre, padre o tutor y creés que un menor nos dio datos, escribinos y los borramos.</p>
+    <p>Las funciones con inteligencia artificial son sólo para mayores de 18. Si falta tu fecha de nacimiento, la app te la pide antes de la primera consulta; la edad se calcula en tu teléfono y al servidor le llega sólo si sos mayor.</p>
 
     <h2>9. Tus derechos</h2>
     <p>Podés ver, corregir, exportar o borrar tus datos cuando quieras desde la app, o pedirlo por mail.</p>

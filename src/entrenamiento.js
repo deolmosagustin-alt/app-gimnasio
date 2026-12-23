@@ -53,6 +53,82 @@ export function siguientePaso(kg, reps, repRange, salto, { rpe = null } = {}) {
   return { kg, reps: reps + 1, motivo: "rep" };
 }
 
+// CADA LADO CON LO SUYO (23/12, pedido: 7 con uno y 5 con el otro, la próxima 7
+// y 6). El que hizo menos suma una y el fuerte repite hasta que lo alcance; con
+// los dos iguales, los dos suman. El peso sube cuando los DOS llegan al tope:
+// `reps` es la del lado que hizo menos, así que la cuenta es la de siempre.
+// `sube` dice qué lado suma, si es uno solo.
+export function pasoPorLado(kg, lados, repRange, salto, { rpe = null } = {}) {
+  const { i, d } = lados;
+  const p = siguientePaso(kg, Math.min(i, d), repRange, salto, { rpe });
+  if (!p) return null;
+  if (p.motivo === "peso") return { ...p, lados: { i: p.reps, d: p.reps } };
+  return { ...p, lados: { i: Math.max(i, p.reps), d: Math.max(d, p.reps) }, ...(p.motivo === "rep" && i !== d ? { sube: i < d ? "i" : "d" } : {}) };
+}
+// La meta de un plan, repartida en los dos lados. Con el mismo peso que la vez
+// pasada, la misma regla: el débil suma una (sin pasarse de la meta) y el fuerte
+// repite; ninguno recibe menos de lo que hizo. Con otro peso, la meta para los
+// dos. null = la meta tal cual en los dos.
+export function ladosDeMeta(meta, ultima) {
+  const l = ultima?.lados;
+  if (!(meta?.reps > 0) || !(l?.i > 0) || !(l?.d > 0) || Math.abs((meta.kg || 0) - (ultima.kg || 0)) > 0.01) return null;
+  if (l.i === l.d) return l.i > meta.reps ? { lados: { i: l.i, d: l.d } } : null;
+  const debil = Math.min(l.i, l.d);
+  const nuevo = ultima.rpe >= 9.5 ? debil : Math.max(debil, Math.min(meta.reps, debil + 1));
+  return { lados: { i: Math.max(l.i, nuevo), d: Math.max(l.d, nuevo) }, ...(nuevo > debil ? { sube: l.i < l.d ? "i" : "d" } : {}) };
+}
+
+// VOLVER DE UN PARÓN (23/12, pedido: "capaz que a las 3 bajar un 10
+// directamente, porque no sé si vas a performar tanto"): desde las tres semanas
+// sin hacer el ejercicio, la serie viene un 10 % más liviana, con plan o sin él.
+export const DIAS_DE_PARON = 21;
+const diasDe = (a, b) => Math.round((new Date(`${b}T12:00:00`) - new Date(`${a}T12:00:00`)) / 86400000);
+// Todas las fechas en que hiciste el ejercicio antes de hoy: cualquier serie y
+// cualquier día de la rutina, y también las de descarga (no es un parón).
+export function fechasDelEjercicio(logs, id, hoy) {
+  const fechas = new Set();
+  for (let i = 0; i < MAX_SERIES; i++) (Array.isArray(logs?.[`${id}_${i}`]) ? logs[`${id}_${i}`] : []).forEach((h) => { if (h?.date && h.date < hoy) fechas.add(h.date); });
+  return [...fechas].sort();
+}
+// ¿Hubo un parón desde la última vez de ESTA serie? Se mira el ejercicio entero
+// (una serie que siempre salteás no es un parón) pero cada serie vuelve una vez:
+// si el lunes volviste e hiciste dos, la tercera del jueves también vuelve.
+export function huboParon(fechas, desde, hoy) {
+  if (!desde) return false;
+  const todas = [desde, ...(fechas || []).filter((f) => f > desde && f < hoy), hoy];
+  return todas.some((f, i) => i > 0 && diasDe(todas[i - 1], f) >= DIAS_DE_PARON);
+}
+// Un 10 % menos de reps, al menos una menos y nunca menos de una.
+export const menosReps = (reps) => Math.max(1, Math.min(reps - 1, Math.floor(reps * 0.9)));
+// La marca con un 10 % menos: el peso hacia abajo, a lo que se puede cargar, y
+// si el salto lo baja de más, las reps compensan. A peso corporal, o si no hay un
+// peso más liviano que cargar, bajan las reps; en cardio, los minutos.
+export function vueltaDeParon({ kg = 0, reps, lados = null, minutes = null }, salto) {
+  if (minutes != null) return { minutes: Math.max(1, Math.round(minutes * 0.9)) };
+  const s = salto > 0 ? salto : 2.5;
+  const r = kg > 0 ? redondearConReps(kg * 0.9, reps, s, { hacia: "abajo" }) : null;
+  if (!r || r.kg > kg - 0.01) return { kg: kg > 0 ? kg : 0, reps: menosReps(reps), ...(lados ? { lados: { i: menosReps(lados.i), d: menosReps(lados.d) } } : {}) };
+  const dif = r.reps - reps;
+  return { kg: redondearAlSalto(r.kg, s), reps: r.reps, ...(lados ? { lados: { i: Math.max(1, lados.i + dif), d: Math.max(1, lados.d + dif) } } : {}) };
+}
+// CON QUÉ VIENE ESCRITA UNA SERIE SIN PLAN, en la unidad que se muestra. La
+// misma cuenta para Rutina y para Kettle. `ultima` es la de marcasDeLaSerie;
+// null = tal cual la vez pasada.
+export function propuestaDeSerie(ultima, { repRange = null, salto = 2.5, unit = "kg", fechas = [], hoy, adaptacion = false, porLado = false } = {}) {
+  if (!ultima) return null;
+  const vuelve = huboParon(fechas, ultima.date, hoy);
+  if (ultima.minutes != null && !(ultima.reps > 0)) return vuelve ? { ...vueltaDeParon(ultima, salto), motivo: "vuelta" } : null;
+  if (!(ultima.reps > 0)) return null;
+  const kg = kgToDisplay(ultima.kg || 0, unit);
+  const lados = porLado && ultima.lados?.i > 0 && ultima.lados?.d > 0 ? { i: ultima.lados.i, d: ultima.lados.d } : null;
+  if (vuelve) return { ...vueltaDeParon({ kg, reps: ultima.reps, lados }, salto), motivo: "vuelta" };
+  // Lo prestado de otra serie va tal cual: la progresión es de cada serie.
+  if (ultima.deSerie) return null;
+  if (adaptacion) return { kg, reps: ultima.reps, ...(lados ? { lados } : {}), motivo: "adaptacion" };
+  const rpe = ultima.rpe ?? null;
+  return lados ? pasoPorLado(kg, lados, repRange, salto, { rpe }) : siguientePaso(kg, ultima.reps, repRange, salto, { rpe });
+}
+
 // Cuántas series quedan en la descarga: la mitad (o un tercio, o un cuarto),
 // nunca menos de una.
 export const seriesDeDescarga = (n, divisor = 2) => Math.max(1, Math.ceil((n || 0) / Math.max(1, divisor || 2)));

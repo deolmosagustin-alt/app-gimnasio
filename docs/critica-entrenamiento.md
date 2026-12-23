@@ -34,6 +34,10 @@ El criterio del ACSM de dos sesiones seguidas no se adoptó. El usuario pidió e
 - La regla vale para todo lo que usa `siguientePaso`: la serie, "Llenar el ciclo", "Seguir el plan" y lo que propone la IA (`deAPoco`).
 - Pruebas: `npm test` (`src/entrenamiento.test.js`).
 
+**Volver de un parón y cada lado** (23/12, decisión del usuario):
+- Desde los 21 días sin hacer el ejercicio, la serie viene un 10 % más liviana, con plan y sin plan. La fuerza se sostiene unas tres semanas sin entrenar y después baja (Bosquet et al., 2013); el 10 % es criterio de entrenador, no una cifra medida.
+- A un lado, el débil suma una rep y el fuerte repite hasta que lo alcance; el peso sube cuando los dos llegan al tope.
+
 **El −10 % después de dos fallos** (`metaDeHoy`) es práctica de entrenadores (los "resets" de los programas lineales), no algo medido en estudios. Es conservador y razonable, y se dejó.
 
 ## 2. Volumen semanal

@@ -49,6 +49,7 @@ import {
 } from "./utils";
 // Feature social (amigos + entrenador/alumno) — todo el acceso a Firestore
 // de esto vive en social.js, App.jsx solo llama y dibuja el resultado.
+import { permisoIA, cumpleValido, conectarPermiso } from "./ia-permiso.js";
 import {
   isValidUsername, normalizeUsername, lookupUserByUsername, buscarPorNombre, crearUsuarioAutomatico, canjearCodigo,
   syncPublicProfile, olvidarEspejo, sacarMisRetos, getPublicBasic, getPublicFull,
@@ -92,6 +93,7 @@ import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, n
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, serieQueSigue,
+  ultimaVezDe, ladosDeMeta, fechasDelEjercicio, huboParon, menosReps, vueltaDeParon, propuestaDeSerie,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { MesHistorial, Evolucion, CSS_HISTORIAL_EVOLUCION } from "./historial-y-evolucion.jsx";
@@ -973,7 +975,8 @@ const mensajeSinCupoIA = () => `Llegaste a los ${cupoDeHoy()} pedidos de IA de h
 // tosco"): el servidor manda una línea JSON por pedazo de texto (ver api/ia.js,
 // `enVivo`). Se va pasando el texto acumulado a `alTexto` para dibujarlo; al
 // final devuelve lo mismo que la respuesta de siempre ({ text, sources, modelo }).
-const mensajeSinCupoGlobal = (vuelve) => {
+const mensajeSinCupoGlobal = (vuelve, enUnRato = false) => {
+  if (enUnRato) return "Kettle está con mucha gente. Probá de nuevo en un par de minutos. No se te descontó esta consulta.";
   const hora = vuelve ? horaAR(vuelve) : null;
   return `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
 };
@@ -997,7 +1000,7 @@ async function leerRespuestaEnVivo(response, alTexto) {
       else if (ev.t === "fin") fin = ev;
       else if (ev.t === "error") {
         // La consulta la devuelve quien llama, una sola vez (ver enviarMensajeIA).
-        throw new Error(ev.sinCupoGlobal ? mensajeSinCupoGlobal(ev.vuelve) : ev.error || "La IA no pudo contestar.", { cause: "server" });
+        throw new Error(ev.sinCupoGlobal ? mensajeSinCupoGlobal(ev.vuelve, ev.enUnRato) : ev.error || "La IA no pudo contestar.", { cause: "server" });
       }
     }
   }
@@ -1013,6 +1016,9 @@ async function leerRespuestaEnVivo(response, alTexto) {
 // una de las seis pantallas que usan IA — si mañana aparece una séptima, el
 // cupo la cubre sola.
 async function fetchIA(payload, { gratis = false, tipo = null, reintento = false, ...opts } = {}) {
+  // Desde los 18 (23/12, ver ia-permiso.js). Cada pantalla ya lo pidió antes de
+  // arrancar su reloj; acá es la red de seguridad, y no gasta cupo.
+  await permisoIA();
   // `gratis`: el segundo pedido automático cuando a una rutina le faltó su
   // bloque (ver enviarMensajeIA): no es otra pregunta de la persona.
   if (!gratis) actualizarUsoIA({ sumarme: true });
@@ -1027,7 +1033,7 @@ async function fetchIA(payload, { gratis = false, tipo = null, reintento = false
   const res = await fetch(apiUrl("/api/ia"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, adulto: true }),
     ...opts,
   });
   // Sin cupo para todos (la cuota gratis del día se terminó): la consulta no
@@ -1037,8 +1043,7 @@ async function fetchIA(payload, { gratis = false, tipo = null, reintento = false
     const datos = await res.clone().json().catch(() => null);
     if (datos?.sinCupoGlobal) {
       if (!gratis) devolverCupoIA();
-      const hora = datos.vuelve ? horaAR(datos.vuelve) : null;
-      const error = `El Entrenador IA tuvo mucha gente hoy y se quedó sin consultas gratis.${hora ? ` Vuelve a las ${hora}.` : " Vuelve mañana temprano."} No se te descontó esta consulta, y todo lo demás de la app anda igual.`;
+      const error = mensajeSinCupoGlobal(datos.vuelve, datos.enUnRato);
       return new Response(JSON.stringify({ ...datos, error }), { status: 503, headers: { "Content-Type": "application/json" } });
     }
   }
@@ -1805,6 +1810,7 @@ function pickWarmupDrills(exercises) {
 // siempre — mismo patrón de "chat de una sola pasada, pedí JSON puro"
 // que ya usa PersonalizedRoutineWizard.generateRoutine.
 async function generateWarmupWithAI(dayExercises, dayLabel) {
+  await permisoIA("calentamiento");
   const catalog = MOBILITY_DRILLS.map((d) => `${d.key}: ${d.name} (${d.dur})`).join("\n");
   const exList = (dayExercises || []).map((e) => `${e.name} (${e.muscle})`).join(", ") || "sin ejercicios cargados todavía";
   const prompt = [
@@ -2073,9 +2079,23 @@ function planTerminado(setDef, cicloActual = CICLO_ACTUAL) {
   return cicloActual != null && setDef?.plannedCycle != null && setDef.plannedCycle !== cicloActual
     && Array.isArray(setDef?.plannedProgression) && setDef.plannedProgression.length > 0;
 }
-// Un 10 % menos de reps, al menos una menos y nunca menos de una.
-const menosRepsCorporal = (reps) => Math.max(1, Math.min(reps - 1, Math.floor(reps * 0.9)));
-function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy = todayStr(), cicloActual = CICLO_ACTUAL, saltoKg = 2.5 } = {}) {
+// La meta de hoy y, si el ejercicio se anota a un lado (`porLado`), cuánto le
+// toca a cada uno (`lados`; `sube`, el que suma una: ver ladosDeMeta).
+// `fechas`: cuándo hiciste el ejercicio entero (fechasDelEjercicio), para el parón.
+function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy = todayStr(), porLado = false, saltoKg = 2.5, ...resto } = {}) {
+  const meta = metaDelPlan(setDef, history, weekInCycle, trainingMode, { hoy, saltoKg, ...resto });
+  if (!meta || !porLado || !(meta.reps > 0)) return meta;
+  const ultima = ultimaVezDe(history, hoy);
+  if (meta.ajuste !== "vuelta") return { ...meta, ...ladosDeMeta(meta, ultima) };
+  // Al volver, cada lado baja desde lo que hizo; la meta es la del que hizo menos.
+  const l = ultima?.lados?.i > 0 && ultima.lados.d > 0 && ultima.lados.i !== ultima.lados.d ? vueltaDeParon(ultima, saltoKg) : null;
+  return l && Math.abs(l.kg - meta.kg) < 0.01 ? { ...meta, reps: l.reps, lados: l.lados } : meta;
+}
+// Lo que se le pidió a la serie, para decir si la cumpliste: a un lado, lo del
+// que hace menos (si la app pidió 7 y 6, hacer 7 y 6 no es quedarse corto).
+const metaPedida = (meta) => (meta?.lados ? { ...meta, reps: Math.min(meta.lados.i, meta.lados.d) } : meta);
+const seAnotaPorLado = (settings, ex) => typeof settings?.entreLados?.[ex?.id] === "number" && !ex?.cardio;
+function metaDelPlan(setDef, history, weekInCycle, trainingMode, { hoy, cicloActual = CICLO_ACTUAL, saltoKg, fechas = null }) {
   if (planTerminado(setDef, cicloActual)) return null;
   const base = getPlannedTargetForWeek(setDef, weekInCycle, trainingMode);
   if (!base) return null;
@@ -2090,30 +2110,32 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
     if (!otra || cercaniaAMeta(h, h.meta) > cercaniaAMeta(otra, otra.meta)) porDia.set(h.date, h);
   });
   const previas = [...porDia.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const ultima = previas[0];
-  if (!ultima) return { ...base, paso: semana, ajuste: null };
+  let ultima = previas[0];
+  // LA VUELTA DE UN PARÓN (21/12; desde el 23/12, igual con plan y sin plan):
+  // desde las tres semanas sin hacer el ejercicio, un 10 % menos (ver
+  // huboParon y vueltaDeParon). Cuenta la última vez que hiciste la serie, con
+  // plan o sin él: con el plan en pausa seguiste entrenando.
+  const antesDeHoy = (history || []).filter((h) => h?.date && h.date < hoy);
+  const ultimaFecha = antesDeHoy.reduce((f, h) => (h.date > f ? h.date : f), "");
+  const vuelve = huboParon(fechas || antesDeHoy.map((h) => h.date).sort(), ultimaFecha, hoy);
+  if (!ultima) {
+    // Un plan sin estrenar: baja su primera meta, salvo que ya sea más liviana
+    // que lo que hacías antes de parar.
+    const hecha = vuelve ? ultimaVezDe(history, hoy) : null;
+    if (hecha && cercaniaAMeta(base, hecha) > 0.91) return { ...base, ...vueltaDeParon(base, saltoKg), paso: semana, ajuste: "vuelta" };
+    return { ...base, paso: semana, ajuste: null };
+  }
+  if (vuelve) return { week: ultima.paso || semana, ...vueltaDeParon(ultima.meta, saltoKg), paso: ultima.paso || semana, ajuste: "vuelta" };
+  // Volviste y cumpliste: seguís desde la meta que tenías antes de parar, no
+  // desde la rebajada ni salteándote la que habías dejado pendiente.
+  if (ultima.vuelta && cumpleMeta(ultima, ultima.meta)) {
+    const antes = previas.find((h) => !h.vuelta);
+    const paso = antes?.paso || ultima.paso || semana;
+    const pendiente = antes?.meta || entrada(paso) || base;
+    if (!cumpleMeta(ultima, pendiente)) return { ...pendiente, week: paso, paso, ajuste: "sigue" };
+    ultima = { ...ultima, meta: pendiente, paso };
+  }
   const pasoUltima = ultima.paso || semana;
-  // LA VUELTA DESPUÉS DE UN PARÓN (21/12, auditoría de la planificación):
-  // antes, si cumpliste la última meta, avanzabas un escalón aunque hubieran
-  // pasado dos meses. La fuerza se mantiene unas tres semanas sin entrenar y
-  // después baja (metaanálisis de Bosquet et al., 2013); ninguna de las apps
-  // que miramos (Fitbod, Juggernaut, RP, Boostcamp, Hevy) documenta su regla.
-  // Más de 3 semanas sin esta serie: repetís la última meta; más de 6, un 10 %
-  // menos para volver a subir.
-  // Cuenta la última vez que hiciste la serie, con plan o sin él (22/12: con el
-  // plan en pausa un mes, al reanudarlo decía "hace semanas que no la hacés").
-  const ultimaFecha = (history || []).reduce((f, h) => (h?.date && h.date < hoy && h.date > f ? h.date : f), ultima.date);
-  const diasSinEntrenar = Math.round((new Date(`${hoy}T12:00:00`) - new Date(`${ultimaFecha}T12:00:00`)) / 86400000);
-  if (diasSinEntrenar > 42 && ultima.meta.minutes == null && ultima.meta.kg > 0) {
-    const salto = saltoKg > 0 ? saltoKg : 2.5;
-    const r = redondearConReps(ultima.meta.kg * 0.9, ultima.meta.reps, salto, { hacia: "abajo" });
-    return { week: pasoUltima, kg: redondearAlSalto(Math.max(salto, r.kg), salto), reps: r.reps, paso: pasoUltima, ajuste: "vuelta" };
-  }
-  // A peso corporal (22/12) no hay kilos que bajar: bajan las reps.
-  if (diasSinEntrenar > 42 && ultima.meta.minutes == null && !(ultima.meta.kg > 0) && ultima.meta.reps > 0) {
-    return { week: pasoUltima, kg: 0, reps: menosRepsCorporal(ultima.meta.reps), paso: pasoUltima, ajuste: "vuelta" };
-  }
-  if (diasSinEntrenar > 21) return { ...ultima.meta, week: pasoUltima, paso: pasoUltima, ajuste: "vuelta" };
   // DESPUÉS DE LA ÚLTIMA SEMANA DEL PLAN (21/12, auditoría de la
   // planificación): un plan de 4 semanas en un ciclo de 8 sostenía la última
   // meta, así que al cumplirla te pedía lo mismo todas las semanas que
@@ -2154,7 +2176,7 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
     // las reps compensan hasta el mismo esfuerzo que el −10 % exacto.
     // A peso corporal, un 10 % menos de reps (al menos una): antes repetía las
     // mismas y la serie decía "−10 %" sin bajar nada.
-    if (!(m.kg > 0)) return { week: pasoUltima, kg: 0, reps: menosRepsCorporal(m.reps), paso: pasoUltima, ajuste: "baja" };
+    if (!(m.kg > 0)) return { week: pasoUltima, kg: 0, reps: menosReps(m.reps), paso: pasoUltima, ajuste: "baja" };
     const r = redondearConReps(m.kg * 0.9, m.reps, salto, { hacia: "abajo" });
     return { week: pasoUltima, kg: redondearAlSalto(Math.max(salto, r.kg), salto), reps: r.reps, paso: pasoUltima, ajuste: "baja" };
   }
@@ -2163,15 +2185,17 @@ function metaDeHoy(setDef, history, weekInCycle, trainingMode = "planned", { hoy
 // Una meta escrita: "8 × 80 kg", "12 reps" a peso corporal, "25 min" en cardio.
 function textoDeMeta(m, unit) {
   if (m.minutes != null) return `${m.minutes} min`;
-  return m.kg > 0 ? `${m.reps} × ${conComa(kgToDisplay(m.kg, unit))} ${weightLabel(unit)}` : `${m.reps} reps`;
+  const reps = m.lados ? `${m.lados.i}/${m.lados.d}` : m.reps;
+  return m.kg > 0 ? `${reps} × ${conComa(kgToDisplay(m.kg, unit))} ${weightLabel(unit)}` : `${reps} reps`;
 }
 // Lo que dice la serie cuando la meta se corrigió.
 const AJUSTE_DE_META = {
   repite: ": no llegaste a la meta, hoy la repetís",
   baja: ": tres veces sin llegar, bajamos un 10 % para volver a subir",
   sigue: ": seguís desde donde quedaste",
-  vuelta: ": hace semanas que no la hacés, volvés de a poco",
+  vuelta: ": hace tres semanas o más que no lo hacés, hoy un 10 % menos",
 };
+const NOTA_DE_LADO = { i: "+1 izq.", d: "+1 der." };
 const NOTA_DE_AJUSTE = { repite: "repetís", baja: "−10 %", vuelta: "volvés" };
 // SEGUIR EL PLAN EN EL CICLO NUEVO: desde donde quedaste y de a poco, como
 // un entrenador (pedido: "debería ser de 1 rep cada tanto o, una vez que
@@ -2430,7 +2454,7 @@ function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloAct
       // metaDeHoy); sin ellos, lo cargado para esta semana.
       meta: iPlan >= 0 && weekInCycle != null && !terminado
         ? (logs
-          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDeCopia(logs, ex, iPlan, fechasPorDia), weekInCycle, "planned", { cicloActual, saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
+          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDeCopia(logs, ex, iPlan, fechasPorDia), weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, ex.id, todayStr()), porLado: seAnotaPorLado(settings, ex), saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
           : getPlannedTargetForWeek({ ...sets[iPlan], plannedPaused: false }, weekInCycle))
         : null,
     };
@@ -13123,7 +13147,7 @@ function compartirAutoHoy() {
 function objetivoDeSerie(exercise, setIndex, logs, weekInCycle, settings, unit, cicloActual = CICLO_ACTUAL, logsGenerales = null) {
   const setDef = exercise?.sets?.[setIndex];
   if (!setDef || exercise.cardio) return null;
-  const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
+  const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, fechas: fechasDelEjercicio(logsGenerales || logs, exercise.id, todayStr()), porLado: seAnotaPorLado(settings, exercise), saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
   if (meta?.kg != null && meta?.reps) return `meta ${textoDeMeta(meta, unit)}`;
   const record = recordDeSerie(logs, logsGenerales, exercise.id, setIndex, todayStr(), setDef.pr);
   return record ? `récord ${textoDeMeta(record, unit)}` : "primera vez";
@@ -15577,7 +15601,14 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // plan para esta semana, corregida por cómo te fue la vez pasada.
   // (Recibe logs[key] y no `history`: pasarle a una función un valor de un
   // useMemo hace que el React Compiler no pueda conservar los de abajo.)
-  const plannedTarget = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, saltoKg: displayToKg(saltoDe(fieldSettings, exerciseId, globalUnit), globalUnit) });
+  // `fechas`: cuándo hiciste el ejercicio, en cualquier serie y día (el parón).
+  // (Memoizada a propósito: pasarle `logs` suelto a una función hace que el
+  // React Compiler no pueda conservar los useMemo de abajo.)
+  const fechas = useMemo(() => fechasDelEjercicio(logsGenerales || logs, exerciseId, today), [logsGenerales, logs, exerciseId, today]);
+  // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
+  // segundos de descanso entre lados; 0 = sin descanso, desde el 21/12).
+  const porLado = typeof fieldSettings?.entreLados?.[exerciseId] === "number" && !cardio;
+  const plannedTarget = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas, porLado, saltoKg: displayToKg(saltoDe(fieldSettings, exerciseId, globalUnit), globalUnit) });
   // Alcanza con que ESTA serie tenga una meta cargada. Antes también exigía
   // que el modo global estuviera en "planned", así que quien planificaba un
   // ejercicio suelto (o le aceptaba el plan al entrenador) seguía viendo
@@ -15633,9 +15664,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // el último tiene descanso, y a los demás el de entre lados no les arrancaba.)
   const ladoId = activa ? relojDeLado(ladoTimerId) : null;
   const lado = useRelojDescanso(ladoId || "__sin__");
-  // A un lado: el ejercicio tiene su entrada en settings.entreLados (los
-  // segundos de descanso entre lados; 0 = sin descanso, desde el 21/12).
-  const porLado = typeof fieldSettings?.entreLados?.[exerciseId] === "number" && !cardio;
   const [ladoVisible, setLadoVisible] = useState("i");
   const [estadoLadoVisto, setEstadoLadoVisto] = useState(lado.estado);
   if (estadoLadoVisto !== lado.estado) {
@@ -15693,29 +15721,27 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pasoKg = saltoDe(fieldSettings, exerciseId, unit);
   // En la semana de adaptación (la que sigue a la descarga) no se suma nada:
   // lo de la vez pasada, tal cual.
-  // (Lo prestado de otra serie se escribe tal cual: la progresión es de cada
-  // serie.)
-  const pasoProgresion = !cardio && !isPlannedMode && lastSession && !lastSession.deSerie && lastSession.reps > 0 && fieldSettings.showProgressionSuggestion !== false
-    ? adaptacion
-      ? { kg: kgToDisplay(lastSession.kg || 0, unit), reps: lastSession.reps, motivo: "adaptacion" }
-      : siguientePaso(kgToDisplay(lastSession.kg || 0, unit), lastSession.reps, setDef.repRange, pasoKg, { rpe: lastSession.rpe ?? null })
+  // A un lado, cada uno con lo suyo; al volver de un parón, un 10 % menos (ver
+  // propuestaDeSerie, la misma cuenta que lee Kettle).
+  const pasoProgresion = !isPlannedMode && fieldSettings.showProgressionSuggestion !== false
+    ? propuestaDeSerie(lastSession, { repRange: setDef.repRange, salto: pasoKg, unit, fechas, hoy: today, adaptacion, porLado })
     : null;
   // Desde el 21/12 la serie viene escrita SIEMPRE (pedido: "la serie se tiene
   // que autorrellenar siempre con la marca de la vez pasada"): el ajuste "La
   // vez pasada, ya escrita" se sacó de Qué ves al registrar, y quien lo tenía
   // apagado veía la serie vacía.
   const escribeProgresion = !!pasoProgresion;
-  // "Lo mismo" es lo mismo de cada lado (22/12: a un lado, 7 y 5 volvían como
-  // 5 y 5).
-  const repite = pasoProgresion?.motivo === "fallo" || pasoProgresion?.motivo === "adaptacion";
-  const sugerido = isPlannedMode && !cardio && plannedTarget?.kg != null && plannedTarget?.reps
-    ? { reps: String(plannedTarget.reps), kg: String(kgToDisplay(plannedTarget.kg, unit)) }
-    : escribeProgresion && !repite
-      ? { reps: String(pasoProgresion.reps), kg: String(pasoProgresion.kg) }
-      : lastSession && !cardio && lastSession.reps > 0
-        // A un lado, cada cara con lo suyo de la vez pasada.
-        ? { reps: String(lastSession.lados?.i > 0 ? lastSession.lados.i : lastSession.reps), kg: String(kgToDisplay(lastSession.kg || 0, unit)), ...(lastSession.lados?.d > 0 ? { repsD: String(lastSession.lados.d) } : {}) }
-        : null;
+  // Con la meta, con la progresión o con lo de la vez pasada; a un lado, cada
+  // cara con lo suyo (`repsD` sólo si son distintas: si no, el derecho copia al
+  // izquierdo mientras lo tocás).
+  const enLados = (m, peso) => {
+    const l = porLado ? m.lados : null;
+    return { reps: String(l?.i > 0 ? l.i : m.reps), kg: String(peso), ...(l?.d > 0 && l.d !== l.i ? { repsD: String(l.d) } : {}) };
+  };
+  const sugerido = cardio ? null
+    : isPlannedMode && plannedTarget?.kg != null && plannedTarget?.reps ? enLados(plannedTarget, kgToDisplay(plannedTarget.kg, unit))
+      : escribeProgresion ? enLados(pasoProgresion, pasoProgresion.kg)
+        : lastSession?.reps > 0 ? enLados(lastSession, kgToDisplay(lastSession.kg || 0, unit)) : null;
   // La serie viene AUTOCOMPLETADA con lo último que hiciste en ella. El
   // intento anterior mostraba el número en gris y pedía un toque extra para
   // aceptarlo — un paso de más para un dato que la app ya sabe, y encima
@@ -15727,7 +15753,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const rpe = draft.rpe ?? null;
   // El cardio también viene escrito (22/12): los minutos de la meta o los de la
   // vez pasada. Los km no: cambian de verdad cada vez.
-  const minutosSugeridos = cardio ? plannedTarget?.minutes ?? lastSession?.minutes : null;
+  const minutosSugeridos = cardio ? plannedTarget?.minutes ?? pasoProgresion?.minutes ?? lastSession?.minutes : null;
   const minutes = draft.minutes ?? (minutosSugeridos > 0 ? String(minutosSugeridos) : ""); const km = draft.km ?? "";
   const updateDraft = (patch) => {
     if (!setDrafts) return;
@@ -15757,8 +15783,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     setVerSaltos(false);
     haptic(10);
   };
-  // Las reps del lado derecho: si no las tocaste, las mismas que el izquierdo.
-  const repsD = draft.repsD ?? (draft.reps == null ? sugerido?.repsD : null) ?? reps;
+  // Las reps del lado derecho: si no las tocaste, las que le tocan hoy o, si los
+  // dos van parejos, las mismas que el izquierdo.
+  const repsD = draft.repsD ?? sugerido?.repsD ?? reps;
   const ajustarD = (delta) => {
     const n = parseFloat(repsD || "0");
     updateDraft({ repsD: String(Math.max(0, Math.round((isNaN(n) ? 0 : n) + delta))) });
@@ -15943,10 +15970,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       if (d && !isNaN(d)) entry.km = d; if (rpe != null) entry.rpe = rpe;
       if (!hasActiveSession) entry.noSession = true;
       if (adaptacion) entry.adapt = true;
-      const metaHoyC = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual });
+      const metaHoyC = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas });
       if (metaHoyC?.minutes != null) {
         entry.meta = { minutes: metaHoyC.minutes };
         entry.paso = metaHoyC.paso || 1;
+        if (metaHoyC.ajuste === "vuelta") entry.vuelta = true;
         if (setDef.plannedAt != null) entry.planDe = setDef.plannedAt;
       }
       const newHistory = [...history.filter((h) => h.date !== today), entry];
@@ -15988,7 +16016,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null);
     // La meta que tenía esta serie hoy y en qué escalón del plan iba: con eso,
     // la próxima vez se sabe si la cumpliste (ver metaDeHoy).
-    const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, saltoKg: displayToKg(pasoKg, unit) });
+    const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas, porLado, saltoKg: displayToKg(pasoKg, unit) });
     const k = kgDeLoEscrito(kDisplay, unit, [metaHoy, ...historiaPR, lastSession, yaRegistradaHoy]);
     // Si no había ninguna marca previa, esto es la PRIMERA vez que se
     // registra esta serie — no es un "récord" todavía (no hay nada que
@@ -16014,6 +16042,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     if (metaHoy && metaHoy.kg != null && metaHoy.reps) {
       entry.meta = { kg: metaHoy.kg, reps: metaHoy.reps };
       entry.paso = metaHoy.paso || 1;
+      if (metaHoy.ajuste === "vuelta") entry.vuelta = true;
       if (setDef.plannedAt != null) entry.planDe = setDef.plannedAt;
     }
     // Drop-set / rest-pause: las filas extra son un detalle informativo de
@@ -16076,7 +16105,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // El récord del ejercicio entero, en cualquier serie: también en una serie
     // que hacés por primera vez (una cuarta serie nueva que pasa tu marca).
     const recordDelEjercicio = superaMarca(entry, mejorEjercicio);
-    const fb = describePlannedOutcome(metaHoy, { kg: k, reps: r }, recordDelEjercicio, unit)
+    const fb = describePlannedOutcome(metaPedida(metaHoy), { kg: k, reps: r }, recordDelEjercicio, unit)
       || (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : null)
       || (isFirstEver ? { type: "first", msg: "Primera marca: desde acá se cuenta." }
         : isPR ? (recordDelEjercicio ? { type: "pr", msg: "Récord nuevo." } : { type: "pr-serie", msg: "Tu mejor marca en esta serie." })
@@ -16254,6 +16283,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         {campana && <CampanaRecord key={campana.n} campana={campana} />}
         <div className="flex items-center gap-2 flex-wrap mb-2.5">
           <span className="serie-rotulo">Sesión</span>
+          {(plannedTarget?.ajuste === "vuelta" || pasoProgresion?.motivo === "vuelta") && <span className="foco-hoy">volvés<span className="sr-only">{AJUSTE_DE_META.vuelta}</span></span>}
           {isPlannedMode && plannedTarget?.minutes != null && (
             <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }}><ClipboardCheck size={12} /> {plannedTarget.minutes} min</span>
           )}
@@ -16359,8 +16389,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // de la rutina (que contradecía al plan).
     if (isPlannedMode && plannedTarget.kg != null && !isNaN(r)) {
       const metaKg = kgToDisplay(plannedTarget.kg, unit), hechoKg = kgToDisplay(yaRegistradaHoy.kg, unit);
-      if (cumpleMeta({ kg: yaRegistradaHoy.kg, reps: r }, plannedTarget)) {
-        return r > plannedTarget.reps || hechoKg > metaKg
+      if (cumpleMeta({ kg: yaRegistradaHoy.kg, reps: r }, metaPedida(plannedTarget))) {
+        return r > metaPedida(plannedTarget).reps || hechoKg > metaKg
           ? { icon: "📈", title: "Superaste la meta", body: `La meta era ${textoDeMeta(plannedTarget, unit)}. Si se repite, subile a la meta de la semana que viene.`, color: "#34D399" }
           : { icon: "🎯", title: "Meta cumplida", body: `Clavaste ${textoDeMeta(plannedTarget, unit)}, justo lo que pedía el plan.`, color: accent };
       }
@@ -16474,8 +16504,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const pesoApp = (k) => kgToDisplay(k, unit);
   const marcaDicha = (m) => (m && m.reps > 0 && !(Number(m.kg) > 0) ? `${m.lados ? `${m.lados.i}/${m.lados.d}` : m.reps} repeticiones a peso corporal` : m ? `${m.lados ? `${m.lados.i} y ${m.lados.d}` : m.reps} por ${conComa(pesoApp(m.kg || 0))} ${u}` : "");
   const sello = escribeProgresion && !draft.editing
-    ? (pasoProgresion.motivo === "peso" ? "sube el peso" : pasoProgresion.motivo === "fallo" || pasoProgresion.motivo === "adaptacion" ? "lo mismo" : "+1 rep")
-    : null;
+    ? (pasoProgresion.motivo === "vuelta" ? "volvés" : pasoProgresion.motivo === "peso" ? "sube el peso" : ["fallo", "adaptacion", "tope"].includes(pasoProgresion.motivo) ? "lo mismo" : NOTA_DE_LADO[pasoProgresion.sube] || "+1 rep")
+    : isPlannedMode && !cardio && !draft.editing ? NOTA_DE_LADO[plannedTarget.sube] || NOTA_DE_AJUSTE[plannedTarget.ajuste] || null : null;
   return (
     <div className={`serie serie-foco ${liveBeats ? "va-record" : ""}`} style={{ "--c": accent }}>
       {campana && <CampanaRecord key={campana.n} campana={campana} />}
@@ -16492,8 +16522,13 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           <span className="foco-rango" aria-label={`${rango} repeticiones${pesada ? ", serie de fuerza" : ""}${isPlannedMode && !cardio ? ", con la meta de hoy" : ""}`}>{rango}</span>
           {setDef.type === "dropset" && <span className="foco-tipo">drop-set</span>}
           {setDef.type === "restpause" && <span className="foco-tipo">rest-pause</span>}
-          {isPlannedMode && !cardio && !draft.editing && NOTA_DE_AJUSTE[plannedTarget.ajuste] && <span className="foco-hoy" title={`La vez pasada${AJUSTE_DE_META[plannedTarget.ajuste]}`}>{NOTA_DE_AJUSTE[plannedTarget.ajuste]}</span>}
-          {sello && <span className="foco-hoy">{sello}{sello === "lo mismo" && <span className="sr-only">{pasoProgresion.motivo === "fallo" ? ": la vez pasada llegaste al fallo" : ", a dos repeticiones del fallo"}</span>}</span>}
+          {sello && (
+            <span className="foco-hoy" title={isPlannedMode && AJUSTE_DE_META[plannedTarget.ajuste] ? `La vez pasada${AJUSTE_DE_META[plannedTarget.ajuste]}` : undefined}>
+              {sello}
+              {sello === "volvés" && <span className="sr-only">{AJUSTE_DE_META.vuelta}</span>}
+              {sello === "lo mismo" && <span className="sr-only">{pasoProgresion?.motivo === "fallo" ? ": la vez pasada llegaste al fallo" : ", a dos repeticiones del fallo"}</span>}
+            </span>
+          )}
         </p>
         {draft.editing ? (
           <button onClick={cancelarEdicion} className="foco-cancelar">Cancelar</button>
@@ -17550,7 +17585,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
     // escalón de hoy es el que toca por lo que hiciste, no por el calendario.
     const iPlan = sets.indexOf(conPlan[0]);
     const terminado = planTerminado(conPlan[0], cicloActual);
-    const hoyMeta = terminado ? null : metaDeHoy({ ...conPlan[0], plannedPaused: false }, logs[`${exercise.id}_${iPlan}`], weekInCycle, "planned", { cicloActual });
+    const hoyMeta = terminado ? null : metaDeHoy({ ...conPlan[0], plannedPaused: false }, logs[`${exercise.id}_${iPlan}`], weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, exercise.id, todayStr()) });
     return { sets: conPlan.length, paused: sets.some((s) => s.plannedPaused), terminado, pasoHoy: hoyMeta?.paso ?? null, semanas };
   }, [exercise.sets, exercise.id, logs, weekInCycle, cicloActual]);
   // Si el modo general está en "Récord", ninguna serie persigue su meta
@@ -17975,6 +18010,50 @@ function ConfirmarSello({ caso, settings, semana = 1, onSi, onNo }) {
     capaDeVentanas()
   );
 }
+// EL CUMPLEAÑOS, ANTES DE LA PRIMERA CONSULTA (23/12): la IA es desde los 18.
+// Se pide una vez, con el mismo campo de Editar perfil, y queda guardado. No
+// dice desde qué edad se puede, para no invitar a poner otra fecha.
+function EdadParaIA({ profile, onUpdateProfile }) {
+  const [abierta, setAbierta] = useState(null); // { contestar }
+  const contestarRef = useRef(null);
+  const abrir = useCallback(() => new Promise((contestar) => { contestarRef.current = contestar; setAbierta({ contestar }); }), []);
+  useLayoutEffect(() => { conectarPermiso(profile, abrir); }, [profile, abrir]);
+  // Si se desarma con la pregunta abierta (salir del perfil), nadie queda esperando.
+  useEffect(() => () => { contestarRef.current?.(null); conectarPermiso(null, null); }, []);
+  const responder = (fecha) => {
+    if (fecha) onUpdateProfile({ birthDate: fecha, age: edadDe({ birthDate: fecha }) });
+    abierta.contestar(fecha);
+    setAbierta(null);
+  };
+  return abierta ? <VentanaCumple onListo={responder} onCerrar={() => responder(null)} /> : null;
+}
+function VentanaCumple({ onListo, onCerrar }) {
+  const [fecha, setFecha] = useState("");
+  const [error, setError] = useState(false);
+  useAndroidBack(onCerrar);
+  return createPortal(
+    <div className={`${temaClaro() ? "light-mode" : ""} fixed inset-0 z-[150] bg-black/70 flex items-center justify-center p-4 modal-bg-in modal-overlay`} onClick={onCerrar}>
+      <form className="modal-rutina modal-pop-in !max-w-sm" role="dialog" aria-modal="true" aria-labelledby="edad-ia-titulo" aria-describedby="edad-ia-texto" noValidate onKeyDown={(e) => { if (e.key === "Escape") onCerrar(); }} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (cumpleValido(fecha)) onListo(fecha); else setError(true); }}>
+        <div className="modal-rutina-cabeza">
+          <div className="min-w-0">
+            <h3 id="edad-ia-titulo" className="ficha-titulo">¿Cuándo es tu cumpleaños?</h3>
+            <p id="edad-ia-texto" className="ficha-bajada">Lo necesitamos una sola vez, para saber si podés usar la IA. Queda en tu perfil y la fecha no se le manda a la IA.</p>
+          </div>
+        </div>
+        <div className="px-[18px] pb-2">
+          <label htmlFor="edad-ia-fecha" className="ajuste-rotulo mb-1.5 block">Cumpleaños</label>
+          <input id="edad-ia-fecha" autoFocus type="date" value={fecha} min="1920-01-01" max={todayStr()} aria-invalid={error} aria-describedby={error ? "edad-ia-error" : undefined} onChange={(e) => { setFecha(e.target.value); setError(false); }} className="w-full min-w-0 bg-slate-800 border border-slate-700/50 rounded-xl px-3 py-3 text-white text-sm focus:outline-none" />
+          {error && <p id="edad-ia-error" role="alert" className="text-[12px] text-amber-400 mt-1.5">Revisá la fecha: día, mes y año.</p>}
+        </div>
+        <div className="modal-rutina-pie !border-t-0">
+          <button type="submit" className="boton-pildora w-full">Listo</button>
+          <button type="button" onClick={onCerrar} className="boton-tonal w-full">Ahora no</button>
+        </div>
+      </form>
+    </div>,
+    capaDeVentanas()
+  );
+}
 function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS, onGoToDeload, metaSemanal = null }) {
   const weekInfo = getWeekInfo(cycleStart, settings);
   // BUG ARREGLADO: este useMemo estaba DESPUÉS del `return null` de abajo.
@@ -18245,6 +18324,9 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
   };
 
   const generar = async () => {
+    // Sin IA (por la edad), el plan sale igual con la regla del entrenador.
+    let sinIA = null;
+    try { await permisoIA("plan"); } catch (e) { sinIA = e; }
     setEstado("generando"); setError("");
     guardarPrefs();
     // A la IA, cada ejercicio una vez (devuelve por nombre); después se arma el
@@ -18305,6 +18387,7 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
     // estaban el chat y el asistente de rutinas.
     const timeoutId = setTimeout(() => controller.abort(), 65000);
     try {
+      if (sinIA) throw sinIA;
       const res = await fetchIA(
         { action: "chat", systemPrompt: "Sos un entrenador de fuerza experto en periodización. Respondés ÚNICAMENTE con JSON válido, sin explicaciones ni bloques de código.", history: [{ role: "user", parts: [{ text: prompt }] }] },
         { signal: controller.signal, tipo: "planificar" },
@@ -18364,10 +18447,10 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
       setEstado("preview");
     } catch (e) {
       console.error("[planificador IA]", e);
-      if (!e?.sinCupo) registrarFalloIA("planificador", e, null, prompt?.length ?? null);
+      if (!e?.sinCupo && !e?.sinEdad) registrarFalloIA("planificador", e, null, prompt?.length ?? null);
       const locales = planLocal();
       if (locales.length) {
-        setPlan({ planes: locales, noReconocidos: [], local: e?.sinCupo ? "La IA no tiene cupo ahora: lo armamos con la regla del entrenador, desde tu última vez." : "La IA no respondió: lo armamos con la regla del entrenador, desde tu última vez." });
+        setPlan({ planes: locales, noReconocidos: [], local: e?.sinEdad ? e.message : e?.sinCupo ? "La IA no tiene cupo ahora: lo armamos con la regla del entrenador, desde tu última vez." : "La IA no respondió: lo armamos con la regla del entrenador, desde tu última vez." });
         setDescartados(new Set());
         setEstado("preview");
         return;
@@ -19532,7 +19615,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
         const filas = (planResumen?.planificados || [])
           // El cardio también (22/12), con sus minutos.
           .filter((e) => e.dayKey === activeDay && (e.meta?.reps > 0 || e.meta?.minutes > 0))
-          .map((e) => ({ id: e.id, nombre: e.nombre, cardio: e.cardio, meta: textoDeMeta(e.meta, unidad), nota: NOTA_DE_AJUSTE[e.meta.ajuste] || null }));
+          .map((e) => ({ id: e.id, nombre: e.nombre, cardio: e.cardio, meta: textoDeMeta(e.meta, unidad), nota: NOTA_DE_LADO[e.meta.sube] || NOTA_DE_AJUSTE[e.meta.ajuste] || null }));
         const enPausa = settings.trainingMode !== "planned";
         // En la descarga el plan no corre (sus metas son de las semanas de
         // trabajo): la hoja se pliega mientras dura.
@@ -24253,13 +24336,13 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
             <p>Modus Fit respeta tu privacidad. Esta política explica qué datos recopilamos, cómo los usamos y cuáles son tus derechos.</p>
             {[
               { t: "1. Datos que recopilamos", b: "Datos de entrenamiento (series, pesos, récords), datos de perfil (nombre, email, sexo, fecha de nacimiento, altura), medidas corporales, tu foto de perfil si elegís una, fotos de progreso (sólo en tu dispositivo) y datos de cuenta Google si iniciás sesión con Google. El micrófono y la cámara, sólo cuando los usás: el micrófono para dictarle al Entrenador IA (el reconocimiento de voz de tu teléfono pasa el audio a texto y no lo guardamos) y la cámara para leer el QR de un amigo o sacarle una foto a una rutina." },
-              { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar recomendaciones del Chatbot (el texto se envía a la API de Google Gemini y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
+              { t: "2. Cómo usamos los datos", b: "Para mostrarte tu historial, récords y progreso. Para sincronizar tu perfil entre dispositivos si iniciaste sesión con Google. Para generar las respuestas de Kettle (el texto se envía a una IA, la de Google Gemini o la de Groq según tu país, y no se almacena en nuestros servidores). No vendemos tus datos ni los usamos para publicidad." },
               { t: "3. Almacenamiento y seguridad", b: "Tus datos se guardan localmente en tu dispositivo (IndexedDB/localStorage). Si usás la sincronización, se almacenan en Firebase Firestore con acceso restringido a tu cuenta. Si entrás con tu cuenta de Google, tu nombre, tu foto y tu rango general quedan visibles para quien te busque por tu nombre en Social (para que tus amigos te encuentren), y tu rutina activa, historial de entrenamientos, récords y medidas corporales quedan visibles únicamente para las personas que aceptes como amigos o como entrenador/alumno vinculado — en Privacidad (en Social y en Perfil) elegís qué se comparte: cuándo entrenás, tus marcas (con tu sexo y tu edad), tus medidas y tu rutina, cada cosa por separado. Con el perfil privado sólo se ven tu nombre, tu foto y tu rango, y no aparecés en la búsqueda por nombre. A quién bloqueás o reportás en Social se guarda con el motivo y lo que nos cuentes: la otra persona no se entera. Lo que ocultás se borra de lo compartido. Las fotos de progreso nunca se suben a ningún servidor ni se comparten con nadie, bajo ninguna circunstancia. Toda comunicación usa HTTPS." },
-              { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos) y la API de Google Gemini (IA): lo que le escribís al Entrenador IA, junto con tu sexo, tu edad y un resumen de tu entrenamiento y tus rutinas (no tu nombre ni tu mail), y las fotos o archivos de una rutina que importes se envían a Google para generar la respuesta o leer la rutina. Hoy usamos el plan gratuito de la API: según sus términos, Google puede usar esos datos para mejorar sus servicios y personas de Google pueden revisarlos, así que no le escribas al Entrenador IA nada que no quieras compartir. Cuando Gemini no puede contestar, el mismo texto (sin fotos) va a Groq, que no lo usa para entrenar sus modelos. Cada uno tiene su propia política de privacidad." },
+              { t: "4. Terceros", b: "Usamos Google Firebase (autenticación y base de datos), Vercel (el servidor) y una inteligencia artificial, sólo para mayores de 18. Se le envía lo que le escribís a Kettle, tu sexo, tu edad en años y un resumen de tu entrenamiento, tus medidas y tus rutinas (no tu nombre, tu mail ni tu fecha de nacimiento), y las fotos o archivos de una rutina que importes. Cuál es depende del país desde el que te conectás, que vemos por la conexión y no guardamos. Donde el plan gratuito de Google Gemini está disponible, como Argentina, va a Google, que según sus términos puede usar esos datos para mejorar sus servicios y hacerlos revisar por personas: no escribas nada que no quieras compartir. En Europa, el Reino Unido, Suiza y los demás países va sólo a Groq, que no entrena sus modelos con eso. En el resto, Groq contesta si Gemini no puede, sin fotos." },
               { t: "5. Medición del uso", b: "Para saber si la app sirve (cuánta gente vuelve, qué se usa), medimos de forma anónima algunas acciones con Google Analytics para Firebase: que abriste la app, qué pestaña miraste, que empezaste o terminaste un entrenamiento (con su duración redondeada y cuántas series, nunca los kilos ni tus medidas), que le consultaste al Entrenador IA (no lo que le escribís), que invitaste a un amigo o compartiste algo. Va con un identificador al azar de esta instalación, sin tu nombre, tu mail ni tu cuenta, y no se usa para anuncios. Firebase Remote Config usa el mismo identificador para mandarle a la app ajustes sin publicar una versión nueva. Google estima la región por la IP y anota datos técnicos del teléfono. En Europa no medimos nada hasta pedirte permiso. Podés apagarlo en Perfil › Medir el uso de la app." },
               { t: "6. Anuncios y pagos", b: "Hoy Modus Fit es gratis y no muestra anuncios. Si más adelante sumamos anuncios o una versión paga, vamos a actualizar esta política y avisarte en la app antes de que empiecen." },
               { t: "7. Retención y eliminación", b: "Los datos locales permanecen hasta que desinstalás la app o eliminás tu perfil. Al eliminar tu perfil (Perfil › Eliminar perfil) se borran tus datos en la nube, tu perfil público, tus bloqueos y tu cuenta. Los reportes de Social quedan para prevenir abusos: podés pedirnos por mail que saquemos los tuyos. También podés pedirlo por mail, sin la app: app-gimnasio-two.vercel.app/eliminar-cuenta.html, o escribiendo a deolmosagustin@gmail.com." },
-              { t: "8. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos." },
+              { t: "8. Menores de edad", b: "Modus Fit no está dirigida a menores de 13 años y no recopilamos intencionalmente sus datos. Las funciones con inteligencia artificial son sólo para mayores de 18: si falta tu fecha de nacimiento te la pedimos antes de la primera consulta, la edad se calcula en tu teléfono y al servidor le llega sólo si sos mayor." },
               { t: "9. Tus derechos", b: "Podés acceder, corregir o eliminar tus datos desde la configuración de la app en cualquier momento. Si una respuesta de la IA te parece inapropiada, reportala con la banderita que tiene debajo." },
               { t: "10. Contacto", b: "Para preguntas sobre privacidad o solicitudes de eliminación de datos: deolmosagustin@gmail.com" },
             ].map(({ t, b }) => (
@@ -31233,12 +31316,14 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
   const adaptacion = !descarga && esSemanaDeAdaptacion(cycleStart, settings, logs);
   const fechasPorDia = fechasDeSesiones(profile?.trainingSessions);
   const repetidos = new Set(copiasDeRutina(activa.model).filter((c) => c.repetido).map((c) => c.id));
-  const escribir = (m) => (m?.minutes != null ? `${m.minutes} min` : m?.reps > 0 ? `${m.reps} reps${m.kg > 0 ? ` con ${Math.round(m.kg * 100) / 100} ${unit === "lbs" ? "lb" : "kg"}` : ""}` : "sin marca");
+  const repsDe = (m) => (m.lados && m.lados.i !== m.lados.d ? `${m.lados.i} reps el izquierdo y ${m.lados.d} el derecho` : `${m.lados?.i ?? m.reps} reps`);
+  const escribir = (m) => (m?.minutes != null ? `${m.minutes} min` : m?.reps > 0 ? `${repsDe(m)}${m.kg > 0 ? ` con ${Math.round(m.kg * 100) / 100} ${unit === "lbs" ? "lb" : "kg"}` : ""}` : "sin marca");
   const out = {};
   ((adaptacion ? diaDeAdaptacion(entero) : entero).exercises || []).forEach((ex) => {
     const suyos = {};
     ex.sets.forEach((_, i) => { const k = `${ex.id}_${i}`; suyos[k] = (Array.isArray(logs?.[k]) ? logs[k] : []).filter((h) => !repetidos.has(ex.id) || esDelDia(h, dayKey, fechasPorDia)); });
     const salto = saltoDe(settings, ex.id, unit);
+    const fechas = fechasDelEjercicio(logs, ex.id, hoy), porLado = seAnotaPorLado(settings, ex);
     const enVista = (m) => (m ? { ...m, kg: kgToDisplay(m.kg || 0, unit) } : null);
     const n = descarga ? seriesDeDescarga(ex.sets.length, settings?.deloadSetDivisor || 2) : ex.sets.length;
     out[ex.name] = juntarSeries(ex.sets.slice(0, n).map((s, i) => {
@@ -31247,11 +31332,12 @@ function seriesDeHoyParaIA({ profile, logs, settings, cycleStart, dayKey, descar
         const c = cargaDeDescarga(base, { pct: settings?.deloadPct || 0.9, salto, unit, cardio: ex.cardio });
         return escribir(c && { ...c, kg: c.kgVista });
       }
-      const meta = metaDeHoy(s, suyos[`${ex.id}_${i}`], info?.weekInCycle, settings?.trainingMode, { saltoKg: displayToKg(salto, unit) });
+      const meta = metaDeHoy(s, suyos[`${ex.id}_${i}`], info?.weekInCycle, settings?.trainingMode, { fechas, porLado, saltoKg: displayToKg(salto, unit) });
       if (meta) return escribir(meta.minutes != null ? meta : enVista(meta));
       const ultima = marcasDeLaSerie(suyos, logs, ex.id, i, hoy);
-      if (!ultima || ex.cardio || adaptacion || ultima.deSerie || settings?.showProgressionSuggestion === false) return escribir(enVista(ultima));
-      return escribir(siguientePaso(kgToDisplay(ultima.kg || 0, unit), ultima.reps, s.repRange, salto, { rpe: ultima.rpe ?? null }) || enVista(ultima));
+      const propuesta = settings?.showProgressionSuggestion === false ? null : propuestaDeSerie(ultima, { repRange: s.repRange, salto, unit, fechas, hoy, adaptacion, porLado });
+      if (propuesta) return escribir(propuesta);
+      return escribir(enVista(porLado || !ultima ? ultima : { ...ultima, lados: null }));
     }));
   });
   return Object.keys(out).length ? out : null;
@@ -31894,6 +31980,7 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       // antes que este corte.
       userAbortedRef.current = false;
       try {
+        await permisoIA(opciones.rutina ? "rutina" : "chat");
         // Reintento automático (una sola vez, con una pequeña pausa): la
         // mayoría de los "la IA no responde" eran una falla de RED/timeout
         // puntual (una conexión que cortó un instante), no un problema real
@@ -32051,6 +32138,10 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         if (err.name === "AbortError" && userAbortedRef.current) return;
         // Quedarse sin cupo no es una falla de la IA: no ensucia la
         // bitácora de fallos ni se disfraza de error de conexión.
+        if (err.sinEdad) {
+          setMessages((prev) => [...prev, { role: "assistant", text: err.message, local: true, date: new Date().toISOString() }], targetConvId);
+          return;
+        }
         if (err.sinCupo) {
           const conPremium = necesitaPremium();
           setMessages((prev) => [...prev, { role: "assistant", text: conPremium ? `${mensajeSinCupoIA()} Con Premium tenés ${cupoPremium()} por día.` : mensajeSinCupoIA() }], targetConvId);
@@ -32066,7 +32157,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         setMessages((prev) => [...prev, {
           role: "assistant",
           text: isTimeout
-            ? "Tardé demasiado en responder (más de un minuto). El plan gratuito de Gemini tiene momentos pico: esperá un poco y volvé a intentar."
+            ? "Tardé demasiado en responder (más de un minuto). Hay momentos con mucha gente: esperá un poco y volvé a intentar."
             : serverMsg
               ? serverMsg
               : "Uy, no me pude conectar. Revisá tu conexión o probá de nuevo en un momento."
@@ -32282,7 +32373,12 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
   // mucho que me haga esa encuesta y después ya me muestre el mensaje
   // interactivo en el que si confirmás te agrega la rutina de una vez"). Todo
   // en una tarjeta, sin ida y vuelta con la IA: un solo pedido al final.
-  const abrirEncuestaRutina = (pedido = null) => {
+  const abrirEncuestaRutina = async (pedido = null) => {
+    // Antes de la encuesta y no al final: nadie la completa para enterarse de que no.
+    try { await permisoIA("rutina"); } catch (e) {
+      setMessages([...messages, { role: "user", text: pedido || "Armame una rutina", date: new Date().toISOString() }, { role: "assistant", text: e.message, local: true, date: new Date().toISOString() }]);
+      return;
+    }
     const dias = Object.values(cronogramaDe(profile) || {}).filter(Boolean).length;
     const nivel = { principiante: "nuevo", intermedio: "1a3", avanzado: "mas3" }[settings?.planNivel] || "1a3";
     const objetivo = { fuerza: "fuerza", hipertrofia: "musculo", mantenimiento: "forma" }[settings?.planObjetivo] || "musculo";
@@ -33089,6 +33185,8 @@ function ImportRoutineModal({ onImport, onEditar = null, onClose, inicial = null
   // Con la IA: el texto y las fotos que se le pasan (no los del estado, que
   // puede no estar al día todavía).
   const leerConIA = async ({ texto, fotos, nombre }) => {
+    setNotice("");
+    try { await permisoIA("importar"); } catch (e) { setNotice(e.message); return; }
     const control = new AbortController();
     abortRef.current = control;
     setNotice(""); setEstado("ia");
@@ -33769,7 +33867,8 @@ function PersonalizedRoutineWizard({ profile, onUpdateProfile, onCreateRoutine, 
       chips: [{ v: "hipertrofia", l: "💪 Ganar músculo" }, { v: "fuerza", l: "🏋️ Ganar fuerza" }, { v: "potencia", l: "⚡ Potencia" }, { v: "grasa", l: "🔥 Perder grasa" }, { v: "resistencia", l: "🏃 Resistencia" }, { v: "salud", l: "❤️ Salud general" }] },
     { key: "focus", icon: <Flame size={18} />, q: "¿Querés priorizar algún grupo muscular?", hint: "Opcional, podés elegir varios o saltear", multi: true, optional: true,
       chips: [{ v: "pecho", l: "Pecho" }, { v: "espalda", l: "Espalda" }, { v: "hombros", l: "Hombros" }, { v: "brazos", l: "Brazos" }, { v: "piernas", l: "Piernas" }, { v: "gluteo", l: "Glúteos" }, { v: "core", l: "Core / Abs" }] },
-  ];
+  // Con el cumpleaños cargado (se pide antes de entrar acá), la edad ya se sabe.
+  ].filter((s) => s.key !== "age" || !profile?.birthDate);
   const current = STEPS[step];
   const isLastQuestion = step === STEPS.length - 1;
   // BUG FIX (encontrado auditando): pantalla de página completa, sin esto
@@ -34371,6 +34470,12 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
   const [mode, setMode] = useState("catalog");
 
   const [showWizard, setShowWizard] = useState(false);
+  // La edad se mira antes de las preguntas, no al final (ver ia-permiso.js).
+  const [avisoSinIA, setAvisoSinIA] = useState("");
+  const abrirWizard = async () => {
+    setAvisoSinIA("");
+    try { await permisoIA("rutina"); setShowWizard(true); } catch (e) { setAvisoSinIA(e.message); }
+  };
   const [createOpen, setCreateOpen] = useState(false);
   const [showPresetsForced, setShowPresetsForced] = useState(false);
   const [editingRoutineId, setEditingRoutineId] = useState(null);
@@ -34602,11 +34707,12 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             </button>
             {createOpen && (
               <div className="eleccion-sub tab-fade-in">
-                <button onClick={() => setShowWizard(true)} className="eleccion-fila sub">
+                <button onClick={abrirWizard} className="eleccion-fila sub">
                   <span className="icono-suelto"><Sparkles size={17} /></span>
                   <span className="flex-1 min-w-0"><b>Con la IA</b><small>Respondé unas preguntas y arma tu plan</small></span>
                   <ChevronRight size={16} className="eleccion-chevron" />
                 </button>
+                {avisoSinIA && <p className="ficha-aviso" role="status"><Info size={15} /> {avisoSinIA}</p>}
                 <button onClick={() => { setEditingRoutineId(null); setMode("builder"); }} className="eleccion-fila sub">
                   <span className="icono-suelto"><Edit3 size={16} /></span>
                   <span className="flex-1 min-w-0"><b>A mano</b><small>Elegís cada día, ejercicio y serie</small></span>
@@ -37680,6 +37786,7 @@ export default function App() {
         </div>
       </div>
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
+      <EdadParaIA profile={profile} onUpdateProfile={handleUpdateProfile} />
       {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} faltaAceptar={faltanNormas(profile?.googleUid, profile?.settings)} onAceptar={() => handleUpdateProfile((p) => ({ settings: { ...p?.settings, terminosSocial: normasAceptadas() } }))} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
     </>
   );
@@ -37808,6 +37915,7 @@ export default function App() {
         />
       )}
       {importRoutine && <SharedRoutineImportModal routine={importRoutine} onImport={handleImportSharedRoutine} onDiscard={() => setImportRoutine(null)} />}
+      <EdadParaIA profile={profile} onUpdateProfile={handleUpdateProfile} />
       {amigoDeLink && <AmigoDelLink username={amigoDeLink} myUid={profile?.googleUid || null} faltaAceptar={faltanNormas(profile?.googleUid, profile?.settings)} onAceptar={() => handleUpdateProfile((p) => ({ settings: { ...p?.settings, terminosSocial: normasAceptadas() } }))} onClose={() => setAmigoDeLink(null)} onIrA={(t) => { setAmigoDeLink(null); setTab(t); }} />}
       {avisoDescarga && <AvisoDescarga key={avisoDescarga.titulo} {...avisoDescarga} onDeshacer={deshacerDescarga} onClose={() => setAvisoDescarga(null)} />}
       {cycleCompleteNotice && !showCycleShareImage && (
