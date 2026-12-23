@@ -1,0 +1,17 @@
+{"v":5,"fecha":"2026-12-17",
+"agenda":[
+{"f":"2026-12-17","dia":"jueves","key":"pull","titulo":"Pull","ej":5,"min":55,"series":16,"lista":[{"n":"Dominadas","s":3,"p":"+10 kg"},{"n":"Remo con barra","s":4,"p":"72,5 kg"},{"n":"Jalón al pecho","s":3,"p":"60 kg"},{"n":"Curl con barra","s":3,"p":"32,5 kg"},{"n":"Curl martillo","s":3,"p":"16 kg"}]},
+{"f":"2026-12-18","dia":"viernes","key":"legs","titulo":"Piernas","ej":6,"min":65,"series":18,"lista":[]},
+{"f":"2026-12-19","dia":"sábado"},{"f":"2026-12-20","dia":"domingo"},
+{"f":"2026-12-21","dia":"lunes","key":"push","titulo":"Push","ej":5,"min":55,"series":15,"lista":[]},
+{"f":"2026-12-22","dia":"martes","key":"pull","titulo":"Pull","ej":5,"min":55,"series":16,"lista":[]},
+{"f":"2026-12-23","dia":"miércoles"},
+{"f":"2026-12-24","dia":"jueves","key":"legs","titulo":"Piernas","ej":6,"min":65,"series":18,"lista":[]}],
+"ahora":{"hechas":0,"listo":false,"sesion":false},
+"kettle":{"texto":"Remo con barra lleva 4 semanas sin superar 8 × 72,5 kg."},
+"semanas":{"lunes":"2026-12-14","v":[12400,13900,13100,15200,14800,9600,14700,15900],"u":"kg"},
+"record":{"f":"2026-12-15","ej":"Press banca","serie":"8 × 82,5 kg","rm":"104 kg"},
+"tira":{"lunes":"2026-12-14","dias":[{"s":15},{"s":18},{"s":0},{"s":0},{"s":0},{"s":0},{"s":0}],"racha":6,"hechos":2,"planeados":4},
+"sup":{"lista":[{"id":"cre","nombre":"Creatina","forma":"scoop","dosis":1},{"id":"ome","nombre":"Omega 3","forma":"capsula","dosis":1},{"id":"mag","nombre":"Magnesio","forma":"pastilla","dosis":2},{"id":"pro","nombre":"Proteína","forma":"shaker","dosis":1},{"id":"vit","nombre":"Vitamina D","forma":"gota","dosis":1}],
+"tomas":{"2026-12-17":{"cre":[1,1],"ome":[1,1],"mag":[1,1]},"2026-12-16":{"cre":[1,1],"ome":[1,1],"mag":[2,1],"pro":[1,1]},"2026-12-15":{"cre":[1,1],"mag":[2,1],"pro":[1,1]},"2026-12-14":{"cre":[1,1],"ome":[1,1],"mag":[1,1]},"2026-12-13":{"cre":[1,1],"ome":[1,1],"mag":[2,1],"pro":[1,1]},"2026-12-12":{"cre":[1,1],"pro":[1,1]},"2026-12-11":{"cre":[1,1],"ome":[1,1],"mag":[2,1]}}},
+"descanso":{"tiempos":[60,90,120,180],"tuyos":[90,180]}}

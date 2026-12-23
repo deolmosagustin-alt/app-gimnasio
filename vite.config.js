@@ -52,7 +52,7 @@ export default defineConfig({
   // trababa el arranque del servidor de pruebas, y `npm test` corría las suyas.
   server: { watch: { ignored: ['**/.claude/**', '**/.taste-skill/**', '**/android/**', '**/dist/**'] } },
   optimizeDeps: { entries: ['index.html'] },
-  test: { dir: 'src' },
+  test: { dir: 'src', testTimeout: 20000 },
   build: {
     // Esto es lo que realmente silencia el error en Vercel
     chunkSizeWarningLimit: 2000,

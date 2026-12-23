@@ -2,7 +2,7 @@
 // scripts/probar-logica.mjs, que sacaba las funciones de App.jsx como texto).
 // npm test
 import { describe, expect, it } from "vitest";
-import { siguientePaso, cargaDeDescarga, repsDeDescarga, seriesDeAdaptacion, seriesDeDescarga, ejerciciosEnBaja, esDelDia, mejorMarcaDeSerie, superaMarca, suenaLaCampana } from "./entrenamiento.js";
+import { siguientePaso, cargaDeDescarga, repsDeDescarga, seriesDeAdaptacion, seriesDeDescarga, ejerciciosEnBaja, esDelDia, mejorMarcaDeSerie, superaMarca, suenaLaCampana, serieQueSigue } from "./entrenamiento.js";
 
 describe("siguientePaso (doble progresión)", () => {
   it("con el mismo peso, una rep más", () => {
@@ -394,5 +394,29 @@ describe("la campana, serie por serie", () => {
   it("el récord corregido a mano manda", () => {
     expect(suena({ kg: 100, reps: 3 }, [antes(100, 2)], { manual: { kg: 110, reps: 5 } })).toBe(false);
     expect(suena({ kg: 100, reps: 3 }, [antes(120, 5)], { manual: { kg: 100, reps: 2 } })).toBe(true);
+  });
+});
+
+describe("serieQueSigue (el widget Hoy, entrenando)", () => {
+  const ej = (id, n) => ({ id, sets: Array(n).fill({}) });
+  const [a, b, c] = [ej("a", 2), ej("b", 2), ej("c", 1)];
+  const con = (...k) => (ex, i) => k.includes(`${ex.id}${i}`);
+  const cual = (g, ...k) => { const r = serieQueSigue(g, con(...k)); return r && `${r.ex.id}${r.i}`; };
+  it("arranca por la primera y sigue en el mismo ejercicio", () => {
+    expect(cual([[a], [b], [c]])).toBe("a0");
+    expect(cual([[a], [b], [c]], "a0")).toBe("a1");
+    expect(cual([[a], [b], [c]], "a0", "a1")).toBe("b0");
+  });
+  it("en desorden: primero los de abajo que faltan, después los de arriba", () => {
+    expect(cual([[a], [b], [c]], "b0", "b1")).toBe("c0");
+    expect(cual([[a], [b], [c]], "b0", "b1", "c0")).toBe("a0");
+  });
+  it("una superserie va por vueltas", () => {
+    expect(cual([[a, b], [c]], "a0")).toBe("b0");
+    expect(cual([[a, b], [c]], "a0", "b0")).toBe("a1");
+  });
+  it("sin nada pendiente, null", () => {
+    expect(cual([[c]], "c0")).toBeNull();
+    expect(serieQueSigue([], () => false)).toBeNull();
   });
 });
