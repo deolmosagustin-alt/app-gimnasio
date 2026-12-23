@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Fuera del menú desde el 22/12/2026. No lo borres: se irían los que ya están puestos. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="110dp"
@@ -10,7 +11,9 @@
     android:initialLayout="@layout/widget_zonas"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:previewImage="@drawable/vista_sup_cuadro"
+    android:configure="com.agustin.fitness.WidgetAjustesActivity"
+    android:widgetFeatures="hide_from_picker|reconfigurable|configuration_optional"
+    android:previewImage="@drawable/vista_sup"
     android:label="@string/w_sup_cuadro"
     android:description="@string/w_sup_cuadro_d">
 </appwidget-provider>

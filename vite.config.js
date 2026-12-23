@@ -48,6 +48,11 @@ function precargarLetra() {
 
 export default defineConfig({
   plugins: [react(), serviceWorker(), precargarLetra()],
+  // Las copias del repo de otros chats viven en .claude/worktrees: vigilarlas
+  // trababa el arranque del servidor de pruebas, y `npm test` corría las suyas.
+  server: { watch: { ignored: ['**/.claude/**', '**/.taste-skill/**', '**/android/**', '**/dist/**'] } },
+  optimizeDeps: { entries: ['index.html'] },
+  test: { dir: 'src', testTimeout: 20000 },
   build: {
     // Esto es lo que realmente silencia el error en Vercel
     chunkSizeWarningLimit: 2000,
