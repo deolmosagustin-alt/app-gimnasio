@@ -131,6 +131,8 @@ describe("el plan de Kettle, por día", () => {
 describe("lo que manda el modelo de respaldo", () => {
   const T = /^(config|[a-z]+_[a-z_]+|navegar|suplemento|paso)$/;
   it("otra forma y otros nombres", () => {
+    expect(normalizarAccion({ name: "Mi rutina", days: [{ label: "Día 1", exercises: [] }] }, T)?.type).toBe(T.test("crear_rutina") ? "crear_rutina" : undefined);
+    expect(normalizarAccion({ name: "Mi rutina" }, T)).toBeNull();
     expect(normalizarAccion({ config: { theme: "light" } }, T)).toEqual({ type: "config", theme: "light" });
     expect(normalizarAccion({ type: "mover_serie", ejercicio: "Remo", fecha: "ayer" }, T)).toEqual({ type: "mover_serie", exercise: "Remo", fecha: "ayer" });
     expect(normalizarAccion({ type: "registrar_marca", series: [{ ejercicio: "Remo", repeticiones: 8, peso: 60 }] }, T).series[0]).toEqual({ exercise: "Remo", reps: 8, kg: 60 });

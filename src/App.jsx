@@ -75,6 +75,7 @@ import { grabadosDeLaSemana } from "./grabado.js";
 import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS, MAX_DOSIS, listaDeSuplementos, nuevoSuplemento, sanearSuplemento, tomadas, tomar, unirTomas, rachaDe, ultimosDias, recortarTomas, suplementosParaWidget } from "./suplementos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
+import { detalleDeLaPregunta, respuestaExacta } from "./kettle-pregunta.js";
 import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible, numero, indiceDeSerie, accionEnKilos, juntarSeries, buscarDias, buscarPorTitulo, copiasParaPlan, planesDesdeMetas, agruparPlanes, textoDeSeries, seriesCortas } from "./kettle-acciones.js";
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
@@ -3669,8 +3670,8 @@ button.chip-reloj { cursor: pointer; }
 .burbuja.escribiendo { position: relative; }
 .cursor-ia { display: inline-block; width: .5em; height: 1em; margin-left: 2px; vertical-align: -0.15em; border-radius: 2px; background: color-mix(in oklab, var(--tono, #6fc9b6) 80%, white); animation: cursorIA 1s steps(2) infinite; }
 @keyframes cursorIA { 50% { opacity: 0; } }
-.ia-pensando { display: flex; align-items: center; gap: 10px; padding: 8px 2px; }
-.ia-pensando-texto { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.ia-pensando { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 2px; }
+.ia-pensando-texto { flex: 1 1 9em; min-width: 0; font-size: 13px; font-weight: 650; color: var(--text-muted); }
 .ia-detener { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); transition: transform .1s ease; }
 .ia-detener:active { transform: scale(.95); }
 .pizarra-ia-saludo .avatar-profe.en-pizarra { margin-right: 8px; vertical-align: -0.3em; }
@@ -32338,6 +32339,8 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
   const [sendingConvIds, setSendingConvIds] = useState(() => new Set());
   // Lo que la IA va escribiendo mientras contesta (en vivo, ver api/ia.js).
   const [borrador, setBorrador] = useState(null);
+  // Qué datos eligió la app para esta pregunta: se ve mientras contesta.
+  const [mirando, setMirando] = useState(null);
   // Cupo de IA que le queda a la persona hoy (ver IA_CUPO_DIARIO). Sólo se
   // muestra cuando queda poco: avisar "te quedan 24" en cada mensaje sería
   // ruido, enterarse recién cuando ya no queda es una sorpresa fea.
@@ -32577,6 +32580,28 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
         } : {}),
         ...(seriesDeHoy ? { series: seriesDeHoy } : {}),
       };
+      // LO EXACTO, AL INSTANTE (22/12): una pregunta con una sola respuesta la
+      // contesta el teléfono, sin IA y sin cupo. Y si la pregunta nombra un
+      // ejercicio o unas fechas, su historia viaja con ella (kettle-pregunta.js).
+      const conMarcas = Object.values(ejerciciosConMarcas(profile)).map((e) => ({ id: e.id, nombre: e.name }));
+      if (!opciones.rutina) {
+        let exacta = null;
+        try {
+          const pesada = [...(profile?.measurements?.weight || [])].filter((x) => x?.date && x.value > 0).sort((a, b) => (a.date < b.date ? -1 : 1)).pop();
+          exacta = respuestaExacta(userText, {
+            logs, sesiones: profile?.trainingSessions || [], hoy: todayStr(), lista: conMarcas, hoyIA: hoyCtx, marca: (h) => marcaTexto(h, settings),
+            peso: pesada ? { fecha: pesada.date, valor: `${numeroEsAR(kgToDisplay(pesada.value, unidadIA), 1)} ${unidadIA === "lbs" ? "lb" : "kg"}` } : null,
+          });
+        } catch (e) { console.warn("[IA] respuesta exacta:", e); }
+        if (exacta) {
+          setMessages((prev) => [...prev, { role: "assistant", text: exacta, date: new Date().toISOString(), local: true }], targetConvId);
+          setSendingConvIds((prev) => { const next = new Set(prev); next.delete(targetConvId); return next; });
+          return;
+        }
+      }
+      let detalle = null;
+      try { if (!opciones.rutina) detalle = detalleDeLaPregunta(userText, { logs, hoy: todayStr(), lista: conMarcas, unidad: unidadIA, anterior: [...base].reverse().find((m) => m.role === "user")?.text || "" }); } catch (e) { console.warn("[IA] detalle:", e); }
+      setMirando({ conv: targetConvId, texto: detalle?.mirando || "Mirando tus datos" });
       const nombreDeEjercicio = {};
       Object.entries(logs || {}).forEach(([k, v]) => { if (Array.isArray(v) && v[0]?.exName) nombreDeEjercicio[k.slice(0, k.lastIndexOf("_"))] = v[0].exName; });
       const infoEj = (id) => { const lib = EXERCISE_LIBRARY_BY_ID[id]; return lib ? { nombre: lib.name, grupo: lib.group } : nombreDeEjercicio[id] ? { nombre: nombreDeEjercicio[id] } : null; };
@@ -32629,6 +32654,9 @@ function EntrenadorIAChat({ profile, logs, setLogs, profileName, messages, setMe
       const ultimos = newMessages.slice(-10);
       while (ultimos.length > 1 && ultimos[0].role === "assistant") ultimos.shift();
       const history = ultimos.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text || "…" }] }));
+      // Va con la pregunta y no en los datos: así las instrucciones y los datos
+      // quedan iguales de un mensaje a otro y Gemini los reusa.
+      if (detalle) history[history.length - 1].parts[0].text += `\n\n(Datos de la app para esta pregunta, no menciones que te los mandó:\n${detalle.texto})`;
       // Qué pasó con lo último que propuso (22/12): los bloques no quedan en el
       // texto, así que a "dale, pero cambiale un ejercicio" no sabía de qué le
       // hablaban ni si ya estaba aplicado.
@@ -33279,7 +33307,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
           // actionCtx, más arriba).
           const livePlan = m.planStatus === "unresolved" ? m.plan : m.action && m.planStatus === "pending" ? planVivo(m.action, actionCtx) : null;
           return (
-          <div key={i} className="msg-in" data-mensaje={i}>
+          <div key={i} className="msg-in" data-mensaje={i} data-local={m.local ? "" : undefined}>
             <div className={`group flex items-end gap-2 ${m.role === "user" ? "justify-end" : "justify-start ia-fila"}`}>
               {m.role === "assistant" && (messages[i - 1]?.role === "assistant" ? <span className="avatar-hueco" aria-hidden="true" /> : <AvatarProfe tam={24} asiente={i === messages.length - 1} />)}
               {/* Antes acá iba un cuadradito con una estrellita (ícono de la
@@ -33489,7 +33517,8 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         ) : (
           <div className="ia-pensando" role="status">
             <AvatarProfe tam={28} pensando />
-            <span className="ia-pensando-puntos" aria-label={`${NOMBRE_IA} está pensando`}><i /><i /><i /></span>
+            <span className="ia-pensando-puntos" aria-hidden="true"><i /><i /><i /></span>
+            <span className="ia-pensando-texto">{mirando?.conv === activeConversationId ? mirando.texto : `${NOMBRE_IA} está pensando`}</span>
             <button onClick={handleStopGenerating} className="ia-detener"><X size={12} /> Detener</button>
           </div>
         ))}
