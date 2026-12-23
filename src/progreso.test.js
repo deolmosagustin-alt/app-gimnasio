@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida } from "./progreso.js";
+import { escalaAbanico, chequeosDeMedidas, estadoDelChequeo, ultimoDelChequeo, parDeChequeos, medidaValida, fotosEnOrden } from "./progreso.js";
 
 describe("escalaAbanico", () => {
   it("deja el cero a la vista y redondea", () => {
@@ -97,4 +97,15 @@ it("los topes de lo que se puede anotar", () => {
   expect(medidaValida("weight", 78.4)).toBe(true);
   expect(medidaValida("arm", 150)).toBe(false);
   expect(medidaValida("waist", NaN)).toBe(false);
+});
+
+describe("las fotos para comparar", () => {
+  const f = (id, date) => ({ id, date, dataUrl: "x" });
+  it("van de la más vieja a la más nueva, con el año si es otro", () => {
+    expect(fotosEnOrden([f("c", "2026-10-13"), f("b", "2026-09-15"), f("a", "2025-12-01")], "2026-10-22").map((x) => [x.id, x.rotulo])).toEqual([["a", "1/12/25"], ["b", "15/9"], ["c", "13/10"]]);
+  });
+  it("dos del mismo día se numeran en el orden en que se sacaron", () => {
+    expect(fotosEnOrden([f("segunda", "2026-10-13"), f("primera", "2026-10-13")], "2026-10-22").map((x) => [x.id, x.rotulo])).toEqual([["primera", "13/10 (1)"], ["segunda", "13/10 (2)"]]);
+  });
+  it("sin fotos, o con una rota, no rompe", () => { expect(fotosEnOrden(null, "2026-10-22")).toEqual([]); expect(fotosEnOrden([{ id: "x", date: "2026-10-13" }], "2026-10-22")).toEqual([]); });
 });
