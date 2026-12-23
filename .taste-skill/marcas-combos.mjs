@@ -113,7 +113,7 @@ caso("descarga en un dia nuevo", { ejA: [banca([s("8-10"), s("8-10")])], ejB: [b
 });
 caso("volver de un paron con plan", { ejA: [banca([s("8-10", plan([[1, 8, 80], [2, 9, 80], [3, 10, 80]]))])], logs: { press_banca_0: [h("2026-09-24", 8, 80, { meta: { kg: 80, reps: 8 }, paso: 1, planDe: 7 })] } }, async (t, ok) => {
   await t.abrir(0); const x = await t.ej(0).locator(".foco-cabecera").innerText();
-  ok(/volvés/.test(x) && await t.visor(0) === "8 × 80", `repite la última meta (${x.replace(/\s+/g, " ")} · ${await t.visor(0)})`);
+  ok(/volvés/.test(x) && await t.visor(0) === "9 × 70", `un 10 % menos (${x.replace(/\s+/g, " ")} · ${await t.visor(0)})`);
   ok((await t.refs(0)).length >= 1, "con sus marcas");
 });
 caso("cardio", { ejA: [{ libId: "cinta", id: "cinta", name: "Cinta", cardio: true, sets: [s("20 min")] }], logs: { cinta_0: [{ date: "2026-10-12", minutes: 30 }, { date: "2026-10-15", minutes: 25 }], cinta_0_pr_override: { minutes: 300 } } }, async (t, ok) => {

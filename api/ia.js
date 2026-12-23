@@ -21,6 +21,9 @@
  * llegan al usuario ahora explican QUÉ pasó de verdad.
  */
 
+import { paisDe, iaDelPais } from "./_region.js";
+import { aligerar, tokensDe, TOPE_GROQ } from "./_liviano.js";
+
 // BUG FIX DE FONDO (causa real de que esto se rompiera de nuevo): la
 // cadena anterior tenía nombres de modelo HARDCODEADOS a mano (incluidos
 // varios inventados/adivinados sin confirmar que existieran de verdad,
@@ -560,53 +563,82 @@ async function callGemini(body, { soloRespaldo = false, alTexto = null, alReinic
 // EL RESPALDO DE GROQ (26/11, pedido: "hay mejores alternativas para el
 // chatbot gratis"; "sí, sumalo"; "pero no reemplaza a Gemini, ¿no?": no).
 // Gemini sigue primero; sólo cuando no puede contestar (sin cupo gratis,
-// caído o colgado) el pedido va a Groq, que tiene su propio cupo gratis: con
-// gpt-oss-120b, 1.000 pedidos por día pero sólo 8.000 tokens por minuto y
-// 200.000 por día (console.groq.com/docs/rate-limits, 26/11/2026). Sólo
-// texto: las fotos de una importación no van. Groq no entrena con lo que se
-// le manda. Sin GROQ_API_KEY en Vercel no hace nada. `probarGroq: true` va
+// caído o colgado) el pedido va a Groq, que tiene su propio cupo gratis, por
+// modelo: 8.000 tokens por minuto y 200.000 por día
+// (console.groq.com/docs/rate-limits, 23/12/2026). Groq no entrena con lo que
+// se le manda. Sin GROQ_API_KEY en Vercel no hace nada. `probarGroq: true` va
 // directo a Groq, para ver que ande.
-const GROQ_MODELOS = (process.env.GROQ_MODELOS || "openai/gpt-oss-120b,llama-3.3-70b-versatile,openai/gpt-oss-20b")
+//
+// 23/12/2026: donde Gemini gratis no se puede usar (Europa; ver _region.js),
+// Groq es la única IA, también para leer fotos (con Qwen, hasta 2 por vez: cada
+// una son 2.048 tokens). Al chat se le saca lo que la pregunta no necesita
+// (_liviano.js): entero pasaba los 8.000 tokens y Groq lo rechazaba siempre.
+// Salió llama-3.3-70b, que Groq apagó el 16/08/2026.
+const GROQ_MODELOS = (process.env.GROQ_MODELOS || "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b")
   .split(",").map((m) => m.trim()).filter(Boolean);
+const GROQ_FOTOS = (process.env.GROQ_MODELOS_FOTOS || "qwen/qwen3.8-27b").split(",").map((m) => m.trim()).filter(Boolean);
+const GROQ_MAX_FOTOS = 2;
 const esSoloTexto = (body) => !(body?.contents || []).some((c) => (c?.parts || []).some((p) => p?.inlineData));
 function aMensajesDeGroq(body) {
   const mensajes = [];
   const sistema = (body?.systemInstruction?.parts || []).map((p) => p?.text || "").join("\n").trim();
   if (sistema) mensajes.push({ role: "system", content: sistema });
   (body?.contents || []).forEach((c) => {
-    const texto = (c?.parts || []).map((p) => p?.text || "").join("\n");
-    if (texto.trim()) mensajes.push({ role: c?.role === "model" ? "assistant" : "user", content: texto });
+    const texto = (c?.parts || []).map((p) => p?.text || "").join("\n").trim();
+    const fotos = (c?.parts || []).filter((p) => p?.inlineData).map((p) => ({ type: "image_url", image_url: { url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}` } }));
+    if (fotos.length) mensajes.push({ role: "user", content: [...(texto ? [{ type: "text", text: texto }] : []), ...fotos] });
+    else if (texto) mensajes.push({ role: c?.role === "model" ? "assistant" : "user", content: texto });
   });
   return mensajes;
 }
-async function callGroq(body, tiempoMs) {
+// Qwen puede razonar en voz alta: se le pide que no y, por las dudas, se saca.
+const RAZONAR_GROQ = (model) => (/gpt-oss/.test(model) ? { reasoning_effort: "low" } : /qwen/.test(model) ? { reasoning_effort: "none" } : {});
+const sinRazonamiento = (t) => t.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+async function callGroq(cuerpo, tiempoMs) {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
   const hasta = Date.now() + tiempoMs;
+  const body = aligerar(cuerpo);
   const messages = aMensajesDeGroq(body);
-  let ultimo = "";
-  for (const model of GROQ_MODELOS) {
+  const fotos = (body.contents || []).reduce((n, c) => n + (c?.parts || []).filter((p) => p?.inlineData).length, 0);
+  const pedido = messages.reduce((n, m) => n + tokensDe(typeof m.content === "string" ? m.content : m.content.find((x) => x.type === "text")?.text), 0) + fotos * 2048;
+  // La respuesta también cuenta en los 8.000 por minuto.
+  const respuesta = Math.max(1200, Math.min(4096, TOPE_GROQ - pedido - 300));
+  const modelos = fotos ? GROQ_FOTOS : GROQ_MODELOS;
+  let ultimo = "", esperaMs = null, muyLargo = false, sinCupo = 0;
+  for (let i = 0; i < modelos.length; i++) {
+    const model = modelos[i];
     const quedan = hasta - Date.now();
     if (quedan < 5000) break;
     const ctrl = new AbortController();
-    const reloj = setTimeout(() => ctrl.abort(), quedan);
+    // Con otro detrás no se le da todo el tiempo a uno colgado.
+    const reloj = setTimeout(() => ctrl.abort(), i < modelos.length - 1 ? Math.min(quedan, 20000) : quedan);
     try {
-      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const pedir = (extra) => fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ model, messages, temperature: 0.6, max_completion_tokens: 4096, ...(/gpt-oss/.test(model) ? { reasoning_effort: "low" } : {}) }),
+        body: JSON.stringify({ model, messages, temperature: 0.6, max_completion_tokens: respuesta, ...extra }),
         signal: ctrl.signal,
       });
+      let r = await pedir(RAZONAR_GROQ(model));
+      let detalle = r.ok ? "" : (await r.text()).slice(0, 300);
+      if (r.status === 400 && /reasoning/i.test(detalle)) { r = await pedir({}); detalle = r.ok ? "" : (await r.text()).slice(0, 300); }
       if (r.ok) {
         const d = await r.json();
-        const text = d?.choices?.[0]?.message?.content || "";
-        if (text.trim()) return { candidates: [{ content: { parts: [{ text }] }, finishReason: d.choices[0].finish_reason === "length" ? "MAX_TOKENS" : "STOP" }], modelo: `groq:${model}` };
+        const text = sinRazonamiento(d?.choices?.[0]?.message?.content || "");
+        if (text) return { candidates: [{ content: { parts: [{ text }] }, finishReason: d.choices[0].finish_reason === "length" ? "MAX_TOKENS" : "STOP" }], modelo: `groq:${model}` };
         ultimo = `${model}: respuesta vacía`;
       } else {
-        ultimo = `${model} ${r.status}: ${(await r.text()).slice(0, 200)}`;
+        ultimo = `${model} ${r.status}: ${detalle}`;
         console.error("[ia] groq", ultimo);
         // 401/403: la clave no sirve; no tiene sentido probar otro modelo.
         if (r.status === 401 || r.status === 403) break;
+        if (r.status === 413) muyLargo = true;
+        if (r.status === 429) {
+          sinCupo++;
+          const s = Number(r.headers?.get?.("retry-after"));
+          if (s > 0) esperaMs = Math.min(esperaMs ?? Infinity, s * 1000);
+        }
       }
     } catch (err) {
       ultimo = `${model}: ${String(err?.message || err)}`;
@@ -615,6 +647,12 @@ async function callGroq(body, tiempoMs) {
   }
   const e = new Error(`Groq no pudo: ${ultimo}`);
   e.detalle = ultimo;
+  // Lo que ve la persona cuando Groq es su única IA (si es el respaldo, manda el
+  // aviso de Gemini). Un cupo que vuelve en minutos no es "volvé mañana".
+  if (muyLargo) e.userMessage = "Es demasiado para leerlo de una vez. Probá con menos, por ejemplo un día por vez.";
+  else if (sinCupo && !(esperaMs > 3 * 60 * 1000)) { e.sinCupoGlobal = true; e.enUnRato = true; e.userMessage = "La IA está con mucha gente. Probá de nuevo en un par de minutos."; }
+  else if (sinCupo) { e.sinCupoGlobal = true; e.vuelve = new Date(Date.now() + esperaMs + 60000).toISOString(); e.userMessage = "La IA se quedó sin consultas gratis por ahora. Todo lo demás de la app anda igual."; }
+  else e.userMessage = "La IA no está disponible en este momento. Probá de nuevo en unos minutos.";
   throw e;
 }
 // Gemini primero; si no pudo por cupo, caída o cuelgue, Groq con lo que
@@ -623,7 +661,7 @@ async function callIA(body, { soloRespaldo = false, soloGroq = false, alTexto = 
   const inicio = Date.now();
   if (soloGroq) {
     const r = await callGroq(body, 50000);
-    if (!r) { const e = new Error("Falta GROQ_API_KEY"); e.userMessage = "Groq no está configurado (falta GROQ_API_KEY en Vercel)."; throw e; }
+    if (!r) { const e = new Error("Falta GROQ_API_KEY"); e.userMessage = "La IA no está disponible en tu país por ahora. Todo lo demás de la app anda igual."; throw e; }
     return r;
   }
   try {
@@ -681,6 +719,19 @@ export default async function handler(req, res) {
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
   body = body || {};
 
+  // QUIÉN PUEDE USARLA (23/12/2026). La edad la calcula el teléfono y acá llega
+  // sólo un sí: nunca la fecha. Sin ese sí no se llama a ninguna IA.
+  if (body.adulto !== true) {
+    res.status(403).json({ error: "Para usar la IA falta confirmar tu edad. Cerrá la app, volvé a abrirla y probá de nuevo.", faltaEdad: true }); return;
+  }
+  // Y el país decide cuál: donde Gemini gratis no se puede, todo va a Groq,
+  // aunque el pedido traiga los parámetros de prueba (ver _region.js).
+  const ia = iaDelPais(paisDe(req));
+  if (ia === "ninguna") {
+    res.status(403).json({ error: "La IA no está disponible en tu país. Todo lo demás de la app anda igual.", sinIA: true }); return;
+  }
+  const soloGroq = ia === "groq" || body.probarGroq === true;
+
   try {
     if (body.action === "chat") {
       const { systemPrompt, history } = body;
@@ -724,13 +775,13 @@ export default async function handler(req, res) {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: history,
         }, {
-          soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true, probar: queProbar(body.probar), rapida: enVivo && body.probar?.cadena !== "vieja",
+          soloRespaldo: body.probarRespaldo === true, soloGroq, probar: queProbar(body.probar), rapida: enVivo && body.probar?.cadena !== "vieja",
           ...(enVivo ? { alTexto: (v) => escribir({ t: "texto", v }), alReiniciar: () => escribir({ t: "borrar" }) } : {}),
         });
       } catch (err) {
         if (!enVivo) throw err;
         console.error("Error en /api/ia (en vivo):", err);
-        escribir({ t: "error", error: err.userMessage || "Error en el servidor.", ...(err.sinCupoGlobal ? { sinCupoGlobal: true, vuelve: err.vuelve } : {}) });
+        escribir({ t: "error", error: err.userMessage || "Error en el servidor.", ...(err.sinCupoGlobal ? { sinCupoGlobal: true, vuelve: err.vuelve, enUnRato: err.enUnRato } : {}) });
         res.end();
         return;
       }
@@ -779,6 +830,13 @@ export default async function handler(req, res) {
         : [];
       if (!hasText && !safeImages.length) {
         res.status(400).json({ error: "Falta el texto o las fotos de la rutina." }); return;
+      }
+      // Con Groq como única IA, lo que entra en su cupo por minuto.
+      if (ia === "groq" && safeImages.length > GROQ_MAX_FOTOS) {
+        res.status(400).json({ error: `En tu país leemos hasta ${GROQ_MAX_FOTOS} fotos por vez. Sacá las que sobran, o pegá el texto de la rutina.` }); return;
+      }
+      if (ia === "groq" && hasText && text.length > 9000) {
+        res.status(400).json({ error: "Es mucho texto para leerlo de una vez. Pegá un día o dos por vez." }); return;
       }
       // 100.000 caracteres (antes 25.000): con varios archivos combinados
       // (varias hojas de Excel, PDFs de varias páginas, varios .txt) el texto
@@ -829,7 +887,7 @@ export default async function handler(req, res) {
       if (hasText) { promptLines.push("", "Texto:", '"""', truncated, '"""'); }
       const parts = [{ text: promptLines.join("\n") }];
       safeImages.forEach((img) => { parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } }); });
-      const data = await callIA({ contents: [{ parts }] }, { soloRespaldo: body.probarRespaldo === true, soloGroq: body.probarGroq === true && !safeImages.length });
+      const data = await callIA({ contents: [{ parts }] }, { soloRespaldo: body.probarRespaldo === true, soloGroq: ia === "groq" || (soloGroq && safeImages.length <= GROQ_MAX_FOTOS) });
       // Ídem: las rutinas largas vienen en varias partes (ver arriba).
       const rawText = (data?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || "").join("");
       res.status(200).json({ text: rawText, modelo: data.modelo });
@@ -839,7 +897,7 @@ export default async function handler(req, res) {
     res.status(400).json({ error: "Acción no reconocida." });
   } catch (err) {
     console.error("Error en /api/ia:", err);
-    if (err.sinCupoGlobal) { res.status(503).json({ error: err.userMessage, sinCupoGlobal: true, vuelve: err.vuelve }); return; }
+    if (err.sinCupoGlobal) { res.status(503).json({ error: err.userMessage, sinCupoGlobal: true, vuelve: err.vuelve, enUnRato: err.enUnRato }); return; }
     res.status(500).json({ error: err.userMessage || "Error en el servidor.", ...(body?.probarRespaldo === true || body?.probarGroq === true ? { detalle: err.detalle } : {}) });
   }
 }

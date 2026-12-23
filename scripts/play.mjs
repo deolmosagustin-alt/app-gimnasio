@@ -52,8 +52,12 @@ async function token(alcance) {
 const API = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${PAQUETE}`;
 const SUBIDA = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${PAQUETE}`;
 async function pedir(H, nombre, url, init = {}) {
-  const r = await fetch(url, { ...init, headers: { ...H, ...(init.headers || {}) } });
-  const t = await r.text();
+  // Un corte de red se reintenta, salvo al confirmar o responder (podría salir dos veces).
+  let r, t;
+  for (let i = 0; ; i++) {
+    try { r = await fetch(url, { ...init, headers: { ...H, ...(init.headers || {}) } }); t = await r.text(); break; }
+    catch (e) { if (i >= 5 || /:commit$|:reply$|dataSafety$/.test(url)) throw e; await new Promise((ok) => setTimeout(ok, 3000)); }
+  }
   if (!r.ok) throw new Error(`${nombre} ${r.status}: ${t.slice(0, 600)}`);
   return t ? JSON.parse(t) : {};
 }
@@ -69,6 +73,43 @@ async function enEdicion(H, fn, { confirmar = false } = {}) {
   } catch (err) {
     await fetch(E, { method: "DELETE", headers: H }).catch(() => {});
     throw err;
+  }
+}
+
+// Con internet cortado a cada rato, el archivo entero en un solo pedido no
+// llegaba nunca ("fetch failed", 23/12/2026): va en partes de 512 KB y, si se
+// corta, le pregunta a Google hasta dónde llegó y sigue desde ahí.
+async function subirEnPartes(H, url, datos) {
+  const PARTE = 512 * 1024, total = datos.length;
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  let sesion = null;
+  for (let i = 0; !sesion; i++) {
+    try {
+      const r = await fetch(`${url}?uploadType=resumable`, { method: "POST", headers: { ...H, "x-upload-content-type": "application/octet-stream", "x-upload-content-length": String(total), "content-length": "0" } });
+      if (!r.ok) throw Object.assign(new Error(`subida ${r.status}: ${(await r.text()).slice(0, 600)}`), { fatal: r.status < 500 });
+      sesion = r.headers.get("location");
+    } catch (e) { if (e.fatal || i >= 8) throw e; await espera(3000); }
+  }
+  let desde = 0, fallas = 0, preguntar = false;
+  for (;;) {
+    try {
+      const hasta = Math.min(desde + PARTE, total);
+      const r = await fetch(sesion, {
+        method: "PUT", signal: AbortSignal.timeout(60000), redirect: "manual",
+        headers: { "content-range": preguntar ? `bytes */${total}` : `bytes ${desde}-${hasta - 1}/${total}` },
+        ...(preguntar ? {} : { body: datos.subarray(desde, hasta) }),
+      });
+      const t = await r.text();
+      if (r.ok) return JSON.parse(t);
+      if (r.status !== 308) throw Object.assign(new Error(`subida ${r.status}: ${t.slice(0, 600)}`), { fatal: r.status < 500 });
+      const rango = r.headers.get("range");
+      desde = rango ? Number(rango.split("-")[1]) + 1 : 0;
+      preguntar = false; fallas = 0;
+      console.log(`  ${Math.round((desde / total) * 100)} %`);
+    } catch (e) {
+      if (e.fatal || ++fallas > 10) throw e;
+      preguntar = true; await espera(3000);
+    }
   }
 }
 
@@ -128,7 +169,7 @@ const ordenes = {
     const notas = opcion("notas");
     const H = await token("https://www.googleapis.com/auth/androidpublisher");
     await enEdicion(H, async (E, id) => {
-      const b = await pedir(H, "subida", `${SUBIDA}/edits/${id}/bundles?uploadType=media`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: readFileSync(archivo) });
+      const b = await subirEnPartes(H, `${SUBIDA}/edits/${id}/bundles`, readFileSync(archivo));
       console.log(`subido: versionCode ${b.versionCode}`);
       const gv = readFileSync(join(RAIZ, "android", "app", "build.gradle"), "utf8");
       const nombre = gv.match(/versionName "([^"]+)"/)?.[1] || String(b.versionCode);

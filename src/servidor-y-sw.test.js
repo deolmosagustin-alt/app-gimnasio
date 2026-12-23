@@ -19,7 +19,7 @@ describe("Kettle: una respuesta cortada (2.7)", () => {
     const { default: handler } = await import("../api/ia.js");
     const lineas = [];
     const res = { headers: {}, setHeader() {}, flushHeaders() {}, write(t) { lineas.push(...t.trim().split("\n").map((x) => JSON.parse(x))); }, end() {}, status() { return this; }, json(o) { lineas.push(o); } };
-    await handler({ method: "POST", headers: { "x-forwarded-for": `9.9.9.${Math.random()}` }, socket: {}, body: { action: "chat", systemPrompt: "x", history: [{ role: "user", parts: [{ text: "hola" }] }], enVivo: true } }, res);
+    await handler({ method: "POST", headers: { "x-forwarded-for": `9.9.9.${Math.random()}`, "x-vercel-ip-country": "AR" }, socket: {}, body: { adulto: true, action: "chat", systemPrompt: "x", history: [{ role: "user", parts: [{ text: "hola" }] }], enVivo: true } }, res);
     return { lineas, pedidos: n };
   }
   it("sin cierre, borra lo que mostró y prueba con el siguiente", async () => {
