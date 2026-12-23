@@ -103,13 +103,13 @@ button.mes-dia:focus-visible { outline: 2px solid var(--tono); outline-offset: -
 /* C. Números */
 .mes-c .mes-dia { min-height: 52px; justify-content: center; }
 .mes-c b { font-size: 16px; line-height: 1; }
-.mes-c .fue b { font-size: 33px; font-weight: 850; color: color-mix(in oklab, var(--dia) 74%, white); }
+.mes-c .fue b { font-size: 29px; font-weight: 850; color: color-mix(in oklab, var(--dia) 74%, white); }
 .light-mode .mes-c .fue b { color: color-mix(in oklab, var(--dia) 78%, black); }
 .mes-c .dos b { background: linear-gradient(90deg, color-mix(in oklab, var(--dia) 74%, white) 50%, color-mix(in oklab, var(--dia2) 74%, white) 50%); background-clip: text; -webkit-background-clip: text; color: transparent !important; }
 .light-mode .mes-c .dos b { background: linear-gradient(90deg, color-mix(in oklab, var(--dia) 78%, black) 50%, color-mix(in oklab, var(--dia2) 78%, black) 50%); background-clip: text; -webkit-background-clip: text; }
-.mes-c .falta b, .mes-c .mes-colores .falta { text-decoration: underline dashed 1.5px; text-underline-offset: 5px; text-decoration-color: var(--text-faint); }
+.mes-c .falta b, .mes-c .mes-colores .falta { text-decoration: underline dashed 1.5px; text-underline-offset: 5px; text-decoration-color: var(--text-muted); }
 .mes-c .hoy::after { content: ""; position: absolute; bottom: 3px; width: 20px; height: 3px; border-radius: 3px; background: var(--text-strong); }
 .mes-c .mes-copa { position: absolute; top: 2px; right: 3px; }
-@media (max-width: 360px) { .mes { padding-inline: 6px; } .mes-a .hoy b, .mes-b .hoy b { padding: 0 4px; } .mes-c .fue b { font-size: calc(28px * 1); } .mes-dia .mes-copa { width: 10px; } }
+@media (max-width: 360px) { .mes { padding-inline: 6px; } .mes-a .hoy b, .mes-b .hoy b { padding: 0 4px; } .mes-c .fue b { font-size: calc(26px * 1); } .mes-dia .mes-copa { width: 10px; } }
 @media (prefers-reduced-motion: reduce) { .mes-grilla { animation: none; } }
 `;

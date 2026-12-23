@@ -21,7 +21,7 @@ function useAjuste(k, def) {
   return v;
 }
 const OPCIONES = {
-  mes: [["hoy", "Como hoy", "La tarjeta de cartón."], ["a", "Con nombre", "Debajo de cada día, qué hiciste."], ["b", "Columnas", "Cada entrenamiento es una columna: más alta, más series."], ["c", "Números", "Sólo números: el día que fuiste, grande y en su color."]],
+  mes: [["hoy", "Como hoy", "La tarjeta de cartón."], ["a", "Con nombre", "Debajo de cada día, qué hiciste."], ["b", "Columnas", "Cada entrenamiento es una columna: más alta, más series que en el resto del mes."], ["c", "Números", "Sólo números: el día que fuiste, grande y en su color."]],
   evolucion: [["hoy", "Como hoy", "La gráfica integrada en la tarjeta."], ["a", "La línea", "La gráfica en su recuadro, sin grilla. Arrastrá el dedo y el número lo sigue."], ["b", "Por tramos", "Cada semana o mes es una barra a la altura de su promedio."]],
 };
 function Selector({ pieza, elegida, datos, claveDatos }) {
@@ -73,7 +73,7 @@ export function EvolucionPropuesta({ children, filas, cardio, uLabel, marcas, no
 }
 // El historial entero sigue siendo el de la app: cambia sólo el dibujo del mes.
 export function useMesPropuesto(rutina, cronograma) {
-  const elegida = useAjuste("mes", "a"), datos = useAjuste("datos", "muchos"), hoy = todayStr();
+  const elegida = useAjuste("mes", "c"), datos = useAjuste("datos", "muchos"), hoy = todayStr();
   const muestra = useMemo(() => (datos === "mios" ? null : sesionesDeMuestra(hoy, datos === "pocos")), [datos, hoy]);
   if (!EN_VISTA_PREVIA) return {};
   return {
@@ -100,21 +100,23 @@ function Mes({ forma, sesiones, rutina, cronograma, onAbrir, hoy }) {
   const { filas, faltas, claves, tope, grabados } = useMemo(() => {
     const uno = `${mes}-01`, desde = lunes(uno), ultimo = localDateStr(new Date(y, m, 0, 12)), n = Math.round((new Date(`${lunes(ultimo)}T12:00:00`) - new Date(`${desde}T12:00:00`)) / 604800000) + 1;
     const semanas = Array.from({ length: n }, (_, f) => CLAVES.map((_k, d) => { const x = sumarDias(desde, f * 7 + d); return x.startsWith(mes) ? x : null; }));
-    const f = new Set(planContraHecho({ fechas: sesiones.map((s) => s.date), cronograma, desde, semanas: n, hoy }).faltas);
+    // Lo que faltó, sólo de las últimas ocho semanas (más atrás el cronograma
+    // pudo ser otro) y nunca de esta semana, que todavía se puede completar.
+    const f = new Set(planContraHecho({ fechas: sesiones.map((s) => s.date), cronograma, desde, semanas: n, hoy }).faltas.filter((x) => x < lunes(hoy) && x >= sumarDias(lunes(hoy), -56) && rutina[cronograma[claveDe(x)]]));
     const dias = semanas.flat().filter(Boolean);
     const k = [...new Set([...CLAVES.map((c) => cronograma?.[c]), ...dias.flatMap((d) => porFecha[d]?.dayKeys || [])].filter((d) => rutina[d] && dias.some((x) => porFecha[x]?.dayKeys.includes(d) || (f.has(x) && cronograma?.[claveDe(x)] === d))))];
-    return { filas: semanas, faltas: f, claves: k, tope: Math.max(1, ...sesiones.map((s) => s.totalSets || s.items.length)), grabados: grabadosDeLaSemana(k.map((d) => rutina[d].label)) };
+    return { filas: semanas, faltas: f, claves: k, tope: Math.max(1, ...dias.map((d) => porFecha[d]?.totalSets || porFecha[d]?.items.length || 0)), grabados: grabadosDeLaSemana(k.map((d) => rutina[d].label)) };
   }, [mes, y, m, sesiones, cronograma, hoy, porFecha, rutina]);
-  const info = (k) => ({ nombre: rutina[k]?.label || "Entrenamiento", corto: grabados.get(rutina[k]?.label) || "Otro", color: rutina[k]?.color || "#8a8c92" });
+  const info = (k) => ({ nombre: rutina[k]?.label || "Otra rutina", corto: grabados.get(rutina[k]?.label) || "Otra", color: rutina[k]?.color || "#8a8c92" });
   const veces = filas.flat().filter((d) => d && porFecha[d]).length, hayFalta = filas.flat().some((d) => faltas.has(d));
   const celda = (d, i) => {
     if (!d) return <span key={i} />;
     const s = porFecha[d], falta = faltas.has(d), n = Number(d.slice(8, 10)), ks = s ? (s.dayKeys.length ? s.dayKeys : ["otro"]) : falta ? [cronograma[claveDe(d)]] : [];
     const record = s?.items.some((x) => x.recordDelEjercicio), dias = ks.slice(0, 2).map(info);
-    const dicho = `${mayus(DIAS_LARGOS[new Date(`${d}T12:00:00`).getDay()])} ${n}${d === hoy ? ", hoy" : ""}${s ? `: ${ks.map((k) => info(k).nombre).join(" y ")}${record ? ", con récord" : ""}` : falta ? `: te faltó ${dias[0].nombre}` : ""}`;
+    const dicho = `${mayus(DIAS_LARGOS[new Date(`${d}T12:00:00`).getDay()])} ${n} de ${MESES_LARGOS[m - 1]}${d === hoy ? ", hoy" : ""}${s ? `: ${ks.map((k) => info(k).nombre).join(" y ")}${record ? ", con récord" : ""}` : falta ? `: te faltó ${dias[0].nombre}` : ""}`;
     const Caja = s ? "button" : "span";
     return (
-      <Caja key={i} {...(s ? { onClick: () => onAbrir(d), "aria-label": dicho } : { role: "img", "aria-label": dicho })} className={`mes-dia ${s ? "fue" : ""} ${falta ? "falta" : ""} ${d === hoy ? "hoy" : ""} ${d > hoy ? "futuro" : ""} ${dias.length > 1 ? "dos" : ""}`} style={dias.length ? { "--dia": dias[0].color, "--dia2": (dias[1] || dias[0]).color } : undefined}>
+      <Caja key={i} {...(s ? { onClick: () => onAbrir(d), "aria-label": dicho } : falta || d === hoy ? { role: "img", "aria-label": dicho } : { "aria-hidden": true })} className={`mes-dia ${s ? "fue" : ""} ${falta ? "falta" : ""} ${d === hoy ? "hoy" : ""} ${d > hoy ? "futuro" : ""} ${dias.length > 1 ? "dos" : ""}`} style={dias.length ? { "--dia": dias[0].color, "--dia2": (dias[1] || dias[0]).color } : undefined}>
         {forma === "a" ? <><b>{n}{record && <Copa />}</b><span className="mes-nombres">{dias.map((x) => <em key={x.nombre} style={{ "--dia": x.color }}><i style={Array.from(x.corto).length > 7 ? { transform: `scaleX(${7 / Array.from(x.corto).length})`, margin: "0 -20px" } : undefined}>{x.corto}</i></em>)}</span></>
           : forma === "b" ? <><span className="mes-columna">{record && <Copa />}{s ? <i style={{ height: `${24 + 76 * ((s.totalSets || s.items.length) / tope)}%` }} /> : <i />}</span><b>{n}</b></>
             : <><b className="num-display">{n}</b>{record && <Copa />}</>}
