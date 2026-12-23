@@ -94,9 +94,10 @@ import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, 
 // Modus Fit Premium: preparada y con el cobro apagado por bandera (ver
 // src/suscripcion.js y docs/suscripcion.md).
 import {
-  suscripcionVisible, modoPrueba, PLAN_ELEGIDO, FUNCIONES, BENEFICIOS, CUPO_IA_PREMIUM,
+  suscripcionVisible, modoPrueba, PLAN_ELEGIDO, textoDelPaywall, beneficios, queHacePremium, sacaAnuncios, cupoPremium,
   proveedor, estadoPremium, suscribirPremium, pedirPaywall, paywallAutomatico, ahorroContraMensual,
-  necesitaPremium, cupoDiarioIA, iniciarSuscripcion, EVENTO_PAYWALL, aplicarRegalo,
+  necesitaPremium, cupoDiarioIA, iniciarSuscripcion, EVENTO_PAYWALL, aplicarRegalo, regaloVigente,
+  errorDeCompra, sinPlanes, restaurarCompras,
 } from "./suscripcion.js";
 
 /* ============================================================================
@@ -14287,7 +14288,7 @@ const RECAP_ESTILOS = {
    docs/suscripcion.md). Sólo existe con el cobro prendido o en el modo de
    prueba de desarrollo; con la bandera apagada nadie lo ve. Lo abre App al
    recibir pedirPaywall(motivo) desde cualquier pantalla: el cupo de la IA,
-   un candado (Planificar con IA, importar con foto), el primer entrenamiento
+   el primer entrenamiento
    terminado o Perfil. Los tres planes, el anual elegido y con su prueba; el
    precio que se cobra en grande y lo que da por mes, aparte y en chico
    (política de suscripciones de Google Play); antes del botón, cuánto se
@@ -14321,19 +14322,37 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
   const [comprando, setComprando] = useState(false);
   const [legal, setLegal] = useState(null);
   const [recienComprado, setRecienComprado] = useState(false);
+  // Atrás cierra primero los términos, si están abiertos.
+  useAndroidBackHandler(legal ? () => setLegal(null) : null);
+  // El foco entra a la ventana (el lector de pantalla y el teclado seguían en
+  // Perfil, detrás), no sale con Tab y vuelve a donde estaba al cerrar.
+  const cajaRef = useRef(null);
+  useEffect(() => {
+    const antes = document.activeElement;
+    cajaRef.current?.focus({ preventScroll: true });
+    return () => antes?.focus?.({ preventScroll: true });
+  }, []);
+  const alTeclear = (e) => {
+    if (e.key === "Escape") { if (legal) setLegal(null); else onClose(); return; }
+    if (e.key !== "Tab" || legal) return;
+    const botones = [...cajaRef.current.querySelectorAll("button:not(:disabled)")];
+    const primero = botones[0], ultimo = botones[botones.length - 1];
+    if (e.shiftKey && (document.activeElement === primero || document.activeElement === cajaRef.current)) { e.preventDefault(); ultimo?.focus(); }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero?.focus(); }
+  };
   useEffect(() => {
     let vivo = true;
     (async () => {
       try {
         const o = await prov?.ofertas();
-        if (vivo) setOfertas(o || []);
+        if (vivo) { setOfertas(o || []); if (!o?.length) setError(sinPlanes()); }
       } catch {
-        if (vivo) { setOfertas([]); setError("No pudimos traer los planes. Probá de nuevo en un rato."); }
+        if (vivo) { setOfertas([]); setError(sinPlanes()); }
       }
     })();
     return () => { vivo = false; };
   }, [prov]);
-  const texto = FUNCIONES[motivo] || FUNCIONES.perfil;
+  const texto = textoDelPaywall(motivo);
   const mensual = ofertas?.find((o) => o.id === "mensual") || null;
   const plan = ofertas?.find((o) => o.id === elegido) || ofertas?.[0] || null;
   const conPrueba = (plan?.dias || 0) > 0;
@@ -14347,29 +14366,23 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
       if (e?.activo) {
         setRecienComprado(true);
         haptic([0, 30, 50, 30]);
-        if (e.enPrueba && e.vence) avisarFinDePrueba(e.vence);
-      }
+        // El aviso de dos días antes lo programa App (avisarFinDePrueba).
+        if (e.enPrueba) pedirPermisoDeAvisos();
+      } else setError(errorDeCompra({}));
     } catch (err) {
-      // Cancelar en la hoja de Google Play no es un error.
-      if (!(err?.userCancelled || String(err?.code) === "1" || /cancel/i.test(String(err?.message || "")))) setError("No se pudo completar la compra. No se te cobró nada: probá de nuevo.");
+      setError(errorDeCompra(err) || "");
     } finally {
       setComprando(false);
     }
   };
   const restaurar = async () => {
-    if (!prov) return;
     setError("");
-    try {
-      const e = await prov.restaurar();
-      if (!e?.activo) setError("No encontramos una suscripción activa en esta cuenta de Google Play.");
-    } catch {
-      setError("No pudimos revisar tus compras. Probá de nuevo en un rato.");
-    }
+    setError((await restaurarCompras()) || "");
   };
   const premium = estado.activo || recienComprado;
   return createPortal(
-    <div className={`fixed inset-0 z-[150] flex items-end sm:items-center justify-center modal-overlay modal-bg-in paywall-fondo ${claro ? "light-mode" : ""}`} onClick={onClose}>
-      <div className="paywall modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="paywall-titulo" onClick={(e) => e.stopPropagation()}>
+    <div className={`fixed inset-0 z-[150] flex items-end sm:items-center justify-center modal-overlay modal-bg-in paywall-fondo ${claro ? "light-mode" : ""}`} onClick={onClose} onKeyDown={alTeclear}>
+      <div ref={cajaRef} tabIndex={-1} style={{ outline: "none" }} className="paywall modal-pop-in" role="dialog" aria-modal="true" aria-labelledby="paywall-titulo" onClick={(e) => e.stopPropagation()}>
         <button onClick={onClose} aria-label="Cerrar" className="boton-redondo paywall-cerrar"><X size={18} /></button>
         {premium ? (
           <div className="paywall-listo">
@@ -14378,7 +14391,7 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
             <p className="paywall-bajada">
               {estado.enPrueba && estado.vence
                 ? `Tu prueba gratis termina el ${fechaCorta(estado.vence)}. Te avisamos dos días antes; si no querés seguir, la cancelás desde Google Play y no se te cobra nada.`
-                : `Sin anuncios y con ${CUPO_IA_PREMIUM} consultas por día al Entrenador IA.`}
+                : `${sacaAnuncios() ? "Sin anuncios y con" : "Con"} ${cupoPremium()} consultas por día a Kettle.`}
             </p>
             <button onClick={onClose} className="boton-pildora w-full">Listo</button>
           </div>
@@ -14389,7 +14402,7 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
             <h2 id="paywall-titulo" className="paywall-titulo">{texto.titulo}</h2>
             <p className="paywall-bajada">{texto.bajada}</p>
             <ul className="paywall-beneficios">
-              {BENEFICIOS.map((b) => (
+              {beneficios().map((b) => (
                 <li key={b.titulo}><Check size={16} strokeWidth={2.6} aria-hidden="true" /><span><b>{b.titulo}.</b> {b.bajada}</span></li>
               ))}
             </ul>
@@ -14449,8 +14462,13 @@ function Paywall({ motivo = "perfil", onClose, claro = false }) {
 // El aviso de que la prueba termina: dos días antes, a las 10 (la skill de
 // paywalls: las renovaciones sorpresa traen reembolsos y malas reseñas).
 // Google Play además manda su propio mail.
-function avisarFinDePrueba(venceIso) {
-  if (!Capacitor.isNativePlatform()) return;
+// Si la prueba se canceló o ya no está, el aviso se borra: diría que empieza a
+// cobrarse algo que no se cobra.
+function avisarFinDePrueba() {
+  if (!Capacitor.isNativePlatform() || !suscripcionVisible()) return;
+  const { enPrueba, vence: venceIso, seRenueva, cargado } = estadoPremium();
+  if (!cargado) return;
+  if (!enPrueba || !venceIso || seRenueva === false) { LocalNotifications.cancel({ notifications: [{ id: 9410 }] }).catch(() => {}); return; }
   const cuando = new Date(venceIso);
   cuando.setDate(cuando.getDate() - 2);
   cuando.setHours(10, 0, 0, 0);
@@ -14461,12 +14479,14 @@ function avisarFinDePrueba(venceIso) {
 // Sólo con el cobro prendido o en el modo de prueba.
 function SeccionPremium() {
   const estado = usePremium();
-  if (!suscripcionVisible()) return null;
+  const [aviso, setAviso] = useState("");
+  // El de regalo tiene su propia tarjeta (CodigoRegalo).
+  if (!suscripcionVisible() || (estado.activo && estado.regalo)) return null;
   const prov = proveedor();
   return (
     <section className="tarjeta-tonal premium-perfil" aria-label="Tu plan">
       <p className="ajuste-rotulo">Tu plan</p>
-      {estado.activo && estado.regalo ? null : estado.activo ? (
+      {estado.activo ? (
         <>
           <p className="premium-perfil-titulo">Premium activo</p>
           <p className="premium-perfil-texto">
@@ -14479,11 +14499,12 @@ function SeccionPremium() {
       ) : (
         <>
           <p className="premium-perfil-titulo">Gratis</p>
-          <p className="premium-perfil-texto">Todo es gratis. Premium saca los anuncios y te da {CUPO_IA_PREMIUM} consultas por día al Entrenador IA.</p>
+          <p className="premium-perfil-texto">Todas las funciones son gratis. {queHacePremium()}</p>
           <div className="premium-perfil-botones">
             <button onClick={() => pedirPaywall("perfil")} className="boton-pildora flex-1">Ver los planes</button>
-            <button onClick={() => prov?.restaurar().catch(() => {})} className="boton-tonal">Restaurar</button>
+            <button onClick={async () => { setAviso("Buscando…"); setAviso((await restaurarCompras()) || ""); }} aria-label="Restaurar compras" className="boton-tonal">Restaurar</button>
           </div>
+          <p className="premium-perfil-texto" role="status">{aviso}</p>
         </>
       )}
     </section>
@@ -14498,13 +14519,14 @@ const ERRORES_DE_CODIGO = {
   sesion: "Para canjear un código, vinculá tu cuenta de Google arriba.",
   no_existe: "Ese código no existe. Revisá que esté bien escrito.",
   usado: "Ese código ya lo usó otra persona.",
+  vencido: "Ese código ya lo usaste y se venció.",
   red: "No pudimos conectarnos. Probá de nuevo con señal.",
 };
 function CodigoRegalo({ uid, regalo, onCanjeado }) {
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState({ cargando: false, error: null });
-  const vigente = regalo?.codigo && (!regalo.hasta || regalo.hasta >= todayStr());
+  const vigente = regaloVigente(regalo);
   if (vigente) {
     return (
       <section className="tarjeta-tonal codigo-regalo" aria-label="Premium de regalo">
@@ -32932,7 +32954,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         // bitácora de fallos ni se disfraza de error de conexión.
         if (err.sinCupo) {
           const conPremium = necesitaPremium();
-          setMessages((prev) => [...prev, { role: "assistant", text: conPremium ? `${mensajeSinCupoIA()} Con Premium tenés ${CUPO_IA_PREMIUM} por día.` : mensajeSinCupoIA() }], targetConvId);
+          setMessages((prev) => [...prev, { role: "assistant", text: conPremium ? `${mensajeSinCupoIA()} Con Premium tenés ${cupoPremium()} por día.` : mensajeSinCupoIA() }], targetConvId);
           if (conPremium) pedirPaywall("ia_cupo");
           return;
         }
@@ -37431,6 +37453,7 @@ export default function App() {
   useEffect(() => { iniciarSuscripcion(profile?.googleUid || null); }, [profile?.googleUid]);
   // El Premium de regalo (un código canjeado en Perfil) cuenta como Premium.
   useEffect(() => { aplicarRegalo(profile?.premiumRegalo || null); }, [profile?.premiumRegalo]);
+  useEffect(() => suscribirPremium(avisarFinDePrueba), []);
   // LA DESCARGA A PEDIDO (25/11, pedido: "no está más el sello para alternar
   // descarga y plan normal"): el sello sale todas las semanas, no sólo en la
   // de descarga del ciclo, así una mala semana la podés pasar a descarga sin

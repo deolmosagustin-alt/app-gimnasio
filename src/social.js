@@ -16,10 +16,11 @@
 //   routineProposals/{autoId} → propuesta de rutina de un entrenador a un alumno.
 //   retos/{toUid}_{fromUid}_{exerciseId}_{lunes} → que un amigo supere tu mejor serie en la semana.
 
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, collectionGroup, addDoc, query, where, orderBy, limit, getDocs } from "firebase/firestore";
+import { doc, getDoc, runTransaction, setDoc, updateDoc, deleteDoc, collection, collectionGroup, addDoc, query, where, orderBy, limit, getDocs } from "firebase/firestore";
 import { db, auth } from "./firebase";
 import { esPerfilPrivado, perfilPublicoBasico, perfilPublicoFull } from "./privacidad.js";
 import { edadDe } from "./utils";
+import { regaloDeCodigo, regaloVigente } from "./suscripcion.js";
 
 // Social de muestra, sólo en desarrollo (ver social-demo.js): con la marca
 // en el localStorage, estas funciones contestan con amigos de prueba en vez
@@ -647,16 +648,19 @@ export async function canjearCodigo(uid, texto) {
   if (!uid) return { error: "sesion" };
   try {
     const ref = doc(db, "codigos", codigo);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) return { error: "no_existe" };
-    const d = snap.data();
-    if (d.usadoPor && d.usadoPor !== uid) return { error: "usado" };
-    const usadoEn = d.usadoEn || new Date().toISOString();
-    if (!d.usadoPor) await updateDoc(ref, { usadoPor: uid, usadoEn });
-    const dias = Number.isFinite(d.dias) && d.dias > 0 ? d.dias : null;
-    const desde = usadoEn.slice(0, 10);
-    const hasta = dias ? new Date(new Date(`${desde}T12:00:00`).getTime() + dias * 86400000).toISOString().slice(0, 10) : null;
-    return { regalo: { codigo, desde, hasta } };
+    // En una transacción: sin señal falla (un updateDoc suelto se queda
+    // esperando la red para siempre) y, si dos lo canjean a la vez, el segundo
+    // lee que ya está usado.
+    return await runTransaction(db, async (t) => {
+      const snap = await t.get(ref);
+      if (!snap.exists()) return { error: "no_existe" };
+      const d = snap.data();
+      if (d.usadoPor && d.usadoPor !== uid) return { error: "usado" };
+      const usadoEn = d.usadoEn || new Date().toISOString();
+      if (!d.usadoPor) t.update(ref, { usadoPor: uid, usadoEn });
+      const regalo = regaloDeCodigo(codigo, { dias: d.dias, usadoEn });
+      return regaloVigente(regalo) ? { regalo } : { error: "vencido" };
+    });
   } catch (err) {
     console.warn("[codigos] No se pudo canjear:", err?.message || err);
     return { error: "red" };

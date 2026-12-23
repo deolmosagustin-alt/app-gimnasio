@@ -38,18 +38,25 @@ export const PRECIOS = Object.fromEntries(Object.entries(PPP).map(([pais, m]) =>
 // Los textos del producto en la tienda (título 55, descripción 80, hasta 4
 // beneficios). es-419 con vos, como la app; es-ES y es-US con tú. El nombre
 // del producto también indexa en Play (skill aso): lleva "entrenador con IA".
-// Premium no bloquea funciones: saca los anuncios y da más consultas a la IA.
-const BENEFICIOS_VOS = ["Sin anuncios", "40 consultas por día al Entrenador IA", "Todas las funciones siguen gratis"];
-const BENEFICIOS_TU = ["Sin anuncios", "40 consultas al día al Entrenador IA", "Todas las funciones siguen gratis"];
+// Premium no bloquea funciones: da más consultas a la IA y saca los anuncios.
+// "Sin anuncios" va sólo si la app los tiene (VITE_ANUNCIOS_ACTIVOS=1, como en
+// el paywall): Play exige que los beneficios sean verdaderos.
+const ANUNCIOS = process.env.VITE_ANUNCIOS_ACTIVOS === "1";
+const BENEFICIOS_VOS = [...(ANUNCIOS ? ["Sin anuncios"] : []), "40 consultas por día al Entrenador IA", "Todas las funciones siguen gratis"];
+const BENEFICIOS_TU = [...(ANUNCIOS ? ["Sin anuncios"] : []), "40 consultas al día al Entrenador IA", "Todas las funciones siguen gratis"];
+const DESCRIPCION_VOS = ANUNCIOS ? "Entrená sin anuncios y con más consultas a tu entrenador con IA." : "Entrená con más consultas por día a tu entrenador con IA.";
+const DESCRIPCION_TU = ANUNCIOS ? "Entrena sin anuncios y con más consultas a tu entrenador con IA." : "Entrena con más consultas al día a tu entrenador con IA.";
 export const LISTADOS = [
-  { languageCode: "es-419", title: "Modus Fit Premium: tu entrenador con IA", description: "Entrená sin anuncios y con más consultas a tu entrenador con IA.", benefits: BENEFICIOS_VOS },
-  { languageCode: "es-ES", title: "Modus Fit Premium: tu entrenador con IA", description: "Entrena sin anuncios y con más consultas a tu entrenador con IA.", benefits: BENEFICIOS_TU },
-  { languageCode: "es-US", title: "Modus Fit Premium: tu entrenador con IA", description: "Entrena sin anuncios y con más consultas a tu entrenador con IA.", benefits: BENEFICIOS_TU },
+  { languageCode: "es-419", title: "Modus Fit Premium: tu entrenador con IA", description: DESCRIPCION_VOS, benefits: BENEFICIOS_VOS },
+  { languageCode: "es-ES", title: "Modus Fit Premium: tu entrenador con IA", description: DESCRIPCION_TU, benefits: BENEFICIOS_TU },
+  { languageCode: "es-US", title: "Modus Fit Premium: tu entrenador con IA", description: DESCRIPCION_TU, benefits: BENEFICIOS_TU },
 ];
 
 // La suscripción (monetization.subscriptions.create) y, aparte, sus ofertas
 // (monetization.subscriptions.basePlans.offers.create): en Play la oferta de
-// prueba se crea sobre el plan base ya creado.
+// prueba se crea sobre el plan base ya creado. Los dos nacen en borrador y se
+// activan aparte (`basePlans.activate` y `offers.activate`): `state` es sólo de
+// lectura. Repasado contra la documentación de la API el 23/12/2026.
 export function producto() {
   const precio = (usd) => { const [u, c = "0"] = usd.toFixed(2).split("."); return { currencyCode: "USD", units: u, nanos: Number(c) * 10000000 }; };
   return {
@@ -59,7 +66,6 @@ export function producto() {
       listings: LISTADOS,
       basePlans: PLANES.map((p) => ({
         basePlanId: p.basePlanId,
-        state: "ACTIVE",
         autoRenewingBasePlanType: { billingPeriodDuration: p.periodo, gracePeriodDuration: "P3D", resubscribeState: "RESUBSCRIBE_STATE_ACTIVE" },
         // Los de cada país se completan con convertRegionPrices a partir de PRECIOS.
         regionalConfigs: [{ regionCode: "US", newSubscriberAvailability: true, price: precio(p.usd) }],
@@ -68,10 +74,11 @@ export function producto() {
     ofertas: PLANES.filter((p) => p.oferta).map((p) => ({
       basePlanId: p.basePlanId,
       offerId: p.oferta.offerId,
-      state: "ACTIVE",
-      phases: [{ duration: p.oferta.fase.duration, regionalConfigs: [{ regionCode: "US", free: {} }] }],
+      // Los mismos países que el plan base, acá y en cada fase.
+      regionalConfigs: [{ regionCode: "US", newSubscriberAvailability: true }],
+      phases: [{ recurrenceCount: 1, duration: p.oferta.fase.duration, regionalConfigs: [{ regionCode: "US", free: {} }] }],
       // Sólo para quien nunca tuvo esta suscripción: la prueba es una vez.
-      targeting: { acquisitionRule: { scope: { specificSubscriptionInApp: PRODUCTO } } },
+      targeting: { acquisitionRule: { scope: { thisSubscription: {} } } },
       offerTags: [{ tag: "prueba" }],
     })),
   };
@@ -81,7 +88,7 @@ export function revisar() {
   const fallas = [];
   LISTADOS.forEach((l) => {
     if (l.title.length > 55) fallas.push(`${l.languageCode} título: ${l.title.length} (máximo 55)`);
-    if (l.description.length > 80) fallas.push(`${l.languageCode} descripción: ${l.description.length} (máximo 80)`);
+    if (l.description.length > 80) fallas.push(`${l.languageCode} descripción: ${l.description.length} (máximo 80, el nuestro; la API admite 200)`);
     if (l.benefits.length > 4) fallas.push(`${l.languageCode}: ${l.benefits.length} beneficios (máximo 4)`);
     l.benefits.forEach((b) => { if (b.length > 40) fallas.push(`${l.languageCode} beneficio largo (${b.length}): ${b}`); });
   });
