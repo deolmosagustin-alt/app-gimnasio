@@ -2,7 +2,8 @@ import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallba
 import { createPortal, flushSync } from "react-dom";
 // Terminación: los dígitos de los relojes ruedan (NumberFlow) y las series se
 // acomodan deslizándose al guardar (Motion), en vez de saltar.
-import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
+import NumberFlow from "@number-flow/react";
+import { RelojQueGira } from "./reloj-que-gira.jsx";
 import { LazyMotion, m, MotionConfig } from "motion/react";
 import { despuesDelArranque } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
@@ -4903,6 +4904,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .light-mode .dial-arco { stroke: var(--c, var(--tono)); }
 .dial-aguja { transform-origin: 50px 50px; transition: transform .26s linear; }
 .dial-aguja circle { fill: var(--text-strong); }
+.por-segundo .dial-arco { transition: stroke .3s ease, opacity .3s ease; }
+.por-segundo .dial-aguja { transition: none; }
 .descanso-dial.chico .dial-pista, .descanso-dial.chico .dial-arco { stroke-width: 10; }
 .descanso-dial.mini .dial-pista, .descanso-dial.mini .dial-arco { stroke-width: 12; }
 .en-pausa .dial-arco { opacity: .45; }
@@ -5582,6 +5585,17 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 .ejercicio-cuerpo:not(.abierto) .ejercicio-cuerpo-interior { content-visibility: hidden; transition: content-visibility .42s allow-discrete; }
 /* Los dígitos que ruedan (NumberFlow): la máscara de arriba y abajo, chica. */
 .reloj-gira { display: inline-flex; align-items: baseline; }
+/* Los relojes del descanso (reloj-que-gira.jsx): el dígito nuevo entra y el
+   viejo sale a la vez, con la misma curva y duración que tenían. */
+.gira-digito { position: relative; display: inline-block; line-height: 1; padding: .14em 0; margin: -.14em 0; overflow: clip; overflow-clip-margin: 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); }
+.gira-digito > span { display: inline-block; }
+.gira-digito .gira-entra { --de: -1.28em; animation: giraEntra .9s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito .gira-sale { --a: 1.28em; position: absolute; top: .14em; left: 50%; animation: giraSale .9s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito.sube .gira-entra { --de: 1.28em; }
+.gira-digito.sube .gira-sale { --a: -1.28em; }
+@keyframes giraEntra { from { transform: translateY(var(--de)); } to { transform: none; } }
+@keyframes giraSale { from { transform: translate(-50%, 0); } to { transform: translate(-50%, var(--a)); } }
+@media (prefers-reduced-motion: reduce) { .gira-digito .gira-entra { animation: none; } .gira-digito .gira-sale { display: none; } }
 number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height: 1em; }
 /* Los últimos 10 segundos: el reloj late a cada segundo. */
 .descanso-tiempo.urgente { animation: tickBeat 1s cubic-bezier(.2,.8,.3,1) infinite; }
@@ -12416,20 +12430,24 @@ function estadoDescanso(v) {
 
 // Hook: el estado de UN descanso, al cuarto de segundo mientras corre (la
 // barra avanza suave) y quieto el resto del tiempo.
-function useRelojDescanso(timerId) {
+// `porSegundo` (el reloj chico del dock): sólo se redibuja cuando cambia el
+// segundo. En 54 px el arco se corre menos de un píxel por segundo; dibujarlo
+// cuatro veces por segundo con su transición tenía el hilo principal ocupado
+// durante todo el descanso (24/12). Uno corto (entre lados) sigue fino.
+function useRelojDescanso(timerId, porSegundo = false) {
   useSyncExternalStore(suscribirDescansos, leerVersionDescansos, leerVersionDescansos);
   const v = timerId ? ACTIVE_REST_TIMERS[timerId] : null;
   const corriendo = !!v?.endTime;
   const [, setPulso] = useState(0);
   useEffect(() => {
     if (!corriendo) return;
-    const latir = () => setPulso((n) => n + 1);
+    const latir = () => setPulso((n) => (porSegundo && (v.total || 0) >= 60 ? Math.ceil((v.endTime - Date.now()) / 1000) : n + 1));
     const id = setInterval(latir, 250);
     // Al volver de otra app el intervalo pudo haber estado frenado: se
     // redibuja enseguida con la hora real, no al próximo cuarto de segundo.
     document.addEventListener("visibilitychange", latir);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", latir); };
-  }, [corriendo]);
+  }, [corriendo, porSegundo, v?.endTime, v?.total]);
   return { ...estadoDescanso(v), datos: v || null };
 }
 
@@ -12666,30 +12684,6 @@ function BotonDescanso({ onClick, label, children, principal = false, sutil = fa
   );
 }
 
-// UN RELOJ QUE GIRA: los dígitos ruedan al cambiar (NumberFlow), como en un
-// cronómetro de verdad, en vez de saltar de un número al otro. Minutos y
-// segundos son dos números sincronizados (NumberFlowGroup), así el 1:00 →
-// 0:59 rueda junto. Es sólo lo que se ve: el texto real lo lleva en
-// aria-label el elemento que lo contiene (role="timer").
-const DOS_CIFRAS = { minimumIntegerDigits: 2 };
-const DECENA_DE_SEGUNDOS = { 1: { max: 5 } };
-function RelojQueGira({ segundos, sube = false }) {
-  const s = Math.max(0, Math.floor(segundos || 0));
-  const h = Math.floor(s / 3600), seg = s % 60;
-  const min = h > 0 ? Math.floor(s / 60) % 60 : Math.floor(s / 60);
-  const tendencia = sube ? 1 : -1;
-  return (
-    <NumberFlowGroup>
-      <span className="reloj-gira" aria-hidden="true">
-        {h > 0 && <><NumberFlow value={h} trend={tendencia} />:</>}
-        <NumberFlow value={min} trend={tendencia} format={h > 0 ? DOS_CIFRAS : undefined} digits={h > 0 ? DECENA_DE_SEGUNDOS : undefined} />
-        :
-        <NumberFlow value={seg} trend={tendencia} format={DOS_CIFRAS} digits={DECENA_DE_SEGUNDOS} />
-      </span>
-    </NumberFlowGroup>
-  );
-}
-
 // EL RELOJ DE LA PARED: el descanso como el reloj de una sala de pesas. Un
 // bisel de 12 marcas (eran 60: se simplificó, a pedido) y, adentro, el arco
 // del color del día con lo que falta.
@@ -12843,7 +12837,7 @@ function DescansoEnDock({ embebido = false }) {
 // el reloj de pared, para verlo de lejos con el celular apoyado en el banco,
 // pausarlo o restarle 15 segundos.
 function FilaDescansoDock({ timerId, embebido = false }) {
-  const { estado, restante, fraccion, pasado = 0, datos } = useRelojDescanso(timerId);
+  const { estado, restante, fraccion, total = 0, pasado = 0, datos } = useRelojDescanso(timerId, true);
   const [grande, setGrande] = useState(false);
   if (estado === "idle") return null;
   const listo = estado === "done";
@@ -12853,7 +12847,7 @@ function FilaDescansoDock({ timerId, embebido = false }) {
   const enPausa = estado === "paused";
   const relojGrande = grande && <RelojDescansoGrande timerId={timerId} onClose={() => setGrande(false)} />;
   const envolver = (contenido) => (embebido
-    ? <div className="dock-descanso dock-descanso-embebido relative" style={{ "--c": color, "--fraccion": listo ? 0 : fraccion }}>{contenido}{relojGrande}</div>
+    ? <div className="dock-descanso dock-descanso-embebido relative" style={{ "--c": color }}>{contenido}{relojGrande}</div>
     : <div className="dock-tarjeta dock-descanso session-bar-in" style={{ "--c": color }}>{contenido}{relojGrande}</div>);
   // UNA SOLA FILA: el reloj chico (tocarlo lo agranda: ahí están el ±15), el
   // tiempo, y pausa, reiniciar y cerrar (pedidos: "cambiar el +15 por el
@@ -12863,7 +12857,7 @@ function FilaDescansoDock({ timerId, embebido = false }) {
   return envolver(
     <div className={`dock-reloj ${enPausa ? "en-pausa" : ""} ${listo ? "listo" : ""}`}>
       <span className="sr-only" role="status">{listo ? `Terminó el descanso. ${textoFinDeDescanso(datos).enPantalla}.` : ""}</span>
-      <button onClick={() => { haptic(10); setGrande(true); }} aria-label="Agrandar el reloj del descanso" className="descanso-dial chico">
+      <button onClick={() => { haptic(10); setGrande(true); }} aria-label="Agrandar el reloj del descanso" className={`descanso-dial chico ${total >= 60 ? "por-segundo" : ""}`}>
         <DialDescanso fraccion={listo ? 1 : fraccion} marcas={false} />
         {listo && <span className="descanso-dial-centro dock-reloj-listo badge-pop" aria-hidden="true"><Check size={20} strokeWidth={3} /></span>}
       </button>

@@ -18,6 +18,8 @@
     "test": "vitest run",
     "accesibilidad": "node scripts/auditar-accesibilidad.mjs",
     "transiciones": "node scripts/probar-transiciones.mjs",
+    "flujos": "node scripts/probar-flujos.mjs",
+    "numeros": "node scripts/probar-numeros.mjs",
     "recorrido": "node scripts/probar-recorrido.mjs",
     "sesion": "node scripts/probar-sesion.mjs",
     "sincupo": "node scripts/probar-sin-cupo.mjs"
