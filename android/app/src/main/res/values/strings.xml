@@ -3,22 +3,22 @@
     <string name="app_name">Modus Fit</string>
     <string name="title_activity_main">Modus Fit</string>
     <string name="server_client_id">1027242959052-b9i0hq3fc2rbfoqr48chkpkkir2qu4e6.apps.googleusercontent.com</string>
-    <string name="today_widget_label">Empezar a entrenar</string>
-    <string name="today_widget_description">Lo que toca hoy y el botón que arranca la sesión.</string>
+    <string name="today_widget_label">Hoy</string>
+    <string name="today_widget_description">Lo que toca hoy y el botón de empezar. Entrenando, la serie que sigue.</string>
     <string name="w_empezar_chico">Empezar (chico)</string>
     <string name="w_empezar_chico_d">Lo de hoy y el botón de empezar, en media fila.</string>
     <string name="w_sup_uno">Un suplemento</string>
     <string name="w_sup_uno_d">Un bloque por suplemento: lo tocás y queda tomado.</string>
     <string name="w_sup_fila">Suplementos</string>
-    <string name="w_sup_fila_d">Tus suplementos en una fila. Tocás uno y queda tomado.</string>
+    <string name="w_sup_fila_d">Tocás uno y queda tomado, sin abrir la app.</string>
     <string name="w_sup_cuadro">Suplementos (cuadrado)</string>
     <string name="w_sup_cuadro_d">Tus suplementos de a dos filas, con cuántos llevás hoy.</string>
-    <string name="w_descanso_fila">Descanso rápido</string>
-    <string name="w_descanso_fila_d">Tocás un tiempo y arranca el reloj del descanso.</string>
+    <string name="w_descanso_fila">Descanso</string>
+    <string name="w_descanso_fila_d">Tocás un tiempo y arranca el reloj, sin abrir la app.</string>
     <string name="w_descanso_cuadro">Descanso (cuadrado)</string>
     <string name="w_descanso_cuadro_d">El reloj del descanso, con pausa y cerrar.</string>
     <string name="week_widget_label">La semana</string>
-    <string name="week_widget_description">Los días que fuiste esta semana y tu racha.</string>
+    <string name="week_widget_description">Los días que fuiste y tu racha. Más grande, tus kilos y tu último récord.</string>
     <string name="w_rutina_hoy">La rutina de hoy</string>
     <string name="w_rutina_hoy_d">Los ejercicios de hoy con sus series y su carga, y el botón de empezar.</string>
     <string name="w_mes">El mes</string>
@@ -31,4 +31,7 @@
     <string name="w_racha_d">Tus semanas seguidas entrenando, en palitos de tiza.</string>
     <string name="w_sup_semana">Suplementos de la semana</string>
     <string name="w_sup_semana_d">Un renglón por suplemento, con los últimos siete días. Tocás uno y queda tomado.</string>
+    <string name="w_kettle">Kettle</string>
+    <string name="w_kettle_d">Kettle te dice qué te conviene hoy, con tus datos.</string>
+    <string name="w_ajustes">Aspecto del widget</string>
 </resources>

@@ -23,6 +23,8 @@ import java.io.ByteArrayOutputStream;
  * v3 (14/11/2026): los widgets se tocan. "tomas" devuelve los suplementos
  * anotados desde la pantalla de inicio; el evento "accion" le avisa a la web
  * lo que se tocó ("iniciar" con el día, "rutina", "suplementos", "tomas").
+ * v5 (22/12/2026): los widgets del menú son cinco (ver ModusWidget.TABLA) y
+ * cada uno elige su estilo y su fondo (WidgetAjustes).
  * "vista" devuelve cualquier widget como PNG, para probarlos y para sacar las
  * vistas previas del menú de widgets.
  */
@@ -32,7 +34,7 @@ public class TodayWidgetPlugin extends Plugin {
     public static final String PREFS_NAME = "modusfit_widget";
     public static final String KEY_LABEL = "today_label";
     public static final String KEY_ESTADO = "estado";
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     private static volatile TodayWidgetPlugin vivo = null;
 
@@ -96,7 +98,7 @@ public class TodayWidgetPlugin extends Plugin {
 
     /**
      * Pide ponerlo en la pantalla de inicio: Android muestra su cartel con
-     * "Agregar" (desde Android 8, si el lanzador lo permite). cual: 0 a 7, el
+     * "Agregar" (desde Android 8, si el lanzador lo permite). cual: el
      * lugar en ModusWidget.TABLA.
      */
     @PluginMethod
@@ -129,14 +131,15 @@ public class TodayWidgetPlugin extends Plugin {
     }
 
     /**
-     * Un widget como PNG. tipo: sup, sup1, sup7, empezar, lista, descanso, tira, mes, columnas, record o racha; ancho y
-     * alto en dp; estado, el de muestra (o el guardado); vivo, un descanso de
-     * muestra; indice, cuál suplemento en "sup1".
+     * Un widget como PNG. tipo: hoy, descanso, sup, sup1, semana o kettle; ancho
+     * y alto en dp; estilo (discos o esfera) y trasluz; estado, el de muestra (o
+     * el guardado); vivo, un descanso de muestra; indice, cuál suplemento en un
+     * bloque suelto.
      */
     @PluginMethod
     public void vista(PluginCall call) {
         try {
-            String tipo = call.getString("tipo", "empezar");
+            String tipo = call.getString("tipo", "hoy");
             float d = getContext().getResources().getDisplayMetrics().density;
             int w = Math.round(call.getInt("ancho", 320) * d), h = Math.round(call.getInt("alto", 84) * d);
             JSObject estado = call.getObject("estado", null);
@@ -151,10 +154,10 @@ public class TodayWidgetPlugin extends Plugin {
                 tomas = WidgetAcciones.tomasDe(getContext(), hoy);
             }
             JSObject v = call.getObject("vivo", null);
-            if ("sup7".equals(tipo) && estado == null) datos.put("_tomas", WidgetAcciones.tomas(getContext()));
+            if (tipo.startsWith("sup") && estado == null) datos.put("_tomas", WidgetAcciones.tomas(getContext()));
             JSONObject vivoD = v != null ? new JSONObject(v.toString()) : estado != null ? null : ModusWidget.descansoVivo(getContext());
             if (vivoD != null && vivoD.has("faltan")) vivoD.put("fin", System.currentTimeMillis() + vivoD.optLong("faltan") * 1000L);
-            Bitmap bmp = WidgetDibujo.plano(getContext(), tipo, Math.min(w, 1400), Math.min(h, 1000), datos, hoy, tomas, vivoD, call.getInt("indice", 0), true).bmp;
+            Bitmap bmp = WidgetDibujo.plano(getContext(), tipo, Math.min(w, 1400), Math.min(h, 1000), datos, hoy, tomas, vivoD, call.getInt("indice", 0), true, call.getString("estilo", WidgetDibujo.ESTILO), Boolean.TRUE.equals(call.getBoolean("trasluz", false))).bmp;
             ByteArrayOutputStream salida = new ByteArrayOutputStream();
             bmp.compress(Bitmap.CompressFormat.PNG, 100, salida);
             JSObject ret = new JSObject();

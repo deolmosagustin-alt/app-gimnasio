@@ -84,7 +84,7 @@ import { medidaValida } from "./progreso.js";
 import { unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana,
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, fechaDelAnio, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, serieQueSigue,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
 import { horaAR, fechaLargaAR, diaMesAR, mesAnioAR, diaMesNumAR, diaMesCortoAR, numeroEsAR, DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
@@ -23471,12 +23471,27 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
   const nombreDia = DIAS_DE_LA_SEMANA[(hoy.getDay() + 6) % 7];
   // Lo agendado para hoy o, si entrenaste un día que no tocaba, lo que hiciste.
   const dayKey = sched[todayWeekdayKey()] || porFecha[hoyStr]?.dayKeys?.[0] || null;
-  const dia = dayKey ? ROUTINE[dayKey] : null;
+  // En la semana de adaptación el día va recortado, como en Rutina: si no, nunca quedaba "listo".
+  // Ídem en la descarga (la mitad de las series), y suma los ejercicios "sólo hoy".
+  const ajustes = getProfileSettings(profile);
+  const enDescarga = profile.activeSession ? !!profile.activeSession.deload : esSemanaDeDescarga(cycleStart, ajustes);
+  const adaptacion = !enDescarga && esSemanaDeAdaptacion(cycleStart, ajustes, logs || {});
+  const extras = ajustes.extrasDeHoy?.fecha === hoyStr ? ajustes.extrasDeHoy.dias || {} : {};
+  const comoHoy = (d, key) => {
+    if (!d) return d;
+    const base = enDescarga ? { ...d, exercises: (d.exercises || []).map((ex) => (ex.cardio ? ex : { ...ex, sets: (ex.sets || []).slice(0, seriesDeDescarga((ex.sets || []).length, ajustes.deloadSetDivisor || 2)) })) } : adaptacion ? diaDeAdaptacion(d) : d;
+    const ids = new Set((base.exercises || []).map((e) => e.id));
+    const suma = enDescarga ? [] : (extras[key] || []).filter((e) => e?.id && !ids.has(e.id)).map((e) => ({ ...e, supersetNext: false }));
+    return suma.length ? { ...base, exercises: [...(base.exercises || []), ...suma] } : base;
+  };
+  const dia = dayKey ? comoHoy(ROUTINE[dayKey], dayKey) : null;
+  // Ya la terminaste hoy: el widget no vuelve a ofrecer "Empezar", aunque hayan quedado series.
+  const terminada = !profile.activeSession && !!dayKey && (profile.trainingSessions || []).some((x) => x?.date === hoyStr && x.dayKey === dayKey);
   const hechas = porFecha[hoyStr] ? (porFecha[hoyStr].items || []).length : 0;
   let hoyW;
   if (dia) {
     const total = seriesDe(dia);
-    const listo = total > 0 && hechas >= total;
+    const listo = terminada || (total > 0 && hechas >= total);
     hoyW = { estado: listo ? "hecho" : "toca", sub: `Hoy, ${nombreDia}`, titulo: String(dia.label || dayKey), color: dia.color || "", series: total, hechas: Math.min(hechas, total),
       pie: listo ? "Listo por hoy" : `${hechas} de ${total} series`, boton: listo ? "" : hechas ? "Seguir" : "Iniciar sesión" };
   } else {
@@ -23516,13 +23531,13 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
     const d = new Date(hoy); d.setDate(d.getDate() + i);
     const f = localDateStr(d);
     const key = i === 0 ? (sesion?.dayKey && ROUTINE[sesion.dayKey] ? sesion.dayKey : dayKey) : sched[todayWeekdayKey(d)];
-    const dd = key ? ROUTINE[key] : null;
+    const dd = key ? (i === 0 ? comoHoy(ROUTINE[key], key) : ROUTINE[key]) : null;
     const nombre = DIAS_DE_LA_SEMANA[(d.getDay() + 6) % 7];
     if (!dd) return { f, dia: nombre };
     const ej = (dd.exercises || []).length;
     // Para "La rutina de hoy": cada ejercicio con sus series y su carga (el
     // peso más alto entre lo último anotado en cada serie, como en la lista).
-    const lista = (dd.exercises || []).slice(0, 8).map((e) => {
+    const lista = (dd.exercises || []).slice(0, 12).map((e) => {
       let kg = 0;
       if (!e.cardio) (e.sets || []).forEach((_, k) => {
         const h = ((logs || {})[`${e.id}_${k}`] || []).filter((x) => !x.deload && x.kg > 0);
@@ -23553,15 +23568,33 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
     record = { f: x.date, ej: String(it.exerciseName || "").slice(0, 40), serie: `${it.reps} × ${pesoW(it.kg)}`, rm: pesoW(Math.round(estimate1RM(it.kg, it.reps))) };
     return true;
   });
+  // LOS CINCO (22/12; TodayWidgetPlugin v5, APK 1.0.34): entrenando, la serie
+  // que sigue con su meta o su récord; y lo que Kettle tiene para decir hoy (la
+  // misma frase de loQueDiriaKettle, sin IA). Un APK anterior los ignora.
+  const enCurso = sesion && !sesion.deload ? comoHoy(ROUTINE[sesion.dayKey], sesion.dayKey) : null;
+  let sigue = null;
+  if (enCurso) {
+    const q = serieQueSigue(groupExercisesIntoSupersets(enCurso.exercises || []), (ex, i) => ((logs || {})[`${ex.id}_${i}`] || []).some((h) => h.date === hoyStr && !h.deload));
+    if (q) {
+      const activa = modeloActivo(profile);
+      const repetido = !!activa && copiasDeRutina(activa.model).some((c) => c.repetido && c.id === q.ex.id);
+      const suyos = logsDelDia(logs || {}, q.ex.id, q.ex.sets.length, repetido ? sesion.dayKey : null, fechasDeSesiones(profile.trainingSessions));
+      const pide = objetivoDeSerie(q.ex, q.i, suyos, info?.weekInCycle ?? null, st, unidadW, CICLO_ACTUAL, logs || {});
+      sigue = { ej: String(q.ex.name || "").slice(0, 40), n: q.i + 1, de: q.ex.sets.length, meta: pide && pide !== "primera vez" ? pide.replace(/^meta /, "") : "" };
+    }
+  }
+  let dichoDeKettle = null;
+  try { dichoDeKettle = loQueDiriaKettle({ ...profile, logs: logs || {} }, "entrenador_ia", { cycleStart })?.texto || null; } catch (e) { console.warn("[widgets] Kettle", e?.message || e); }
   const tiempos = [...new Set([descansos.corto, descansos.largo, 60, 90, 120, 180, 240])].filter((x) => x > 0).slice(0, 4).sort((a, b) => a - b);
   return {
-    v: 4,
+    v: 5,
     fecha: hoyStr,
     agenda,
     mes: { ym, dias: diasDelMes, ses: delMes.length, series: delMes.reduce((t, x) => t + (x.items || []).length, 0), antes: idx.filter((x) => x.date.startsWith(ymAntes)).length },
     semanas: { lunes: localDateStr(lunes), v: volumenes, u: unidadW === "lbs" ? "lb" : "kg" },
     record,
-    ahora: { hechas, listo: hoyW.estado === "hecho", sesion: !!sesion },
+    ahora: { hechas, listo: hoyW.estado === "hecho", sesion: !!sesion, sigue },
+    kettle: dichoDeKettle ? { texto: dichoDeKettle.slice(0, 160) } : null,
     tira: { lunes: localDateStr(lunes), dias: dias.map((x) => ({ s: x.series, c: x.color })), racha, hechos, planeados },
     sup: suplementosParaWidget(profile.suplementos, profile.suplementosTomas, hoyStr),
     descanso: { tiempos, tuyos: [descansos.corto, descansos.largo], alerta: ALERTA_DESCANSO },
@@ -24203,6 +24236,14 @@ const WIDGETS_NUEVOS = [
   { cual: 11, nombre: "Tu último récord", tam: "2 × 1" },
   { cual: 12, nombre: "La racha", tam: "1 × 1" },
 ];
+// Desde el plugin v5 (22/12) son cinco, y cada uno cambia con su tamaño.
+const LOS_CINCO_WIDGETS = [
+  { cual: 4, nombre: "Hoy", tam: "Lo que toca y empezar" },
+  { cual: 5, nombre: "Descanso", tam: "El reloj, sin abrir la app" },
+  { cual: 1, nombre: "Suplementos", tam: "Un toque y queda tomado" },
+  { cual: 7, nombre: "La semana", tam: "Tus días, tu racha y tus kilos" },
+  { cual: 14, nombre: "Kettle", tam: "Lo que te conviene hoy" },
+];
 const A_MANO_AL_INICIO = "Tu teléfono no deja agregarlo desde acá. Mantené apretado un lugar vacío de la pantalla de inicio, Widgets, Modus Fit.";
 async function fijarWidget(cual) {
   try { return !!(await TodayWidget.fijar({ cual }))?.pedido; } catch { return false; }
@@ -24218,13 +24259,14 @@ function WidgetsDeInicio() {
   return (
     <CollapsibleSection title="Widgets" subtitle="Para la pantalla de inicio" icon={<LayoutGrid size={16} />} vista={<VistaAjuste tipo="widgets" />} ancha>
       <div className="widgets-lista">
-        {[...WIDGETS_DE_INICIO, ...(version >= 4 ? WIDGETS_NUEVOS : [])].map((w) => (
+        {(version >= 5 ? LOS_CINCO_WIDGETS : [...WIDGETS_DE_INICIO, ...(version >= 4 ? WIDGETS_NUEVOS : [])]).map((w) => (
           <div key={w.cual} className="widgets-renglon">
             <span className="widgets-nombre">{w.nombre}<small className="num-display">{w.tam}</small></span>
             <button onClick={async () => setAviso((await fijarWidget(w.cual)) ? null : A_MANO_AL_INICIO)} className="boton-tonal" aria-label={`Agregar ${w.nombre} a la pantalla de inicio`}>Agregar</button>
           </div>
         ))}
       </div>
+      {version >= 5 && <p className="sup-nota mt-3">Mantené apretado un widget para cambiarle el tamaño o el aspecto.</p>}
       {aviso && <p className="sup-nota mt-3" role="status">{aviso}</p>}
     </CollapsibleSection>
   );
@@ -37607,7 +37649,7 @@ export default function App() {
     }, 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.routines, profile?.activeRoutineId, profile?.trainingSessions, profile?.suplementos, profile?.suplementosTomas, profile?.activeSession, profile?.settings?.restShort, profile?.settings?.restLong, activeProfile, logs, cycleStart]);
+  }, [profile?.routines, profile?.activeRoutineId, profile?.trainingSessions, profile?.suplementos, profile?.suplementosTomas, profile?.activeSession, profile?.settings, activeProfile, logs, cycleStart]);
 
   // LO QUE SE TOCÓ EN UN WIDGET (plugin v3). "Empezar" abre la app y arranca
   // la sesión del día; un suplemento se anota en el teléfono con la app
@@ -37639,6 +37681,7 @@ export default function App() {
         if (ev?.accion === "tomas") { traerTomas(); return; }
         if (ev?.accion === "suplementos") { goToSection("perfil", "suplementos"); return; }
         if (ev?.accion === "progreso") { setTab("progreso"); return; }
+        if (ev?.accion === "kettle") { setTab("entrenador_ia"); return; }
         if (ev?.accion === "iniciar" || ev?.accion === "rutina") {
           setTab("rutina");
           const ctx = notifCtxRef.current || {};

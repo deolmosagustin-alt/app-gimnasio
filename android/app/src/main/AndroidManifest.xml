@@ -63,12 +63,11 @@
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
         </provider>
-        <!--  Los widgets de la pantalla de inicio (14/11/2026): Suplementos,
-                     Empezar a entrenar, Descanso rápido y La semana, cada uno en
-                     sus tamaños. Los dibuja WidgetDibujo; qué es cada proveedor
-                     está en ModusWidget.TABLA. TodayWidgetProvider y
-                     WeekWidgetProvider conservan su nombre para que los que ya
-                     estaban puestos pasen solos al diseño nuevo.  -->
+        <!--  Los widgets de la pantalla de inicio (22/12/2026): en el menú,
+                     Hoy, Descanso, Suplementos, La semana y Kettle. Los otros
+                     diez siguen acá, fuera del menú (hide_from_picker), porque
+                     si se borran Android le saca a la gente los que ya puso.
+                     Qué dibuja cada uno está en ModusWidget.TABLA.  -->
         <receiver android:name=".TodayWidgetProvider" android:exported="true" android:label="@string/today_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -155,6 +154,18 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/sup_semana_info"/>
         </receiver>
+        <receiver android:name=".KettleWidget" android:exported="true" android:label="@string/w_kettle">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kettle_info"/>
+        </receiver>
+        <!-- El estilo y el fondo de un widget: la abre el lanzador al configurarlo. -->
+        <activity android:name=".WidgetAjustesActivity" android:exported="true" android:label="@string/w_ajustes" android:excludeFromRecents="true" android:taskAffinity="" android:theme="@style/AppTheme.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
         <receiver android:name=".WidgetAcciones" android:exported="false"/>
         <!--  Los botones de la notificación del descanso (Pausar, Seguir,
                      +15 s, Reiniciar, Cerrar) y la alarma del final (plugin v13,

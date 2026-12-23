@@ -16,8 +16,6 @@ import android.widget.RemoteViews;
 
 import org.json.JSONObject;
 
-import java.util.Arrays;
-
 /**
  * La base de los widgets de Modus Fit. Cada uno es una imagen que dibuja
  * WidgetDibujo con el último estado que mandó la app, más unas zonas
@@ -25,23 +23,31 @@ import java.util.Arrays;
  * Los proveedores son clases vacías: qué dibuja cada uno está en TABLA.
  */
 public abstract class ModusWidget extends AppWidgetProvider {
+    // Los cinco widgets del menú (22/12/2026): TodayWidgetProvider (Hoy),
+    // DescansoFilaWidget, SupFilaWidget, WeekWidgetProvider (La semana) y
+    // KettleWidget; cada uno cambia de dibujo con su tamaño. Los otros diez
+    // salieron del menú (hide_from_picker) pero siguen vivos: si se saca un
+    // proveedor, Android borra de la pantalla de inicio los que la persona ya
+    // había puesto. Dibujan el nuevo que más se
+    // les parece, y "semana:record" sigue mostrando el récord a quien puso ése.
     // El proveedor, qué dibuja, y el tamaño (en dp) si el sistema no lo dice.
+    // El orden no se toca: "fijar" los pide por su lugar.
     static final Object[][] TABLA = {
         {SupUnoWidget.class, "sup1", 76, 84},
         {SupFilaWidget.class, "sup", 320, 84},
         {SupCuadroWidget.class, "sup", 160, 170},
-        {EmpezarChicoWidget.class, "empezar", 160, 84},
-        {TodayWidgetProvider.class, "empezar", 320, 84},
+        {EmpezarChicoWidget.class, "hoy", 160, 84},
+        {TodayWidgetProvider.class, "hoy", 320, 84},
         {DescansoFilaWidget.class, "descanso", 320, 84},
         {DescansoCuadroWidget.class, "descanso", 160, 170},
-        {WeekWidgetProvider.class, "tira", 320, 84},
-        // La tercera tanda (15/11): seis conceptos más. Van al final: "fijar" los pide por su lugar.
-        {RutinaHoyWidget.class, "lista", 320, 170},
-        {MesWidget.class, "mes", 160, 170},
-        {SemanasWidget.class, "columnas", 160, 170},
-        {RecordWidget.class, "record", 160, 84},
-        {RachaWidget.class, "racha", 76, 84},
-        {SupSemanaWidget.class, "sup7", 320, 170},
+        {WeekWidgetProvider.class, "semana", 320, 84},
+        {RutinaHoyWidget.class, "hoy", 320, 170},
+        {MesWidget.class, "semana", 160, 170},
+        {SemanasWidget.class, "semana:volumen", 160, 170},
+        {RecordWidget.class, "semana:record", 160, 84},
+        {RachaWidget.class, "semana:racha", 76, 84},
+        {SupSemanaWidget.class, "sup", 320, 170},
+        {KettleWidget.class, "kettle", 320, 84},
     };
 
     private static final int[][] ZONAS = {
@@ -114,35 +120,57 @@ public abstract class ModusWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(ctx, 0, abrir, flags);
     }
 
+    /** El tamaño del widget en dp, o el de la tabla si el sistema no lo dice. */
+    static int[] tamano(Context ctx, AppWidgetManager mgr, int id, Object[] fila) {
+        Bundle o = mgr.getAppWidgetOptions(id);
+        boolean vertical = ctx.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
+        int w = o == null ? 0 : o.getInt(vertical ? AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+        int h = o == null ? 0 : o.getInt(vertical ? AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+        return new int[]{w > 0 ? w : (Integer) fila[2], h > 0 ? h : (Integer) fila[3]};
+    }
+
+    /**
+     * Cuál suplemento le toca a un bloque de uno por uno: el primero que
+     * pusiste, el primero de la lista; el segundo, el segundo… Fijo por lugar
+     * y no "el que falta": si cambiara al tocarlo, un doble toque anotaría otro.
+     */
+    private static int lugar(Context ctx, AppWidgetManager mgr, int id) {
+        int n = 0;
+        for (Object[] f : TABLA) {
+            if (!((String) f[1]).startsWith("sup")) continue;
+            for (int x : mgr.getAppWidgetIds(new ComponentName(ctx, (Class<?>) f[0]))) {
+                if (x < id && ("sup1".equals(f[1]) || tamano(ctx, mgr, x, f)[0] < 115)) n++;
+            }
+        }
+        return n;
+    }
+
+    /** La fila de la tabla de un widget ya puesto, por su número. */
+    static Object[] filaDe(AppWidgetManager mgr, int id) {
+        android.appwidget.AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
+        if (info != null) for (Object[] f : TABLA) if (((Class<?>) f[0]).getName().equals(info.provider.getClassName())) return f;
+        return TABLA[4];
+    }
+
     static void pintar(Context ctx, AppWidgetManager mgr, int id, Object[] fila) {
         float d = ctx.getResources().getDisplayMetrics().density;
         String tipo = (String) fila[1];
-        Bundle o = mgr.getAppWidgetOptions(id);
-        boolean vertical = ctx.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
-        int wdp = o == null ? 0 : o.getInt(vertical ? AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
-        int hdp = o == null ? 0 : o.getInt(vertical ? AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-        if (wdp <= 0) wdp = (Integer) fila[2];
-        if (hdp <= 0) hdp = (Integer) fila[3];
+        int[] dp = tamano(ctx, mgr, id, fila);
+        int wdp = dp[0], hdp = dp[1];
         // Un tope, para no pasarle al sistema una imagen enorme.
         int w = Math.min(Math.round(wdp * d), 1400), h = Math.min(Math.round(hdp * d), 1000);
 
-        int indice = 0;
-        if ("sup1".equals(tipo)) {
-            // Cada bloque de un suplemento muestra uno distinto: el primero que
-            // pusiste, el primero de la lista; el segundo, el segundo…
-            int[] ids = mgr.getAppWidgetIds(new ComponentName(ctx, (Class<?>) fila[0]));
-            Arrays.sort(ids);
-            indice = Math.max(0, Arrays.binarySearch(ids, id));
-        }
         String hoy = WidgetAcciones.hoy();
         JSONObject est = estado(ctx);
-        // La semana de los suplementos necesita las tomas de los días de antes.
-        if ("sup7".equals(tipo)) { try { est.put("_tomas", WidgetAcciones.tomas(ctx)); } catch (Exception e) { /* sin historia */ } }
-        WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, tipo, w, h, est, hoy, WidgetAcciones.tomasDe(ctx, hoy), "descanso".equals(tipo) ? descansoVivo(ctx) : null, indice, false);
+        // Los últimos siete días de los suplementos salen de las tomas del teléfono.
+        if (tipo.startsWith("sup")) { try { est.put("_tomas", WidgetAcciones.tomas(ctx)); } catch (Exception e) { /* sin historia */ } }
+        WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, tipo, w, h, est, hoy, WidgetAcciones.tomasDe(ctx, hoy), "descanso".equals(tipo) ? descansoVivo(ctx) : null,
+            tipo.startsWith("sup") ? lugar(ctx, mgr, id) : 0, false, WidgetAjustes.estilo(ctx, id), WidgetAjustes.trasluz(ctx, id));
 
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_zonas);
         v.setImageViewBitmap(R.id.modus_widget_imagen, p.bmp);
         v.setOnClickPendingIntent(R.id.today_widget_root, intento(ctx, p.raiz));
+        v.setContentDescription(R.id.today_widget_root, p.dice);
         v.setViewPadding(R.id.wz, p.pl, p.pt, p.pr, p.pb);
         for (int f = 0; f < 4; f++) {
             v.setViewVisibility(FILAS[f], f < p.filas ? View.VISIBLE : View.GONE);
@@ -152,6 +180,7 @@ public abstract class ModusWidget extends AppWidgetProvider {
                 if (hay) {
                     String a = p.acciones[f * 5 + k];
                     v.setOnClickPendingIntent(ZONAS[f][k], intento(ctx, a == null ? p.raiz : a));
+                    v.setContentDescription(ZONAS[f][k], p.rotulos[f * 5 + k]);
                 }
             }
         }
@@ -176,7 +205,7 @@ public abstract class ModusWidget extends AppWidgetProvider {
         try {
             AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
             for (Object[] fila : TABLA) {
-                if (tipo != null && !tipo.equals(fila[1])) continue;
+                if (tipo != null && !((String) fila[1]).startsWith(tipo)) continue;
                 for (int id : mgr.getAppWidgetIds(new ComponentName(ctx, (Class<?>) fila[0]))) {
                     try { pintar(ctx, mgr, id, fila); } catch (Exception e) { /* un widget roto no frena a los demás */ }
                 }
@@ -194,12 +223,16 @@ public abstract class ModusWidget extends AppWidgetProvider {
 
     @Override
     public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, Bundle opciones) {
-        try { pintar(ctx, mgr, id, filaDe(getClass())); } catch (Exception e) { /* ignorado a propósito */ }
+        Object[] fila = filaDe(getClass());
+        try { pintar(ctx, mgr, id, fila); } catch (Exception e) { /* ignorado a propósito */ }
+        // Al achicarlo o agrandarlo puede cambiar qué suplemento le toca a los demás.
+        if (((String) fila[1]).startsWith("sup")) pintarLos(ctx, "sup");
     }
 
     // Al sacar un bloque de suplemento, los que quedan se reacomodan.
     @Override
     public void onDeleted(Context ctx, int[] ids) {
-        if ("sup1".equals(filaDe(getClass())[1])) pintarLos(ctx, "sup1");
+        for (int id : ids) WidgetAjustes.olvidar(ctx, id);
+        if (((String) filaDe(getClass())[1]).startsWith("sup")) pintarLos(ctx, "sup");
     }
 }

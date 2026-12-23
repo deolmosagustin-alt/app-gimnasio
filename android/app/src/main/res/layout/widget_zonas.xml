@@ -13,7 +13,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:contentDescription="@string/app_name"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
         android:src="@drawable/widget_background"/>
 
     <Chronometer
