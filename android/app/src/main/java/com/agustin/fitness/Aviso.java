@@ -20,8 +20,19 @@ import org.json.JSONObject;
 final class Aviso {
     private Aviso() {}
 
-    /** Apagado hasta que se apruebe el diseño: con false, las notificaciones salen como siempre. */
-    static boolean diseno = false;
+    // Los interruptores del descanso. Los manda la app (DISENO_AVISOS en
+    // src/avisos.js, por RestTimerPlugin.configurar) y quedan guardados: así
+    // se cambian sin un APK nuevo. Sin configurar, todo sale como siempre.
+    private static android.content.SharedPreferences ajustes(Context c) { return c.getSharedPreferences("modusfit_diseno", Context.MODE_PRIVATE); }
+
+    static void configurar(Context c, boolean descanso, boolean chip) {
+        ajustes(c).edit().putBoolean("descanso", descanso).putBoolean("chip", chip).commit();
+    }
+
+    /** El descanso con diseño. */
+    static boolean diseno(Context c) { return ajustes(c).getBoolean("descanso", false); }
+    /** En Android 16: la del sistema con su chip en la barra, o el diseño entero sin chip. */
+    static boolean chip(Context c) { return ajustes(c).getBoolean("chip", false); }
 
     interface Intentos { PendingIntent de(String accion, int lugar); }
 
@@ -81,7 +92,7 @@ final class Aviso {
      * bloqueada y no acepta vistas propias. En lo demás, el diseño propio.
      */
     static boolean conDiseno(Context c, String estado) {
-        return diseno && ("fin".equals(estado) || !enVivo(c));
+        return diseno(c) && ("fin".equals(estado) || !chip(c) || !enVivo(c));
     }
 
     /** Sólo para las pruebas: Robolectric no sabe si están permitidas. */

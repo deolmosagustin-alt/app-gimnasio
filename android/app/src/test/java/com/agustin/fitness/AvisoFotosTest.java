@@ -48,12 +48,12 @@ public class AvisoFotosTest {
     @Before public void antes() {
         ctx = ApplicationProvider.getApplicationContext();
         carpeta = System.getenv("WIDGETS_FOTOS");
-        Aviso.diseno = true;
+        Aviso.configurar(ctx, true, true);
         Aviso.enVivoDePrueba = true;
         android.os.SystemClock.setCurrentTimeMillis(System.currentTimeMillis());
         Shadows.shadowOf((android.app.Application) ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
     }
-    @After public void despues() { Aviso.diseno = false; Aviso.enVivoDePrueba = null; }
+    @After public void despues() { Aviso.enVivoDePrueba = null; }
 
     static JSONObject descanso(String estado, int color) throws Exception {
         long ahora = System.currentTimeMillis();
@@ -128,7 +128,7 @@ public class AvisoFotosTest {
         Aviso.enVivoDePrueba = false;
         for (String e : new String[]{"corre", "pausa"}) foto("sinchip-" + e, publicada(descanso(e, DIA)), true);
         // Cómo sale hoy, para comparar.
-        Aviso.diseno = false;
+        Aviso.configurar(ctx, false, true);
         for (String e : new String[]{"corre", "pausa", "fin"}) foto("hoy-" + e, publicada(descanso(e, DIA)), true);
     }
 
@@ -162,7 +162,9 @@ public class AvisoFotosTest {
         if (Build.VERSION.SDK_INT >= 36) assertEquals("en Android 16 corre como Live Update", null, n.contentView);
         else assertNotNull(n.contentView);
         assertNotNull("terminado, con el diseño", publicada(descanso("fin", DIA)).contentView);
-        Aviso.diseno = false;
+        Aviso.configurar(ctx, true, false);
+        assertNotNull("sin chip, el diseño también en Android 16", publicada(descanso("corre", DIA)).contentView);
+        Aviso.configurar(ctx, false, false);
         assertEquals("apagado, como siempre", null, publicada(descanso("fin", DIA)).contentView);
     }
 }

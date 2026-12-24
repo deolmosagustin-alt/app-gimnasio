@@ -171,5 +171,14 @@
                      +15 s, Reiniciar, Cerrar) y la alarma del final (plugin v13,
                      ver Descanso.java). Sólo la propia app le manda intents.  -->
         <receiver android:name=".RestTimerReceiver" android:exported="false"/>
+        <!--  Los carteles programados (plugin v17, ver Avisos.java): su hora,
+                     y el reinicio o la actualización, que borran las alarmas.  -->
+        <receiver android:name=".AvisosReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

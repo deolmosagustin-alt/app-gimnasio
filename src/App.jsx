@@ -80,6 +80,7 @@ import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS
 import { ULTIMA_NOVEDAD, anotarAsomo, hastaDonde, novedadesDesde, puedeAsomarse, valeLaPena } from "./novedades.js";
 import { FUNCIONES as FUNCIONES_DE_LA_APP } from "./funciones.js";
 import { pesoGrande, resumenPendiente } from "./resumen-datos.js";
+import { DISENO_AVISOS, cartelRecordatorio, cartelSemana, cartelMes, cartelLlego, cartelReto, cartelPaso } from "./avisos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { detalleDeLaPregunta, respuestaExacta } from "./kettle-pregunta.js";
@@ -11583,7 +11584,22 @@ let VERSION_PLUGIN_DESCANSO = null;
 async function versionPluginDescanso() {
   if (VERSION_PLUGIN_DESCANSO != null) return VERSION_PLUGIN_DESCANSO;
   try { const r = await RestTimerNotification.info(); VERSION_PLUGIN_DESCANSO = Number(r?.version) || 10; } catch { VERSION_PLUGIN_DESCANSO = 10; }
+  if (VERSION_PLUGIN_DESCANSO >= 17) RestTimerNotification.configurar({ descanso: DISENO_AVISOS.descanso, chip: DISENO_AVISOS.chip }).catch(() => {});
   return VERSION_PLUGIN_DESCANSO;
+}
+// LOS CARTELES (plugin v17, src/avisos.js): dice si los publicó el teléfono con
+// su diseño. Con un APK anterior, o apagados en DISENO_AVISOS, contesta false y
+// quien llama los manda como siempre, por LocalNotifications.
+async function avisarConDiseno(cual, carteles) {
+  if (!Capacitor.isNativePlatform() || !DISENO_AVISOS[cual] || !carteles.length || carteles.some((c) => !c)) return false;
+  if ((await versionPluginDescanso()) < 17) return false;
+  try { await RestTimerNotification.avisar({ avisos: carteles }); return true; } catch { return false; }
+}
+// Fuera el aviso, lo haya programado quien lo haya programado.
+async function quitarAvisos(ids) {
+  if (!Capacitor.isNativePlatform()) return;
+  await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) }).catch(() => {});
+  if ((await versionPluginDescanso()) >= 17) await RestTimerNotification.quitarAvisos({ ids }).catch(() => {});
 }
 // Hasta el APK con el plugin v12, @capacitor/filesystem cerraba la app al
 // escribir cualquier archivo (Kotlin viejo forzado en build.gradle). Con un
@@ -35375,18 +35391,20 @@ function useAvisosSociales(uid, logs, activo, unidad = "kg") {
             const id = `paso_${otro}_${r.key}`;
             if (avisados.has(id)) continue;
             avisados.add(id);
-            nuevas.push({ id, title: `${await nombreDe(otro)} te pasó en ${String(r.label).toLowerCase()}`, body: `${r.theirs.tier} ${r.theirs.sub} contra tu ${r.mine ? `${r.mine.tier} ${r.mine.sub}` : "nada todavía"}. En el mano a mano ves qué te falta.` });
+            nuevas.push({ id, title: `${await nombreDe(otro)} te pasó en ${String(r.label).toLowerCase()}`, body: `${r.theirs.tier} ${r.theirs.sub} contra tu ${r.mine ? `${r.mine.tier} ${r.mine.sub}` : "nada todavía"}. En el mano a mano ves qué te falta.`,
+              cartel: cartelPaso({ id: numeroDeAviso(id), nombre: await nombreDe(otro), musculo: r.label, suyo: `${r.theirs.tier} ${r.theirs.sub}`, tuyo: r.mine ? `${r.mine.tier} ${r.mine.sub}` : null }) });
           }
         }
         for (const r of await listRetosRecibidos(uid, lunesDeEstaSemana())) {
           const id = `reto_${r.id}`;
           if (avisados.has(id)) continue;
           avisados.add(id);
-          nuevas.push({ id, title: `${await nombreDe(r.fromUid)} te retó`, body: `Superá su ${r.reps} × ${conComa(kgToDisplay(r.kg, unidad))} ${weightLabel(unidad)} en ${r.exerciseName} antes del domingo.` });
+          nuevas.push({ id, title: `${await nombreDe(r.fromUid)} te retó`, body: `Superá su ${r.reps} × ${conComa(kgToDisplay(r.kg, unidad))} ${weightLabel(unidad)} en ${r.exerciseName} antes del domingo.`,
+            cartel: cartelReto({ id: numeroDeAviso(id), nombre: await nombreDe(r.fromUid), marca: `${r.reps} × ${conComa(kgToDisplay(r.kg, unidad))} ${weightLabel(unidad)}`, ejercicio: r.exerciseName }) });
         }
         if (nuevas.length) {
           if (Capacitor.isNativePlatform()) await LocalNotifications.createChannel({ id: "modusfit-social-v1", name: "Avisos de Social", description: "Cuando un amigo te pasa en un músculo o te reta", importance: 3 }).catch(() => {});
-          await LocalNotifications.schedule({
+          if (!(await avisarConDiseno("social", nuevas.slice(0, 3).map((n) => n.cartel)))) await LocalNotifications.schedule({
             notifications: nuevas.slice(0, 3).map((n) => ({ id: numeroDeAviso(n.id), title: n.title, body: n.body, channelId: "modusfit-social-v1", smallIcon: "ic_stat_modusfit", iconColor: "#8B5CF6", group: "modusfit-social", extra: { ir: "social" }, schedule: { at: new Date(Date.now() + 1500) } })),
           });
         }
@@ -35438,11 +35456,11 @@ function useAvisoAmigoEntrena(uid, activo) {
           const nombre = String((await getPublicBasic(otro))?.name || "Un amigo").split(" ")[0];
           const dia = enCurso.dayKey && full?.activeRoutineSnapshot?.days?.[enCurso.dayKey]?.label;
           const hora = horaAR(enCurso.startedAt);
-          nuevas.push({ id, title: `${nombre} empezó a entrenar`, body: `${dia ? `${dia}, ` : ""}entró a las ${hora}. Mandale un aplauso en la planilla.` });
+          nuevas.push({ id, title: `${nombre} empezó a entrenar`, body: `${dia ? `${dia}, ` : ""}entró a las ${hora}. Mandale un aplauso en la planilla.`, cartel: cartelLlego({ id: numeroDeAviso(`entrena_${id}`), nombre, dia, hora }) });
         }
         if (nuevas.length) {
           if (Capacitor.isNativePlatform()) await LocalNotifications.createChannel({ id: "modusfit-social-v1", name: "Avisos de Social", description: "Cuando un amigo te pasa en un músculo, te reta o empieza a entrenar", importance: 3 }).catch(() => {});
-          await LocalNotifications.schedule({
+          if (!(await avisarConDiseno("social", nuevas.slice(0, 3).map((n) => n.cartel)))) await LocalNotifications.schedule({
             notifications: nuevas.slice(0, 3).map((n) => ({ id: numeroDeAviso(`entrena_${n.id}`), title: n.title, body: n.body, channelId: "modusfit-social-v1", smallIcon: "ic_stat_modusfit", iconColor: "#8B5CF6", group: "modusfit-social", extra: { ir: "social" } })),
           });
         }
@@ -36689,14 +36707,14 @@ export default function App() {
     const ids = [9200, 9201, 9202, 9203, 9204, 9205, 9206];
     (async () => {
       try {
-        await LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) }).catch(() => {});
+        await quitarAvisos(ids);
         const sched = cronogramaDe(profile);
         if (!st.reminderEnabled || !sched) return;
         await LocalNotifications.createChannel({ id: "modusfit-reminder-v1", name: "Recordatorio de entrenamiento", description: "Aviso los días que te toca entrenar", importance: 4, vibration: true }).catch(() => {});
         // El botón del recordatorio: abre la app con la sesión iniciada.
         await LocalNotifications.registerActionTypes({ types: [{ id: "recordatorio", actions: [{ id: "iniciar", title: "Iniciar sesión" }] }] }).catch(() => {});
         const [hh, mm] = String(st.reminderTime || "18:00").split(":").map(Number);
-        const notifs = [];
+        const notifs = [], carteles = [];
         for (let i = 0; i < 7; i++) {
           const d = new Date();
           d.setDate(d.getDate() + i);
@@ -36717,6 +36735,7 @@ export default function App() {
             n ? `${n} ${n === 1 ? "ejercicio" : "ejercicios"}${minutos ? `, unos ${minutos} minutos` : ""}` : null,
             hace != null ? (hace <= 1 ? "La última vez fue ayer" : `La última vez fue hace ${hace} días`) : null,
           ].filter(Boolean);
+          carteles.push(cartelRecordatorio({ id: ids[i], cuando: d.getTime(), dia: label, color: dia?.color, ejercicios: n, minutos, hace, dayKey }));
           notifs.push({
             id: ids[i], smallIcon: "ic_stat_modusfit", iconColor: dia?.color || "#14B8A6",
             title: `Hoy toca ${label}`,
@@ -36729,7 +36748,7 @@ export default function App() {
             schedule: { at: d, allowWhileIdle: true },
           });
         }
-        if (notifs.length) {
+        if (notifs.length && !(await avisarConDiseno("recordatorio", carteles))) {
           await LocalNotifications.schedule({ notifications: notifs });
         }
       } catch (e) { console.warn("[notif] recordatorio:", e); }
@@ -36737,6 +36756,10 @@ export default function App() {
     // eslint-disable-next-line
   }, [profile?.settings?.reminderEnabled, profile?.settings?.reminderTime, profile?.routines, profile?.activeRoutineId, activeProfile]);
 
+  const notifCtxRef = useRef(null); // el perfil y las marcas de ahora (se pone al día más abajo)
+  // Sólo con el diseño prendido los avisos llevan números; si no, no hace
+  // falta reprogramarlos al terminar cada sesión.
+  const sesionesDelCartel = DISENO_AVISOS.resumenes ? profile?.trainingSessions : null;
   // RESUMEN SEMANAL — aviso nativo de RESPALDO: si domingo es día de
   // entrenar según tu agenda, lo programamos tarde (22:00) por si no abrís
   // la app ese día para que dispare el resumen "en vivo" (ver
@@ -36749,7 +36772,7 @@ export default function App() {
     const st = getProfileSettings(profile);
     (async () => {
       try {
-        await LocalNotifications.cancel({ notifications: [{ id: 9300 }] }).catch(() => {});
+        await quitarAvisos([9300]);
         if (!st.weeklyRecapEnabled) return;
         const sched = cronogramaDe(profile);
         const now = new Date();
@@ -36767,6 +36790,10 @@ export default function App() {
         try { if (localStorage.getItem(claveDeSemana(localDateStr(sunday), activeProfile))) return; } catch { /* sin almacenamiento */ }
         if (sunday.getTime() <= Date.now()) return; // ya pasó — la próxima corrida de este efecto reprograma para el domingo siguiente
         await LocalNotifications.createChannel({ id: "modusfit-recap-v1", name: "Resumen semanal", description: "Cómo te fue en la semana", importance: 3, vibration: true }).catch(() => {});
+        // Con diseño lleva los números de la semana hasta acá: por eso se
+        // vuelve a armar cada vez que termina una sesión.
+        const recapSemana = DISENO_AVISOS.resumenes ? computeWeekRecap(notifCtxRef.current?.logs || {}, profile?.trainingSessions || [], diasPlaneados(profile), sunday) : null;
+        if (await avisarConDiseno("resumenes", [cartelSemana({ id: 9300, cuando: sunday.getTime(), recap: recapSemana, unidad: st.weightUnit })])) return;
         await LocalNotifications.schedule({
           notifications: [{
             id: 9300, smallIcon: "ic_stat_modusfit",
@@ -36785,22 +36812,24 @@ export default function App() {
     // resumenPendiente).
     (async () => {
       try {
-        await LocalNotifications.cancel({ notifications: [{ id: 9301 }, { id: 9302 }] }).catch(() => {});
+        await quitarAvisos([9301, 9302]);
         if (!st.weeklyRecapEnabled) return;
         const ahora = new Date();
         const primeroMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1, 11, 0, 0, 0);
         const primeroAnio = new Date(ahora.getFullYear() + 1, 0, 1, 11, 0, 0, 0);
         await LocalNotifications.createChannel({ id: "modusfit-recap-v1", name: "Resumen semanal", description: "Cómo te fue en la semana", importance: 3, vibration: true }).catch(() => {});
+        const recapMes = DISENO_AVISOS.resumenes ? computePrefixRecap(notifCtxRef.current?.logs || {}, profile?.trainingSessions || [], localDateStr(ahora).slice(0, 7)) : null;
+        const mesConDiseno = await avisarConDiseno("resumenes", [cartelMes({ id: 9301, cuando: primeroMes.getTime(), recap: recapMes, anio: ahora.getFullYear(), mes: ahora.getMonth(), unidad: st.weightUnit })]);
         await LocalNotifications.schedule({
           notifications: [
-            { id: 9301, smallIcon: "ic_stat_modusfit", title: `Cerró ${MONTH_LABELS[ahora.getMonth()].toLowerCase()}`, body: "Tocá para ver tu mes: sesiones, volumen y qué días entrenaste.", channelId: "modusfit-recap-v1", schedule: { at: primeroMes, allowWhileIdle: true } },
+            ...(mesConDiseno ? [] : [{ id: 9301, smallIcon: "ic_stat_modusfit", title: `Cerró ${MONTH_LABELS[ahora.getMonth()].toLowerCase()}`, body: "Tocá para ver tu mes: sesiones, volumen y qué días entrenaste.", channelId: "modusfit-recap-v1", schedule: { at: primeroMes, allowWhileIdle: true } }]),
             ...(Number(st.tuAnioVisto) >= ahora.getFullYear() ? [] : [{ id: 9302, smallIcon: "ic_stat_modusfit", title: `Cerró tu ${ahora.getFullYear()}`, body: "Tocá para ver todo lo que entrenaste este año.", channelId: "modusfit-recap-v1", schedule: { at: primeroAnio, allowWhileIdle: true } }]),
           ],
         });
       } catch (e) { console.warn("[notif] resúmenes de mes/año:", e); }
     })();
     // eslint-disable-next-line
-  }, [profile?.settings?.weeklyRecapEnabled, profile?.settings?.reminderTime, profile?.routines, profile?.activeRoutineId, activeProfile]);
+  }, [profile?.settings?.weeklyRecapEnabled, profile?.settings?.reminderTime, profile?.routines, profile?.activeRoutineId, activeProfile, sesionesDelCartel]);
 
   // BUG FIX (reporte: "el resumen semanal manda la notificación pero al
   // clickearla no aparece nada"). No había NINGÚN listener de notificaciones
@@ -36817,7 +36846,6 @@ export default function App() {
   // El listener se registra UNA vez y se limpia al desmontar; se lee el
   // perfil por ref para no re-registrarlo en cada cambio de estado.
 
-  const notifCtxRef = useRef(null);
   // La ref se actualiza en un efecto, no durante el render (escribir una ref
   // mientras se renderiza rompe las reglas de React y el lint lo marca).
   useEffect(() => { notifCtxRef.current = { profile, logs }; });
@@ -36843,7 +36871,8 @@ export default function App() {
     if (!Capacitor.isNativePlatform()) return;
     let handle = null;
     let vivo = true;
-    LocalNotifications.addListener("localNotificationActionPerformed", (evento) => {
+    let cartel = null;
+    const alTocar = (evento) => {
       const id = evento?.notification?.id;
       if (id === 9300) {
         const ctx = notifCtxRef.current || {};
@@ -36872,10 +36901,16 @@ export default function App() {
         return;
       }
       if (id === 9002 || (id >= 9200 && id <= 9206) || (id >= 10000 && id < 11000)) setTab("rutina");
-    }).then((h) => {
+    };
+    LocalNotifications.addListener("localNotificationActionPerformed", alTocar).then((h) => {
       if (vivo) handle = h; else h.remove();
     }).catch((e) => console.warn("[notif] no se pudo escuchar los toques:", e?.message || e));
-    return () => { vivo = false; handle?.remove(); };
+    // Los carteles con diseño los publica el plugin del descanso (v17): su
+    // toque llega con la misma forma. Un APK anterior nunca manda el evento.
+    RestTimerNotification.addListener("aviso", alTocar).then((h) => {
+      if (vivo) cartel = h; else h.remove();
+    }).catch(() => {});
+    return () => { vivo = false; handle?.remove(); cartel?.remove(); };
   }, []);
 
   useEffect(() => {
@@ -37650,7 +37685,7 @@ export default function App() {
       if (Object.keys(cambios).length) handleUpdateProfile(cambios);
       if (abreAnio) {
         try { localStorage.setItem(clave(que.anio), "1"); } catch { /* sin almacenamiento */ }
-        if (Capacitor.isNativePlatform()) LocalNotifications.cancel({ notifications: [{ id: 9302 }] }).catch(() => {});
+        if (Capacitor.isNativePlatform()) quitarAvisos([9302]);
         recapMostradoRef.current = true;
         setTuAnio(que.anio);
       } else if (que.tipo === "mes") {
@@ -37803,7 +37838,7 @@ export default function App() {
     try { if (localStorage.getItem(claveSemana)) return; } catch { /* sin almacenamiento */ }
     const recap = computeWeekRecap(logs, updatedTrainingSessions, diasPlaneados(profile));
     if (recap) { setWeeklyRecap(recap); try { localStorage.setItem(claveSemana, "1"); } catch { /* sin almacenamiento */ } }
-    if (Capacitor.isNativePlatform()) LocalNotifications.cancel({ notifications: [{ id: 9300 }] }).catch(() => {});
+    if (Capacitor.isNativePlatform()) quitarAvisos([9300]);
   };
   const handleEndSession = () => {
     // Pedido: "que cuando finalizas la sesión ya no sigan corriendo los

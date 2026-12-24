@@ -348,7 +348,7 @@ final class Descanso {
 
         Notification n = null;
         boolean propia = Aviso.conDiseno(c, estado);
-        if (Aviso.diseno && !propia) icono = AvisoDibujo.discoSolo(c, color, esPausa ? "pausa" : null);
+        if (Aviso.diseno(c) && !propia) icono = AvisoDibujo.discoSolo(c, color, esPausa ? "pausa" : null);
         if (Build.VERSION.SDK_INT >= 36 && !propia) {
             try {
                 Icon chico = Icon.createWithResource(c, iconoChico(c));
