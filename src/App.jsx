@@ -5,7 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import NumberFlow from "@number-flow/react";
 import { RelojQueGira } from "./reloj-que-gira.jsx";
 import { LazyMotion, m, MotionConfig } from "motion/react";
-import { despuesDelArranque } from "./arranque.js";
+import { despuesDelArranque, prepararDetras, estaDetras } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
@@ -18971,30 +18971,6 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // entrenar normal), `descargaPrevia` (la mirás antes de tiempo, desde
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
-let LISTA_DE_EJERCICIOS_ARMADA = false;
-// Con Rutina oculta no se arma (24/12): se calculaba entera al volver, en el
-// mismo cuadro del cambio de pestaña. Al volver, primero entra lo de arriba y la
-// lista llega cuando terminó de deslizarse, o al primer gesto. Va aparte para
-// que Rutina no se redibuje cada vez que se muestra o se esconde.
-// De a un ejercicio por rato libre, y no en una transición (React las junta: el
-// cambio de pestaña esperaba a que terminara la lista entera). Un gesto o una
-// sesión en curso la arman de una.
-function ArmarLista({ onArmar, entera = false }) {
-  const aLaVista = useContext(PestanaActiva);
-  useEffect(() => {
-    if (!aLaVista) return undefined;
-    let quitar = null, id = 0, vivo = true;
-    const paso = (gesto) => {
-      if (!vivo) return;
-      if (gesto === true || entera) { onArmar(Infinity); return; }
-      onArmar((n) => n + 1);
-      id = enRatoLibre(() => { quitar?.(); quitar = cuandoSeAquiete(paso); }, 300);
-    };
-    const suelta = despuesDelArranque(() => { quitar = cuandoSeAquiete(paso); });
-    return () => { vivo = false; suelta(); quitar?.(); cancelarRato(id); };
-  }, [aLaVista, entera, onArmar]);
-  return null;
-}
 // Cada tarjeta recibe sólo sus borradores y se redibuja sólo si cambió algo
 // suyo (24/12): antes, tocar + en una serie redibujaba todas las del día.
 const TarjetaQuieta = vistaEstable(ExerciseCard);
@@ -19002,12 +18978,9 @@ function borradoresDe(drafts, id) {
   return Object.fromEntries(Object.entries(drafts || {}).filter(([k]) => k.startsWith(`${id}_`)));
 }
 function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
-  // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
-  // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
-  // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
-  // primer dibujo demoraba la salida de la pantalla de carga; ahora se arma
-  // después, en una transición que no traba. Una sola vez por visita.
-  const [armados, setArmados] = useState(LISTA_DE_EJERCICIOS_ARMADA ? Infinity : 0);
+  // La lista de ejercicios se arma entera en el primer dibujo (24/12, "tarda un
+  // poquito en cargar todo"): de a uno se la veía aparecer, y en un teléfono alto
+  // está a la vista sin bajar. Lo que cuesta pasa detrás de la mancuerna.
   // Semana actual del ciclo — sólo hace falta el número (weekInCycle), para
   // que SetRow sepa si hay una meta cargada (modo "planned", ver
   // getPlannedTargetForWeek) para ESTA semana puntual.
@@ -19161,8 +19134,6 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
     onUpdateSettings({ extrasDeHoy: { fecha: hoyExtras, dias: { ...previo, [activeDay]: lista } } });
   };
   const [eligiendoExtra, setEligiendoExtra] = useState(false);
-  const listaYa = !!activeSession || !!goToDaySignal?.id;
-  const armarHasta = useCallback((n) => { if (n === Infinity) LISTA_DE_EJERCICIOS_ARMADA = true; setArmados(n); }, []);
   const day = useMemo(() => {
     const base = adaptacion ? diaDeAdaptacion(ROUTINE[activeDay]) : ROUTINE[activeDay];
     if (!base || !extrasDelDia.length) return base;
@@ -19569,9 +19540,8 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           key acá remontaba TODAS las tarjetas y se perdía su estado local
           (si estaba abierta, la nota a medio escribir, el calentamiento
           desplegado). Así se anima igual pero sin destruir nada. */}
-      {armados !== Infinity && <ArmarLista onArmar={armarHasta} entera={!!activeSession || armados >= day.exercises.length} />}
-      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={armados === Infinity || (typeof window !== "undefined" && window.innerWidth >= 1024) ? undefined : { minHeight: day.exercises.length * 78 }}>
-        {(armados > 0 || listaYa) && (() => {
+      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {(() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
           const estaCompleto = (g) => g.every((ex) => ex.sets.every((_, i) => (logs[`${ex.id}_${i}`] || []).some((h) => h.date === today && !h.deload)));
@@ -19590,7 +19560,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           // Número de cada ejercicio en el día (01, 02…): las superseries
           // cuentan cada ejercicio, igual que se cuentan al hacerlas.
           const primeroDe = groups.map((_, i) => 1 + groups.slice(0, i).reduce((n, g) => n + g.length, 0));
-          return (listaYa ? groups : groups.slice(0, armados)).map((group, gi) => {
+          return groups.map((group, gi) => {
             // Descanso ENTRE ejercicios (opción, ver
             // settings.restBetweenExercises). Antes esto dibujaba un
             // cronómetro NUEVO entre tarjeta y tarjeta; ahora al guardar la
@@ -35056,7 +35026,10 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // tarea de React), y en el siguiente rato libre se calcula lo que se ve
   // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
   // procesador 4 veces más lento; así son dos más cortas.
-  const [etapa, setEtapa] = useState(activa ? 2 : 0);
+  // Detrás de la mancuerna (24/12) no hay a quién trabarle nada: directo a la
+  // etapa que calcula, entera, y se guarda apenas pasó un cuadro.
+  const [detras] = useState(estaDetras);
+  const [etapa, setEtapa] = useState(activa ? 2 : detras ? 1 : 0);
   const caja = useRef(null);
   const piezas = useRef([]);
   useEffect(() => {
@@ -35070,6 +35043,7 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
     }
     // En tandas: suelta piezas y las mide hasta juntar unos 20 ms, y sigue en
     // el próximo rato libre. Un teléfono rápido la arma en dos o tres.
+    if (detras) { const c = requestAnimationFrame(() => setEtapa(2)); return () => cancelAnimationFrame(c); }
     let id = 0, t = 0;
     const tanda = () => {
       const desde = performance.now();
@@ -35083,7 +35057,7 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
     };
     tanda();
     return () => { cancelarRato(id); clearTimeout(t); };
-  }, [etapa]);
+  }, [etapa, detras]);
   // Si la abrís a mitad de camino, se suelta todo antes de que se vea.
   useLayoutEffect(() => { if (activa) piezas.current.splice(0).forEach(soltarPieza); }, [activa]);
   const precalentando = !activa && etapa === 1;
@@ -35512,24 +35486,6 @@ function useMantenerPantalla(activo) {
 // lleva una píldora detrás del ícono (el patrón de Android y de iOS 18) y el
 // rótulo pasa a minúscula y más grande, que se lee sin esfuerzo.
 // Cada pestaña conserva su color propio (ver NAV_TABS): la píldora lo toma.
-// CUANDO SE AQUIETE EL CAMBIO DE PESTAÑA (24/12): la lista de ejercicios no
-// compite con un cambio en curso. Tocar o deslizar la página la adelanta: nunca
-// bajás a una lista vacía.
-const CAMBIO_MS = 1100;
-let ULTIMO_CAMBIO = -CAMBIO_MS;
-function anotarCambio() { ULTIMO_CAMBIO = performance.now(); }
-function cuandoSeAquiete(cb) {
-  let t = 0, hecho = false;
-  const eventos = ["pointerdown", "touchstart", "wheel", "keydown"];
-  const soltar = () => { clearTimeout(t); eventos.forEach((e) => window.removeEventListener(e, gesto, true)); };
-  const correr = (porGesto = false) => { if (hecho) return; hecho = true; soltar(); cb(porGesto); };
-  function gesto(e) { if (!e.target?.closest?.(".barra-pestanas")) correr(true); }
-  const mirar = () => { const falta = ULTIMO_CAMBIO + CAMBIO_MS - performance.now(); if (falta > 0) t = setTimeout(mirar, falta); else correr(); };
-  eventos.forEach((e) => window.addEventListener(e, gesto, { capture: true, passive: true }));
-  mirar();
-  return () => { hecho = true; soltar(); };
-}
-
 // La barra contesta el toque sola (24/12): lo tocado es estado suyo, así el
 // primer cuadro la muestra movida sin redibujar App ni la pestaña que dejás
 // (eran 0,1 a 0,3 s antes de que se viera algo). La pestaña se cambia recién
@@ -35544,7 +35500,6 @@ function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   useEffect(() => { if (!pedida) return undefined; const t = setTimeout(() => setPedida(null), 4000); return () => clearTimeout(t); }, [pedida]);
   const tab = pedida || tabActual;
   const setTab = (t) => {
-    anotarCambio();
     const n = ++turno.current;
     setPedida(t === tabActual ? null : t);
     requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
@@ -36550,7 +36505,11 @@ export default function App() {
     // el procesador 4 veces más lento, la tarea más larga de la primera
     // visita: Social de 0,52 a 0,1 s, Rutinas de 0,39 a 0,19 y Kettle de
     // 0,23 a 0,11.
-    const orden = ["progreso", "social", "rutinas", "entrenador_ia"];
+    // Primero, las que entren detrás de la mancuerna (24/12, "prefiero que
+    // cargue un poco más si después no se traba"; prepararDetras corta a tiempo).
+    // Las que no entren, como antes: después, de a una y de a poco.
+    let orden = ["progreso", "social", "rutinas", "entrenador_ia"];
+    const quitarDetras = prepararDetras(orden.map((t) => () => flushSync(() => setVisitadas((v) => (v.has(t) ? v : new Set(v).add(t))))), (hechas) => { orden = orden.slice(hechas); });
     let vivo = true, espera = 0, ocio = 0;
     const ocioso = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 2500 }) : window.setTimeout(fn, 200));
     const cancelarOcio = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
@@ -36569,7 +36528,7 @@ export default function App() {
       }, k === 0 ? 1500 : 700);
     };
     siguiente(0);
-    return () => { vivo = false; window.clearTimeout(espera); cancelarOcio(ocio); };
+    return () => { vivo = false; quitarDetras(); window.clearTimeout(espera); cancelarOcio(ocio); };
   }, [hayPerfilParaPestanas]);
   const [tuAnio, setTuAnio] = useState(null); // cuándo sale: resumenPendiente, más abajo
   // Si esta cuenta es Premium (con el cobro apagado, nadie lo es ni lo
