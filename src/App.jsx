@@ -3023,6 +3023,7 @@ const ANIMATION_CSS = letraEscalable(`
    hasta que te acercás (content-visibility): al cambiar de pestaña el
    navegador recalculaba el estilo de la pestaña entera, también lo de abajo
    de todo, y era la mayor parte del corte. */
+[data-espera] { visibility: hidden !important; }
 .pestana-guardada > * + * { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 .barra-pestanas { view-transition-name: barra-pestanas; }
 /* TU AÑO (TuAnio): el único lugar de la app con colores fuertes de fondo, a
@@ -35039,7 +35040,17 @@ function piezasDe(el, nivel = 0) {
   });
 }
 const trabar = (p) => p.style.setProperty("content-visibility", "hidden", "important");
-const soltarPieza = (p) => p.style.removeProperty("content-visibility");
+const soltarPieza = (p) => {
+  p.style.removeProperty("content-visibility");
+  for (let e = p; e?.hasAttribute?.("data-espera"); e = e.parentElement) e.removeAttribute("data-espera");
+};
+// Mientras espera, ni la pieza ni su tarjeta se ven: vacías, asomaban como una
+// raya o un marco hueco. La tarjeta que ya tiene algo adentro queda como está.
+function esconderLoQueEspera(piezas, caja) {
+  const arriba = (p) => { const l = []; for (let e = p; e && e !== caja; e = e.parentElement) l.push(e); return l; };
+  const conAlgo = new Set(piezas.length ? arriba(piezas[0]).slice(1) : []);
+  piezas.forEach((p) => arriba(p).forEach((e) => { if (!conAlgo.has(e)) e.setAttribute("data-espera", ""); }));
+}
 const enRatoLibre = (fn, tope) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: tope }) : window.setTimeout(fn, 60));
 const cancelarRato = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
 
@@ -35059,10 +35070,15 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
   // procesador 4 veces más lento; así son dos más cortas.
   const [etapa, setEtapa] = useState(activa ? 2 : 0);
+  // Una vez que se vio, ya no se arma de antemano.
+  const [vista, setVista] = useState(activa);
+  if (activa && !vista) setVista(true);
   const caja = useRef(null);
   const piezas = useRef([]);
+  const armada = useRef(false); // ya se empezó a calcular, o ya se vio
   useEffect(() => {
-    if (etapa === 2) return undefined;
+    if (etapa === 2 || vista) return undefined;
+    if (etapa === 1) armada.current = true;
     if (etapa === 0) {
       const ocio = enRatoLibre(() => {
         if (caja.current?.hidden) { piezas.current = piezasDe(caja.current); piezas.current.forEach(trabar); }
@@ -35085,10 +35101,31 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
     };
     tanda();
     return () => { cancelarRato(id); clearTimeout(t); };
-  }, [etapa]);
-  // Si la abrís a mitad de camino, se suelta todo antes de que se vea.
-  useLayoutEffect(() => { if (activa) piezas.current.splice(0).forEach(soltarPieza); }, [activa]);
-  const precalentando = !activa && etapa === 1;
+  }, [etapa, vista]);
+  // Si la abrís antes de que esté armada, aparece de arriba para abajo, unas
+  // piezas por cuadro (24/12): toda junta era un corte de 0,4 s, casi todo de
+  // letras que el teléfono prepara por primera vez (también en Android). Lo que
+  // queda debajo de la pantalla se suelta sin calcularlo.
+  useLayoutEffect(() => {
+    if (!activa) return undefined;
+    const primera = !armada.current && ULTIMO_CAMBIO > 0;
+    armada.current = true;
+    if (primera && !piezas.current.length) { piezas.current = piezasDe(caja.current); piezas.current.forEach(trabar); }
+    esconderLoQueEspera(piezas.current, caja.current);
+    let id = 0, t = 0;
+    const cuadro = () => {
+      const desde = performance.now();
+      while (piezas.current.length && performance.now() - desde < 60) {
+        const p = piezas.current.shift();
+        soltarPieza(p);
+        if (p.getBoundingClientRect().top > window.innerHeight) piezas.current.splice(0).forEach(soltarPieza);
+      }
+      if (piezas.current.length) id = requestAnimationFrame(() => { t = setTimeout(cuadro, 0); });
+    };
+    cuadro();
+    return () => { cancelAnimationFrame(id); clearTimeout(t); piezas.current.splice(0).forEach(soltarPieza); };
+  }, [activa]);
+  const precalentando = !activa && etapa === 1 && !vista;
   return <PestanaActiva.Provider value={activa}><div ref={caja} className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
 // Las vistas de cada pestaña, que se redibujan sólo si cambió un dato suyo

@@ -35,7 +35,7 @@ const correr=async(url,c)=>{const x=await b.newContext({viewport:{width:390,heig
   const bot=ej(i).locator(t==="d"?".giro-dorso .foco-guardar":".giro-frente .foco-guardar").first();
   // el dato, apenas termina el toque: antes de que se pinte nada más
   yaEscrita.push(await bot.evaluate(el=>{const n=()=>JSON.stringify(Object.values(JSON.parse(localStorage.gym_profiles_v2))[0].logs);const a=n();el.click();return new Promise(r=>queueMicrotask(()=>r(n()!==a)))}))};
- for(const t of c.T){await paso(t);await z(c.rapido?0:900)}
+ for(const t of c.T){await paso(t);await z(c.rapido?250:900)}
  await z(2200);const o=await p.evaluate(async()=>{const idb=await new Promise(r=>{const q=indexedDB.open("gym_app_backup_v1");q.onsuccess=()=>{const d=q.result,out={};let f=0;const st=[...d.objectStoreNames];for(const s of st){const g=d.transaction(s).objectStore(s).get("profiles");g.onsuccess=()=>{out[s]=g.result;if(++f===st.length)r(out)}}};q.onerror=()=>r(null)});
   return{perfil:localStorage.gym_profiles_v2,idb:JSON.stringify(idb,(k,v)=>k==="savedAt"?0:v),descanso:localStorage.modusfit_active_rest_timers_v1,son:window.__son,vib:JSON.stringify(window.__vib),texto:document.querySelector("[data-pestana=rutina]").innerText}});
  await x.close();const logs=Object.values(JSON.parse(o.perfil))[0].logs;return{...o,err:err.join(),ya:yaEscrita,n:Object.values(logs).flat().filter(q=>q?.date==="2026-10-22").length,ult:JSON.stringify(Object.entries(logs).find(([k])=>k.endsWith("_0"))?.[1]?.at?.(-1))}};
