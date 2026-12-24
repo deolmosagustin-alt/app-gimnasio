@@ -50,7 +50,11 @@ async function probar({ fecha, nombre, boton }) {
   // El ciclo de muestra empieza el 14/09: el 22/10 es la semana 6 y el 5/11, la 8 (la descarga).
   await page.evaluate(() => { localStorage.setItem("gym_cycle_start_v2", "2026-09-14T15:00:00.000Z"); localStorage.setItem("modusfit_descarga_vista", new Date().toISOString().slice(0, 10)); });
   await page.goto(`${url}/?pestana=rutina`);
+  // El resumen del mes sale un rato después de que se va la pantalla de carga, si la visita de arriba no llegó a mostrarlo: se lo espera y se cierra.
+  await page.waitForFunction(() => !document.getElementById("arranque") && document.querySelector(".barra-pestanas"), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
+  const resumen = page.getByRole("button", { name: /^Cerrar/ });
+  if (await resumen.count()) await resumen.first().click().catch(() => {});
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press("Escape").catch(() => {});
     const saltar = page.getByRole("button", { name: /^(Saltar|Ahora no)$/ });

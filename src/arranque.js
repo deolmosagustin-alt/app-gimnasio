@@ -95,8 +95,40 @@ function cuandoEstePintada(cb) {
   };
   requestAnimationFrame(cuadro);
 }
+// LO QUE SE ARMA DETRÁS DE LA MANCUERNA (24/12): las pestañas, de a una, mientras
+// quede tiempo. TOPE_DETRAS_MS es lo máximo que la salida se puede demorar por
+// esto: no se empieza una si, tardando lo que tardó la más lenta, se pasaría.
+const TOPE_DETRAS_MS = 2500; // con 800 entraban 2 o 3 de 5 en un teléfono lento
+let detras = false, pasos = [], alFinal = null;
+export const estaDetras = () => detras;
+export function prepararDetras(lista, fin) {
+  if (arranqueQuitado) return () => {};
+  pasos = lista; alFinal = fin;
+  return () => { pasos = []; alFinal = null; };
+}
+const dosCuadros = () => new Promise((r) => {
+  const t = setTimeout(r, 400); // con la pantalla apagada no hay cuadros
+  requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); }));
+});
+async function armarDetras() {
+  const inicio = performance.now();
+  let peor = 0, hechas = 0;
+  detras = true;
+  try {
+    while (hechas < pasos.length && !arranqueQuitado) {
+      const desde = performance.now();
+      if (desde - inicio + peor > TOPE_DETRAS_MS) break;
+      pasos[hechas]();
+      hechas++;
+      await dosCuadros();
+      peor = Math.max(peor, performance.now() - desde);
+    }
+  } catch (e) { console.error(e); }
+  detras = false;
+  alFinal?.(hechas);
+}
 export function avisarListo() {
   const letra = document.fonts?.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]) : Promise.resolve();
-  letra.then(() => requestAnimationFrame(() => cuandoEstePintada(() => quitarArranque())));
+  letra.then(() => requestAnimationFrame(() => armarDetras().then(() => cuandoEstePintada(() => quitarArranque()))));
 }
 
