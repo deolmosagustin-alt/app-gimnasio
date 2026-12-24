@@ -48,7 +48,7 @@ public class AvisoFotosTest {
     @Before public void antes() {
         ctx = ApplicationProvider.getApplicationContext();
         carpeta = System.getenv("WIDGETS_FOTOS");
-        Aviso.configurar(ctx, true, "siempre");
+        Aviso.configurar(ctx, true, "siempre", true);
         Aviso.enVivoDePrueba = true;
         android.os.SystemClock.setCurrentTimeMillis(System.currentTimeMillis());
         Shadows.shadowOf((android.app.Application) ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
@@ -128,7 +128,7 @@ public class AvisoFotosTest {
         Aviso.enVivoDePrueba = false;
         for (String e : new String[]{"corre", "pausa"}) foto("sinchip-" + e, publicada(descanso(e, DIA)), true);
         // Cómo sale hoy, para comparar.
-        Aviso.configurar(ctx, false, "siempre");
+        Aviso.configurar(ctx, false, "siempre", true);
         for (String e : new String[]{"corre", "pausa", "fin"}) foto("hoy-" + e, publicada(descanso(e, DIA)), true);
     }
 
@@ -163,7 +163,7 @@ public class AvisoFotosTest {
         if (Build.VERSION.SDK_INT >= 36) assertEquals("en Android 16 corre como Live Update", null, n.contentView);
         else assertNotNull(n.contentView);
         assertNotNull("terminado, con el diseño", publicada(descanso("fin", DIA)).contentView);
-        Aviso.configurar(ctx, true, "afuera");
+        Aviso.configurar(ctx, true, "afuera", true);
         android.app.NotificationManager nm = ctx.getSystemService(android.app.NotificationManager.class);
         for (String e : new String[]{"corre", "pausa"}) {
             Descanso.guardar(ctx, descanso(e, DIA));
@@ -178,14 +178,21 @@ public class AvisoFotosTest {
                 assertTrue("sin sonar", (r.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0);
             }
         }
+        String[] mc = AvisoDibujo.metaYCuenta(new JSONObject().put("cuerpo", "").put("detalle", "Serie 3 de 4\nDescanso de 2:00\nTermina a las 18:30"));
+        assertEquals("sin meta", "", mc[0]);
+        assertEquals("3/4", mc[1]);
+        if (android.os.Build.VERSION.SDK_INT >= 36) {
+            for (String cuenta : new String[]{null, "1/1", "5/4", "3/40"}) assertEquals(null, Aviso.series(ctx, cuenta, DIA, false));
+            assertNotNull(Aviso.series(ctx, "1/4", DIA, true));
+        }
         nm.cancelAll();
         Descanso.repintar(ctx);
         assertEquals("si la sacaste, no vuelve", 0, nm.getActiveNotifications().length);
         Descanso.guardar(ctx, null);
         Descanso.enPrimerPlano = false;
-        Aviso.configurar(ctx, true, "nunca");
+        Aviso.configurar(ctx, true, "nunca", true);
         assertNotNull("sin chip, el diseño también en Android 16", publicada(descanso("corre", DIA)).contentView);
-        Aviso.configurar(ctx, false, "nunca");
+        Aviso.configurar(ctx, false, "nunca", true);
         assertEquals("apagado, como siempre", null, publicada(descanso("fin", DIA)).contentView);
     }
 }

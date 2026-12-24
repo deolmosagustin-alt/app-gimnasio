@@ -391,7 +391,18 @@ final class Descanso {
 
         Notification n = null;
         boolean propia = Aviso.conDiseno(c, estado);
-        if (Aviso.diseno(c) && !propia) icono = AvisoDibujo.discoSolo(c, color, esPausa ? "pausa" : null);
+        // La de Android, para leer de lejos con el teléfono bloqueado: el reloj arriba, el
+        // ejercicio, la meta, y la serie en el disco.
+        boolean deLejos = Aviso.diseno(c) && !propia;
+        String cuenta = null;
+        if (deLejos) {
+            String[] mc = AvisoDibujo.metaYCuenta(e);
+            cuenta = mc[1];
+            icono = cuenta != null ? AvisoDibujo.discoConCuenta(c, color, cuenta, esPausa) : AvisoDibujo.discoSolo(c, color, esPausa ? "pausa" : null);
+            cuerpo = esPausa ? "En pausa, faltan " + reloj(restante) + (mc[0].isEmpty() ? "" : ". " + mc[0]) : mc[0];
+            largo = null;
+            subtitulo = null;
+        }
         if (Build.VERSION.SDK_INT >= 36 && !propia) {
             try {
                 Icon chico = Icon.createWithResource(c, iconoChico(c));
@@ -414,6 +425,8 @@ final class Descanso {
                     nb.setWhen(fin).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(!esFin);
                 }
                 if (seVaEn > 0) nb.setTimeoutAfter(seVaEn);
+                Notification.Style barra = deLejos ? Aviso.series(c, cuenta, color, esPausa) : null;
+                if (barra != null) nb.setStyle(barra);
                 if (largo != null) nb.setStyle(new Notification.BigTextStyle().bigText(largo));
                 for (int i = 0; i < botones.length; i++) {
                     nb.addAction(new Notification.Action.Builder(chico, botones[i][1], intento(c, botones[i][0], 9101 + i)).build());

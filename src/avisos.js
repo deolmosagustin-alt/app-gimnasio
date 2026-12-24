@@ -9,8 +9,13 @@ import { MESES_LARGOS, numeroEsAR } from "./formato.js";
 //   descanso     la notificación del descanso (23/12: "que quede así")
 //   chip         en Android 16, cuándo va el formato del sistema, que con el teléfono bloqueado queda
 //                primero y con el reloj: "afuera" (al salir de la app o bloquear), "siempre" o "nunca"
+//   barra        en ese formato, un tramo por serie debajo del texto
+//                Ojo, Samsung (One UI 8 y 8.5): sólo destaca las de apps que aprobó; a las demás, con
+//                "Notificaciones en vivo para todas las apps" en las opciones de desarrollador
+//                (forum.developer.samsung.com, id=18223, 19/10/2026). El reloj grande del sistema
+//                (Notification.MetricStyle) es de Android 17.
 //   social, recordatorio, resumenes   los carteles
-export const DISENO_AVISOS = { descanso: true, chip: "afuera", social: true, recordatorio: true, resumenes: true };
+export const DISENO_AVISOS = { descanso: true, chip: "afuera", barra: true, social: true, recordatorio: true, resumenes: true };
 
 const AZUL = "#6C93E6", VIOLETA = "#9A7BE8", TURQUESA = "#14B8A6";
 const HORA = 3600000;

@@ -11573,7 +11573,7 @@ let VERSION_PLUGIN_DESCANSO = null;
 async function versionPluginDescanso() {
   if (VERSION_PLUGIN_DESCANSO != null) return VERSION_PLUGIN_DESCANSO;
   try { const r = await RestTimerNotification.info(); VERSION_PLUGIN_DESCANSO = Number(r?.version) || 10; } catch { VERSION_PLUGIN_DESCANSO = 10; }
-  if (VERSION_PLUGIN_DESCANSO >= 17) RestTimerNotification.configurar({ descanso: DISENO_AVISOS.descanso, chip: DISENO_AVISOS.chip }).catch(() => {});
+  if (VERSION_PLUGIN_DESCANSO >= 17) RestTimerNotification.configurar({ descanso: DISENO_AVISOS.descanso, chip: DISENO_AVISOS.chip, barra: DISENO_AVISOS.barra }).catch(() => {});
   return VERSION_PLUGIN_DESCANSO;
 }
 // LOS CARTELES (plugin v17, src/avisos.js): dice si los publicó el teléfono con

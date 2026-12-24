@@ -345,6 +345,34 @@ final class AvisoDibujo {
         centro(l, "paso", d, l.w - 38, 58, 26, color);
     }
 
+    /** Lo que la app manda en `cuerpo` y `detalle`, un dato por renglón: la meta o el récord ("" si no hay) y la serie ("3/4" o null). */
+    static String[] metaYCuenta(JSONObject e) {
+        String meta = "", cuenta = null;
+        for (String s : (e.optString("cuerpo") + "\n" + e.optString("detalle")).split("\n")) {
+            if (s.matches("Serie \\d+ de \\d+")) cuenta = s.substring(6).replace(" de ", "/");
+            else if (meta.isEmpty() && !s.trim().isEmpty() && !s.startsWith("Descanso de") && !s.startsWith("Termina a") && !s.startsWith("Venís de")) meta = s.trim();
+        }
+        return new String[]{meta, cuenta};
+    }
+
+    /** El disco con la serie grande en el medio, para leerla de lejos: sin letras en la goma y con el centro más ancho. */
+    static Bitmap discoConCuenta(Context ctx, int color, String cuenta, boolean pausa) {
+        WidgetDibujo.fuentes(ctx);
+        Bitmap b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        int f = fondo(color);
+        c.drawCircle(128, 128, 126, pincel(pausa ? Descanso.mezclar(f, NEGRO, 0.55f) : f));
+        c.drawCircle(128, 128, 111, trazo(Descanso.mezclar(f, NEGRO, pausa ? 0.75f : 0.36f), 5));
+        c.drawCircle(128, 128, 95, pincel(NEGRO));
+        Paint t = pincel(f);
+        t.setTypeface(ANGOSTA);
+        t.setTextAlign(Paint.Align.CENTER);
+        t.setTextSize(118);
+        while (t.getTextSize() > 40 && t.measureText(cuenta) > 158) t.setTextSize(t.getTextSize() - 2);
+        c.drawText(cuenta, 128, 128 + t.getTextSize() * 0.36f, t);
+        return b;
+    }
+
     /** El ícono grande de la Live Update de Android 16, que no acepta vistas propias. */
     static Bitmap discoSolo(Context ctx, int color, String centro) {
         WidgetDibujo.fuentes(ctx);

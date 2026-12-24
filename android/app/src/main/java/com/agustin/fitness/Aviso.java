@@ -25,8 +25,29 @@ final class Aviso {
     // se cambian sin un APK nuevo. Sin configurar, todo sale como siempre.
     private static android.content.SharedPreferences ajustes(Context c) { return c.getSharedPreferences("modusfit_diseno", Context.MODE_PRIVATE); }
 
-    static void configurar(Context c, boolean descanso, String chip) {
-        ajustes(c).edit().putBoolean("descanso", descanso).putString("cuando", chip).commit();
+    static void configurar(Context c, boolean descanso, String chip, boolean barra) {
+        ajustes(c).edit().putBoolean("descanso", descanso).putString("cuando", chip).putBoolean("barra", barra).commit();
+    }
+
+    /** La de Android con una barra de series (Notification.ProgressStyle) o sin ella. */
+    static boolean barra(Context c) { return ajustes(c).getBoolean("barra", true); }
+
+    /**
+     * Un tramo por serie: las hechas llenas, la que sigue con el disco al empezar. No se mueve
+     * con el descanso: Android no la hace avanzar sola y habría que publicarla de nuevo a cada
+     * rato (developer.android.com, Notification.ProgressStyle); el movimiento lo da el reloj.
+     */
+    @androidx.annotation.RequiresApi(36)
+    static android.app.Notification.Style series(Context c, String cuenta, int color, boolean pausa) {
+        if (cuenta == null || !barra(c)) return null;
+        String[] p = cuenta.split("/");
+        int va = Integer.parseInt(p[0]), de = Integer.parseInt(p[1]);
+        if (de < 2 || de > 12 || va < 1 || va > de) return null;
+        android.app.Notification.ProgressStyle s = new android.app.Notification.ProgressStyle().setStyledByProgress(true)
+                .setProgress((va - 1) * 100)
+                .setProgressTrackerIcon(android.graphics.drawable.Icon.createWithBitmap(AvisoDibujo.discoSolo(c, color, pausa ? "pausa" : "")));
+        for (int i = 0; i < de; i++) s.addProgressSegment(new android.app.Notification.ProgressStyle.Segment(100).setColor(color));
+        return s;
     }
 
     /** El descanso con diseño. */
