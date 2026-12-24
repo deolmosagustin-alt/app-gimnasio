@@ -94,7 +94,7 @@ import { vistaEstable } from "./vista-estable.jsx";
 import { anotarBajas, bajasDelReseteo, unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
-import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, serieQueSigue,
+import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, conSerieDeDescarga, serieQueSigue,
   ultimaVezDe, ladosDeMeta, fechasDelEjercicio, huboParon, menosReps, vueltaDeParon, propuestaDeSerie,
 } from "./entrenamiento.js";
 import { CicloAbanico, MedidasChequeo, CSS_PROGRESO } from "./progreso-piezas.jsx";
@@ -2546,27 +2546,6 @@ function buildStepProgression(weeks, startKg, reps, incrementKg) {
 // bloques de mantenimiento/técnica donde no se busca progresar todavía.
 function buildFlatProgression(weeks, startKg, reps) {
   return weeks.map((week) => ({ week, kg: startKg, reps }));
-}
-
-// Igual cuenta que arriba (días desde cycleStart, en bloques de 7) pero para
-// una fecha cualquiera en vez de "ahora" — sirve para saber si dos fechas
-// cayeron en la MISMA semana del ciclo. Se usa en DeloadView para no dejar
-// registrar la descarga de un mismo ejercicio dos veces en la misma semana
-// cuando ese ejercicio aparece en más de un día de la rutina (ver
-// toggleDeloadDone).
-function getTotalWeekForDate(cycleStart, dateStr) {
-  if (!cycleStart || !dateStr) return null;
-  // OJO: "dateStr" es una fecha SIN hora ("YYYY-MM-DD", como todo lo que
-  // guarda logs). Parsearla directo con `new Date(dateStr)` la interpreta
-  // como medianoche UTC, mientras que cycleStart es un instante real (con
-  // la hora del día en que se creó el ciclo) — comparar los dos así podía
-  // desfasar casi un día entero según la zona horaria, empujando fechas al
-  // bloque de semana equivocado. Normalizamos ambos al mediodía LOCAL de su
-  // fecha calendario antes de restar, para comparar días completos.
-  const target = new Date(`${dateStr}T12:00:00`);
-  const start = new Date(cycleStart.getFullYear(), cycleStart.getMonth(), cycleStart.getDate(), 12);
-  const diffDays = Math.round((target - start) / 86400000);
-  return Number.isFinite(diffDays) ? Math.floor(diffDays / 7) : null;
 }
 
 /* ============================== SESSION HISTORY ==============================
@@ -19195,17 +19174,11 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   const divisorDescarga = settings.deloadSetDivisor || 2;
   const pctDescarga = settings.deloadPct || 0.9;
   const unidadDescarga = settings?.weightUnit === "lbs" ? "lbs" : "kg";
-  const mismaSemanaDescarga = (fecha) => {
-    if (!cycleStart || !fecha) return false;
-    const a = getTotalWeekForDate(cycleStart, fecha), b = getTotalWeekForDate(cycleStart, hoyDescarga);
-    return a != null && b != null && a === b;
-  };
   // Marcar una serie de descarga como hecha (o desmarcarla). Se guarda en
   // deloadProgress con la fecha de hoy (así la próxima descarga arranca sin
   // nada tildado) y como una serie real en los logs, con deload: true: suma al
-  // historial, a la racha y al volumen, pero nunca a los récords. Un ejercicio
-  // que está en dos días de la rutina tiene la misma clave en los dos, así que
-  // se pisa la marca de descarga de esta misma semana en vez de sumar dos.
+  // historial, a la racha y al volumen, pero nunca a los récords. Sólo se pisa
+  // la de hoy (conSerieDeDescarga): la de otro día de la semana ya la hiciste.
   const marcarDescarga = (key, entrada, descanso = null, soloMarcar = false) => {
     if (!setDeloadProgress || previa) return;
     const estaba = deloadProgress?.[key] === hoyDescarga;
@@ -19214,10 +19187,8 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
     if (estaba) delete next[key]; else next[key] = hoyDescarga;
     setDeloadProgress(next);
     if (setLogs && entrada) {
-      setLogs((prev) => {
-        const hist = (prev[key] || []).filter((h) => !(h.deload && (h.date === hoyDescarga || mismaSemanaDescarga(h.date))));
-        return { ...prev, [key]: estaba ? hist : [...hist, { ...entrada, date: hoyDescarga, deload: true }] };
-      });
+      // En más de un día de la rutina, la serie dice de cuál es (ver useLogsDelDia).
+      setLogs((prev) => ({ ...prev, [key]: conSerieDeDescarga(prev[key], estaba ? null : entrada, hoyDescarga, repetidos.has(key.replace(/_\d+$/, "")) ? activeDay : null) }));
     }
     if (estaba) return;
     haptic(12);
@@ -22464,7 +22435,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
         </div>
       ) : (
         <div className="flex gap-2 items-center bg-rose-950/30 border border-rose-500/20 rounded-xl px-3 py-2.5">
-          <p className="text-xs text-rose-300/80 flex-1">¿Borrar todo el historial? Los récords se mantienen.</p>
+          <p className="text-xs text-rose-300/80 flex-1">¿Borrar todo el historial? Se van también tus récords y tu rango. No se puede deshacer.</p>
           <button onClick={() => setConfirmResetProgress(false)} className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-400 text-xs">No</button>
           <button onClick={() => { onResetAll?.(); setConfirmResetProgress(false); }} className="px-2.5 py-1.5 rounded-lg bg-rose-500 !text-white text-xs font-bold">Sí, borrar</button>
         </div>
@@ -27371,12 +27342,14 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
                 )}
                 {routineActivated && <span className="shrink-0 flex items-center gap-1 text-[13px] font-semibold text-emerald-400"><Check size={15} /> Activada</span>}
               </div>
+              {/* La copia va sin su plan ni sus récords (sanearRutina sin conPlanes):
+                  con ellos, tu serie venía escrita con los kilos de tu amigo. */}
               {confirmingUseRoutine && (
                 <div className="atleta-confirmar">
                   <p>Tu rutina activa pasa a ser una copia de la de {primerNombre}. La tuya no se borra: queda guardada en Rutinas.</p>
                   <div className="flex gap-2">
                     <button onClick={() => setConfirmingUseRoutine(false)} className="boton-tonal flex-1" style={{ "--c": "#9a9ba0", minHeight: 42 }}>Cancelar</button>
-                    <button onClick={() => { onActivateRoutine(builderUid("friend_routine"), cloneRoutineDef(full.activeRoutineSnapshot)); setConfirmingUseRoutine(false); setRoutineActivated(true); }} className="boton-pildora flex-1" style={{ "--c": SOCIAL_COLOR, minHeight: 42 }}>Sí, usarla</button>
+                    <button onClick={() => { onActivateRoutine(builderUid("friend_routine"), sanearRutina(full.activeRoutineSnapshot)); setConfirmingUseRoutine(false); setRoutineActivated(true); }} className="boton-pildora flex-1" style={{ "--c": SOCIAL_COLOR, minHeight: 42 }}>Sí, usarla</button>
                   </div>
                 </div>
               )}
@@ -37892,8 +37865,9 @@ export default function App() {
   // que un día donde se haya usado Iniciar/Finalizar sesión (que se guarda
   // aparte, en `trainingSessions`) seguía contando como "entrenado" en la
   // estadística de Días aunque ya no tuviera ninguna serie registrada — ese
-  // era el bug. Ahora limpia las dos cosas a la vez. Los récords
-  // (_pr_override) nunca se tocan, como en el resto de la app.
+  // era el bug. Ahora limpia las dos cosas a la vez. Quedan sólo los récords
+  // corregidos a mano (_pr_override): los demás salen de las series, así que
+  // se van con ellas (24/12: el cartel decía que se mantenían).
   const handleResetAllHistory = useCallback(() => {
     setProfiles((prev) => {
       const p = prev[activeProfile];

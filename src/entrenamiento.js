@@ -361,6 +361,13 @@ export function logsDelDia(logs, id, series, dia, fechasPorDia) {
   }
   return v;
 }
+// Marcar una serie de descarga (o desmarcarla, con `entrada` en null). Pisa sólo
+// la de hoy: hasta el 24/12 borraba también las de otros días de la semana, y
+// con un ejercicio en dos días se perdía la que ya habías hecho.
+export function conSerieDeDescarga(historia, entrada, hoy, dia = null) {
+  const quedan = (Array.isArray(historia) ? historia : []).filter((h) => !(h?.deload && h.date === hoy));
+  return entrada ? [...quedan, { ...entrada, date: hoy, deload: true, ...(dia ? { dia } : {}) }] : quedan;
+}
 // La historia de una serie para esa copia: la de su día si está en dos.
 export function historiaDeCopia(logs, copia, i, fechasPorDia) {
   const h = logs?.[`${copia.id}_${i}`];
