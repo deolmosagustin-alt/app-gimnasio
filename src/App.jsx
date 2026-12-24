@@ -35545,6 +35545,7 @@ function useMantenerPantalla(activo) {
 // Cada pestaña conserva su color propio (ver NAV_TABS): la píldora lo toma.
 // Si ya hubo un cambio de pestaña (PestanaGuardada: la de entrada no va por tandas).
 let ULTIMO_CAMBIO = 0;
+function anotarCambio() { ULTIMO_CAMBIO = performance.now(); }
 // La barra contesta el toque sola (24/12): lo tocado es estado suyo, así el
 // primer cuadro la muestra movida sin redibujar App ni la pestaña que dejás
 // (eran 0,1 a 0,3 s antes de que se viera algo). La pestaña se cambia recién
@@ -35559,7 +35560,7 @@ function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   useEffect(() => { if (!pedida) return undefined; const t = setTimeout(() => setPedida(null), 4000); return () => clearTimeout(t); }, [pedida]);
   const tab = pedida || tabActual;
   const setTab = (t) => {
-    ULTIMO_CAMBIO = performance.now();
+    anotarCambio();
     const n = ++turno.current;
     setPedida(t === tabActual ? null : t);
     requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
