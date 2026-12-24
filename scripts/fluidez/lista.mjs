@@ -6,7 +6,7 @@ let p=await abrir();await z(5000);const todas=await n(p);di(`sola: ${todas} ejer
 const alto=await p.evaluate(()=>document.querySelector(".dia-ejercicios").getAttribute("style"));di("sin alto fijo al terminar",!/min-height/.test(alto||""));
 for(const e of(await p.locator("[data-pestana=rutina] .selector-dias button").all()).slice(0,3)){await e.tap();await z(900);di("otro día: "+await n(p),await n(p)>=5)}
 p=await abrir();await p.touchscreen.tap(200,400);await z(350);di("con un gesto, entera: "+await n(p),await n(p)===5);
-p=await abrir();await ir(p,"Progreso");await z(4000);di("oculta no se arma: "+await n(p),await n(p)===0);await ir(p,"Rutina");await z(4500);di("al volver, entera: "+await n(p),await n(p)===5);
+p=await abrir();await ir(p,"Progreso");await z(4000);di("entera también con Rutina oculta: "+await n(p),await n(p)===5);await ir(p,"Rutina");await z(4500);di("al volver, entera: "+await n(p),await n(p)===5);
 for(const t of["Progreso","Social","Rutinas","Kettle"]){await ir(p,t);await z(1500);const q=await p.evaluate(()=>[...document.querySelectorAll(".pestana-guardada:not([hidden]) *")].filter(e=>e.style?.contentVisibility==="hidden"||e.hasAttribute("data-espera")).length);di(`${t} sin piezas trabadas`,q===0)}
 p=await abrir();for(const t of["Social","Progreso","Kettle","Rutinas"]){await ir(p,t);await z(160)}await z(2500);di("toques rápidos, nada trabado",await p.evaluate(()=>![...document.querySelectorAll(".pestana-guardada *")].some(e=>e.style?.contentVisibility==="hidden"||e.hasAttribute("data-espera"))&&document.querySelector(".pestana-guardada:not([hidden]):not(.precalentando)").dataset.pestana==="rutinas"));
 p=await abrir({sesion:true});di("con sesión, enseguida: "+await n(p),await n(p)===5);await b.close();process.exit(mal?1:0);
