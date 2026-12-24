@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, startTransition } from "react";
 import { createPortal, flushSync } from "react-dom";
 // Terminación: los dígitos de los relojes ruedan (NumberFlow) y las series se
-// acomodan deslizándose al guardar (Motion), en vez de saltar.
+// acomodan deslizándose al guardar (ListaQueSeAcomoda), en vez de saltar.
 import NumberFlow from "@number-flow/react";
 import { RelojQueGira } from "./reloj-que-gira.jsx";
-import { LazyMotion, m, MotionConfig } from "motion/react";
+import { ListaQueSeAcomoda } from "./lista-que-se-acomoda.jsx";
+import { dibujarDespues } from "./dibujar-despues.js";
 import { despuesDelArranque } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
-const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
   Play, Pause, RotateCcw, TrendingUp, TrendingDown, Dumbbell, History,
   ChevronDown, ChevronUp, ChevronLeft, Trophy, Flame, Save, Trash2, BarChart3, MoreHorizontal,
@@ -1302,6 +1302,17 @@ function saveProfiles(p) {
 // le ganaba al respaldo.
 let REVISANDO_RESPALDO = typeof window !== "undefined";
 function idsDelDia(dayKey) { return (ROUTINE[dayKey]?.exercises || []).map((e) => e.id); }
+// En el momento del toque: sólo la copia del teléfono, sin esperar a React. El
+// guardado completo (con el respaldo) llega con el redibujo. Ver dibujar-despues.js.
+function saveProfilesYa(p) {
+  if (GUARDADO_PENDIENTE) GUARDADO_PENDIENTE.p = p;
+  const ahora = horaDeGuardado(ULTIMO_GUARDADO);
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(p));
+    ULTIMO_GUARDADO = ahora;
+    if (!REVISANDO_RESPALDO) localStorage.setItem(GUARDADO_EN_KEY, ahora);
+  } catch { /* lleno: lo resuelve y lo avisa saveProfiles, un cuadro después */ }
+}
 function saveProfilesPronto(p) {
   if (GUARDADO_PENDIENTE) clearTimeout(GUARDADO_PENDIENTE.t);
   GUARDADO_PENDIENTE = { p, t: setTimeout(() => { const x = GUARDADO_PENDIENTE; GUARDADO_PENDIENTE = null; if (x) saveProfiles(x.p); }, 700) };
@@ -15876,8 +15887,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const tocarCampana = (magnesio = true) => {
     const r = ((girado && saveBtnDerRef.current) || saveBtnRef.current)?.getBoundingClientRect();
     const x = r ? r.left + r.width / 2 : window.innerWidth / 2, y = r ? Math.max(100, r.top) : window.innerHeight / 2;
-    setCampana((antes) => ({ n: (antes?.n || 0) + 1, x, y, magnesio }));
     if (fieldSettings.alertType !== "vibration") sonarCampana();
+    return () => setCampana((antes) => ({ n: (antes?.n || 0) + 1, x, y, magnesio })); // el dibujo, con lo demás
   };
   // Al tocar un campo se selecciona lo que tiene: la serie viene propuesta
   // con lo de la vez pasada, y para cambiar "8" por "10" había que borrar
@@ -15998,8 +16009,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       // El récord sale de la historia, como en la fuerza: guardarlo aparte
       // dejaba pegado el de una sesión mal anotada aunque la corrigieras.
       if (override && !override.manual) { newLogs = { ...newLogs }; delete newLogs[prKey]; }
-      setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200); autoStartRestTimer();
-      if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
+      setLogs(newLogs, true); autoStartRestTimer();
       if (isFirstEver || isPR) festejarRango(entry, isPR);
       const noSession = !hasActiveSession;
       // Con una meta cargada, el patrón de comparación es la META y no el
@@ -16011,8 +16021,13 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
               : { type: "down", msg: `A un ${Math.max(1, Math.round(((prevMin - m) / prevMin) * 100))} % de tu sesión más larga.` });
       const suenaC = fbC.type === "pr" && !adaptacion && !(yaRegistradaHoy?.minutes > prevMin);
       haptic(suenaC ? [35, 25, 45] : 18);
-      if (suenaC) tocarCampana();
-      setFeedback({ type: fbC.type, msg: fbC.msg, noSession });
+      const verCampanaC = suenaC ? tocarCampana() : null;
+      dibujarDespues(() => {
+        setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
+        if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
+        verCampanaC?.();
+        setFeedback({ type: fbC.type, msg: fbC.msg, noSession });
+      });
       return;
     }
     const rI = parseFloat(reps), kDisplay = parseFloat(kg);
@@ -16024,11 +16039,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // kDisplay puede ser 0 (peso corporal, sin agregado) — solo se rechaza si
     // está vacío (NaN) o es negativo, no si es cero.
     if (!r || isNaN(r) || r < 0 || isNaN(kDisplay) || kDisplay < 0) { setFeedback({ type: "error", msg: `Completá reps y ${weightLabel(unit)} (podés poner 0 si es a peso corporal).` }); setLadoVisible("i"); return; }
-    setLadoVisible("i");
     // Una nota a medio escribir se guarda con la serie: no se pierde ni queda
     // el teclado abierto en la que sigue.
     // (También si en el medio abriste otra ficha.)
-    if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null);
+    const cerrarNota = () => { if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null); };
     // La meta que tenía esta serie hoy y en qué escalón del plan iba: con eso,
     // la próxima vez se sabe si la cumpliste (ver metaDeHoy).
     const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas, porLado, saltoKg: displayToKg(pasoKg, unit) });
@@ -16092,13 +16106,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     )) {
       const cleaned = { ...newLogs }; delete cleaned[prKey]; newLogs = cleaned;
     }
-    setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
+    // En el toque, la serie escrita en el teléfono, el sonido y el descanso; el
+    // redibujo, apenas se pintó (dibujar-despues.js).
+    setLogs(newLogs, true);
     // Corregir una serie ya hecha no toca el descanso que corre.
     if (!corrigiendo) autoStartRestTimer();
-    setVivo(null);
-    // Limpiar el draft al guardar → la serie queda lockeada (se muestra el
-    // bloque "guardado hoy" con botón Editar), en vez de quedar en modo input.
-    if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
     if (isFirstEver || isPR) festejarRango(entry, isPR);
     const noSession = !hasActiveSession;
     // suggestUp: llegar al tope del rango es la señal de un entrenador: la
@@ -16133,8 +16145,18 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     const recordNuevo = recordDelEjercicio && !adaptacion && !superaMarca(yaRegistradaHoy, mejorEjercicio);
     haptic(suena || recordNuevo ? [35, 25, 45] : 18);
     sonarDisco();
-    if (suena) tocarCampana(recordDelEjercicio);
-    setFeedback({ type: fb.type, msg: fb.msg, suggestUp, noSession });
+    const verCampana = suena ? tocarCampana(recordDelEjercicio) : null;
+    dibujarDespues(() => {
+      setLadoVisible("i");
+      cerrarNota();
+      setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
+      setVivo(null);
+      // Limpiar el draft al guardar → la serie queda lockeada (se muestra el
+      // bloque "guardado hoy" con botón Editar), en vez de quedar en modo input.
+      if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
+      verCampana?.();
+      setFeedback({ type: fb.type, msg: fb.msg, suggestUp, noSession });
+    });
     if (recordNuevo && autoShowPrShare && compartirAutoHoy()) setTimeout(() => setShowPRShare(true), 1500);
   };
   const savePR = () => {
@@ -17464,8 +17486,6 @@ function convertirBorradoresDeUnidad(prev, de, a) {
 /* ============================================================================
    EXERCISE CARD
 ============================================================================ */
-// Cómo se acomodan las series al guardar: rápido y con un rebote mínimo.
-const RESORTE_LISTA = { type: "spring", bounce: 0.16, duration: 0.5 };
 // `descarga`: la semana de descarga (ver RoutineView): la misma tarjeta, con
 // sus series de descarga adentro (SeriesDescarga) y las rayitas que sobran
 // saliendo de la cabecera.
@@ -17483,8 +17503,8 @@ const RESORTE_LISTA = { type: "spring", bounce: 0.16, duration: 0.5 };
 function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
   const id = exercise?.id, n = exercise?.sets?.length || 0;
   const vista = useMemo(() => logsDelDia(logs, id, n, dia, fechasPorDia), [logs, dia, fechasPorDia, id, n]);
-  const escribir = useCallback((sig) => {
-    if (!dia || !id) { setLogs(sig); return; }
+  const escribir = useCallback((sig, adelanto = false) => {
+    if (!dia || !id) { setLogs(sig, adelanto); return; }
     setLogs((prev) => {
       const nuevo = typeof sig === "function" ? sig(vista) : sig;
       const out = { ...nuevo };
@@ -17497,7 +17517,7 @@ function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
         if (todo.length) out[k] = todo; else delete out[k];
       }
       return out;
-    });
+    }, adelanto);
   }, [dia, id, n, fechasPorDia, setLogs, vista]);
   return [vista, escribir];
 }
@@ -17816,22 +17836,22 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
             (timerSlot = N: después de la serie N). */}
         {/* Al guardar, la serie hecha se cierra, la que sigue se abre y el
             descanso aparece entre las dos: lo demás se acomoda deslizándose
-            (Motion) en vez de saltar. Sólo se mide cuando cambia la serie en
+            (ListaQueSeAcomoda) en vez de saltar. Sólo se mide cuando cambia la serie en
             foco o el lugar del descanso, no a cada tecla. */}
-        <div className="series-lista">
+        <ListaQueSeAcomoda className="series-lista" cuando={`${foco}|${timerSlot}`}>
           {timerSlot === 0 && settings.autoStartRestTimer !== true && (
-            <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
+            <div><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></div>
           )}
           {setsToShow.map((s, i) => <React.Fragment key={`${exercise.id}:frag:${i}`}>
-            <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}>
+            <div>
             <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => { setFocoElegido(i); if (ficha?.id === "nota") setFicha(null); }} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual, logsTodos)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} ficha={i === (ficha?.serie ?? serieAbierta) ? ficha?.id ?? null : null} onFicha={(id) => setFicha(id ? { id, serie: i } : null)} mejorEjercicio={mejorEjercicio} ladoTimerId={ladoTimerId} vueltaTimerId={vueltaTimerId} siguienteDeLaVuelta={siguienteDeLaVuelta} />
             {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={ladoTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
-            </m.div>
+            </div>
             {timerSlot === i + 1 && settings.autoStartRestTimer !== true && (
-              <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
+              <div><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></div>
             )}
           </React.Fragment>)}
-        </div>
+        </ListaQueSeAcomoda>
         </div>
         )}
         <FichasEjercicio items={fichas} />
@@ -37187,14 +37207,17 @@ export default function App() {
     setTab("rutinas");
   };
 
-  const setLogs = useCallback((newLogsOrFn) => {
-    setProfiles((prev) => {
+  // `adelanto`: sólo escribirlo en el teléfono, ya (ver saveProfilesYa).
+  const perfilesAlDia = useRef(profiles);
+  useLayoutEffect(() => { perfilesAlDia.current = profiles; }, [profiles]);
+  const setLogs = useCallback((newLogsOrFn, adelanto = false) => {
+    const con = (prev) => {
       const cur = prev[activeProfile];
       const nextLogs = typeof newLogsOrFn === "function" ? newLogsOrFn(cur?.logs || {}) : newLogsOrFn;
-      const np = { ...prev, [activeProfile]: { ...cur, logs: nextLogs } };
-      saveProfiles(np);
-      return np;
-    });
+      return { ...prev, [activeProfile]: { ...cur, logs: nextLogs } };
+    };
+    if (adelanto) { saveProfilesYa(con(perfilesAlDia.current)); return; }
+    setProfiles((prev) => { const np = con(prev); saveProfiles(np); return np; });
   }, [activeProfile]);
   // `drafts` se guarda igual que `logs` (full-replace), pero son los valores
   // tipeados-sin-guardar de reps/kg/RPE en cada serie — ver SetRow. Sobreviven
@@ -37948,8 +37971,6 @@ export default function App() {
   const activeWeightUnit = getProfileSettings(profiles[activeProfile]).weightUnit ?? "kg";
   return (
     <WeightUnitCtx.Provider value={activeWeightUnit}>
-    <LazyMotion features={cargarAnimaciones} strict>
-    <MotionConfig reducedMotion="user">
     <div className={`app-fondo min-h-screen bg-[#0c0d10] text-white font-sans lg:flex ${themeClass}`} style={{ "--small-text-scale": smallTextScale, "--tono-pagina": TONO_ACTUAL }}>
       {/* Escudo fijo de la status bar — cubre la zona de batería/hora sin
           importar cuánto hayas scrolleado. El color es siempre #0c0d10. */}
@@ -38110,8 +38131,6 @@ export default function App() {
       )}
       </div>
     </div>
-    </MotionConfig>
-    </LazyMotion>
     </WeightUnitCtx.Provider>
   );
 }
