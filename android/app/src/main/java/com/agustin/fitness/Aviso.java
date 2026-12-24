@@ -25,14 +25,22 @@ final class Aviso {
     // se cambian sin un APK nuevo. Sin configurar, todo sale como siempre.
     private static android.content.SharedPreferences ajustes(Context c) { return c.getSharedPreferences("modusfit_diseno", Context.MODE_PRIVATE); }
 
-    static void configurar(Context c, boolean descanso, boolean chip) {
-        ajustes(c).edit().putBoolean("descanso", descanso).putBoolean("chip", chip).commit();
+    static void configurar(Context c, boolean descanso, String chip) {
+        ajustes(c).edit().putBoolean("descanso", descanso).putString("cuando", chip).commit();
     }
 
     /** El descanso con diseño. */
     static boolean diseno(Context c) { return ajustes(c).getBoolean("descanso", false); }
-    /** En Android 16: la del sistema con su chip en la barra, o el diseño entero sin chip. */
-    static boolean chip(Context c) { return ajustes(c).getBoolean("chip", false); }
+    /**
+     * En Android 16, cuándo va la del sistema con su chip, que queda primera en la
+     * pantalla bloqueada: "siempre", "nunca" o "afuera" (sin la app a la vista). No hay
+     * uno de "sólo bloqueado": Android congela la app a los pocos segundos de salir y el
+     * aviso de que se apagó la pantalla no llega (medido el 24/12 en el emulador).
+     */
+    static boolean chip(Context c) {
+        String cuando = ajustes(c).getString("cuando", "nunca");
+        return "siempre".equals(cuando) || ("afuera".equals(cuando) && !Descanso.adelante);
+    }
 
     interface Intentos { PendingIntent de(String accion, int lugar); }
 

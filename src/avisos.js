@@ -7,9 +7,10 @@ import { MESES_LARGOS, numeroEsAR } from "./formato.js";
 // Qué sale con diseño. Se cambia acá, sin un APK nuevo: lo que está en false
 // sale como siempre, por LocalNotifications.
 //   descanso     la notificación del descanso (23/12: "que quede así")
-//   chip         en Android 16: con el chip de la barra (true) o el diseño entero sin chip (false, lo elegido)
+//   chip         en Android 16, cuándo va el formato del sistema, que con el teléfono bloqueado queda
+//                primero y con el reloj: "afuera" (al salir de la app o bloquear), "siempre" o "nunca"
 //   social, recordatorio, resumenes   los carteles
-export const DISENO_AVISOS = { descanso: true, chip: false, social: true, recordatorio: true, resumenes: true };
+export const DISENO_AVISOS = { descanso: true, chip: "afuera", social: true, recordatorio: true, resumenes: true };
 
 const AZUL = "#6C93E6", VIOLETA = "#9A7BE8", TURQUESA = "#14B8A6";
 const HORA = 3600000;

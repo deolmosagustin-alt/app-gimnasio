@@ -66,6 +66,14 @@ public class MainActivity extends BridgeActivity {
         avisoTocado(getIntent());
     }
 
+    // El descanso cambia de formato al salir de la app, abrir Recientes o apagarse la
+    // pantalla, y al volver (Android 10+; el cambio sólo existe en Android 16).
+    @Override
+    public void onTopResumedActivityChanged(boolean arriba) {
+        super.onTopResumedActivityChanged(arriba);
+        Descanso.adelante(getApplicationContext(), arriba);
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

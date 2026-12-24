@@ -186,7 +186,7 @@ public class RestTimerPlugin extends Plugin {
     // v17: los interruptores del diseño del descanso (ver Aviso.java).
     @PluginMethod
     public void configurar(PluginCall call) {
-        Aviso.configurar(getContext(), Boolean.TRUE.equals(call.getBoolean("descanso", false)), Boolean.TRUE.equals(call.getBoolean("chip", false)));
+        Aviso.configurar(getContext(), Boolean.TRUE.equals(call.getBoolean("descanso", false)), call.getString("chip", "nunca"));
         call.resolve();
     }
 
