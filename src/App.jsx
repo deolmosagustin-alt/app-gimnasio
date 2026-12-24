@@ -4774,13 +4774,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
      del cambio de pestaña. La píldora crece con transform. */
   width: 54px; height: 30px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
-  transition: color .2s ease;
 }
+/* El color cambia de una, sin transición (24/12): el compositor no puede animar
+   un color, y cada cuadro recalculaba y repintaba la barra entera (dos tercios
+   de los estilos de un cambio de pestaña). Lo que se mueve es la píldora. */
 /* Las etiquetas sin elegir, un punto más claras que --text-faint: con 11 px
    tienen que llegar a 4,5:1 sobre la barra (WCAG 1.4.3; daba 4,47). */
 /* Con la letra grande en un teléfono angosto, los nombres se pegaban
    ("RutinaProgreso"): la letra crece pero con tope en el ancho de su lugar. */
-.barra-pestanas .etiqueta { font-size: min(max(11px, calc(0.6875rem * var(--escala-letra, 1))), 3.45vw); white-space: nowrap; font-weight: 550; line-height: 1; letter-spacing: 0; transition: color .2s ease; }
+.barra-pestanas .etiqueta { font-size: min(max(11px, calc(0.6875rem * var(--escala-letra, 1))), 3.45vw); white-space: nowrap; font-weight: 550; line-height: 1; letter-spacing: 0; }
 .barra-pestanas button:not([aria-current="page"]) .etiqueta { color: color-mix(in oklab, var(--text-faint) 88%, white); }
 .light-mode .barra-pestanas button:not([aria-current="page"]) .etiqueta { color: color-mix(in oklab, var(--text-faint) 88%, black); }
 .barra-pestanas [aria-current="page"] { color: var(--text-strong); }
@@ -4837,8 +4839,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .light-mode .sesion-dock-dia { color: var(--text-strong); }
-.sesion-dock-latido { --galleta-fondo: var(--c); width: 14px; height: 14px; animation: latidoGalleta 2.4s ease-in-out infinite; }
-@keyframes latidoGalleta { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(40deg) scale(.86); } }
+/* Quieta (24/12): latía sin fin, y eso componía la pantalla en cada cuadro
+   durante toda la sesión. Que corre lo dicen los segundos de al lado. */
+.sesion-dock-latido { --galleta-fondo: var(--c); width: 14px; height: 14px; }
 .boton-finalizar {
   flex: none; align-self: center;
   display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 999px;
