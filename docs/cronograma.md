@@ -14,9 +14,9 @@ Armado el 23/12/2026. Las fuentes se consultaron ese día y están al final, con
 | Qué | Estado |
 |---|---|
 | Google Play (`npm run play -- estado`) | 1.0.34 (versionCode 35) en prueba cerrada e interna. Producción y prueba abierta, vacías |
-| Web publicada (`origin/main`) | `ec1b343` |
-| Sin publicar | Reportar y bloquear en Social: está en el `main` local (10 commits más que `origin/main`). Sus reglas de Firestore tampoco están publicadas (comparado hoy con las reglas vivas) |
-| Fluidez al cambiar de pestaña | En curso, sin commitear (rama `pestanas-fluidas`) |
+| Web publicada | `origin/main`, al día |
+| Social con reportar y bloquear | Publicado, con sus reglas de Firestore (vistas en el servidor el 23/12) |
+| Fluidez | Publicados el cambio de pestaña y el reloj del descanso. Falta la primera visita, guardar una serie y medir en un teléfono (el cupo gratis de Device Streaming vuelve en enero) |
 | Producción | Play ya pidió "más pruebas" una vez (`docs/analisis-calidad.md`) |
 
 ## 1. Cómo maneja sus versiones una app profesional
@@ -124,7 +124,7 @@ Sin fechas donde decide Google: cada etapa tiene una condición para pasar a la 
 ### En paralelo desde hoy: los testers
 
 - Conseguir **12 o más personas que la usen** y que sigan anotadas 14 días seguidos [5].
-- Antes de invitar a más, cambiar `probar.html`: hoy dice "abrila un par de veces por semana", y Google rechaza por poco uso [5].
+- `probar.html` ya pide entrenar con la app y contar qué cambiarían (23/12): Google rechaza por poco uso [5].
 - Anotar qué dijo cada uno y qué se cambió: el formulario lo pregunta [5].
 - No sabemos cuántos hay hoy: la API no muestra las listas de mails. Se ve en Play Console.
 
@@ -132,7 +132,7 @@ Sin fechas donde decide Google: cada etapa tiene una condición para pasar a la 
 
 | Etapa | Qué entra | Se pasa cuando |
 |---|---|---|
-| 0. Cerrar lo en curso | Publicar las reglas de bloqueos y después la web de reportar y bloquear. Cambiar `probar.html`. Terminar o soltar rango, notificaciones y voz de Kettle | `origin/main` tiene todo lo terminado y no queda trabajo a medias |
+| 0. Cerrar lo en curso | Terminar o soltar rango, notificaciones y voz de Kettle | `origin/main` tiene todo lo terminado y no queda trabajo a medias |
 | 1. Fluidez | Cambio de pestañas, primera apertura, bajar y tocar | Ver criterio A |
 | 2. Comparación con la competencia | Lista contra Hevy, Strong y otras, dividida en "antes de lanzar" y "después" | La lista "antes" está en cero. Agustín aprueba qué va en cada una |
 | 3. Pasar Play | Declaraciones de Play Console, informe previo al lanzamiento, decidir la medición, última versión nativa | Criterios B y C |
@@ -175,13 +175,10 @@ Candidatos para ese primer tren: diseño del rango por músculo, notificaciones,
 | Pendiente | Estado | Quién |
 |---|---|---|
 | Fluidez al cambiar de pestaña | En curso | Claude |
-| Reglas de bloqueos y reportes, y después publicar reportar y bloquear | Hecho en local, sin publicar | Claude |
 | Revisar `reportes_social` en la consola | Desde que se publique, cada semana | Claude (Agustín decide si hay que sacar a alguien) |
-| Gráfico de Evolución y recuadros de Progreso | Lo elegido el 23/12 ya está en `origin/main`; no hay en git otra tanda sin publicar | Claude, si queda algo por ajustar |
-| Diseño del rango de cada músculo | En curso, sin nada en git | Claude; Agustín aprueba |
-| Notificaciones con más diseño | En curso, sin nada en git. Si es nativo, pide versionCode 36 | Claude; Agustín aprueba |
-| Animación y voz de Kettle | En curso, sin nada en git | Claude; Agustín aprueba |
-| Cambiar el texto de `probar.html` | Pendiente | Claude |
+| Diseño del rango de cada músculo | Dos versiones hechas (rama `rango-emblema`) | Agustín elige; Claude termina |
+| Notificaciones con más diseño | Dibujadas y apagadas (commit `6e15513`). Van con la 1.0.35, versionCode 36 | Agustín elige; Claude termina |
+| Animación y voz de Kettle | Sin empezar | Claude; Agustín aprueba |
 | Juntar 12 testers que la usen (Grupo de Google o lista) | Pendiente o sin confirmar: no hay grupo cargado en la pista | Agustín |
 | Comparación estricta con la competencia | Pendiente | Claude; Agustín decide qué entra |
 | Play Console: acceso a la app, clasificación de contenido, ID de publicidad, apps de salud, categoría, comerciante, verificación de desarrollador | No se puede ver por la API | Agustín (Claude le pasa los textos) |
