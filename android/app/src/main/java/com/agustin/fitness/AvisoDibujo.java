@@ -167,7 +167,7 @@ final class AvisoDibujo {
             if (k < 1) r = 16;
             icono(l.c, fin ? "reinicio" : pausa ? "play" : "pausa", cx, cy, 17, color);
             reloj(l, e, estado, 12, 24, 29 * Math.max(0.8f, k), pausa ? color : tinta, ahora);
-            float cifras = pausa ? WidgetDibujo.ancho(Descanso.reloj(e.optInt("restante", 0)), 29 * Math.max(0.8f, k), ANGOSTA) + 9 : (fin ? 88 : 74) * Math.max(0.8f, k);
+            float cifras = pausa ? WidgetDibujo.ancho(Descanso.reloj(e.optInt("restante", 0)), 29 * Math.max(0.8f, k), ANGOSTA) + 9 : (fin ? 92 : 80) * Math.max(0.8f, k);
             float x = 12 + cifras, libre = cx - r - 4 - x;
             String abajo = pausa ? "En pausa" : !meta.isEmpty() ? meta : fin ? "Te toca" : serie;
             if (WidgetDibujo.ancho(que, 11, ANGOSTA) > libre) WidgetDibujo.parrafo(l, que, x, 7, libre, 34, 14, 10.5f, tinta, ANGOSTA, -1, 0);
@@ -244,6 +244,11 @@ final class AvisoDibujo {
             float libre = cx - r - 4 - 14;
             texto(l, d.optString("titulo", arriba), 14, 21, 16, NEGRO, ANGOSTA, -1, libre);
             texto(l, d.optString("corto", abajo), 14, 37, 12, suave, TEXTO, -1, libre);
+            if ("recordatorio".equals(tipo)) { // el ▶ del disco inicia, como el botón
+                l.p.cols[0] = 1;
+                l.p.acciones[0] = d.optString("accion", "abrir");
+                l.p.rotulos[0] = d.optString("boton");
+            }
             return l.p;
         }
         float libre = w - 32;

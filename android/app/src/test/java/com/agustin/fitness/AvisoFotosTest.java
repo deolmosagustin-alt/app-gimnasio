@@ -156,6 +156,7 @@ public class AvisoFotosTest {
             }
             for (String t : CARTELES) { AvisoDibujo.cartel(ctx, cartel(t), true, w); AvisoDibujo.cartel(ctx, new JSONObject().put("tipo", t), true, w); }
         }
+        assertEquals("cerrado, el ▶ también inicia", "iniciar", AvisoDibujo.cartel(ctx, cartel("recordatorio").put("accion", "iniciar"), false, 260).acciones[0]);
         Notification n = publicada(descanso("corre", DIA));
         assertEquals("Press banca", n.extras.getString(Notification.EXTRA_TITLE));
         assertTrue((n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
