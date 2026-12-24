@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BORDE, GUION, SEPARA, TEMAS, componer, enFrases, alHablar } from "./guion-kettle.js";
+import { BORDE, CIERRE, GUION, SEPARA, TEMAS, compas, componer, gestoDe, enFrases, alHablar } from "./guion-kettle.js";
 import { FUNCIONES, GRUPOS } from "./funciones.js";
 describe("lo que dice Kettle", () => {
   it("cada pestaña tiene su recorrido y su presentación", () => { for (const g of GRUPOS) { expect(GUION[g.k].length).toBeGreaterThan(1); expect(TEMAS[g.k]).toBeTruthy(); } });
@@ -9,6 +9,16 @@ describe("lo que dice Kettle", () => {
   });
   it("no pierde ni una palabra al partir", () => { for (const f of FUNCIONES) expect(enFrases(f.d).join(" ")).toBe(f.d); });
   it("habla de corrido y dura lo que tarda en leerse", () => { const a = alHablar("Hola, soy Kettle."); expect(a.palabras.map((x) => x.p)).toEqual(["Hola,", "soy", "Kettle."]); expect(a.palabras[1].t).toBeGreaterThan(a.palabras[0].t); expect(a.dura).toBeLessThan(1500); });
+});
+describe("cómo suena", () => {
+  const recorrido = Object.entries(GUION).map(([t, p]) => [...p.map((x) => x.di), CIERRE[t]]);
+  it("no arranca dos pasos seguidos igual ni abre con «Acá»", () => { for (const p of recorrido) p.forEach((x, i) => { const w = (y) => y.split(/[ ,.]/)[0]; expect(x).toBeTruthy(); expect(w(x)).not.toBe("Acá"); if (i) expect(w(x), x).not.toBe(w(p[i - 1])); }); });
+  it("cada frase entra en un globo", () => { for (const x of recorrido.flat()) expect(enFrases(x).length, x).toBe(1); });
+  it("la boca se abre con cada palabra y se cierra al final", () => { for (const x of recorrido.flat()) {
+    const { boca, cuerpo, dura } = compas(x); for (let i = 1; i < boca.length; i++) expect(boca[i][0]).toBeGreaterThan(boca[i - 1][0]);
+    expect(boca.length).toBeGreaterThan(x.split(" ").length); expect(boca.at(-1)[2]).toBeLessThan(0.2); expect(boca.at(-1)[0]).toBeLessThanOrEqual(dura); expect(cuerpo.length).toBeGreaterThan(0);
+  } });
+  it("la a abre, la o redondea y una pregunta se nota", () => { const f = (x) => compas(x).boca[1]; expect(f("a")[2]).toBe(1); expect(f("o")[1]).toBeLessThan(0.8); expect(gestoDe("¿Vamos?")).toBe("pregunta"); expect(gestoDe("Vamos.")).toBe("mira"); });
 });
 describe("el encuadre", () => {
   const casos = [];

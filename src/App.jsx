@@ -3692,7 +3692,9 @@ button.chip-reloj { cursor: pointer; }
 .avatar-profe .ap-manija { fill: none; stroke: #b8bdc4; stroke-width: 3.4; stroke-linecap: round; }
 .avatar-profe .ap-brillo { fill: none; stroke: rgba(255,255,255,.45); stroke-width: 1.6; stroke-linecap: round; }
 .avatar-profe .ap-pesa { transform-box: fill-box; transform-origin: 50% 8%; }
-.avatar-profe.pensando .ap-pesa { animation: apBalanceo 1.8s ease-in-out infinite; }
+/* Se balancea el dibujo entero (en su capa) y sólo unas vueltas: nada infinito que repinte. */
+.avatar-profe.pensando svg { transform-origin: 50% 8%; animation: apBalanceo 1.8s ease-in-out 12; }
+.avatar-profe .ap-abierta { fill: #1d2024; transform-box: fill-box; transform-origin: 50% 30%; transition: transform .09s ease-out; }
 @keyframes apBalanceo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 .avatar-profe .ap-ojos { fill: #1d2024; }
 .avatar-profe .ap-ojos ellipse { transform-box: fill-box; transform-origin: center; }
@@ -3700,7 +3702,7 @@ button.chip-reloj { cursor: pointer; }
 .avatar-profe.cierra .ap-ojos ellipse { transform: scaleY(.12); }
 .avatar-profe .ap-boca { fill: none; stroke: #1d2024; stroke-width: 1.7; stroke-linecap: round; }
 @keyframes apParpadeo { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.12); } }
-.avatar-profe.pensando .ap-ojos { animation: apMira 1.6s ease-in-out infinite; }
+.avatar-profe.pensando .ap-ojos { animation: apMira 1.6s ease-in-out 12; }
 .avatar-profe.pensando .ap-boca { d: path("M14 25 Q16 26.4 18 25"); }
 @keyframes apMira { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-1.6px) translateY(-1px); } 70% { transform: translateX(1.6px) translateY(-1px); } }
 .light-mode .avatar-profe .ap-cara { fill: color-mix(in oklab, var(--tono, #2f8f7d) 70%, white); stroke: color-mix(in oklab, var(--tono, #2f8f7d) 80%, #1d2024); }
@@ -3715,7 +3717,7 @@ button.chip-reloj { cursor: pointer; }
 .ia-detener { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); transition: transform .1s ease; }
 .ia-detener:active { transform: scale(.95); }
 .pizarra-ia-saludo .avatar-profe.en-pizarra { margin-right: 8px; vertical-align: -0.3em; }
-@media (prefers-reduced-motion: reduce) { .avatar-profe .ap-ojos ellipse, .avatar-profe.pensando .ap-ojos, .avatar-profe.pensando .ap-pesa, .cursor-ia { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .avatar-profe .ap-ojos ellipse, .avatar-profe.pensando .ap-ojos, .avatar-profe.pensando svg, .cursor-ia { animation: none; } }
 /* LOS RESÚMENES CON SU PROPIO TEMA (01/12). Grafito, un acento suave. */
 .resumen-total { --acento: var(--tono); width: 100%; max-width: 24rem; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 18px; padding: 22px 18px 18px; border-radius: 30px; background: var(--surface-1); box-shadow: var(--placa-canto), 0 30px 60px -30px rgba(0,0,0,.8); }
 
@@ -31594,7 +31596,8 @@ function EncuestaRutina({ valor, onEnviar }) {
 // contestar. Va chica (22 a 34 px) al lado de sus respuestas, en la pizarra y
 // en el recorrido guiado.
 const NOMBRE_IA = "Kettle";
-function AvatarProfe({ tam = 24, pensando = false, saluda = false, asiente = false, mira = false, className = "" }) {
+const BOCAS_AL_ESCRIBIR = ["scale(1, .9)", "scale(.8, .2)", "scale(.68, .85)", "scale(1.1, .5)"];
+function AvatarProfe({ tam = 24, pensando = false, saluda = false, asiente = false, mira = false, habla = null, className = "" }) {
   // Parpadea cada unos segundos con un temporizador (04/12, rendimiento:
   // como animación infinita redibujaba el SVG en cada cuadro). Sólo los que
   // se miran: la pizarra, el recorrido, el ? y el que piensa.
@@ -31621,7 +31624,8 @@ function AvatarProfe({ tam = 24, pensando = false, saluda = false, asiente = fal
             <ellipse cx="12" cy="19.6" rx="2.1" ry="2.5" /><ellipse cx="20" cy="19.6" rx="2.1" ry="2.5" />
             <circle cx="12.7" cy="18.7" r=".75" className="ap-luz" /><circle cx="20.7" cy="18.7" r=".75" className="ap-luz" />
           </g>
-          <path d="M13 24.2 Q16 27.4 19 24.2" className="ap-boca" />
+          {/* Mientras contesta, la boca cambia de forma con lo que va llegando (`habla`: cuántas letras). */}
+          {habla === null ? <path d="M13 24.2 Q16 27.4 19 24.2" className="ap-boca" /> : <ellipse cx="16" cy="25.2" rx="2.7" ry="2.2" className="ap-abierta" style={{ transform: BOCAS_AL_ESCRIBIR[Math.floor(habla / 5) % 4] }} />}
         </g>
       </svg>
     </span>
@@ -32884,7 +32888,7 @@ ${datosConsulta.slice(0, 12000)}` }] }] }, { gratis: true, signal: controller2.s
         })}
         {isSending && (borrador?.conv === activeConversationId && borradorVisible(borrador.texto) ? (
           <div className="msg-in ia-fila">
-            <AvatarProfe tam={24} />
+            <AvatarProfe tam={24} habla={borrador.texto.length} />
             <div className="burbuja ia escribiendo">{renderChatMarkdown(borradorVisible(borrador.texto))}<span className="cursor-ia" aria-hidden="true" /></div>
           </div>
         ) : (
@@ -35730,7 +35734,7 @@ function AyudaDeKettle({ que, setQue, tab, setTab, yaVio, ocupada, onVistas }) {
   return (
     <ResumenSinRomper onClose={cerrar}>
       {ver === "asoma"
-        ? <KettleSeAsoma claro={claro} tab={tab} cara="feliz" onSalio={real ? anotarQueSeAsomo : null} onCerrar={cerrar} frase={n === 1 ? "Cambió una cosa desde la última vez. ¿Te la muestro?" : `Cambiaron ${n} cosas desde la última vez.${n > 4 ? " ¿Te muestro las más importantes?" : " ¿Te las muestro?"}`} botones={[["Mostrame", () => setQue({ ver: "nuevo", nov })], ...(n > 4 ? [["Ver todas", () => setQue({ ver: "todas", nov })]] : [])]} />
+        ? <KettleSeAsoma claro={claro} tab={tab} cara="feliz" onSalio={real ? anotarQueSeAsomo : null} onCerrar={cerrar} frase={n === 1 ? "Hay algo nuevo desde tu última visita. ¿Te muestro?" : `Hay ${n} cosas nuevas desde tu última visita.${n > 4 ? " ¿Vamos con las mejores?" : " ¿Te las muestro?"}`} botones={[["Mostrame", () => setQue({ ver: "nuevo", nov })], ...(n > 4 ? [["Ver todas", () => setQue({ ver: "todas", nov })]] : [])]} />
         : <KettleGuia key={ver} inicio={ver} tab={tab} setTab={setTab} claro={claro} atras={useAndroidBackHandler} buscar={buscarVisible} novedades={nov} onVistas={onVistas} onCerrar={cerrar} />}
     </ResumenSinRomper>
   );
