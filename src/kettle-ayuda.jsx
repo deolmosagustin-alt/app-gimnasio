@@ -16,7 +16,11 @@ import { diaMesAR } from "./formato.js";
 
 const quieto = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 const pestanaDeKettle = () => [...document.querySelectorAll(".barra-pestanas button")].pop() || null;
+const EN_LA_BARRA = ["rutina", "progreso", "social", "rutinas", "entrenador_ia"];
 const TONOS = { rutina: "#14b8a6", progreso: "#3b82f6", social: "#8b5cf6", rutinas: "#3b82f6", entrenador_ia: "#14b8a6", perfil: "#14b8a6" };
+// La barra está escondida durante la ayuda; se asoma mientras Kettle la aprieta.
+const barra = (seVe) => document.querySelector(".barra-pestanas")?.toggleAttribute("data-viaje", seVe);
+const cuadro = () => new Promise((r) => requestAnimationFrame(() => r()));
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const FUNCION = Object.fromEntries(FUNCIONES.map((f) => [f.id, f]));
 
@@ -180,16 +184,19 @@ export function KettleGuia({ inicio, tab, setTab, claro, atras, buscar, novedade
     if (que === "recorrido") {
       const t = extra.tab || tab, s = SIGUE[t];
       const pasos = GUION[t].map((p) => ({ ...p, tab: t, opcional: true }));
-      return { pasos: [...pasos, { di: CIERRE[t], cara: "feliz", opciones: [...(s ? [[`Seguir con ${NOMBRES[s]}`, "recorrido", { tab: s }]] : []), ["Listo", null]] }] };
+      return { clave: extra.sigue, pasos: [...pasos, { di: CIERRE[t], cara: "feliz", opciones: [...(s ? [[`Seguir con ${NOMBRES[s]}`, "recorrido", { tab: s }]] : []), ["Listo", null]] }] };
     }
     if (que === "nuevo") return { pasos: [...novedades.pasos.map(deNovedad), { vistas: true, di: "Esas son las que más vas a notar.", cara: "feliz", opciones: [...(novedades.todas.length > novedades.pasos.length ? [["Ver todas", "todas"]] : []), ["Listo", null]] }] };
     if (que === "una") { const p = extra.f ? deFuncion(extra.f) : deNovedad(extra.x); return { pasos: [{ ...p, opciones: [["Volver a la lista", extra.vuelve, extra.memoria], ["Listo", null]] }] }; }
     return { panel: que, memoria: extra };
   }
-  const elegir = ([, que, extra]) => { if (!que) { cerrar(); return; } ir(abrir(que, extra)); };
+  const elegir = ([, que, extra]) => { if (!que) { cerrar(); return; }
+    // De una pestaña a la siguiente es la misma escena: Kettle no se va, viaja.
+    ir(abrir(que, que === "recorrido" && extra ? { ...extra, sigue: escena.clave || escena.pasos[0].di } : extra));
+  };
   const comun = { claro, atras, cerrar };
   if (escena.panel) return <Lista key={escena.panel} {...comun} que={escena.panel} tab={tab} memoria={escena.memoria} novedades={novedades} onVistas={onVistas} onUna={(extra) => ir(abrir("una", extra))} />;
-  return <Escena key={escena.pasos[0].di} {...comun} pasos={escena.pasos} i={i} setI={setI} tab={tab} setTab={setTab} buscar={buscar} elegir={elegir} onVistas={onVistas} />;
+  return <Escena key={escena.clave || escena.pasos[0].di} {...comun} pasos={escena.pasos} i={i} setI={setI} tab={tab} setTab={setTab} buscar={buscar} elegir={elegir} onVistas={onVistas} />;
 }
 const deNovedad = (x) => { const f = FUNCION[x.f] || {}; return { tab: x.tab || f.tab, sel: x.sel || f.sel, toca: x.toca || f.toca, di: x.di, prende: f.prende, cuando: f.cuando }; };
 
@@ -231,12 +238,14 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
   useEffect(() => { tabAhora.current = tab; }, [tab]);
   // Los pasos cuya pieza no está hoy en la pantalla (Social sin amigos) se
   // saltean al llegar; `saltados` corrige la cuenta de los puntitos.
-  const [saltados, setSaltados] = useState([]);
+  const [salteo, setSalteo] = useState({ de: todos, n: [] }), saltados = salteo.de === todos ? salteo.n : [];
   const paso = todos[i];
   const [en, setEn] = useState(null); // { paso, el, frases }: ya llegó
   const [j, setJ] = useState(0);
   const [lugar, setLugar] = useState(null), [origen, setOrigen] = useState(null), dondeEstaba = useRef(null);
   useEffect(() => { if (lugar) dondeEstaba.current = lugar.k; }, [lugar]);
+  // El viaje de una pestaña a otra: { k, hueco, ojos, piso } sobre el botón.
+  const [viaje, setViaje] = useState(null);
   const llego = en?.paso === paso;
   const frase = llego ? en.frases[Math.min(j, en.frases.length - 1)] : "";
   const [ya, habla, completar] = useHablar(frase, llego && !!lugar, j === 0 ? ARRANCA : 0);
@@ -245,9 +254,31 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
   // 1. IR HASTA LA PIEZA.
   useEffect(() => {
     let vivo = true;
+    // DE UNA PESTAÑA A OTRA (24/12, pedido: "que haga algo propio de ese viaje").
+    // Vuela hasta el botón de la pestaña que sigue y cae encima: se prende la
+    // luz y el botón se hunde. Un solo gesto, que además muestra dónde queda
+    // cada cosa. Una mascota guía da "un pulso compacto para confirmar" y nada
+    // de rebotes seguidos (mascotengine.com/blog/brand-mascot-guidelines-duolingo-lessons);
+    // y cada gesto es un estado que termina antes del que sigue, como en
+    // blog.duolingo.com/world-character-visemes. La app cambia recién cuando
+    // todo está quieto, y Kettle sale de ahí cuando el cambio ya se dibujó.
+    const viajar = async (t) => {
+      const b = document.querySelectorAll(".barra-pestanas button")[EN_LA_BARRA.indexOf(t)], c = b?.getBoundingClientRect(), { tam } = columna();
+      if (!c?.width || !dondeEstaba.current || quieto()) { setTab(t); await espera(460); return; }
+      const x = c.left + c.width / 2, k = { x: Math.max(8, Math.min(window.innerWidth - tam - 8, x - tam / 2)), y: c.top - tam + 7 };
+      const v = { k, desde: dondeEstaba.current, hueco: { x: c.left, y: c.top, w: c.width, h: c.height, r: 18 }, ojos: [Math.sign(x - dondeEstaba.current.x - tam / 2) * 0.7, 0.9] };
+      barra(true); setViaje(v); await espera(520); if (!vivo) return;
+      setViaje({ ...v, piso: true });
+      b.animate([{ transform: "none" }, { transform: "translateY(3px) scale(.93)", offset: 0.4 }, { transform: "none" }], { duration: 260, easing: "ease-out" });
+      await espera(300); if (!vivo) return;
+      setTab(t);
+      for (let n = 0; vivo && n < 90 && tabAhora.current !== t; n++) await cuadro();
+      await cuadro(); await cuadro(); await espera(60);
+      dondeEstaba.current = k;
+    };
     const buscarPieza = async (p) => {
       if (!p.sel) return null;
-      if (p.tab && p.tab !== tabAhora.current) { setTab(p.tab); await espera(460); }
+      if (p.tab && p.tab !== tabAhora.current) await viajar(p.tab);
       let el = buscar(p.sel), tocado = false;
       for (let n = 0; vivo && !el && n < 12; n++) {
         const abre = !tocado && p.toca && buscar(p.toca);
@@ -263,15 +294,15 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
       if (!vivo) return;
       let el = await buscarPieza(paso), di = paso.di;
       if (!vivo) return;
-      if (paso.sel && !el && paso.opcional) { setSaltados((s) => [...s, i]); if (i + sentido.current < 0) sentido.current = 1; setI(i + sentido.current); return; }
+      if (paso.sel && !el && paso.opcional) { setSalteo((s) => ({ de: todos, n: [...(s.de === todos ? s.n : []), i] })); if (i + sentido.current < 0) sentido.current = 1; setI(i + sentido.current); return; }
       if (paso.sel && !el) {
         const donde = paso.prende && FUNCION[paso.prende];
         if (donde) { el = await buscarPieza(deFuncion(donde)); if (!vivo) return; }
         di = `${paso.di} ${donde && el ? "Lo tenés apagado: se prende acá." : `Ahora no lo ves en pantalla. ${paso.cuando || ""}`}`;
       }
-      setJ(0); setLugar(null); setOrigen(dondeEstaba.current); setEn({ paso, n: i, el, frases: enFrases(di) });
+      setJ(0); setLugar(null); setViaje(null); barra(false); setOrigen(dondeEstaba.current); setEn({ paso, n: i, el, frases: enFrases(di) });
     }, 0);
-    return () => { vivo = false; clearTimeout(t); };
+    return () => { vivo = false; clearTimeout(t); setViaje(null); barra(false); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paso]);
 
@@ -311,6 +342,14 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
   const sigue = () => { if (!llego) return; if (!ultimaFrase) { setJ(j + 1); return; } if (!ultimo) { sentido.current = 1; setI(i + 1); } };
   const vuelve = () => { if (j > 0) { setJ(j - 1); return; } let k = i - 1; while (k >= 0 && saltados.includes(k)) k--; if (k >= 0) { sentido.current = -1; setI(k); } };
   const tocar = (e) => { if (e.target.closest("button")) return; if (llego && !ya) completar(); else if (!opciones) sigue(); };
+  // Si lo tocás a él y ya terminó de hablar, se ríe; no pasa de paso.
+  const cosquillas = (e) => {
+    if (!llego || !ya || quieto()) return;
+    e.stopPropagation();
+    const s = e.currentTarget.querySelector(".kv"); if (s.getAnimations().length) return;
+    s.animate([{ transform: "none" }, { transform: "rotate(-9deg) scale(1.05, .93)", offset: 0.2 }, { transform: "translateY(-8%) rotate(8deg)", offset: 0.45 }, { transform: "rotate(-5deg) scale(1.03, .96)", offset: 0.72 }, { transform: "none" }], { duration: 560, easing: "ease-out" });
+    s.querySelectorAll(".kv-ojo").forEach((o) => o.animate([{ transform: "none" }, { transform: "scaleY(.15)", offset: 0.2 }, { transform: "scaleY(.15)", offset: 0.75 }, { transform: "none" }], { duration: 560 }));
+  };
   const teclas = useRef(null);
   useEffect(() => { teclas.current = (e) => { if (e.key === "Escape") cerrar(); else if (e.key === "ArrowRight") { if (llego && !ya) completar(); else sigue(); } else if (e.key === "ArrowLeft") vuelve(); }; });
   useEffect(() => { const t = (e) => teclas.current?.(e); window.addEventListener("keydown", t); return () => window.removeEventListener("keydown", t); }, []);
@@ -320,25 +359,26 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
   // El primer lugar es su pestaña: sale de ahí.
   const [casa] = useState(() => { const s = pestanaDeKettle()?.querySelector("svg")?.getBoundingClientRect(); return s?.width ? { x: s.left + s.width / 2, y: s.top + s.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight + 60 }; });
   const [ultimoLugar, setUltimoLugar] = useState(null);
-  if (lugar && lugar !== ultimoLugar) setUltimoLugar(lugar);
-  const l = lugar || ultimoLugar, luz = llego && lugar, /* ya está en la pieza */
+  const donde = viaje || lugar;
+  if (donde && donde !== ultimoLugar) setUltimoLugar(donde);
+  const l = donde || ultimoLugar, luz = llego && lugar, /* ya está en la pieza */
     k = l?.k, { tam } = columna();
   const cx = k ? k.x : casa.x - tam / 2, cy = k ? k.y : casa.y - tam / 2;
   const cara = !llego ? (k ? "normal" : "sorpresa") : paso.cara || "normal";
-  const ojos = !llego && en ? [i < en.n ? -0.9 : 0.9, 0.5] : l ? l.ojos : [0, -0.5];
+  const ojos = viaje ? (viaje.piso ? [0, 0.2] : viaje.ojos) : !llego && en ? [i < en.n ? -0.9 : 0.9, 0.5] : l ? l.ojos : [0, -0.5];
   // Se inclina hacia donde vuela; parado queda derecho, con su borde en el de la pieza.
-  const vuela = k && origen ? (Math.abs(k.x - origen.x) > 20 ? Math.sign(k.x - origen.x) * 12 : Math.sign(k.y - origen.y) * -5) : 10;
+  const vuela = viaje ? Math.sign(viaje.k.x - viaje.desde.x) * 14 : k && origen ? (Math.abs(k.x - origen.x) > 20 ? Math.sign(k.x - origen.x) * 12 : Math.sign(k.y - origen.y) * -5) : 10;
   const cuenta = todos.map((_, n) => n).filter((n) => !saltados.includes(n));
   const seMueve = todos.length > 1 || (llego && en.frases.length > 1);
   return createPortal(
-    <Capa claro={claro} tono={TONOS[paso.tab || tab]} clase={`kh ${luz ? "listo" : "viaja"}`} onClick={tocar}>
+    <Capa claro={claro} tono={TONOS[llego ? paso.tab || tab : tab]} clase={`kh ${viaje ? "viajando" : ""} ${luz ? "listo" : "viaja"}`} onClick={tocar}>
       <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Kettle te explica">
         <p className="sr-only" aria-live="polite">{paraOir(frase)}</p>
-        {l?.hueco ? <div className="kh-hueco" aria-hidden="true" style={{ left: l.hueco.x, top: l.hueco.y, width: l.hueco.w, height: l.hueco.h, borderRadius: l.hueco.r }}><i key={luz?.hueco ? `luz-${i}` : "tapa"} className={luz?.hueco ? "kh-luz" : "kh-tapa"} /></div> : <div className="kh-velo" aria-hidden="true" />}
+        {l?.hueco ? <div className="kh-hueco" aria-hidden="true" style={{ left: l.hueco.x, top: l.hueco.y, width: l.hueco.w, height: l.hueco.h, borderRadius: l.hueco.r }}><i key={luz?.hueco ? `luz-${i}` : viaje?.piso ? "piso" : "tapa"} className={luz?.hueco || viaje?.piso ? "kh-luz" : "kh-tapa"} /></div> : <div className="kh-velo" aria-hidden="true" />}
         {luz?.hueco && <div key={i} className="kh-aro" aria-hidden="true" style={{ left: lugar.hueco.x, top: lugar.hueco.y, width: lugar.hueco.w, height: lugar.hueco.h, borderRadius: lugar.hueco.r }} />}
         <span className="kh-x" style={{ transform: `translateX(${cx}px)` }}><span className="kh-y" style={{ transform: `translateY(${cy}px)` }}>
-          <span key={`${i}-${!!luz}`} className={luz ? "kh-golpe" : k ? "kh-parte" : "kh-salta"} style={{ "--vuela": `${vuela}deg`, "--dx": `${l?.golpe?.[0] || 0}px`, "--dy": `${l?.golpe?.[1] || 0}px` }}>
-            <span data-kettle-suelto="" className={`kh-kettle ${k ? "" : "en-casa"}`}><Kettle tam={tam} ojos={ojos} cara={cara} frase={llego ? frase : ""} gesto={ultimaFrase ? paso.gesto : null} habla={habla} desde={j === 0 ? ARRANCA : 0} /></span>
+          <span key={viaje ? `v-${!!viaje.piso}` : `${i}-${!!luz}`} className={viaje ? (viaje.piso ? "kh-pisa" : "kh-vuelo") : luz ? "kh-golpe" : k ? "kh-parte" : "kh-salta"} style={{ "--vuela": `${vuela}deg`, "--dx": `${l?.golpe?.[0] || 0}px`, "--dy": `${l?.golpe?.[1] || 0}px` }}>
+            <span data-kettle-suelto="" className={`kh-kettle ${k ? "" : "en-casa"}`} onClick={cosquillas}><Kettle tam={tam} ojos={ojos} cara={cara} frase={llego ? frase : ""} gesto={ultimaFrase ? paso.gesto : null} habla={habla} desde={j === 0 ? ARRANCA : 0} /></span>
           </span>
         </span></span>
         {llego && <div ref={voz} className={`kh-voz ${lugar?.debajo ? "debajo" : "arriba"} ${lugar?.lado || ""}`} style={lugar ? { left: lugar.v.x, top: lugar.v.y, width: lugar.v.w, "--tam": `${tam}px` } : { left: 0, top: 0, "--tam": `${tam}px`, visibility: "hidden" }}>
@@ -477,9 +517,12 @@ const CSS = escalar(`
 .kh-tilde { display: inline-block; width: .82em; height: .82em; vertical-align: -.06em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .kh-tapa { animation: khAparece .16s ease-out; } .kh-luz { opacity: 0; animation: khLuz .26s .42s ease-out backwards; } @keyframes khLuz { from { opacity: 1; } }
 .kh-aro { position: absolute; border: 2.5px solid var(--pastel); animation: khAro .34s .5s var(--sale) backwards; } @keyframes khAro { from { opacity: 0; transform: scale(1.05, 1.12); } }
 .kh-x, .kh-y { position: absolute; left: 0; top: 0; pointer-events: none; } .kh-x { z-index: 2; transition: transform .5s cubic-bezier(.45,.05,.35,1); } .kh-y { transition: transform .5s cubic-bezier(.4,0,.3,1); }
-.barra-pestanas { transition: opacity .2s; } .en-recorrido .barra-pestanas { opacity: 0; }
+.barra-pestanas { transition: opacity .2s; } .en-recorrido .barra-pestanas { opacity: 0; } .en-recorrido .barra-pestanas[data-viaje] { opacity: 1; transition: opacity .2s; }
 .kh-golpe, .kh-salta, .kh-kettle { display: block; } .kh-salta { animation: khSalta .5s cubic-bezier(.3,.6,.4,1) both; } @keyframes khSalta { 0% { transform: scale(1.08, .88); } 40% { transform: translateY(-26px) rotate(-6deg); } 100% { transform: none; } }
 .kh-golpe, .kh-parte, .kh-salta { transform-origin: 50% 94%; } .kh-parte { animation: khParte .17s ease-out both; } @keyframes khParte { to { transform: scale(1.12, .84); } }
+.kh-vuelo, .kh-pisa { display: block; transform-origin: 50% 94%; will-change: transform; } .kh-vuelo { animation: khVuelo .5s cubic-bezier(.35,.1,.5,1) both; } @keyframes khVuelo { 0% { transform: scale(1.12, .84); } 45% { transform: translateY(-34px) rotate(var(--vuela)) scale(.94, 1.08); } 100% { transform: scale(.95, 1.07); } }
+.kh-pisa { animation: khPisa .28s ease-out both; } @keyframes khPisa { 0% { transform: scale(.95, 1.07); } 35% { transform: translateY(3px) scale(1.16, .8); } 100% { transform: none; } }
+.kh-pie { transition: opacity .16s; } .viajando .kh-pie { opacity: 0; } .viajando .kh-luz { animation-delay: 0s; animation-duration: .16s; } .listo .kh-kettle { pointer-events: auto; }
 .kh-golpe { animation: khGolpe .92s backwards; } @keyframes khGolpe { 0% { transform: scale(1.12, .84); } 24% { transform: translateY(-15px) rotate(var(--vuela)) scale(.93, 1.09); } 46% { transform: translateY(-3px) rotate(calc(var(--vuela) * -.3)) scale(.98, 1.03); } 55% { transform: scale(1.1, .87); } 67% { transform: translate(var(--dx), var(--dy)) scale(.98, 1.03); } 82% { transform: translate(calc(var(--dx) * -.2), calc(var(--dy) * -.2)) scale(1.03, .97); } 100% { transform: none; } }
 .kh-kettle { transition: scale .5s var(--sale), opacity .16s; } .kh-x, .kh-y, .kh-golpe, .kh-parte { will-change: transform; } .kh-hueco i { will-change: opacity; } .kh-kettle.en-casa { scale: .28; }
 .kh-voz { position: absolute; z-index: 3; } .kh-voz .globo-voz { animation: khVoz .26s .44s var(--sale) backwards; transform-origin: -14px calc(var(--tam, 76px) * .74); } .kh-voz.izq .globo-voz { transform-origin: calc(100% + 14px) calc(var(--tam, 76px) * .74); } .kh-voz.arriba .globo-voz { transform-origin: -14px calc(100% - var(--tam, 76px) * .26); } @keyframes khVoz { from { opacity: 0; transform: scale(.7); } }
