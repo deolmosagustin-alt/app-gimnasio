@@ -176,6 +176,18 @@ export const seriesDeAdaptacion = (n) => ((n || 0) <= 2 ? Math.max(1, n || 0) : 
 // las cuatro semanas anteriores (en 1RM estimado), sin haber subido el peso:
 // el salto de la doble progresión (12 × 80 → 8 × 82,5) baja el 1RM estimado
 // a propósito y no cuenta. La última, de las dos últimas semanas.
+// Lo ya calculado de cada historia: guardar una serie cambia una sola lista, y
+// repasar las de toda la rutina en cada guardado era tiempo del toque.
+const MEJORES = new WeakMap();
+function mejoresPorFecha(lista) {
+  if (!Array.isArray(lista)) return [];
+  let out = MEJORES.get(lista);
+  if (!out) {
+    out = lista.filter((h) => h?.date && !h.deload && h.kg > 0 && h.reps > 0).map((h) => ({ date: h.date, p: estimate1RM(h.kg, h.reps), kg: h.kg }));
+    MEJORES.set(lista, out);
+  }
+  return out;
+}
 export function ejerciciosEnBaja(logs, routine, hoy = todayStr()) {
   const lista = [];
   const vistos = new Set();
@@ -184,10 +196,8 @@ export function ejerciciosEnBaja(logs, routine, hoy = todayStr()) {
     if (!ex?.id || ex.cardio || vistos.has(ex.id)) return;
     vistos.add(ex.id);
     const porFecha = {};
-    (ex.sets || []).forEach((_, i) => (logs?.[`${ex.id}_${i}`] || []).forEach((h) => {
-      if (!h?.date || h.deload || !(h.kg > 0) || !(h.reps > 0) || h.date >= hoy) return;
-      const p = estimate1RM(h.kg, h.reps);
-      if (!porFecha[h.date] || p > porFecha[h.date].p) porFecha[h.date] = { p, kg: h.kg };
+    (ex.sets || []).forEach((_, i) => mejoresPorFecha(logs?.[`${ex.id}_${i}`]).forEach((h) => {
+      if (h.date < hoy && (!porFecha[h.date] || h.p > porFecha[h.date].p)) porFecha[h.date] = h;
     }));
     const fechas = Object.keys(porFecha).sort();
     if (fechas.length < 4) return;

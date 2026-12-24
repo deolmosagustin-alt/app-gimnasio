@@ -22,7 +22,25 @@ Se probó y no sirvió: frenar el armado de antemano mientras cambiás de pesta�
 
 Al medir: `armar.mjs` con `SIN_EMOJI=1` saca el 👏, que en Windows carga una letra de 13 MB y en Android no pesa. Una `vis` de 0 quiere decir que no llegó a verse en 1,5 s. Hasta el 24/12 el armado de prueba dejaba Social sin amigos: los números de Social de esa primera tanda son de la pestaña vacía. Con `--todas` se ve cada vuelta: recién abierta, las medianas saltan entre dos modos.
 
-Queda (procesador 4 veces más lento): la primera visita a Progreso apenas abre, un bloque de 0,4 s, casi todo del navegador preparando cada letra por primera vez; Rutinas recién abierta, algo más lenta que antes de los puntos 4 y 5; y guardar una serie, un bloque de 0,6 a 0,7 s dentro de `handleSave` (React, la animación de la lista y la disposición juntos).
+## Guardar una serie (24/12)
+
+Era una sola tarea de 0,6 a 0,75 s: el toque llega pegado al cuadro, y la cuenta, el redibujo y la disposición caían juntos. Ahora:
+
+1. En el toque: la serie se escribe en el teléfono (`setLogs(logs, true)` → `saveProfilesYa`), suena y arranca el descanso.
+2. Un cuadro después, el redibujo (`dibujarDespues`, en `src/dibujar-despues.js`). Si tocás o escribís en el medio, se redibuja primero.
+3. En el cuadro siguiente, el deslizamiento (`ListaQueSeAcomoda`): el mismo resorte, movido por el compositor. Reemplaza a `motion`, que ya no se usa en la app.
+
+**Si agregás algo a `handleSave`:** lo que cambia la pantalla va adentro de `dibujarDespues`; lo que no puede perderse, antes.
+
+Para comprobar que se guarda lo mismo: `node scripts/fluidez/guardado-igual.mjs <dirA> <dirB>` (13 casos; compara el perfil, el respaldo, el descanso y los sonidos).
+
+## La primera visita (24/12)
+
+Preparar cada letra por primera vez también cuesta en el WebView de Android: 82 ms de mediana en el emulador para los textos de Progreso, la misma proporción que en escritorio contra una cuenta de referencia. No es como Intl o el emoji.
+
+Si abrís una pestaña que todavía no se armó, aparece de arriba para abajo en tandas (`PestanaGuardada`). Lo que espera no se ve (`data-espera`). `entra.mjs` saca los cuadros y `completa.mjs` mide cuándo está entera.
+
+Queda (procesador 4 veces más lento): guardar, un pedazo de unos 0,2 s; la primera visita a Progreso, otro de 0,15 s. Nada de esto se midió en un teléfono.
 
 ## Lo que se vio en un teléfono y al abrir (24/12, rama `pestanas-pintadas`)
 
