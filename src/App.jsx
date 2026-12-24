@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, useTransition, startTransition } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, startTransition } from "react";
 import { createPortal, flushSync } from "react-dom";
 // Terminación: los dígitos de los relojes ruedan (NumberFlow) y las series se
 // acomodan deslizándose al guardar (Motion), en vez de saltar.
-import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
+import NumberFlow from "@number-flow/react";
+import { RelojQueGira } from "./reloj-que-gira.jsx";
 import { LazyMotion, m, MotionConfig } from "motion/react";
 import { despuesDelArranque } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
@@ -89,6 +90,7 @@ import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettl
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
 import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
+import { vistaEstable } from "./vista-estable.jsx";
 import { anotarBajas, bajasDelReseteo, unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
 import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
@@ -2011,6 +2013,7 @@ function getPlannedTargetForWeek(set, weekInCycle, trainingMode = "planned") {
 ============================================================================ */
 // El ciclo en curso: lo fija App (null sin fecha de inicio del ciclo).
 let CICLO_ACTUAL = null;
+function ponerCicloActual(n) { CICLO_ACTUAL = n; }
 // `ahora`: el mismo sello para todas las copias de un ejercicio que está en
 // dos días (21/12: cada copia tomaba su propio Date.now() y las series
 // guardadas con `planDe` de un día no coincidían con el plan del otro, que
@@ -4772,9 +4775,11 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   color: var(--text-faint);
 }
 .barra-pestanas .indicador {
-  width: 44px; height: 30px; border-radius: 999px;
+  /* Ancho fijo: animarlo obligaba a recalcular la disposición en cada cuadro
+     del cambio de pestaña. La píldora crece con transform. */
+  width: 54px; height: 30px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
-  transition: width .5s var(--resorte), background-color .25s ease, color .2s ease;
+  transition: color .2s ease;
 }
 /* Las etiquetas sin elegir, un punto más claras que --text-faint: con 11 px
    tienen que llegar a 4,5:1 sobre la barra (WCAG 1.4.3; daba 4,47). */
@@ -4788,7 +4793,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .barra-pestanas .indicador-fondo { position: absolute; inset: 0; z-index: -1; border-radius: 999px; background: color-mix(in oklab, var(--c, var(--tono)) 72%, white); opacity: 0; transform: scaleX(.4); transition: opacity var(--dur-chico, .24s) ease, transform .42s var(--resorte, ease-out); }
 .barra-pestanas [aria-current="page"] .indicador-fondo { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .barra-pestanas .indicador-fondo { transition: none; } }
-.barra-pestanas [aria-current="page"] .indicador { width: 54px; color: color-mix(in oklab, var(--c, var(--tono)) 18%, #07080a); }
+.barra-pestanas [aria-current="page"] .indicador { color: color-mix(in oklab, var(--c, var(--tono)) 18%, #07080a); }
 .barra-pestanas [aria-current="page"] .etiqueta { font-weight: 650; }
 .barra-pestanas button:focus-visible { outline: none; }
 .barra-pestanas button:focus-visible .indicador { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
@@ -4899,6 +4904,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .light-mode .dial-arco { stroke: var(--c, var(--tono)); }
 .dial-aguja { transform-origin: 50px 50px; transition: transform .26s linear; }
 .dial-aguja circle { fill: var(--text-strong); }
+.por-segundo .dial-arco { transition: stroke .3s ease, opacity .3s ease; }
+.por-segundo .dial-aguja { transition: none; }
 .descanso-dial.chico .dial-pista, .descanso-dial.chico .dial-arco { stroke-width: 10; }
 .descanso-dial.mini .dial-pista, .descanso-dial.mini .dial-arco { stroke-width: 12; }
 .en-pausa .dial-arco { opacity: .45; }
@@ -5578,6 +5585,17 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 .ejercicio-cuerpo:not(.abierto) .ejercicio-cuerpo-interior { content-visibility: hidden; transition: content-visibility .42s allow-discrete; }
 /* Los dígitos que ruedan (NumberFlow): la máscara de arriba y abajo, chica. */
 .reloj-gira { display: inline-flex; align-items: baseline; }
+/* Los relojes del descanso (reloj-que-gira.jsx): el dígito nuevo entra y el
+   viejo sale a la vez, con la misma curva y duración que tenían. */
+.gira-digito { position: relative; display: inline-block; line-height: 1; padding: .14em 0; margin: -.14em 0; overflow: clip; overflow-clip-margin: 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); }
+.gira-digito > span { display: inline-block; }
+.gira-digito .gira-entra { --de: -1.28em; animation: giraEntra .9s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito .gira-sale { --a: 1.28em; position: absolute; top: .14em; left: 50%; animation: giraSale .9s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito.sube .gira-entra { --de: 1.28em; }
+.gira-digito.sube .gira-sale { --a: -1.28em; }
+@keyframes giraEntra { from { transform: translateY(var(--de)); } to { transform: none; } }
+@keyframes giraSale { from { transform: translate(-50%, 0); } to { transform: translate(-50%, var(--a)); } }
+@media (prefers-reduced-motion: reduce) { .gira-digito .gira-entra { animation: none; } .gira-digito .gira-sale { display: none; } }
 number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height: 1em; }
 /* Los últimos 10 segundos: el reloj late a cada segundo. */
 .descanso-tiempo.urgente { animation: tickBeat 1s cubic-bezier(.2,.8,.3,1) infinite; }
@@ -12412,20 +12430,24 @@ function estadoDescanso(v) {
 
 // Hook: el estado de UN descanso, al cuarto de segundo mientras corre (la
 // barra avanza suave) y quieto el resto del tiempo.
-function useRelojDescanso(timerId) {
+// `porSegundo` (el reloj chico del dock): sólo se redibuja cuando cambia el
+// segundo. En 54 px el arco se corre menos de un píxel por segundo; dibujarlo
+// cuatro veces por segundo con su transición tenía el hilo principal ocupado
+// durante todo el descanso (24/12). Uno corto (entre lados) sigue fino.
+function useRelojDescanso(timerId, porSegundo = false) {
   useSyncExternalStore(suscribirDescansos, leerVersionDescansos, leerVersionDescansos);
   const v = timerId ? ACTIVE_REST_TIMERS[timerId] : null;
   const corriendo = !!v?.endTime;
   const [, setPulso] = useState(0);
   useEffect(() => {
     if (!corriendo) return;
-    const latir = () => setPulso((n) => n + 1);
+    const latir = () => setPulso((n) => (porSegundo && (v.total || 0) >= 60 ? Math.ceil((v.endTime - Date.now()) / 1000) : n + 1));
     const id = setInterval(latir, 250);
     // Al volver de otra app el intervalo pudo haber estado frenado: se
     // redibuja enseguida con la hora real, no al próximo cuarto de segundo.
     document.addEventListener("visibilitychange", latir);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", latir); };
-  }, [corriendo]);
+  }, [corriendo, porSegundo, v?.endTime, v?.total]);
   return { ...estadoDescanso(v), datos: v || null };
 }
 
@@ -12662,30 +12684,6 @@ function BotonDescanso({ onClick, label, children, principal = false, sutil = fa
   );
 }
 
-// UN RELOJ QUE GIRA: los dígitos ruedan al cambiar (NumberFlow), como en un
-// cronómetro de verdad, en vez de saltar de un número al otro. Minutos y
-// segundos son dos números sincronizados (NumberFlowGroup), así el 1:00 →
-// 0:59 rueda junto. Es sólo lo que se ve: el texto real lo lleva en
-// aria-label el elemento que lo contiene (role="timer").
-const DOS_CIFRAS = { minimumIntegerDigits: 2 };
-const DECENA_DE_SEGUNDOS = { 1: { max: 5 } };
-function RelojQueGira({ segundos, sube = false }) {
-  const s = Math.max(0, Math.floor(segundos || 0));
-  const h = Math.floor(s / 3600), seg = s % 60;
-  const min = h > 0 ? Math.floor(s / 60) % 60 : Math.floor(s / 60);
-  const tendencia = sube ? 1 : -1;
-  return (
-    <NumberFlowGroup>
-      <span className="reloj-gira" aria-hidden="true">
-        {h > 0 && <><NumberFlow value={h} trend={tendencia} />:</>}
-        <NumberFlow value={min} trend={tendencia} format={h > 0 ? DOS_CIFRAS : undefined} digits={h > 0 ? DECENA_DE_SEGUNDOS : undefined} />
-        :
-        <NumberFlow value={seg} trend={tendencia} format={DOS_CIFRAS} digits={DECENA_DE_SEGUNDOS} />
-      </span>
-    </NumberFlowGroup>
-  );
-}
-
 // EL RELOJ DE LA PARED: el descanso como el reloj de una sala de pesas. Un
 // bisel de 12 marcas (eran 60: se simplificó, a pedido) y, adentro, el arco
 // del color del día con lo que falta.
@@ -12839,7 +12837,7 @@ function DescansoEnDock({ embebido = false }) {
 // el reloj de pared, para verlo de lejos con el celular apoyado en el banco,
 // pausarlo o restarle 15 segundos.
 function FilaDescansoDock({ timerId, embebido = false }) {
-  const { estado, restante, fraccion, pasado = 0, datos } = useRelojDescanso(timerId);
+  const { estado, restante, fraccion, total = 0, pasado = 0, datos } = useRelojDescanso(timerId, true);
   const [grande, setGrande] = useState(false);
   if (estado === "idle") return null;
   const listo = estado === "done";
@@ -12849,7 +12847,7 @@ function FilaDescansoDock({ timerId, embebido = false }) {
   const enPausa = estado === "paused";
   const relojGrande = grande && <RelojDescansoGrande timerId={timerId} onClose={() => setGrande(false)} />;
   const envolver = (contenido) => (embebido
-    ? <div className="dock-descanso dock-descanso-embebido relative" style={{ "--c": color, "--fraccion": listo ? 0 : fraccion }}>{contenido}{relojGrande}</div>
+    ? <div className="dock-descanso dock-descanso-embebido relative" style={{ "--c": color }}>{contenido}{relojGrande}</div>
     : <div className="dock-tarjeta dock-descanso session-bar-in" style={{ "--c": color }}>{contenido}{relojGrande}</div>);
   // UNA SOLA FILA: el reloj chico (tocarlo lo agranda: ahí están el ±15), el
   // tiempo, y pausa, reiniciar y cerrar (pedidos: "cambiar el +15 por el
@@ -12859,7 +12857,7 @@ function FilaDescansoDock({ timerId, embebido = false }) {
   return envolver(
     <div className={`dock-reloj ${enPausa ? "en-pausa" : ""} ${listo ? "listo" : ""}`}>
       <span className="sr-only" role="status">{listo ? `Terminó el descanso. ${textoFinDeDescanso(datos).enPantalla}.` : ""}</span>
-      <button onClick={() => { haptic(10); setGrande(true); }} aria-label="Agrandar el reloj del descanso" className="descanso-dial chico">
+      <button onClick={() => { haptic(10); setGrande(true); }} aria-label="Agrandar el reloj del descanso" className={`descanso-dial chico ${total >= 60 ? "por-segundo" : ""}`}>
         <DialDescanso fraccion={listo ? 1 : fraccion} marcas={false} />
         {listo && <span className="descanso-dial-centro dock-reloj-listo badge-pop" aria-hidden="true"><Check size={20} strokeWidth={3} /></span>}
       </button>
@@ -18955,17 +18953,42 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
 let LISTA_DE_EJERCICIOS_ARMADA = false;
-function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
+// Con Rutina oculta no se arma (24/12): se calculaba entera al volver, en el
+// mismo cuadro del cambio de pestaña. Al volver, primero entra lo de arriba y la
+// lista llega cuando terminó de deslizarse, o al primer gesto. Va aparte para
+// que Rutina no se redibuje cada vez que se muestra o se esconde.
+// De a un ejercicio por rato libre, y no en una transición (React las junta: el
+// cambio de pestaña esperaba a que terminara la lista entera). Un gesto o una
+// sesión en curso la arman de una.
+function ArmarLista({ onArmar, entera = false }) {
+  const aLaVista = useContext(PestanaActiva);
+  useEffect(() => {
+    if (!aLaVista) return undefined;
+    let quitar = null, id = 0, vivo = true;
+    const paso = (gesto) => {
+      if (!vivo) return;
+      if (gesto === true || entera) { onArmar(Infinity); return; }
+      onArmar((n) => n + 1);
+      id = enRatoLibre(() => { quitar?.(); quitar = cuandoSeAquiete(paso); }, 300);
+    };
+    const suelta = despuesDelArranque(() => { quitar = cuandoSeAquiete(paso); });
+    return () => { vivo = false; suelta(); quitar?.(); cancelarRato(id); };
+  }, [aLaVista, entera, onArmar]);
+  return null;
+}
+// Cada tarjeta recibe sólo sus borradores y se redibuja sólo si cambió algo
+// suyo (24/12): antes, tocar + en una serie redibujaba todas las del día.
+const TarjetaQuieta = vistaEstable(ExerciseCard);
+function borradoresDe(drafts, id) {
+  return Object.fromEntries(Object.entries(drafts || {}).filter(([k]) => k.startsWith(`${id}_`)));
+}
+function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
   // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
   // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
   // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
   // primer dibujo demoraba la salida de la pantalla de carga; ahora se arma
   // después, en una transición que no traba. Una sola vez por visita.
-  const [listaArmada, setListaArmada] = useState(LISTA_DE_EJERCICIOS_ARMADA);
-  useEffect(() => {
-    if (listaArmada) return;
-    return despuesDelArranque(() => startTransition(() => { LISTA_DE_EJERCICIOS_ARMADA = true; setListaArmada(true); }));
-  }, [listaArmada]);
+  const [armados, setArmados] = useState(LISTA_DE_EJERCICIOS_ARMADA ? Infinity : 0);
   // Semana actual del ciclo — sólo hace falta el número (weekInCycle), para
   // que SetRow sepa si hay una meta cargada (modo "planned", ver
   // getPlannedTargetForWeek) para ESTA semana puntual.
@@ -19119,6 +19142,8 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
     onUpdateSettings({ extrasDeHoy: { fecha: hoyExtras, dias: { ...previo, [activeDay]: lista } } });
   };
   const [eligiendoExtra, setEligiendoExtra] = useState(false);
+  const listaYa = !!activeSession || !!goToDaySignal?.id;
+  const armarHasta = useCallback((n) => { if (n === Infinity) LISTA_DE_EJERCICIOS_ARMADA = true; setArmados(n); }, []);
   const day = useMemo(() => {
     const base = adaptacion ? diaDeAdaptacion(ROUTINE[activeDay]) : ROUTINE[activeDay];
     if (!base || !extrasDelDia.length) return base;
@@ -19525,8 +19550,9 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
           key acá remontaba TODAS las tarjetas y se perdía su estado local
           (si estaba abierta, la nota a medio escribir, el calentamiento
           desplegado). Así se anima igual pero sin destruir nada. */}
-      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={listaArmada || (typeof window !== "undefined" && window.innerWidth >= 1024) ? undefined : { minHeight: day.exercises.length * 78 }}>
-        {(listaArmada || !!activeSession || !!goToDaySignal?.id) && (() => {
+      {armados !== Infinity && <ArmarLista onArmar={armarHasta} entera={!!activeSession || armados >= day.exercises.length} />}
+      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={armados === Infinity || (typeof window !== "undefined" && window.innerWidth >= 1024) ? undefined : { minHeight: day.exercises.length * 78 }}>
+        {(armados > 0 || listaYa) && (() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
           const estaCompleto = (g) => g.every((ex) => ex.sets.every((_, i) => (logs[`${ex.id}_${i}`] || []).some((h) => h.date === today && !h.deload)));
@@ -19545,7 +19571,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
           // Número de cada ejercicio en el día (01, 02…): las superseries
           // cuentan cada ejercicio, igual que se cuentan al hacerlas.
           const primeroDe = groups.map((_, i) => 1 + groups.slice(0, i).reduce((n, g) => n + g.length, 0));
-          return groups.map((group, gi) => {
+          return (listaYa ? groups : groups.slice(0, armados)).map((group, gi) => {
             // Descanso ENTRE ejercicios (opción, ver
             // settings.restBetweenExercises). Antes esto dibujaba un
             // cronómetro NUEVO entre tarjeta y tarjeta; ahora al guardar la
@@ -19572,7 +19598,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
             const plegar = !!sessionForThisDay && completoG(group);
             if (group.length === 1) {
               const ex = group[0];
-              return <ExerciseCard key={`${activeDay}:${ex.id}:${resetKeys[activeDay] || 0}`} exercise={ex} accent={day.color} logs={logs} setLogs={setLogs} diaPropio={diaDe(ex)} fechasPorDia={fechasPorDia} drafts={drafts} setDrafts={setDrafts} resetKey={resetKeys[activeDay]} settings={settings} onUpdateSettings={onUpdateSettings} onSetPlanPaused={onSetPlanPaused} routineHasPlan={hasAnyPlan} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={!!sessionForThisDay} sex={sex} age={age} weekInCycle={weekInCycle} cicloActual={cicloActual} dayKey={activeDay} autoCollapse={plegar} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} nextObjetivo={nextObjetivo} orden={primeroDe[gi]} descarga={descargaParaTarjetas} onQuitarExtra={ex.extra ? () => guardarExtras(extrasDelDia.filter((e) => e.id !== ex.id)) : null} />;
+              return <TarjetaQuieta alDia={alDia} key={`${activeDay}:${ex.id}:${resetKeys[activeDay] || 0}`} exercise={ex} accent={day.color} logs={logs} setLogs={setLogs} diaPropio={diaDe(ex)} fechasPorDia={fechasPorDia} drafts={borradoresDe(drafts, ex.id)} setDrafts={setDrafts} resetKey={resetKeys[activeDay]} settings={settings} onUpdateSettings={onUpdateSettings} onSetPlanPaused={onSetPlanPaused} routineHasPlan={hasAnyPlan} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={!!sessionForThisDay} sex={sex} age={age} weekInCycle={weekInCycle} cicloActual={cicloActual} dayKey={activeDay} autoCollapse={plegar} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} nextObjetivo={nextObjetivo} orden={primeroDe[gi]} descarga={descargaParaTarjetas} onQuitarExtra={ex.extra ? () => guardarExtras(extrasDelDia.filter((e) => e.id !== ex.id)) : null} />;
             }
             // Superserie: varios ejercicios encadenados comparten un solo
             // cronómetro al final del grupo, en vez de uno por ejercicio —
@@ -19590,7 +19616,7 @@ function RoutineView({ logs, setLogs, drafts, setDrafts, cycleStart, settings, w
             return (
               <div key={`${activeDay}:${group.map((e) => e.id).join("-")}`} className="superserie space-y-2" style={{ "--c": day.color, borderColor: tint(day.color, "45") }}>
                 <div className="flex items-center gap-1.5 px-1 pt-0.5"><Link size={12} style={{ color: day.color }} /><span className="text-[11px] font-black uppercase" style={{ color: day.color }}>Superserie · {group.length} ejercicios</span></div>
-                {group.map((ex, xi) => <ExerciseCard key={`${activeDay}:${ex.id}:${resetKeys[activeDay] || 0}`} exercise={ex} accent={day.color} logs={logs} setLogs={setLogs} diaPropio={diaDe(ex)} fechasPorDia={fechasPorDia} drafts={drafts} setDrafts={setDrafts} resetKey={resetKeys[activeDay]} settings={settings} onUpdateSettings={onUpdateSettings} onSetPlanPaused={onSetPlanPaused} routineHasPlan={hasAnyPlan} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={!!sessionForThisDay} hideTimer sex={sex} age={age} weekInCycle={weekInCycle} cicloActual={cicloActual} dayKey={activeDay} autoCollapse={plegar} nextRestTimerId={xi === group.length - 1 ? nextRestTimerId : null} nextRestSeconds={nextRestSeconds} nextExerciseName={xi === group.length - 1 ? nextExerciseName : null} nextObjetivo={xi === group.length - 1 ? nextObjetivo : null} supersetRestTimerId={xi === group.length - 1 ? grupoTimerId : null} supersetRestSeconds={grupoSegundos} vueltaTimerId={grupoTimerId} siguienteDeLaVuelta={xi === group.length - 1 ? siguienteDeLaVuelta : null} orden={primeroDe[gi] + xi} descarga={descargaParaTarjetas} />)}
+                {group.map((ex, xi) => <TarjetaQuieta alDia={alDia} key={`${activeDay}:${ex.id}:${resetKeys[activeDay] || 0}`} exercise={ex} accent={day.color} logs={logs} setLogs={setLogs} diaPropio={diaDe(ex)} fechasPorDia={fechasPorDia} drafts={borradoresDe(drafts, ex.id)} setDrafts={setDrafts} resetKey={resetKeys[activeDay]} settings={settings} onUpdateSettings={onUpdateSettings} onSetPlanPaused={onSetPlanPaused} routineHasPlan={hasAnyPlan} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={!!sessionForThisDay} hideTimer sex={sex} age={age} weekInCycle={weekInCycle} cicloActual={cicloActual} dayKey={activeDay} autoCollapse={plegar} nextRestTimerId={xi === group.length - 1 ? nextRestTimerId : null} nextRestSeconds={nextRestSeconds} nextExerciseName={xi === group.length - 1 ? nextExerciseName : null} nextObjetivo={xi === group.length - 1 ? nextObjetivo : null} supersetRestTimerId={xi === group.length - 1 ? grupoTimerId : null} supersetRestSeconds={grupoSegundos} vueltaTimerId={grupoTimerId} siguienteDeLaVuelta={xi === group.length - 1 ? siguienteDeLaVuelta : null} orden={primeroDe[gi] + xi} descarga={descargaParaTarjetas} />)}
                 {settings.autoStartRestTimer !== true && <RestTimer seconds={grupoSegundos} accent={day.color} timerId={grupoTimerId} exerciseName={group.map((g) => g.name).filter(Boolean).join(" + ")} />}
                 <p className="text-[11px] text-slate-500 px-1 pb-0.5">Descansá recién al completar la vuelta de los {group.length}.{settings.autoStartRestTimer === true ? " Arranca solo al guardar la serie del último." : ""}</p>
               </div>
@@ -21054,7 +21080,9 @@ function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backR
     const t = setTimeout(() => {
       [frontRef, backRef].forEach((ref) => {
         const svg = ref.current?.querySelector("svg");
-        if (!svg) return;
+        // Con Progreso oculta (armada de antemano) no hay nada que ver, y
+        // medirla obligaba a calcularla entera (24/12).
+        if (!svg?.checkVisibility?.({ opacityProperty: true })) return;
         const polys = Array.from(svg.querySelectorAll("polygon"));
         if (!polys.length) return;
         // Posición vertical de cada músculo (su punto más alto)
@@ -21066,14 +21094,17 @@ function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backR
         const minY = Math.min(...conY.map((c) => c.y));
         const maxY = Math.max(...conY.map((c) => c.y));
         const span = Math.max(1, maxY - minY);
+        // Reiniciamos la animación antes de asignarla: sin esto, al cambiar de
+        // modo el navegador ve la misma regla y no la vuelve a correr. Se
+        // apagan todas, se mide UNA vez y se prenden todas: midiendo músculo por
+        // músculo eran 66 recálculos seguidos (0,3 a 0,7 s con el procesador 4
+        // veces más lento, 24/12).
+        polys.forEach((p) => { p.style.animation = "none"; });
+        void svg.getBoundingClientRect();
         conY.forEach(({ p, y }) => {
           // El retraso es proporcional a qué tan abajo está: la carga tarda
           // ~700ms en recorrer el cuerpo entero.
           const delay = Math.round(((y - minY) / span) * 700);
-          // Reiniciamos la animación antes de asignarla: sin esto, al cambiar
-          // de modo el navegador ve la misma regla y no la vuelve a correr.
-          p.style.animation = "none";
-          void p.getBoundingClientRect();
           p.style.animation = `muscleCharge 0.55s cubic-bezier(0.33,1,0.68,1) ${delay}ms both`;
         });
         // Al terminar, limpiamos el estilo inline para no interferir con el
@@ -34977,6 +35008,21 @@ const TAB_ORDER = ["rutina", "progreso", "social", "descarga", "rutinas", "entre
 // Al irte de una pestaña, se esconde con lo que ya tenía (04/12): antes se
 // volvía a dibujar entera con las props nuevas sólo para ocultarse, y eso era
 // casi la mitad del corte al cambiar de pestaña. Al volver, recibe las nuevas.
+// DE A UNA PIEZA (24/12): calcular una pestaña entera de antemano era una sola
+// tarea de 0,2 a 0,4 s (procesador 4 veces más lento) que caía en cualquier
+// lado, muchas veces adentro de un cambio de pestaña. Las piezas arrancan
+// trabadas (content-visibility: hidden) y se sueltan de a una por rato libre.
+function piezasDe(el, nivel = 0) {
+  return [...el.children].flatMap((h) => {
+    if (!(h instanceof HTMLElement)) return [];
+    return nivel < 5 && h.children.length > 0 && h.querySelectorAll("*").length > 24 ? piezasDe(h, nivel + 1) : [h];
+  });
+}
+const trabar = (p) => p.style.setProperty("content-visibility", "hidden", "important");
+const soltarPieza = (p) => p.style.removeProperty("content-visibility");
+const enRatoLibre = (fn, tope) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: tope }) : window.setTimeout(fn, 60));
+const cancelarRato = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
+
 const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", nombre = null, children }) {
   const guardado = useRef(children);
   // eslint-disable-next-line react-hooks/refs -- el contenido de la última vez que se vio, a propósito
@@ -34993,19 +35039,42 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
   // procesador 4 veces más lento; así son dos más cortas.
   const [etapa, setEtapa] = useState(activa ? 2 : 0);
+  const caja = useRef(null);
+  const piezas = useRef([]);
   useEffect(() => {
     if (etapa === 2) return undefined;
     if (etapa === 0) {
-      const ocio = window.requestIdleCallback ? window.requestIdleCallback(() => setEtapa(1), { timeout: 2000 }) : window.setTimeout(() => setEtapa(1), 200);
-      return () => (window.cancelIdleCallback ? window.cancelIdleCallback(ocio) : window.clearTimeout(ocio));
+      const ocio = enRatoLibre(() => {
+        if (caja.current?.hidden) { piezas.current = piezasDe(caja.current); piezas.current.forEach(trabar); }
+        setEtapa(1);
+      }, 2000);
+      return () => cancelarRato(ocio);
     }
-    // Unos cuadros de margen: el navegador tiene que dibujarla una vez.
-    const t = setTimeout(() => setEtapa(2), 250);
-    return () => clearTimeout(t);
+    // En tandas: suelta piezas y las mide hasta juntar unos 20 ms, y sigue en
+    // el próximo rato libre. Un teléfono rápido la arma en dos o tres.
+    let id = 0, t = 0;
+    const tanda = () => {
+      const desde = performance.now();
+      while (piezas.current.length && performance.now() - desde < 20) {
+        const p = piezas.current.shift();
+        soltarPieza(p);
+        p.getBoundingClientRect();
+      }
+      if (piezas.current.length) id = enRatoLibre(tanda, 250);
+      else t = setTimeout(() => setEtapa(2), 100); // un cuadro de margen
+    };
+    tanda();
+    return () => { cancelarRato(id); clearTimeout(t); };
   }, [etapa]);
+  // Si la abrís a mitad de camino, se suelta todo antes de que se vea.
+  useLayoutEffect(() => { if (activa) piezas.current.splice(0).forEach(soltarPieza); }, [activa]);
   const precalentando = !activa && etapa === 1;
-  return <PestanaActiva.Provider value={activa}><div className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
+  return <PestanaActiva.Provider value={activa}><div ref={caja} className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
+// Las vistas de cada pestaña, que se redibujan sólo si cambió un dato suyo
+// (vista-estable.jsx). Lo que lean por afuera de sus props va en `alDia`.
+const RoutineViewQuieta = vistaEstable(RoutineView), ProgressViewQuieta = vistaEstable(ProgressView), SocialViewQuieta = vistaEstable(SocialView);
+const RoutinesViewQuieta = vistaEstable(RoutinesView), EntrenadorIAChatQuieta = vistaEstable(EntrenadorIAChat), ProfileViewQuieta = vistaEstable(ProfileView);
 // La primera pieza que coincide y está a la vista (no en una pestaña oculta).
 function buscarVisible(sel) {
   if (typeof document === "undefined") return null;
@@ -35425,8 +35494,43 @@ function useMantenerPantalla(activo) {
 // lleva una píldora detrás del ícono (el patrón de Android y de iOS 18) y el
 // rótulo pasa a minúscula y más grande, que se lee sin esfuerzo.
 // Cada pestaña conserva su color propio (ver NAV_TABS): la píldora lo toma.
-function BottomBar({ tab, setTab }) {
+// CUANDO SE AQUIETE EL CAMBIO DE PESTAÑA (24/12): la lista de ejercicios no
+// compite con un cambio en curso. Tocar o deslizar la página la adelanta: nunca
+// bajás a una lista vacía.
+const CAMBIO_MS = 1100;
+let ULTIMO_CAMBIO = -CAMBIO_MS;
+function anotarCambio() { ULTIMO_CAMBIO = performance.now(); }
+function cuandoSeAquiete(cb) {
+  let t = 0, hecho = false;
+  const eventos = ["pointerdown", "touchstart", "wheel", "keydown"];
+  const soltar = () => { clearTimeout(t); eventos.forEach((e) => window.removeEventListener(e, gesto, true)); };
+  const correr = (porGesto = false) => { if (hecho) return; hecho = true; soltar(); cb(porGesto); };
+  function gesto(e) { if (!e.target?.closest?.(".barra-pestanas")) correr(true); }
+  const mirar = () => { const falta = ULTIMO_CAMBIO + CAMBIO_MS - performance.now(); if (falta > 0) t = setTimeout(mirar, falta); else correr(); };
+  eventos.forEach((e) => window.addEventListener(e, gesto, { capture: true, passive: true }));
+  mirar();
+  return () => { hecho = true; soltar(); };
+}
+
+// La barra contesta el toque sola (24/12): lo tocado es estado suyo, así el
+// primer cuadro la muestra movida sin redibujar App ni la pestaña que dejás
+// (eran 0,1 a 0,3 s antes de que se viera algo). La pestaña se cambia recién
+// cuando ese cuadro ya salió (web.dev, "Optimize INP": ceder antes del trabajo
+// largo).
+function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   useTecladoAbierto();
+  const [pedida, setPedida] = useState(null);
+  const turno = useRef(0);
+  useEffect(() => { setPedida((p) => (p === tabActual ? null : p)); }, [tabActual]);
+  // Si el cambio no llegó (algo lo frenó), la barra vuelve a decir la verdad.
+  useEffect(() => { if (!pedida) return undefined; const t = setTimeout(() => setPedida(null), 4000); return () => clearTimeout(t); }, [pedida]);
+  const tab = pedida || tabActual;
+  const setTab = (t) => {
+    anotarCambio();
+    const n = ++turno.current;
+    setPedida(t === tabActual ? null : t);
+    requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
+  };
   return (
     <nav className="barra-pestanas" aria-label="Secciones de la app">
       <div className="max-w-xl mx-auto flex">
@@ -36441,6 +36545,8 @@ export default function App() {
       if (!vivo || k >= orden.length) return;
       espera = window.setTimeout(() => {
         // Nunca mientras se va la pantalla de carga: le trababa la salida.
+        // En medio de un cambio de pestaña sí: esperar se probó (24/12) y la
+        // siguiente llegaba sin armar (Rutinas, de 0,11 a 0,35 s).
         if (document.getElementById("arranque")) { siguiente(k); return; }
         ocio = ocioso(() => {
           if (!vivo) return;
@@ -36473,7 +36579,9 @@ export default function App() {
   const isDeloadWeek = (!!infoSemana?.isDeload && salteo !== "empezar") || descargaAPedido;
   // El ciclo en curso: con él se sella cada plan nuevo (ver metaDeHoy).
   const cicloEnCurso = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile))?.cycleNumber ?? null : null;
-  useEffect(() => { CICLO_ACTUAL = cicloEnCurso; }, [cicloEnCurso]);
+  // Al dibujar, como applyRoutineModel: las pestañas se redibujan una sola vez
+  // cuando cambia el ciclo y tienen que encontrarlo ya puesto.
+  ponerCicloActual(cicloEnCurso);
   // La semana de descarga se hace en Rutina misma (ver RoutineView,
   // `modoDescarga`); antes de que llegue la podés mirar (descargaPrevia). Antes
   // era una pantalla aparte (DeloadView) que reemplazaba a Rutina.
@@ -36499,14 +36607,12 @@ export default function App() {
   // siempre (tab-slide, sin desvanecer). La transición de vista de pantalla
   // entera dejaba, a veces, un cuadro negro al entrar al Chatbot (03/11,
   // medido): queda sólo para el objeto que viaja desde Rutinas.
-  const [cambiandoPestana, iniciarCambio] = useTransition();
-  const [pestanaPedida, setPestanaPedida] = useState(null);
+  // Sin estado de "cambiando" acá: cada estado de App redibuja la pestaña que
+  // estás dejando. Lo tocado lo muestra la barra (BottomBar).
   const irAPestana = (t) => {
     if (t === tab) { irAPestanaYa(t); return; }
-    setPestanaPedida(t);
-    iniciarCambio(() => irAPestanaYa(t));
+    startTransition(() => irAPestanaYa(t));
   };
-  const tabDeLaBarra = cambiandoPestana && pestanaPedida ? pestanaPedida : tab;
   const themeClass = getProfileSettings(profile).theme === "light" ? "light-mode" : "";
   // tint() (utils.js) arma los "badges" de color según el tema — necesita
   // saber cuál está activo, pero es una función de módulo (la llaman
@@ -36522,6 +36628,9 @@ export default function App() {
   // Mismo patrón que ya usa applyRoutineModel() más abajo para ROUTINE/
   // DAY_ORDER.
   setThemeMode(themeClass === "light-mode");
+  // Lo que las pestañas leen por afuera de sus props: el día (todayStr), el
+  // tema (tint), la rutina en uso (ROUTINE) y el ciclo (CICLO_ACTUAL).
+  const alDia = { dia: todayStr(), tema: themeClass, ciclo: cicloEnCurso, rutina: profile?.routines?.[profile?.activeRoutineId] || null };
 
   // Limpieza automática de récords-override obsoletos (datos fantasma). Corre
   // una vez cuando entrás con un perfil: si hay un override viejo que tu
@@ -37176,6 +37285,7 @@ export default function App() {
   const perfilDeLasFotos = useRef(activeProfile);
   useEffect(() => {
     let alive = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sin perfil no hay fotos; no cambia nada si ya estaba vacío
     if (!activeProfile) { setProgressPhotos((p) => (p.length ? [] : p)); return; }
     // Otro perfil: fuera las fotos del anterior mientras se leen las suyas.
     if (perfilDeLasFotos.current !== activeProfile) {
@@ -37891,22 +38001,22 @@ export default function App() {
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
             <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession && !(tab === "social" && faltanNormas(profile?.googleUid, profile?.settings))} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
-            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesView openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
+            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
               const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .dia-rutina") || null;
               cambiarConTransicion(() => goToSection("rutina", "go-to-day", dayKey), { direccion: "izq", viaja: tocado, destino: ".dia-hero" });
             }} /></PestanaGuardada>}
             {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
-            <RoutineView sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
-            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressView logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChat profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileView onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
-            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialView onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
+            <RoutineViewQuieta alDia={alDia} sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
+            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
       </div>
       <div className="contents" data-tono-afuera="" style={{ "--tono": TONO_ACTUAL }}>
-      <BottomBar tab={tabDeLaBarra} setTab={irAPestana} />
+      <BottomBar tab={tab} setTab={irAPestana} />
       {/* Siempre montado: es el único que garantiza que un descanso avise
           aunque la tarjeta dueña del cronómetro esté cerrada. */}
       <VigilanteDescansos alertType={getProfileSettings(profile).alertType} sonidos={getProfileSettings(profile).sonidosGimnasio === true} />

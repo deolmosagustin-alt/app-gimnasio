@@ -56,8 +56,10 @@ const desborde = async (n) => ok(`${n}: nada se sale de ancho`, await page.evalu
 
 await page.goto(`${url}/?pestana=social`);
 const fila = page.locator(".privacidad-fila");
-await fila.waitFor({ timeout: 40000 });
-ok("en Social, Privacidad está a la vista y dice que se ve todo", /Tus amigos ven todo/.test(await fila.innerText()));
+await page.locator(".casillero-chico").first().waitFor({ timeout: 40000 });
+ok("Privacidad no está suelta en Social", !(await fila.count()));
+await page.locator(".casillero-chico").first().click(); await fila.waitFor();
+ok("adentro de tu casillero, Privacidad está a la vista y dice que se ve todo", /Tus amigos ven todo/.test(await fila.innerText()));
 ok("de fábrica se publica todo", await hasta(() => full()?.trainingSessions.length > 0 && Object.keys(full().logs).length > 3 && full().measurements.waist && full().activeRoutineSnapshot && docs.has("buscador/u1"), 15000));
 await page.waitForTimeout(1500);
 await foto("social"); await desborde("Social");
@@ -105,6 +107,7 @@ ok("y se aplica solo al volver", await hasta(() => !Object.keys(full().logs).len
 await fila2("Tus marcas").click(); await hasta(() => Object.keys(full().logs).length > 3);
 await page.getByRole("button", { name: "Listo" }).click();
 ok("la fila dice qué está oculto", /Tus medidas: oculto/.test(await fila.innerText()));
+await page.locator(".volver").click(); await page.locator(".pestanas-internas").first().waitFor(); await page.waitForTimeout(600);
 
 // Los que no comparten algo: Valen, cuándo entrena; Joaquín, marcas y rutina; Tomás, privado.
 const cuerpo = async () => (await page.locator('[data-pestana="social"]').innerText()).replace(/\s+/g, " ");
@@ -117,7 +120,7 @@ await page.locator(".quienes-no").last().scrollIntoViewIfNeeded(); await foto("r
 await page.getByRole("tab", { name: "Récords" }).click(); await page.waitForTimeout(500);
 ok("los récords: dice quién no comparte sus marcas", /Joaquín y Tomás no comparten sus marcas/.test(await cuerpo()));
 const abrir = async (n) => {
-  await page.goto(`${url}/?pestana=social`); await fila.waitFor();
+  await page.goto(`${url}/?pestana=social`); await page.locator(".casillero-chico").first().waitFor();
   await page.locator(".pestanas-internas button", { hasText: "Amigos" }).click(); await page.waitForTimeout(700);
   await page.locator(".amigo-cuerpo", { hasText: n }).first().click(); await page.locator(".casillero").waitFor(); await page.waitForTimeout(1600);
 };
@@ -144,7 +147,7 @@ ok("desde Perfil abre la misma pantalla", await hasta(() => page.locator(".priva
 // Quien ya había apagado sus marcas.
 await page.evaluate(({ n, p }) => { localStorage.setItem("gym_profiles_v2", JSON.stringify({ [n]: p })); }, { n: NOMBRE, p: { ...viejo, settings: { ...viejo.settings, shareStatsWithFriends: false } } });
 await page.evaluate(() => { Storage.prototype.setItem = () => {}; });
-await page.goto(`${url}/?pestana=social`); await fila.waitFor(); await fila.click();
+await page.goto(`${url}/?pestana=social`); await page.locator(".casillero-chico").first().waitFor(); await page.locator(".casillero-chico").first().click(); await fila.click();
 const prendidos = await page.locator(".privacidad .interruptor-fila").evaluateAll((l) => l.map((e) => e.getAttribute("aria-checked")).join());
 ok("quien había apagado sus marcas conserva exactamente eso", prendidos === "false,false,false,false,true", prendidos);
 ok("sin errores de la página", errores.length === 0, errores.slice(0, 3).join(" | "));
