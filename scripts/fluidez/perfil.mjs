@@ -13,7 +13,7 @@ export function perfilPesado({semanas=78,sesion=false,claro=false}={}){
  for(const k in p.measurements||{}){const l=p.measurements[k];if(!l?.length)continue;const a=[];for(let w=semanas;w>=7;w--)a.push({date:dia(l[0].date,-7*(w-6)),value:l[0].value+w*.05});p.measurements[k]=[...a,...l]}
  p.settings={...p.settings,theme:claro?"light":p.settings.theme,novedadVista:9999,novedadesVistas:"x",tuAnioVisto:2030,autoShowPrShare:false};p.lastSeenMonthRecap="2030-01";p.lastSeenYearRecap="2030";p.lastSeenCycleNumber=999;p.welcomeSeen=true;
  if(sesion){const r=p.routines?.[p.activeRoutineId]?.days||{};p.activeSession={dayKey:Object.keys(r)[0]||"push",startedAt:new Date(Date.now()-12e5).toISOString()}}
- D.gym_profiles_v2=JSON.stringify(P);D.modusfit_guardado_en=new Date().toISOString();D.modusfit_precalentar="1";
+ D.gym_profiles_v2=JSON.stringify(P);D.modusfit_guardado_en=new Date().toISOString();D.modusfit_precalentar="1";D.modusfit_demo_normas="1";
  for(const t of["rutina","progreso","social","rutinas","entrenador_ia","perfil"])D["modusfit_recorrido_"+t]="1";
  for(let a=2020;a<2028;a++)D[`modusfit_tu_anio_${a}_${n}`]="1";D[`modusfit_ciclo_resumen_${n}`]="999";
  return D}

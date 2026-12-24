@@ -193,7 +193,8 @@ export function ejerciciosEnBaja(logs, routine, hoy = todayStr()) {
     if (fechas.length < 4) return;
     const ultima = fechas[fechas.length - 1], anteultima = fechas[fechas.length - 2];
     if (ultima < haceDias(hoy, 14)) return;
-    const previas = fechas.slice(0, -2).filter((f) => f >= haceDias(anteultima, 28));
+    const desde = haceDias(anteultima, 28); // una sola vez: armar la fecha por cada sesión era casi todo el costo
+    const previas = fechas.slice(0, -2).filter((f) => f >= desde);
     if (!previas.length) return;
     const mejor = previas.reduce((a, f) => (porFecha[f].p > a.p ? porFecha[f] : a), { p: 0, kg: 0 });
     const abajo = (f) => porFecha[f].p <= mejor.p * 0.95 && porFecha[f].kg <= mejor.kg + 0.01;
