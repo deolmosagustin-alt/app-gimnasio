@@ -6,7 +6,7 @@ const recap = { dias: 3, planeados: 4, series: 40, volumen: 12480, records: 2, d
 
 describe("los carteles del teléfono", () => {
   it("sólo está prendido lo aprobado", () => {
-    expect(DISENO_AVISOS).toMatchObject({ descanso: true, chip: false, social: true, recordatorio: false, resumenes: false });
+    expect(DISENO_AVISOS).toMatchObject({ descanso: true, chip: false, social: true, recordatorio: true, resumenes: true });
   });
   it("pasa los colores al entero de Android y nunca manda uno roto", () => {
     expect(colorAndroid("#D08A4E") >>> 0).toBe(0xffd08a4e);

@@ -9,7 +9,7 @@ import { MESES_LARGOS, numeroEsAR } from "./formato.js";
 //   descanso     la notificación del descanso (23/12: "que quede así")
 //   chip         en Android 16: con el chip de la barra (true) o el diseño entero sin chip (false, lo elegido)
 //   social, recordatorio, resumenes   los carteles
-export const DISENO_AVISOS = { descanso: true, chip: false, social: true, recordatorio: false, resumenes: false };
+export const DISENO_AVISOS = { descanso: true, chip: false, social: true, recordatorio: true, resumenes: true };
 
 const AZUL = "#6C93E6", VIOLETA = "#9A7BE8", TURQUESA = "#14B8A6";
 const HORA = 3600000;
