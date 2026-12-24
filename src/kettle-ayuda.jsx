@@ -98,9 +98,14 @@ export function Kettle({ tam = 64, ojos = [0, 0], cara = "normal", habla = 0, de
    Las palabras aparecen al ritmo de quien habla. El lugar de cada una ya está
    reservado (nada salta) y es una sola animación por palabra, sin redibujar.
    El lector de pantalla lee la frase entera, de una vez. */
+// El ✓ se dibuja: la letra de la app no lo trae y escribirlo cargaba otra del
+// sistema justo al cambiar de paso (0,2 s en la computadora). Al lector, la palabra.
+const Tilde = () => <svg className="kh-tilde" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.6 L4.8 9.4 L10 3" /></svg>;
+const conTilde = (t) => (t.includes("✓") ? t.split("✓").flatMap((x, n) => (n ? [<Tilde key={n} />, x] : [x])) : t);
+const paraOir = (t) => t.replace(/✓/g, "tilde");
 function Voz({ frase, ya, desde = 0 }) {
   const { palabras } = useMemo(() => alHablar(frase), [frase]);
-  return <span className={`voz ${ya ? "voz-dicha" : ""}`} aria-hidden="true">{palabras.map((x, i) => <span key={i}><i style={{ animationDelay: `${desde + x.t}ms` }}>{x.p}</i>{" "}</span>)}</span>;
+  return <span className={`voz ${ya ? "voz-dicha" : ""}`} aria-hidden="true">{palabras.map((x, i) => <span key={i}><i style={{ animationDelay: `${desde + x.t}ms` }}>{conTilde(x.p)}</i>{" "}</span>)}</span>;
 }
 // [ya dijo todo, cuánto le dura la boca, completar]
 function useHablar(frase, activo, desde = 0) {
@@ -328,7 +333,7 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
   return createPortal(
     <Capa claro={claro} tono={TONOS[paso.tab || tab]} clase={`kh ${luz ? "listo" : "viaja"}`} onClick={tocar}>
       <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Kettle te explica">
-        <p className="sr-only" aria-live="polite">{frase}</p>
+        <p className="sr-only" aria-live="polite">{paraOir(frase)}</p>
         {l?.hueco ? <div className="kh-hueco" aria-hidden="true" style={{ left: l.hueco.x, top: l.hueco.y, width: l.hueco.w, height: l.hueco.h, borderRadius: l.hueco.r }}><i key={luz?.hueco ? `luz-${i}` : "tapa"} className={luz?.hueco ? "kh-luz" : "kh-tapa"} /></div> : <div className="kh-velo" aria-hidden="true" />}
         {luz?.hueco && <div key={i} className="kh-aro" aria-hidden="true" style={{ left: lugar.hueco.x, top: lugar.hueco.y, width: lugar.hueco.w, height: lugar.hueco.h, borderRadius: lugar.hueco.r }} />}
         <span className="kh-x" style={{ transform: `translateX(${cx}px)` }}><span className="kh-y" style={{ transform: `translateY(${cy}px)` }}>
@@ -338,7 +343,7 @@ function Escena({ pasos: todos, i, setI, tab, setTab, buscar, elegir, onVistas, 
         </span></span>
         {llego && <div ref={voz} className={`kh-voz ${lugar?.debajo ? "debajo" : "arriba"} ${lugar?.lado || ""}`} style={lugar ? { left: lugar.v.x, top: lugar.v.y, width: lugar.v.w, "--tam": `${tam}px` } : { left: 0, top: 0, "--tam": `${tam}px`, visibility: "hidden" }}>
           <Globo key={i}>
-            <div className="kh-frases" aria-hidden="true">{en.frases.map((f, n) => <p key={n} className={n === j ? "" : "otra"}>{n === j && lugar ? <Voz key={`${i}-${n}`} frase={f} ya={ya} desde={j === 0 ? ARRANCA : 0} /> : f}</p>)}</div>
+            <div className="kh-frases" aria-hidden="true">{en.frases.map((f, n) => <p key={n} className={n === j ? "" : "otra"}>{n === j && lugar ? <Voz key={`${i}-${n}`} frase={f} ya={ya} desde={j === 0 ? ARRANCA : 0} /> : conTilde(f)}</p>)}</div>
             {opciones && <div className="kh-opciones">{opciones.map((o, n) => <button key={o[0]} className={n ? "ap-tonal" : "ap-fuerte"} onClick={() => elegir(o)}>{o[0]}</button>)}</div>}
           </Globo>
         </div>}
@@ -391,7 +396,7 @@ function Lista({ que, tab, memoria, novedades, claro, atras, cerrar, onUna, onVi
       <section ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={nuevas ? "Lo nuevo" : "Toda la app"}>
         <header onClick={completar}>
           <span data-kettle-suelto=""><Kettle tam={64} ojos={ojos} cara={busca && !hay.length ? "nada" : busca && hay.length <= 3 ? "feliz" : "normal"} frase={frase} habla={habla} /></span>
-          <div className="kh-voz-fija"><p className="sr-only" role="status">{frase}</p><Globo><p><Voz key={frase} frase={frase} ya={ya} /></p></Globo></div>
+          <div className="kh-voz-fija"><p className="sr-only" role="status">{paraOir(frase)}</p><Globo><p><Voz key={frase} frase={frase} ya={ya} /></p></Globo></div>
           <button className="ap-x" onClick={cerrar} aria-label="Salir"><X size={20} /></button>
         </header>
         {!nuevas && <label className="ap-buscar"><Search size={18} aria-hidden="true" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar: descanso, libras, foto…" aria-label="Buscar una función" enterKeyHint="search" />{q && <button onClick={() => setQ("")} aria-label="Borrar la búsqueda"><X size={16} /></button>}</label>}
@@ -432,7 +437,7 @@ export function KettleSeAsoma({ frase, botones, cara = "normal", claro, tab, onS
     <Capa claro={claro} tono={TONOS[tab]} clase="ap-asoma" onPointerDown={() => setTocado(true)} onFocus={() => setTocado(true)}>
       <span ref={kettle} data-kettle-suelto="" className="ap-kettle-barra" aria-hidden="true"><Kettle tam={76} ojos={[0.6, 0.2]} cara={cara} frase={frase} gesto="contento" habla={habla} desde={520} /></span>
       <section onClick={(e) => { if (!e.target.closest("button")) completar(); }}>
-        <p className="sr-only" role="status">{frase}</p>
+        <p className="sr-only" role="status">{paraOir(frase)}</p>
         <Globo>
           <button className="ap-x" onClick={cerrar} aria-label="Cerrar"><X size={17} /></button>
           <p><Voz frase={frase} ya={ya} desde={520} /></p>
@@ -469,7 +474,7 @@ const CSS = escalar(`
 /* La luz: la pieza anterior se tapa y la nueva se destapa cuando Kettle la toca.
    Sólo opacidad: antes viajaban el ancho, el alto y una sombra de toda la pantalla. */
 .kh-hueco { position: absolute; box-shadow: 0 0 0 200vmax var(--velo-kh); animation: khAparece .24s; } .kh-hueco i { position: absolute; inset: 0; border-radius: inherit; background: var(--velo-kh); }
-.kh-tapa { animation: khAparece .16s ease-out; } .kh-luz { opacity: 0; animation: khLuz .26s .42s ease-out backwards; } @keyframes khLuz { from { opacity: 1; } }
+.kh-tilde { display: inline-block; width: .82em; height: .82em; vertical-align: -.06em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .kh-tapa { animation: khAparece .16s ease-out; } .kh-luz { opacity: 0; animation: khLuz .26s .42s ease-out backwards; } @keyframes khLuz { from { opacity: 1; } }
 .kh-aro { position: absolute; border: 2.5px solid var(--pastel); animation: khAro .34s .5s var(--sale) backwards; } @keyframes khAro { from { opacity: 0; transform: scale(1.05, 1.12); } }
 .kh-x, .kh-y { position: absolute; left: 0; top: 0; pointer-events: none; } .kh-x { z-index: 2; transition: transform .5s cubic-bezier(.45,.05,.35,1); } .kh-y { transition: transform .5s cubic-bezier(.4,0,.3,1); }
 .barra-pestanas { transition: opacity .2s; } .en-recorrido .barra-pestanas { opacity: 0; }
