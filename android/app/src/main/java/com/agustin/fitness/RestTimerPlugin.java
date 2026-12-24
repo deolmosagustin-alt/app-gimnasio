@@ -50,7 +50,9 @@ public class RestTimerPlugin extends Plugin {
     // pasaste. Sin "id" (el cardio), todo sigue como en la v12.
     // v14: la notificación se expande (`detalle`, con la meta, el descanso y
     // a qué hora termina).
-    private static final int VERSION = 16;
+    // v17: el diseño propio (configurar) y los carteles con su alarma
+    // (avisar, quitarAvisos y el evento "aviso" al tocarlos; Avisos.java).
+    private static final int VERSION = 17;
     // Canal v8: IMPORTANCE_DEFAULT — aparece en la barra SIN saltar el popup
     // (heads-up). El v7 usaba HIGH y por eso la notificación "saltaba".
     // DEFAULT sigue siendo válido para Live Updates (solo MIN está prohibido).
@@ -73,11 +75,15 @@ public class RestTimerPlugin extends Plugin {
     @Override
     protected void handleOnResume() {
         Descanso.enPrimerPlano = true;
+        Descanso.repintar(getContext());
     }
 
     @Override
     protected void handleOnPause() {
+        // También al apagarse la pantalla con la app abierta.
         Descanso.enPrimerPlano = false;
+        Descanso.vigilarCierre(getContext(), false);
+        Descanso.repintar(getContext());
     }
 
     @Override
@@ -179,6 +185,46 @@ public class RestTimerPlugin extends Plugin {
         } catch (Exception e) {
             Log.w(TAG, "No se pudo avisar a la web: " + e);
         }
+    }
+
+    // v17: los interruptores del diseño del descanso (ver Aviso.java).
+    @PluginMethod
+    public void configurar(PluginCall call) {
+        Aviso.configurar(getContext(), Boolean.TRUE.equals(call.getBoolean("descanso", false)), call.getString("chip", "nunca"), !Boolean.FALSE.equals(call.getBoolean("barra", true)));
+        call.resolve();
+    }
+
+    // v17: los carteles. Sin `cuando` (o ya pasado) sale en el momento.
+    @PluginMethod
+    public void avisar(PluginCall call) {
+        JSArray lista = call.getArray("avisos", new JSArray());
+        for (int i = 0; i < lista.length(); i++) {
+            JSONObject d = lista.optJSONObject(i);
+            if (d != null) Avisos.poner(getContext(), d);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void quitarAvisos(PluginCall call) {
+        JSArray ids = call.getArray("ids", new JSArray());
+        for (int i = 0; i < ids.length(); i++) Avisos.quitar(getContext(), ids.optInt(i));
+        call.resolve();
+    }
+
+    // Tocaron un cartel: a la web, con la misma forma que los de
+    // LocalNotifications. Queda guardado hasta que la web escuche.
+    void avisoTocado(int id, String accion, String ir, String dayKey) {
+        JSObject extra = new JSObject();
+        extra.put("ir", ir);
+        extra.put("dayKey", dayKey);
+        JSObject n = new JSObject();
+        n.put("id", id);
+        n.put("extra", extra);
+        JSObject ev = new JSObject();
+        ev.put("actionId", accion);
+        ev.put("notification", n);
+        notifyListeners("aviso", ev, true);
     }
 
     // Programa (o con 0, cancela) el reloj de respaldo del final.

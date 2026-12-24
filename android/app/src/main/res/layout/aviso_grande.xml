@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El molde de las notificaciones propias (Aviso.java): la imagen que dibuja
+     AvisoDibujo, el reloj en vivo y las zonas de los botones. Los pesos son los
+     de AvisoDibujo.PESOS: si cambian allá, cambian acá. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/av"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <ImageView android:id="@+id/av_img" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitXY" android:contentDescription="@null"/>
+    <Chronometer android:id="@+id/av_reloj" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:visibility="gone"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:layout_gravity="bottom" android:orientation="horizontal" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingBottom="8dp">
+        <FrameLayout android:id="@+id/av_b0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2.1" android:background="@drawable/widget_toque"/>
+        <FrameLayout android:id="@+id/av_b1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1.35" android:background="@drawable/widget_toque"/>
+        <FrameLayout android:id="@+id/av_b2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_toque"/>
+    </LinearLayout>
+</FrameLayout>

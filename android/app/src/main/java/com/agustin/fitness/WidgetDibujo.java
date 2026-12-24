@@ -73,7 +73,7 @@ public final class WidgetDibujo {
 
     static Typeface ANGOSTA, TEXTO;
 
-    private static void fuentes(Context ctx) {
+    static void fuentes(Context ctx) {
         if (ANGOSTA != null) return;
         try { ANGOSTA = ResourcesCompat.getFont(ctx, R.font.mona_angosta); } catch (Exception e) { /* la del sistema */ }
         try { TEXTO = ResourcesCompat.getFont(ctx, R.font.mona_texto); } catch (Exception e) { /* la del sistema */ }
@@ -201,7 +201,7 @@ public final class WidgetDibujo {
     }
 
     /** Los renglones, parejos: el ancho más chico que no suma ninguno. */
-    private static List<String> renglones(String s, Paint p, float max) {
+    static List<String> renglones(String s, Paint p, float max) {
         List<String> r = cortar(s, p, max);
         for (float m = max * 0.96f; r.size() > 1 && m > max * 0.5f; m -= max * 0.04f) {
             List<String> otro = cortar(s, p, m);

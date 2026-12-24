@@ -58,6 +58,7 @@ final class Descanso {
     static final String MAS15 = "com.agustin.fitness.descanso.MAS15";
     static final String REINICIAR = "com.agustin.fitness.descanso.REINICIAR";
     static final String CERRAR = "com.agustin.fitness.descanso.CERRAR";
+    static final String REVISAR = "com.agustin.fitness.descanso.REVISAR";
     static final String FIN = "com.agustin.fitness.descanso.FIN";
 
     // La app a la vista: el aviso del final lo da la propia app (el sonido y
@@ -162,6 +163,10 @@ final class Descanso {
 
     // ── Lo que hacen los botones y la alarma ──────────────────────────────
     static void aplicar(Context c, String accion) {
+        if (REVISAR.equals(accion)) {
+            if (!enPrimerPlano) repintar(c);
+            return;
+        }
         JSONObject e = leer(c);
         if (e == null) {
             // Sin descanso guardado (se cerró desde la app): fuera la notificación.
@@ -297,6 +302,44 @@ final class Descanso {
         } catch (SecurityException ignored) { }
     }
 
+    // Cerrar la app desde Recientes la mata sin pausarla, y la notificación quedaría con el
+    // diseño, que bloqueado pierde su lugar. Android sólo dice que otra cosa se puso
+    // adelante (Recientes, pero también el panel): mientras dura, una alarma a seis segundos
+    // se corre cada cuatro. Si la app muere, llega y pone la de Android.
+    private static final android.os.Handler VIGIA = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    static void vigilarCierre(Context c, boolean si) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        VIGIA.removeCallbacksAndMessages(null);
+        PendingIntent pi = intento(c, REVISAR, 9110);
+        JSONObject e = si && enPrimerPlano && Aviso.diseno(c) && Aviso.enVivo(c) ? leer(c) : null;
+        String estado = e != null ? e.optString("estado", "") : "";
+        if (!"corre".equals(estado) && !"pausa".equals(estado)) { am.cancel(pi); return; }
+        long cuando = System.currentTimeMillis() + 6000L;
+        try {
+            if (alarmasExactas(c)) am.setExact(AlarmManager.RTC_WAKEUP, cuando, pi);
+            else am.set(AlarmManager.RTC_WAKEUP, cuando, pi);
+        } catch (SecurityException se) {
+            am.set(AlarmManager.RTC_WAKEUP, cuando, pi);
+        }
+        VIGIA.postDelayed(() -> vigilarCierre(c, true), 4000L);
+    }
+
+    /** Al salir de la app o volver: la misma notificación en el formato que toca, sin sonar. Si la persona la sacó, no vuelve. */
+    static void repintar(Context c) {
+        if (!Aviso.diseno(c) || !Aviso.enVivo(c)) return;
+        JSONObject e = leer(c);
+        String estado = e != null ? e.optString("estado", "") : "";
+        if (!"corre".equals(estado) && !"pausa".equals(estado)) return;
+        if ("corre".equals(estado) && e.optLong("fin") <= System.currentTimeMillis()) return; // lo resuelve la alarma
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        if (m == null) return;
+        for (android.service.notification.StatusBarNotification n : m.getActiveNotifications()) {
+            if (n.getId() == ID) { publicar(c, e, false); return; }
+        }
+    }
+
     // Arma y publica la notificación del estado. `alertar`: el final con
     // sonido y vibración (sólo la primera vez y con la app fuera de vista).
     static void publicar(Context c, JSONObject e, boolean alertar) {
@@ -347,7 +390,20 @@ final class Descanso {
         long seVaEn = esFin ? Math.max(1000L, fin + 30L * 60L * 1000L - ahora) : esPausa ? 0L : Math.max(1000L, fin - ahora + 90L * 1000L);
 
         Notification n = null;
-        if (Build.VERSION.SDK_INT >= 36) {
+        boolean propia = Aviso.conDiseno(c, estado);
+        // La de Android, para leer de lejos con el teléfono bloqueado: el reloj arriba, el
+        // ejercicio, la meta, y la serie en el disco.
+        boolean deLejos = Aviso.diseno(c) && !propia;
+        String cuenta = null;
+        if (deLejos) {
+            String[] mc = AvisoDibujo.metaYCuenta(e);
+            cuenta = mc[1];
+            icono = cuenta != null ? AvisoDibujo.discoConCuenta(c, color, cuenta, esPausa) : AvisoDibujo.discoSolo(c, color, esPausa ? "pausa" : null);
+            cuerpo = esPausa ? "En pausa, faltan " + reloj(restante) + (mc[0].isEmpty() ? "" : ". " + mc[0]) : mc[0];
+            largo = null;
+            subtitulo = null;
+        }
+        if (Build.VERSION.SDK_INT >= 36 && !propia) {
             try {
                 Icon chico = Icon.createWithResource(c, iconoChico(c));
                 Notification.Builder nb = new Notification.Builder(c, canal)
@@ -369,6 +425,8 @@ final class Descanso {
                     nb.setWhen(fin).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(!esFin);
                 }
                 if (seVaEn > 0) nb.setTimeoutAfter(seVaEn);
+                Notification.Style barra = deLejos ? Aviso.series(c, cuenta, color, esPausa) : null;
+                if (barra != null) nb.setStyle(barra);
                 if (largo != null) nb.setStyle(new Notification.BigTextStyle().bigText(largo));
                 for (int i = 0; i < botones.length; i++) {
                     nb.addAction(new Notification.Action.Builder(chico, botones[i][1], intento(c, botones[i][0], 9101 + i)).build());
@@ -415,7 +473,14 @@ final class Descanso {
             if (alertar) b.setVibrate(VIBRACION_FIN);
             if (largo != null) b.setStyle(new NotificationCompat.BigTextStyle().bigText(largo));
             if (seVaEn > 0) b.setTimeoutAfter(seVaEn);
-            for (int i = 0; i < botones.length; i++) b.addAction(0, botones[i][1], intento(c, botones[i][0], 9101 + i));
+            if (propia) {
+                b.setLargeIcon((Bitmap) null); // le sacaría ancho a la placa
+                Aviso.descanso(c, b, e, titulo + ". " + (esFin || esPausa ? cuerpo : detalle), (accion, i) -> intento(c, accion, 9101 + i));
+                // Los botones van dibujados; estos son los del reloj de la muñeca.
+                NotificationCompat.WearableExtender reloj = new NotificationCompat.WearableExtender();
+                for (int i = 0; i < botones.length; i++) reloj.addAction(new NotificationCompat.Action.Builder(0, botones[i][1], intento(c, botones[i][0], 9101 + i)).build());
+                b.extend(reloj);
+            } else for (int i = 0; i < botones.length; i++) b.addAction(0, botones[i][1], intento(c, botones[i][0], 9101 + i));
             n = b.build();
         }
         try {

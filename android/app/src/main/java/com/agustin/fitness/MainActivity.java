@@ -63,6 +63,14 @@ public class MainActivity extends BridgeActivity {
         // la vista. Pedirlo acá salía antes de ver la app, sin explicar para qué.
         abrirLinkDeLaApp(getIntent());
         accionDeWidget(getIntent());
+        avisoTocado(getIntent());
+    }
+
+    // Algo se puso adelante sin pausar la app (Recientes o el panel): por si la cierran.
+    @Override
+    public void onTopResumedActivityChanged(boolean arriba) {
+        super.onTopResumedActivityChanged(arriba);
+        Descanso.vigilarCierre(getApplicationContext(), !arriba);
     }
 
     @Override
@@ -70,6 +78,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         abrirLinkDeLaApp(intent);
         accionDeWidget(intent);
+        avisoTocado(intent);
     }
 
     // "Empezar" en el widget del día, o un widget que lleva a una parte de la
@@ -85,6 +94,24 @@ public class MainActivity extends BridgeActivity {
             PluginHandle h = getBridge().getPlugin("TodayWidget");
             if (h != null && h.getInstance() instanceof TodayWidgetPlugin) {
                 ((TodayWidgetPlugin) h.getInstance()).accion(uri.getLastPathSegment(), uri.getQueryParameter("key"), uri.getQueryParameter("fecha"));
+            }
+        } catch (Exception e) { /* se abre la app y nada más */ }
+    }
+
+    // Un cartel (Avisos.java) o su botón. Reabrir la app desde las recientes
+    // trae el mismo intent: no puede volver a iniciar la sesión.
+    private void avisoTocado(Intent intent) {
+        if (intent == null || !Avisos.TOCADO.equals(intent.getAction())) return;
+        Uri uri = intent.getData();
+        intent.setAction(null);
+        if (uri == null || uri.getPathSegments().size() < 2 || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        try {
+            int id = Integer.parseInt(uri.getPathSegments().get(0));
+            // El botón no cierra el aviso solo.
+            androidx.core.app.NotificationManagerCompat.from(this).cancel(id);
+            PluginHandle h = getBridge().getPlugin("RestTimerNotification");
+            if (h != null && h.getInstance() instanceof RestTimerPlugin) {
+                ((RestTimerPlugin) h.getInstance()).avisoTocado(id, uri.getPathSegments().get(1), intent.getStringExtra("ir"), intent.getStringExtra("dayKey"));
             }
         } catch (Exception e) { /* se abre la app y nada más */ }
     }
