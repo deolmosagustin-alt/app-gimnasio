@@ -98,7 +98,7 @@ function cuandoEstePintada(cb) {
 // LO QUE SE ARMA DETRÁS DE LA MANCUERNA (24/12): las pestañas, de a una, mientras
 // quede tiempo. TOPE_DETRAS_MS es lo máximo que la salida se puede demorar por
 // esto: no se empieza una si, tardando lo que tardó la más lenta, se pasaría.
-const TOPE_DETRAS_MS = 800;
+const TOPE_DETRAS_MS = 2500; // con 800 entraban 2 o 3 de 5 en un teléfono lento
 let detras = false, pasos = [], alFinal = null;
 export const estaDetras = () => detras;
 export function prepararDetras(lista, fin) {
