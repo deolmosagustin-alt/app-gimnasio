@@ -38,7 +38,7 @@ Para comprobar que se guarda lo mismo: `node scripts/fluidez/guardado-igual.mjs 
 
 Preparar cada letra por primera vez también cuesta en el WebView de Android: 82 ms de mediana en el emulador para los textos de Progreso, la misma proporción que en escritorio contra una cuenta de referencia. No es como Intl o el emoji.
 
-Si abrís una pestaña que todavía no se armó, aparece de arriba para abajo en tandas (`PestanaGuardada`). Lo que espera no se ve (`data-espera`). `entra.mjs` saca los cuadros y `completa.mjs` mide cuándo está entera.
+Si abrís una pestaña que todavía no se armó, aparece entera, en un solo cambio. Se probó de arriba para abajo en tandas y se sacó: el corte bajaba, pero se la veía cargar.
 
 Queda (procesador 4 veces más lento): guardar, un pedazo de unos 0,2 s; la primera visita a Progreso, otro de 0,15 s. Nada de esto se midió en un teléfono.
 
@@ -50,5 +50,7 @@ Guiones nuevos: `segunda.mjs <dir> [--causas] [--css=archivo]` (volver a una pes
 2. **El puntito del reloj de sesión latía sin fin** y componía la pantalla en cada cuadro toda la sesión. En un Galaxy A16, con la app quieta: 1013 cuadros en 7,1 s contra 19 en 8,3 s, y RenderThread de 30 a 1 %. Regla: nada infinito con la app quieta, tampoco un `transform`.
 3. **La lista de ejercicios y las pestañas se arman detrás de la mancuerna** (`armarDetras`, en arranque.js), hasta `TOPE_DETRAS_MS`; las que no entran, de a poco después.
 4. **El service worker** espera 8 s para guardar la versión nueva, de a un archivo y sin volver a bajar lo que ya bajó la página (de 25 pedidos a 8 en la primera apertura). No cambió cuánto tarda en abrir en la computadora.
+
+5. **Con todo quieto, nada por cuadro** (`quieta.mjs <dir> [ms]`: animaciones vivas y trabajo por segundo en cada pestaña, con y sin sesión, descansando y con el descanso terminado). La onda del cardio repintaba en cada cuadro: ya no corre, se acorta. El descanso terminado cambia los segundos sin girar, y los dígitos del que corre giran 0,4 s y no 0,9.
 
 No sirvió: dejar las pestañas visitadas pintadas en su propia capa, sacar sombras y desenfoques, y sacar `content-visibility: auto` de los bloques: los mismos milisegundos.

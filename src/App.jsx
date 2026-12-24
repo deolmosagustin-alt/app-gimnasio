@@ -3023,7 +3023,6 @@ const ANIMATION_CSS = letraEscalable(`
    hasta que te acercás (content-visibility): al cambiar de pestaña el
    navegador recalculaba el estilo de la pestaña entera, también lo de abajo
    de todo, y era la mayor parte del corte. */
-[data-espera] { visibility: hidden !important; }
 .pestana-guardada > * + * { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 .barra-pestanas { view-transition-name: barra-pestanas; }
 /* TU AÑO (TuAnio): el único lugar de la app con colores fuertes de fondo, a
@@ -4957,19 +4956,17 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   .descanso-boton-principal { min-width: 46px; }
   .descanso-tiempo { font-size: 2.4rem; }
 }
-/* La onda: lo que queda es una línea ondulada de tiza que corre; lo que ya
-   pasó, una línea quieta y tenue. */
+/* La onda: lo que queda es una línea ondulada de tiza que se acorta; lo que ya
+   pasó, una línea tenue. No corre (24/12): movía la máscara y repintaba en
+   cada cuadro durante todo el cardio. */
 .onda { display: flex; align-items: center; gap: 5px; height: 12px; }
 .onda-llena {
   height: 12px; flex: none; min-width: 0;
   background: var(--onda-color, var(--text-strong));
   -webkit-mask: var(--forma-onda) repeat-x 0 50% / 24px 12px; mask: var(--forma-onda) repeat-x 0 50% / 24px 12px;
-  animation: ondaCorre 1.1s linear infinite;
-  transition: width .9s linear;
 }
-.onda.quieta .onda-llena { animation: none; opacity: .5; }
+.onda.quieta .onda-llena { opacity: .5; }
 .onda-vacia { flex: 1; height: 3px; border-radius: 999px; background: var(--velo-fuerte); }
-@keyframes ondaCorre { to { -webkit-mask-position: 24px 50%; mask-position: 24px 50%; } }
 
 /* ── CRONÓMETRO DE CARDIO ───────────────────────────────────────────────── */
 .segmentado {
@@ -5597,11 +5594,12 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 /* Los dígitos que ruedan (NumberFlow): la máscara de arriba y abajo, chica. */
 .reloj-gira { display: inline-flex; align-items: baseline; }
 /* Los relojes del descanso (reloj-que-gira.jsx): el dígito nuevo entra y el
-   viejo sale a la vez, con la misma curva y duración que tenían. */
+   viejo sale a la vez. En 0,4 s (24/12; antes 0,9): lo que dura el giro, la
+   pantalla se compone en cada cuadro, y eso pasa cada segundo del descanso. */
 .gira-digito { position: relative; display: inline-block; line-height: 1; padding: .14em 0; margin: -.14em 0; overflow: clip; overflow-clip-margin: 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); }
 .gira-digito > span { display: inline-block; }
-.gira-digito .gira-entra { --de: -1.28em; animation: giraEntra .9s cubic-bezier(.16,1,.3,1) both; }
-.gira-digito .gira-sale { --a: 1.28em; position: absolute; top: .14em; left: 50%; animation: giraSale .9s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito .gira-entra { --de: -1.28em; animation: giraEntra .4s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito .gira-sale { --a: 1.28em; position: absolute; top: .14em; left: 50%; animation: giraSale .4s cubic-bezier(.16,1,.3,1) both; }
 .gira-digito.sube .gira-entra { --de: 1.28em; }
 .gira-digito.sube .gira-sale { --a: -1.28em; }
 @keyframes giraEntra { from { transform: translateY(var(--de)); } to { transform: none; } }
@@ -12718,8 +12716,8 @@ function DialDescanso({ fraccion = 1, marcas = true }) {
   );
 }
 
-// La onda del descanso: lo que queda corre como una línea ondulada; lo que
-// ya pasó es una línea quieta y tenue. En pausa la onda se queda quieta.
+// La onda del cardio: lo que queda es una línea ondulada que se acorta; lo que
+// ya pasó, una línea tenue.
 function Onda({ fraccion = 1, quieta = false }) {
   const pct = Math.max(0, Math.min(1, fraccion)) * 100;
   return (
@@ -12873,7 +12871,7 @@ function FilaDescansoDock({ timerId, embebido = false }) {
       </button>
       <div className="min-w-0 flex-1">
         {listo ? (
-          <p role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo descanso-tiempo-dock listo">+<RelojQueGira segundos={pasado} sube /></p>
+          <p role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo descanso-tiempo-dock listo">+<RelojQueGira segundos={pasado} quieto /></p>
         ) : (
           <p role="timer" aria-label={`${relojCorto(restante)}${enPausa ? ", en pausa" : ""}`} className={`num-display descanso-tiempo descanso-tiempo-dock ${urgente ? "urgente" : ""} ${enPausa ? "en-pausa" : ""}`}><RelojQueGira segundos={restante} /></p>
         )}
@@ -12925,7 +12923,7 @@ function RelojDescansoGrande({ timerId, onClose }) {
             {listo ? (
               <>
                 <Check size={52} strokeWidth={2.4} className="reloj-grande-listo" />
-                <span role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo reloj-grande-pasado listo">+<RelojQueGira segundos={pasado} sube /></span>
+                <span role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo reloj-grande-pasado listo">+<RelojQueGira segundos={pasado} quieto /></span>
               </>
             ) : (
               <>
@@ -35028,17 +35026,7 @@ function piezasDe(el, nivel = 0) {
   });
 }
 const trabar = (p) => p.style.setProperty("content-visibility", "hidden", "important");
-const soltarPieza = (p) => {
-  p.style.removeProperty("content-visibility");
-  for (let e = p; e?.hasAttribute?.("data-espera"); e = e.parentElement) e.removeAttribute("data-espera");
-};
-// Mientras espera, ni la pieza ni su tarjeta se ven: vacías, asomaban como una
-// raya o un marco hueco. La tarjeta que ya tiene algo adentro queda como está.
-function esconderLoQueEspera(piezas, caja) {
-  const arriba = (p) => { const l = []; for (let e = p; e && e !== caja; e = e.parentElement) l.push(e); return l; };
-  const conAlgo = new Set(piezas.length ? arriba(piezas[0]).slice(1) : []);
-  piezas.forEach((p) => arriba(p).forEach((e) => { if (!conAlgo.has(e)) e.setAttribute("data-espera", ""); }));
-}
+const soltarPieza = (p) => p.style.removeProperty("content-visibility");
 const enRatoLibre = (fn, tope) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: tope }) : window.setTimeout(fn, 60));
 const cancelarRato = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
 
@@ -35066,10 +35054,8 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   if (activa && !vista) setVista(true);
   const caja = useRef(null);
   const piezas = useRef([]);
-  const armada = useRef(false); // ya se empezó a calcular, o ya se vio
   useEffect(() => {
     if (etapa === 2 || vista) return undefined;
-    if (etapa === 1) armada.current = true;
     if (etapa === 0) {
       const ocio = enRatoLibre(() => {
         if (caja.current?.hidden) { piezas.current = piezasDe(caja.current); piezas.current.forEach(trabar); }
@@ -35094,29 +35080,9 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
     tanda();
     return () => { cancelarRato(id); clearTimeout(t); };
   }, [etapa, detras, vista]);
-  // Si la abrís antes de que esté armada, aparece de arriba para abajo, unas
-  // piezas por cuadro (24/12): toda junta era un corte de 0,4 s, casi todo de
-  // letras que el teléfono prepara por primera vez (también en Android). Lo que
-  // queda debajo de la pantalla se suelta sin calcularlo.
-  useLayoutEffect(() => {
-    if (!activa) return undefined;
-    const primera = !armada.current && ULTIMO_CAMBIO > 0;
-    armada.current = true;
-    if (primera && !piezas.current.length) { piezas.current = piezasDe(caja.current); piezas.current.forEach(trabar); }
-    esconderLoQueEspera(piezas.current, caja.current);
-    let id = 0, t = 0;
-    const cuadro = () => {
-      const desde = performance.now();
-      while (piezas.current.length && performance.now() - desde < 60) {
-        const p = piezas.current.shift();
-        soltarPieza(p);
-        if (p.getBoundingClientRect().top > window.innerHeight) piezas.current.splice(0).forEach(soltarPieza);
-      }
-      if (piezas.current.length) id = requestAnimationFrame(() => { t = setTimeout(cuadro, 0); });
-    };
-    cuadro();
-    return () => { cancelAnimationFrame(id); clearTimeout(t); piezas.current.splice(0).forEach(soltarPieza); };
-  }, [activa]);
+  // Si la abrís antes de que esté armada, se suelta todo antes de que se vea: un
+  // solo cambio, completo. Por tandas se notaba (24/12, "tarda en cargar todo").
+  useLayoutEffect(() => { if (activa) piezas.current.splice(0).forEach(soltarPieza); }, [activa]);
   const precalentando = !activa && etapa === 1 && !vista;
   return <PestanaActiva.Provider value={activa}><div ref={caja} className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
@@ -35543,9 +35509,6 @@ function useMantenerPantalla(activo) {
 // lleva una píldora detrás del ícono (el patrón de Android y de iOS 18) y el
 // rótulo pasa a minúscula y más grande, que se lee sin esfuerzo.
 // Cada pestaña conserva su color propio (ver NAV_TABS): la píldora lo toma.
-// Si ya hubo un cambio de pestaña (PestanaGuardada: la de entrada no va por tandas).
-let ULTIMO_CAMBIO = 0;
-function anotarCambio() { ULTIMO_CAMBIO = performance.now(); }
 // La barra contesta el toque sola (24/12): lo tocado es estado suyo, así el
 // primer cuadro la muestra movida sin redibujar App ni la pestaña que dejás
 // (eran 0,1 a 0,3 s antes de que se viera algo). La pestaña se cambia recién
@@ -35560,7 +35523,6 @@ function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   useEffect(() => { if (!pedida) return undefined; const t = setTimeout(() => setPedida(null), 4000); return () => clearTimeout(t); }, [pedida]);
   const tab = pedida || tabActual;
   const setTab = (t) => {
-    anotarCambio();
     const n = ++turno.current;
     setPedida(t === tabActual ? null : t);
     requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
