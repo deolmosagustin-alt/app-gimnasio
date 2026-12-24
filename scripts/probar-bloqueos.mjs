@@ -154,13 +154,14 @@ await page.reload(); await page.locator(".pestanas-internas").first().waitFor();
 ok("una amistad que sobrevivió no aparece y se borra", await hasta(() => !docs.has(`friendships/${par("u1", "beto")}`), 8000) && !/Beto Fern/.test(await cuerpo()));
 
 console.log("Desbloquear");
+await page.locator(".casillero-chico").first().click(); // Privacidad vive adentro de tu casillero
 await page.locator(".privacidad-fila").first().click();
 await page.locator(".persona-bloqueados li").first().waitFor();
 ok("en Privacidad están los tres", (await page.locator(".persona-bloqueados li").count()) === 3);
 await page.locator(".persona-bloqueados").scrollIntoViewIfNeeded(); await foto("privacidad"); await revisar("Bloqueados", ".persona-bloqueados");
 await page.getByRole("button", { name: "Desbloquear a Beto Fernández" }).click();
 ok("se saca el bloqueo", await hasta(() => !docs.has("bloqueos/u1_beto")) && await hasta(async () => (await page.locator(".persona-bloqueados li").count()) === 2));
-await page.getByRole("button", { name: "Listo" }).click(); await seccion("Amigos");
+await page.getByRole("button", { name: "Listo" }).click(); await page.locator(".volver").click(); await seccion("Amigos");
 await buscador.fill("beto");
 ok("y vuelve a aparecer en el buscador, sin ser amigos", await hasta(() => page.getByRole("button", { name: "Agregar a Beto Fernández" }).count()));
 await page.evaluate(async () => { const m = performance.getEntriesByType("resource").map((e) => e.name).find((n) => /\/src\/social\.js/.test(n)); await (await import(/* @vite-ignore */ m)).cleanupSocialData("u1", "nico_4821"); });

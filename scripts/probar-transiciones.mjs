@@ -40,7 +40,7 @@ try {
   await page.waitForTimeout(180);
   await page.screenshot({ path: `${SALIDA}/vt-medio.png` });
   await page.waitForTimeout(700);
-  ok("Rutina → Progreso cambia sin la transición de pantalla entera (deslizamiento)", (await page.evaluate(() => window.__vt)) === 0);
+  ok("Rutina → Progreso cambia sin la transición de pantalla entera", (await page.evaluate(() => window.__vt)) === 0);
   ok("quedó en Progreso", await page.locator(".titulo-pagina h1", { hasText: "Progreso" }).isVisible());
   ok("se limpió la marca de la transición", await page.evaluate(() => !document.documentElement.dataset.vt));
   await nav.getByRole("button", { name: /Rutinas/ }).click();
