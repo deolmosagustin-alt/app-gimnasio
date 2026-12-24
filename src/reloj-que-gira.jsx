@@ -22,10 +22,12 @@ function Digito({ c, sube }) {
   );
 }
 
-export function RelojQueGira({ segundos, sube = false }) {
+// `quieto`: cambia sin girar. El descanso terminado puede quedar media hora a la
+// vista y no tiene que mover nada.
+export function RelojQueGira({ segundos, sube = false, quieto = false }) {
   return (
     <span className="reloj-gira" aria-hidden="true">
-      {partesDelReloj(segundos).map(({ c, clave }) => (c === ":" ? <span key={clave}>:</span> : <Digito key={clave} c={c} sube={sube} />))}
+      {partesDelReloj(segundos).map(({ c, clave }) => (c === ":" || quieto ? <span key={clave}>{c}</span> : <Digito key={clave} c={c} sube={sube} />))}
     </span>
   );
 }

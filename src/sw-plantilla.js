@@ -31,6 +31,7 @@ const CACHE_ARCHIVOS = `modusfit-archivos-${VERSION}`;
 // abrir la app. Pasado ese tiempo abre la última página guardada y la nueva
 // queda para la próxima vez.
 const ESPERA_RED_MS = 1500;
+const ESPERA_INSTALAR_MS = 8000;
 
 // Un caché que tiró un error interno no sirve más: se borra entero, así la
 // próxima vez se arma de cero en vez de fallar siempre igual.
@@ -57,9 +58,15 @@ async function buscarEnTodos(clave) {
 self.addEventListener("install", (evento) => {
   evento.waitUntil((async () => {
     try {
+      // La primera vez que abrís una versión nueva, la app está bajando y
+      // compilando estos mismos archivos: guardarlos a la vez le competía (24/12).
+      // Se espera, se va de a uno y sin volver a bajar lo que ya bajó la página
+      // (tienen el hash en el nombre: lo guardado por el navegador es lo mismo).
+      // Si cerrás antes, queda para la próxima vez que abras.
+      await new Promise((r) => setTimeout(r, ESPERA_INSTALAR_MS));
       const cache = await self.caches.open(CACHE_ARCHIVOS);
-      // De a uno y sin cortar si alguno falla: mejor tener casi todo que nada.
-      await Promise.all(ARCHIVOS.map((url) => cache.add(new Request(url, { cache: "reload" })).catch(() => {})));
+      // Sin cortar si alguno falla: mejor tener casi todo que nada.
+      for (const url of ARCHIVOS) await cache.add(url).catch(() => {});
       // La página, si todavía no hay ninguna guardada: así abre sin señal
       // desde la segunda vez, sin esperar otra visita. Con Accept de HTML,
       // que es lo que mira Capacitor para meterle el puente con los plugins.

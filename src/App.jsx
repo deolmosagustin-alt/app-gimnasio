@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, startTransition } from "react";
 import { createPortal, flushSync } from "react-dom";
 // Terminación: los dígitos de los relojes ruedan (NumberFlow) y las series se
-// acomodan deslizándose al guardar (Motion), en vez de saltar.
+// acomodan deslizándose al guardar (ListaQueSeAcomoda), en vez de saltar.
 import NumberFlow from "@number-flow/react";
 import { RelojQueGira } from "./reloj-que-gira.jsx";
-import { LazyMotion, m, MotionConfig } from "motion/react";
-import { despuesDelArranque } from "./arranque.js";
+import { ListaQueSeAcomoda } from "./lista-que-se-acomoda.jsx";
+import { dibujarDespues } from "./dibujar-despues.js";
+import { despuesDelArranque, prepararDetras, estaDetras } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
-const cargarAnimaciones = () => import("./animaciones.js").then((r) => r.default);
 import {
   Play, Pause, RotateCcw, TrendingUp, TrendingDown, Dumbbell, History,
   ChevronDown, ChevronUp, ChevronLeft, Trophy, Flame, Save, Trash2, BarChart3, MoreHorizontal,
@@ -1302,6 +1302,17 @@ function saveProfiles(p) {
 // le ganaba al respaldo.
 let REVISANDO_RESPALDO = typeof window !== "undefined";
 function idsDelDia(dayKey) { return (ROUTINE[dayKey]?.exercises || []).map((e) => e.id); }
+// En el momento del toque: sólo la copia del teléfono, sin esperar a React. El
+// guardado completo (con el respaldo) llega con el redibujo. Ver dibujar-despues.js.
+function saveProfilesYa(p) {
+  if (GUARDADO_PENDIENTE) GUARDADO_PENDIENTE.p = p;
+  const ahora = horaDeGuardado(ULTIMO_GUARDADO);
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(p));
+    ULTIMO_GUARDADO = ahora;
+    if (!REVISANDO_RESPALDO) localStorage.setItem(GUARDADO_EN_KEY, ahora);
+  } catch { /* lleno: lo resuelve y lo avisa saveProfiles, un cuadro después */ }
+}
 function saveProfilesPronto(p) {
   if (GUARDADO_PENDIENTE) clearTimeout(GUARDADO_PENDIENTE.t);
   GUARDADO_PENDIENTE = { p, t: setTimeout(() => { const x = GUARDADO_PENDIENTE; GUARDADO_PENDIENTE = null; if (x) saveProfiles(x.p); }, 700) };
@@ -2978,7 +2989,7 @@ const ANIMATION_CSS = letraEscalable(`
 /* Cambio de pestaña: la entrante se desliza sutilmente desde su dirección */
 /* LA TRANSICIÓN DE VISTA ENTRE PESTAÑAS (cambiarConTransicion): la de antes
    se va hacia un lado y se apaga; la nueva entra desde el lado de su pestaña.
-   Mientras dura, el deslizamiento de siempre (tab-slide) se apaga: si no, la
+   Mientras dura, nada más se mueve: si no, la
    pantalla nueva se movería dos veces. Las barras fijas, quietas. */
 /* El contenido de cada pestaña guardada, con el mismo aire entre bloques
    que ponía main (space-y-4) cuando los bloques eran sus hijos directos. */
@@ -3821,7 +3832,6 @@ button.chip-reloj { cursor: pointer; }
 /* Con el teclado abierto (ver useTecladoAbierto): sin el dock ni la barra. */
 .teclado-abierto .session-bar-dock, .teclado-abierto .barra-pestanas { visibility: hidden; opacity: 0; pointer-events: none; }
 .app-bar { view-transition-name: barra-arriba; }
-:root[data-vt] .tab-slide-right, :root[data-vt] .tab-slide-left { animation: none; }
 /* Sin "apagón": la pantalla de antes queda entera abajo y la nueva entra por
    encima (se prende en la primera mitad y termina de acomodarse después). Si
    las dos se apagaban y prendían a la vez, a mitad de camino la pantalla
@@ -3840,10 +3850,6 @@ button.chip-reloj { cursor: pointer; }
 ::view-transition-group(barra-pestanas), ::view-transition-group(barra-arriba) { animation-duration: var(--dur-chico, .24s); }
 /* Sin desvanecer: la pestaña nueva arrancaba invisible y la pantalla se
    apagaba un instante al cambiar (03/11, medido: hasta 44 % más oscura). */
-@keyframes tabSlideRight { from { transform: translateX(28px); } to { transform: translateX(0); } }
-@keyframes tabSlideLeft  { from { transform: translateX(-28px); } to { transform: translateX(0); } }
-.tab-slide-right { animation: tabSlideRight var(--dur-pantalla, .42s) var(--sale, ease-out) backwards; }
-.tab-slide-left  { animation: tabSlideLeft var(--dur-pantalla, .42s) var(--sale, ease-out) backwards; }
 /* El título grande de la pestaña se achica y se apaga mientras bajás, hasta
    que la barra de arriba lo toma (barraCompacta): ya no pasa cortado por
    debajo de la barra. Atado al scroll de la página, fuera del hilo principal. */
@@ -4009,7 +4015,7 @@ button.chip-reloj { cursor: pointer; }
   .thinking-dots::after { animation: none !important; content: "..." !important; }
   .thinking-lift, .thinking-wave, .thinking-rep, .thinking-halo, .thinking-eq,
   .badge-pop, .superset-draw, .dot-bounce, .msg-in, .wake-up, .day-mark,
-  .breathe, .hist-enter, .streak-jump, .tab-slide-right, .tab-slide-left,
+  .breathe, .hist-enter, .streak-jump,
   .timer-hop, .session-start-pop, .session-start-text, .session-chip-in,
   .cell-pop, .sparkle-spin, .session-chip-ping, .session-bar-in,
   .tick-beat, .rest-done-flash { animation: none !important; }
@@ -4781,13 +4787,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
      del cambio de pestaña. La píldora crece con transform. */
   width: 54px; height: 30px; border-radius: 999px;
   display: flex; align-items: center; justify-content: center;
-  transition: color .2s ease;
 }
+/* El color cambia de una, sin transición (24/12): el compositor no puede animar
+   un color, y cada cuadro recalculaba y repintaba la barra entera (dos tercios
+   de los estilos de un cambio de pestaña). Lo que se mueve es la píldora. */
 /* Las etiquetas sin elegir, un punto más claras que --text-faint: con 11 px
    tienen que llegar a 4,5:1 sobre la barra (WCAG 1.4.3; daba 4,47). */
 /* Con la letra grande en un teléfono angosto, los nombres se pegaban
    ("RutinaProgreso"): la letra crece pero con tope en el ancho de su lugar. */
-.barra-pestanas .etiqueta { font-size: min(max(11px, calc(0.6875rem * var(--escala-letra, 1))), 3.45vw); white-space: nowrap; font-weight: 550; line-height: 1; letter-spacing: 0; transition: color .2s ease; }
+.barra-pestanas .etiqueta { font-size: min(max(11px, calc(0.6875rem * var(--escala-letra, 1))), 3.45vw); white-space: nowrap; font-weight: 550; line-height: 1; letter-spacing: 0; }
 .barra-pestanas button:not([aria-current="page"]) .etiqueta { color: color-mix(in oklab, var(--text-faint) 88%, white); }
 .light-mode .barra-pestanas button:not([aria-current="page"]) .etiqueta { color: color-mix(in oklab, var(--text-faint) 88%, black); }
 .barra-pestanas [aria-current="page"] { color: var(--text-strong); }
@@ -4844,8 +4852,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .light-mode .sesion-dock-dia { color: var(--text-strong); }
-.sesion-dock-latido { --galleta-fondo: var(--c); width: 14px; height: 14px; animation: latidoGalleta 2.4s ease-in-out infinite; }
-@keyframes latidoGalleta { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(40deg) scale(.86); } }
+/* Quieta (24/12): latía sin fin, y eso componía la pantalla en cada cuadro
+   durante toda la sesión. Que corre lo dicen los segundos de al lado. */
+.sesion-dock-latido { --galleta-fondo: var(--c); width: 14px; height: 14px; }
 .boton-finalizar {
   flex: none; align-self: center;
   display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 999px;
@@ -4949,19 +4958,17 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   .descanso-boton-principal { min-width: 46px; }
   .descanso-tiempo { font-size: 2.4rem; }
 }
-/* La onda: lo que queda es una línea ondulada de tiza que corre; lo que ya
-   pasó, una línea quieta y tenue. */
+/* La onda: lo que queda es una línea ondulada de tiza que se acorta; lo que ya
+   pasó, una línea tenue. No corre (24/12): movía la máscara y repintaba en
+   cada cuadro durante todo el cardio. */
 .onda { display: flex; align-items: center; gap: 5px; height: 12px; }
 .onda-llena {
   height: 12px; flex: none; min-width: 0;
   background: var(--onda-color, var(--text-strong));
   -webkit-mask: var(--forma-onda) repeat-x 0 50% / 24px 12px; mask: var(--forma-onda) repeat-x 0 50% / 24px 12px;
-  animation: ondaCorre 1.1s linear infinite;
-  transition: width .9s linear;
 }
-.onda.quieta .onda-llena { animation: none; opacity: .5; }
+.onda.quieta .onda-llena { opacity: .5; }
 .onda-vacia { flex: 1; height: 3px; border-radius: 999px; background: var(--velo-fuerte); }
-@keyframes ondaCorre { to { -webkit-mask-position: 24px 50%; mask-position: 24px 50%; } }
 
 /* ── CRONÓMETRO DE CARDIO ───────────────────────────────────────────────── */
 .segmentado {
@@ -5112,7 +5119,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .ejercicio-musculo { display: inline; font-size: 0.8125rem; font-weight: 500; color: var(--text-muted); }
 .ejercicio-sub { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: 6px; min-width: 0; }
 .ejercicio-sub > * { flex: none; }
-.ejercicio-sub > .ejercicio-musculo { flex: 0 1 auto; min-width: 0; line-height: 1.3; text-wrap: pretty; }
+.ejercicio-sub > .ejercicio-musculo { flex: 0 1 auto; min-width: min-content; line-height: 1.3; text-wrap: pretty; overflow-wrap: normal; word-break: normal; }
+@media (max-width: 359px) { .ejercicio-sub > .chip-plan.estancado svg { display: none; } }
 .ejercicio.completo .ejercicio-nombre { color: var(--text-muted); }
 /* Las series de un ejercicio cerrado: una rayita por serie, de tiza la
    que ya hiciste hoy. */
@@ -5588,11 +5596,12 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 /* Los dígitos que ruedan (NumberFlow): la máscara de arriba y abajo, chica. */
 .reloj-gira { display: inline-flex; align-items: baseline; }
 /* Los relojes del descanso (reloj-que-gira.jsx): el dígito nuevo entra y el
-   viejo sale a la vez, con la misma curva y duración que tenían. */
+   viejo sale a la vez. En 0,4 s (24/12; antes 0,9): lo que dura el giro, la
+   pantalla se compone en cada cuadro, y eso pasa cada segundo del descanso. */
 .gira-digito { position: relative; display: inline-block; line-height: 1; padding: .14em 0; margin: -.14em 0; overflow: clip; overflow-clip-margin: 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 .14em, #000 calc(100% - .14em), transparent 100%); }
 .gira-digito > span { display: inline-block; }
-.gira-digito .gira-entra { --de: -1.28em; animation: giraEntra .9s cubic-bezier(.16,1,.3,1) both; }
-.gira-digito .gira-sale { --a: 1.28em; position: absolute; top: .14em; left: 50%; animation: giraSale .9s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito .gira-entra { --de: -1.28em; animation: giraEntra .4s cubic-bezier(.16,1,.3,1) both; }
+.gira-digito .gira-sale { --a: 1.28em; position: absolute; top: .14em; left: 50%; animation: giraSale .4s cubic-bezier(.16,1,.3,1) both; }
 .gira-digito.sube .gira-entra { --de: 1.28em; }
 .gira-digito.sube .gira-sale { --a: -1.28em; }
 @keyframes giraEntra { from { transform: translateY(var(--de)); } to { transform: none; } }
@@ -8134,8 +8143,7 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 .ref-interruptor > span { display: grid; place-items: center; width: 24px; height: 20px; border-radius: 999px; color: var(--text-faint); transition: background var(--dur-chico), color var(--dur-chico); }
 .ref-interruptor > span.on { background: var(--surface-3); color: var(--text-strong); }
 .foco-ref.record .ref-interruptor > span.on { color: var(--record); }
-.foco-corregir { position: relative; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-faint); }
-.foco-corregir::after { content: ""; position: absolute; inset: -10px -3px -10px -17px; }
+button.foco-ref { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 /* ── LA LISTA DE EJERCICIOS (13/11): a la derecha, qué cargar; las rayitas de
    las series un poco más grandes y la flecha más callada. El ejercicio
@@ -12432,24 +12440,31 @@ function estadoDescanso(v) {
 
 // Hook: el estado de UN descanso, al cuarto de segundo mientras corre (la
 // barra avanza suave) y quieto el resto del tiempo.
-// `porSegundo` (el reloj chico del dock): sólo se redibuja cuando cambia el
+// `cada` "segundo" (el reloj chico del dock): sólo se redibuja cuando cambia el
 // segundo. En 54 px el arco se corre menos de un píxel por segundo; dibujarlo
 // cuatro veces por segundo con su transición tenía el hilo principal ocupado
 // durante todo el descanso (24/12). Uno corto (entre lados) sigue fino.
-function useRelojDescanso(timerId, porSegundo = false) {
+// `cada` "estado" (la serie, el renglón de la tarjeta): sólo al llegar a cero.
+// La serie entera se dibujaba cuatro veces por segundo durante el descanso
+// entre lados. Terminado, a todos les alcanza con el segundo.
+function useRelojDescanso(timerId, cada = "cuarto") {
   useSyncExternalStore(suscribirDescansos, leerVersionDescansos, leerVersionDescansos);
   const v = timerId ? ACTIVE_REST_TIMERS[timerId] : null;
   const corriendo = !!v?.endTime;
   const [, setPulso] = useState(0);
   useEffect(() => {
     if (!corriendo) return;
-    const latir = () => setPulso((n) => (porSegundo && (v.total || 0) >= 60 ? Math.ceil((v.endTime - Date.now()) / 1000) : n + 1));
+    const latir = () => setPulso((n) => {
+      const falta = Math.ceil((v.endTime - Date.now()) / 1000);
+      if (cada === "estado") return falta > 0 ? 0 : -1;
+      return falta <= 0 || (cada === "segundo" && (v.total || 0) >= 60) ? falta : n + 1;
+    });
     const id = setInterval(latir, 250);
     // Al volver de otra app el intervalo pudo haber estado frenado: se
     // redibuja enseguida con la hora real, no al próximo cuarto de segundo.
     document.addEventListener("visibilitychange", latir);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", latir); };
-  }, [corriendo, porSegundo, v?.endTime, v?.total]);
+  }, [corriendo, cada, v?.endTime, v?.total]);
   return { ...estadoDescanso(v), datos: v || null };
 }
 
@@ -12710,8 +12725,8 @@ function DialDescanso({ fraccion = 1, marcas = true }) {
   );
 }
 
-// La onda del descanso: lo que queda corre como una línea ondulada; lo que
-// ya pasó es una línea quieta y tenue. En pausa la onda se queda quieta.
+// La onda del cardio: lo que queda es una línea ondulada que se acorta; lo que
+// ya pasó, una línea tenue.
 function Onda({ fraccion = 1, quieta = false }) {
   const pct = Math.max(0, Math.min(1, fraccion)) * 100;
   return (
@@ -12760,7 +12775,7 @@ const relojDeLado = (timerId) => (timerId ? `lado:${timerId}` : null);
 function EntreLados({ exercise, accent, timerId, settings, onUpdateSettings }) {
   const [eligiendo, setEligiendo] = useState(false);
   const idLado = relojDeLado(timerId);
-  const { estado } = useRelojDescanso(idLado || "__sin__");
+  const { estado } = useRelojDescanso(idLado || "__sin__", "estado");
   const valor = settings?.entreLados?.[exercise?.id];
   if (!exercise || exercise.cardio || !onUpdateSettings || typeof valor !== "number") return null;
   const seg = valor;
@@ -12808,7 +12823,7 @@ function FichasEjercicio({ items }) {
 }
 
 function RestTimer({ seconds, accent, timerId = "default", exerciseName = "" }) {
-  const { estado } = useRelojDescanso(timerId);
+  const { estado } = useRelojDescanso(timerId, "estado");
   if (estado !== "idle") return null;
   return (
     <div className="descanso descanso-quieto" style={{ "--c": accent }}>
@@ -12839,7 +12854,7 @@ function DescansoEnDock({ embebido = false }) {
 // el reloj de pared, para verlo de lejos con el celular apoyado en el banco,
 // pausarlo o restarle 15 segundos.
 function FilaDescansoDock({ timerId, embebido = false }) {
-  const { estado, restante, fraccion, total = 0, pasado = 0, datos } = useRelojDescanso(timerId, true);
+  const { estado, restante, fraccion, total = 0, pasado = 0, datos } = useRelojDescanso(timerId, "segundo");
   const [grande, setGrande] = useState(false);
   if (estado === "idle") return null;
   const listo = estado === "done";
@@ -12865,7 +12880,7 @@ function FilaDescansoDock({ timerId, embebido = false }) {
       </button>
       <div className="min-w-0 flex-1">
         {listo ? (
-          <p role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo descanso-tiempo-dock listo">+<RelojQueGira segundos={pasado} sube /></p>
+          <p role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo descanso-tiempo-dock listo">+<RelojQueGira segundos={pasado} quieto /></p>
         ) : (
           <p role="timer" aria-label={`${relojCorto(restante)}${enPausa ? ", en pausa" : ""}`} className={`num-display descanso-tiempo descanso-tiempo-dock ${urgente ? "urgente" : ""} ${enPausa ? "en-pausa" : ""}`}><RelojQueGira segundos={restante} /></p>
         )}
@@ -12917,7 +12932,7 @@ function RelojDescansoGrande({ timerId, onClose }) {
             {listo ? (
               <>
                 <Check size={52} strokeWidth={2.4} className="reloj-grande-listo" />
-                <span role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo reloj-grande-pasado listo">+<RelojQueGira segundos={pasado} sube /></span>
+                <span role="timer" aria-label={`Terminó hace ${relojCorto(pasado)}`} className="num-display descanso-tiempo reloj-grande-pasado listo">+<RelojQueGira segundos={pasado} quieto /></span>
               </>
             ) : (
               <>
@@ -15586,6 +15601,28 @@ function describePlannedOutcome(target, hecho, esRecord, unit) {
 }
 
 const SIN_MARCA = Object.freeze({ rm: 0, reps: 0 });
+// Tocar hace una cosa y mantener apretado, otra (24/12: el récord se corrige
+// así, sin lápiz a la vista). Si movés el dedo para
+// bajar la pantalla no cuenta. El menú contextual (clic derecho o la tecla de
+// menú) hace lo mismo que mantener.
+// Lo que se abre lejos del dedo se trae al medio de la pantalla.
+function llevarALaVista(el) { el?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+function BotonQueSeMantiene({ mantener, tocar, ms = 450, children, ...resto }) {
+  const gesto = useRef({ t: 0, ya: false, x: 0, y: 0 });
+  const soltar = () => clearTimeout(gesto.current.t);
+  const cumplir = () => { gesto.current.ya = true; mantener(); };
+  useEffect(() => () => clearTimeout(gesto.current.t), []);
+  return (
+    <button {...resto}
+      onPointerDown={(e) => { soltar(); gesto.current = { t: mantener && !e.button ? setTimeout(cumplir, ms) : 0, ya: false, x: e.clientX, y: e.clientY }; }}
+      onPointerMove={(e) => { if (Math.hypot(e.clientX - gesto.current.x, e.clientY - gesto.current.y) > 10) soltar(); }}
+      onPointerUp={soltar} onPointerLeave={soltar} onPointerCancel={soltar}
+      onContextMenu={(e) => { if (!mantener) return; e.preventDefault(); soltar(); if (!gesto.current.ya) cumplir(); }}
+      onClick={() => { if (gesto.current.ya) { gesto.current.ya = false; return; } tocar(); }}>
+      {children}
+    </button>
+  );
+}
 function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null, ficha = null, onFicha = null, mejorEjercicio = SIN_MARCA, ladoTimerId = null, vueltaTimerId = null, siguienteDeLaVuelta = null }) {
   // Modo "rutina planificada" (ver DEFAULT_SETTINGS.trainingMode): si hay
   // una meta cargada para ESTA semana, se muestra "Marca a alcanzar" en
@@ -15679,7 +15716,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // (El reloj del lado es del ejercicio, no del descanso: en una superserie sólo
   // el último tiene descanso, y a los demás el de entre lados no les arrancaba.)
   const ladoId = activa ? relojDeLado(ladoTimerId) : null;
-  const lado = useRelojDescanso(ladoId || "__sin__");
+  const lado = useRelojDescanso(ladoId || "__sin__", "estado");
   const [ladoVisible, setLadoVisible] = useState("i");
   const [estadoLadoVisto, setEstadoLadoVisto] = useState(lado.estado);
   if (estadoLadoVisto !== lado.estado) {
@@ -15878,8 +15915,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const tocarCampana = (magnesio = true) => {
     const r = ((girado && saveBtnDerRef.current) || saveBtnRef.current)?.getBoundingClientRect();
     const x = r ? r.left + r.width / 2 : window.innerWidth / 2, y = r ? Math.max(100, r.top) : window.innerHeight / 2;
-    setCampana((antes) => ({ n: (antes?.n || 0) + 1, x, y, magnesio }));
     if (fieldSettings.alertType !== "vibration") sonarCampana();
+    return () => setCampana((antes) => ({ n: (antes?.n || 0) + 1, x, y, magnesio })); // el dibujo, con lo demás
   };
   // Al tocar un campo se selecciona lo que tiene: la serie viene propuesta
   // con lo de la vez pasada, y para cambiar "8" por "10" había que borrar
@@ -16000,8 +16037,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       // El récord sale de la historia, como en la fuerza: guardarlo aparte
       // dejaba pegado el de una sesión mal anotada aunque la corrigieras.
       if (override && !override.manual) { newLogs = { ...newLogs }; delete newLogs[prKey]; }
-      setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200); autoStartRestTimer();
-      if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
+      setLogs(newLogs, true); autoStartRestTimer();
       if (isFirstEver || isPR) festejarRango(entry, isPR);
       const noSession = !hasActiveSession;
       // Con una meta cargada, el patrón de comparación es la META y no el
@@ -16013,8 +16049,13 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
               : { type: "down", msg: `A un ${Math.max(1, Math.round(((prevMin - m) / prevMin) * 100))} % de tu sesión más larga.` });
       const suenaC = fbC.type === "pr" && !adaptacion && !(yaRegistradaHoy?.minutes > prevMin);
       haptic(suenaC ? [35, 25, 45] : 18);
-      if (suenaC) tocarCampana();
-      setFeedback({ type: fbC.type, msg: fbC.msg, noSession });
+      const verCampanaC = suenaC ? tocarCampana() : null;
+      dibujarDespues(() => {
+        setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
+        if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
+        verCampanaC?.();
+        setFeedback({ type: fbC.type, msg: fbC.msg, noSession });
+      });
       return;
     }
     const rI = parseFloat(reps), kDisplay = parseFloat(kg);
@@ -16026,11 +16067,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // kDisplay puede ser 0 (peso corporal, sin agregado) — solo se rechaza si
     // está vacío (NaN) o es negativo, no si es cero.
     if (!r || isNaN(r) || r < 0 || isNaN(kDisplay) || kDisplay < 0) { setFeedback({ type: "error", msg: `Completá reps y ${weightLabel(unit)} (podés poner 0 si es a peso corporal).` }); setLadoVisible("i"); return; }
-    setLadoVisible("i");
     // Una nota a medio escribir se guarda con la serie: no se pierde ni queda
     // el teclado abierto en la que sigue.
     // (También si en el medio abriste otra ficha.)
-    if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null);
+    const cerrarNota = () => { if (noteDraft.trim() !== setNote.trim()) guardarNota(); else if (editingNote) onFicha?.(null); };
     // La meta que tenía esta serie hoy y en qué escalón del plan iba: con eso,
     // la próxima vez se sabe si la cumpliste (ver metaDeHoy).
     const metaHoy = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas, porLado, saltoKg: displayToKg(pasoKg, unit) });
@@ -16094,13 +16134,11 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     )) {
       const cleaned = { ...newLogs }; delete cleaned[prKey]; newLogs = cleaned;
     }
-    setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
+    // En el toque, la serie escrita en el teléfono, el sonido y el descanso; el
+    // redibujo, apenas se pintó (dibujar-despues.js).
+    setLogs(newLogs, true);
     // Corregir una serie ya hecha no toca el descanso que corre.
     if (!corrigiendo) autoStartRestTimer();
-    setVivo(null);
-    // Limpiar el draft al guardar → la serie queda lockeada (se muestra el
-    // bloque "guardado hoy" con botón Editar), en vez de quedar en modo input.
-    if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
     if (isFirstEver || isPR) festejarRango(entry, isPR);
     const noSession = !hasActiveSession;
     // suggestUp: llegar al tope del rango es la señal de un entrenador: la
@@ -16135,8 +16173,18 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     const recordNuevo = recordDelEjercicio && !adaptacion && !superaMarca(yaRegistradaHoy, mejorEjercicio);
     haptic(suena || recordNuevo ? [35, 25, 45] : 18);
     sonarDisco();
-    if (suena) tocarCampana(recordDelEjercicio);
-    setFeedback({ type: fb.type, msg: fb.msg, suggestUp, noSession });
+    const verCampana = suena ? tocarCampana(recordDelEjercicio) : null;
+    dibujarDespues(() => {
+      setLadoVisible("i");
+      cerrarNota();
+      setLogs(newLogs); setSaved(true); setTimeout(() => setSaved(false), 1200);
+      setVivo(null);
+      // Limpiar el draft al guardar → la serie queda lockeada (se muestra el
+      // bloque "guardado hoy" con botón Editar), en vez de quedar en modo input.
+      if (setDrafts) setDrafts((prev) => { const n = { ...prev }; delete n[key]; return n; });
+      verCampana?.();
+      setFeedback({ type: fb.type, msg: fb.msg, suggestUp, noSession });
+    });
     if (recordNuevo && autoShowPrShare && compartirAutoHoy()) setTimeout(() => setShowPRShare(true), 1500);
   };
   const savePR = () => {
@@ -16272,7 +16320,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     ) : null
   );
   const panelCorreccion = editingPR && !cardio && (
-    <div className="mt-2 rounded-2xl p-3 space-y-2.5 bounce-in" style={{ backgroundColor: "var(--panel-sunken)" }}>
+    <div ref={llevarALaVista} className="mt-2 rounded-2xl p-3 space-y-2.5 bounce-in" style={{ backgroundColor: "var(--panel-sunken)" }}>
       <p className="text-[13px] font-bold flex items-center gap-1.5 text-slate-200"><Edit3 size={13} /> Corregir récord</p>
       <div className="flex flex-wrap gap-2 items-center">
         <input type="number" inputMode="decimal" placeholder="Reps" aria-label="Reps del récord" value={editReps} onChange={(e) => setEditReps(e.target.value)} className="w-20 h-10 bg-slate-800 rounded-xl px-2 text-center text-[15px] font-semibold text-white focus:outline-none" />
@@ -16554,28 +16602,27 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         ) : (
           // La vez pasada ⇄ el récord (23/12, pedido: "antes se switchaba
           // tocándolo… a mí me gustaba eso"): se ve uno y se toca para ver el
-          // otro, en todas las series (`settings.refDelPlan`). Con el récord a
-          // la vista, el lápiz lo corrige. Con uno solo no hay qué alternar.
+          // otro, en todas las series (`settings.refDelPlan`), también cuando la
+          // vez pasada fue tu récord: escondido ahí, salía en una serie sola
+          // (24/12). Con el récord a la vista, mantenerlo apretado lo corrige.
           (() => {
-            const hayDos = !!(lastSession && recordVisto && !pasadaEsRecord);
-            const verRecord = !lastSession || pasadaEsRecord || (hayDos && fieldSettings?.refDelPlan === "record");
-            const ref = verRecord ? recordVisto : lastSession, alterna = hayDos && !!onUpdateSettings;
-            const dicho = `${pasadaEsRecord ? "La vez pasada hiciste tu récord" : verRecord ? "Tu récord" : "La vez pasada"}${ref.deSerie ? `, en la serie ${ref.deSerie}` : ""}: ${marcaDicha(ref)}`;
-            const Tag = alterna ? "button" : "span";
+            const hayDos = !!(lastSession && recordVisto);
+            const verRecord = !lastSession || (hayDos && fieldSettings?.refDelPlan === "record");
+            const ref = verRecord ? recordVisto : lastSession, alterna = hayDos && !!onUpdateSettings, corrige = verRecord && !!currentPR;
+            const dicho = `${verRecord ? (pasadaEsRecord ? "Tu récord, el de la vez pasada" : "Tu récord") : pasadaEsRecord ? "La vez pasada, que fue tu récord" : "La vez pasada"}${ref.deSerie ? `, en la serie ${ref.deSerie}` : ""}: ${marcaDicha(ref)}`;
+            const Tag = alterna || corrige ? BotonQueSeMantiene : "span";
+            const alternar = () => { if (!alterna) { abrirCorreccion(); return; } haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); };
             return (
               <span className="foco-refs" data-recorrido="marcas-serie">
-                {verRecord && currentPR && (
-                  <button onClick={abrirCorreccion} className="foco-corregir" aria-label="Corregir tu récord"><Edit3 size={13} aria-hidden="true" /></button>
-                )}
-                <Tag className={`foco-ref ${verRecord ? "record" : "antes"} ${alterna ? "alterna" : ""}`} aria-label={`${dicho}${alterna ? `. Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}`}
-                  {...(alterna ? { onClick: () => { haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); } } : { role: "img" })}>
+                <Tag className={`foco-ref ${verRecord ? "record" : "antes"} ${alterna ? "alterna" : ""}`} aria-label={`${dicho}${alterna ? `. Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}${corrige ? ". Mantené apretado para corregirlo" : ""}`}
+                  {...(alterna || corrige ? { mantener: corrige ? () => { haptic(18); abrirCorreccion(); } : null, tocar: alternar } : { role: "img" })}>
                   {alterna ? (
                     <span className="ref-interruptor" aria-hidden="true">
                       <span className={verRecord ? "" : "on"}><History size={12} /></span>
                       <span className={verRecord ? "on" : ""}><Trophy size={12} /></span>
                     </span>
                   ) : <>
-                    {(!verRecord || pasadaEsRecord) && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
+                    {!verRecord && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
                     {verRecord && <Trophy size={12} className="foco-ref-icono" aria-hidden="true" />}
                   </>}
                   <b aria-hidden="true">{textoDeMarca(ref, pesoApp)}</b>
@@ -17466,8 +17513,6 @@ function convertirBorradoresDeUnidad(prev, de, a) {
 /* ============================================================================
    EXERCISE CARD
 ============================================================================ */
-// Cómo se acomodan las series al guardar: rápido y con un rebote mínimo.
-const RESORTE_LISTA = { type: "spring", bounce: 0.16, duration: 0.5 };
 // `descarga`: la semana de descarga (ver RoutineView): la misma tarjeta, con
 // sus series de descarga adentro (SeriesDescarga) y las rayitas que sobran
 // saliendo de la cabecera.
@@ -17485,8 +17530,8 @@ const RESORTE_LISTA = { type: "spring", bounce: 0.16, duration: 0.5 };
 function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
   const id = exercise?.id, n = exercise?.sets?.length || 0;
   const vista = useMemo(() => logsDelDia(logs, id, n, dia, fechasPorDia), [logs, dia, fechasPorDia, id, n]);
-  const escribir = useCallback((sig) => {
-    if (!dia || !id) { setLogs(sig); return; }
+  const escribir = useCallback((sig, adelanto = false) => {
+    if (!dia || !id) { setLogs(sig, adelanto); return; }
     setLogs((prev) => {
       const nuevo = typeof sig === "function" ? sig(vista) : sig;
       const out = { ...nuevo };
@@ -17499,7 +17544,7 @@ function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
         if (todo.length) out[k] = todo; else delete out[k];
       }
       return out;
-    });
+    }, adelanto);
   }, [dia, id, n, fechasPorDia, setLogs, vista]);
   return [vista, escribir];
 }
@@ -17818,22 +17863,22 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
             (timerSlot = N: después de la serie N). */}
         {/* Al guardar, la serie hecha se cierra, la que sigue se abre y el
             descanso aparece entre las dos: lo demás se acomoda deslizándose
-            (Motion) en vez de saltar. Sólo se mide cuando cambia la serie en
+            (ListaQueSeAcomoda) en vez de saltar. Sólo se mide cuando cambia la serie en
             foco o el lugar del descanso, no a cada tecla. */}
-        <div className="series-lista">
+        <ListaQueSeAcomoda className="series-lista" cuando={`${foco}|${timerSlot}`}>
           {timerSlot === 0 && settings.autoStartRestTimer !== true && (
-            <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
+            <div><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></div>
           )}
           {setsToShow.map((s, i) => <React.Fragment key={`${exercise.id}:frag:${i}`}>
-            <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}>
+            <div>
             <SetRow key={`${exercise.id}:${i}:${resetKey}`} exerciseId={exercise.id} exerciseName={exercise.name} exerciseMuscle={exercise.muscle} setIndex={i} setDef={s} accent={accent} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} resetKey={resetKey} autoShowPrShare={settings.autoShowPrShare ?? true} onDisableAutoShowPrShare={onDisableAutoShowPrShare} hasActiveSession={hasActiveSession} cardio={exercise.cardio} dumbbellDouble={settings?.dumbbellDouble || null} fieldSettings={settings} onUpdateSettings={onUpdateSettings} sex={sex} age={age} restTimerId={restTimerId} restSeconds={restSeconds} isLastSet={i === setsToShow.length - 1} totalSets={setsToShow.length} weekInCycle={weekInCycle} nextRestTimerId={nextRestTimerId} nextRestSeconds={nextRestSeconds} nextExerciseName={nextExerciseName} activa={i === foco} onEnfocar={() => { setFocoElegido(i); if (ficha?.id === "nota") setFicha(null); }} objetivoSiguiente={objetivoDeSerie(exercise, i + 1, logs, weekInCycle, settings, planUnit, cicloActual, logsTodos)} objetivoProximo={i === setsToShow.length - 1 ? nextObjetivo : null} cicloActual={cicloActual} adaptacion={!!exercise.adaptacion} logsGenerales={diaPropio ? logsTodos : null} ficha={i === (ficha?.serie ?? serieAbierta) ? ficha?.id ?? null : null} onFicha={(id) => setFicha(id ? { id, serie: i } : null)} mejorEjercicio={mejorEjercicio} ladoTimerId={ladoTimerId} vueltaTimerId={vueltaTimerId} siguienteDeLaVuelta={siguienteDeLaVuelta} />
             {i === foco && <EntreLados exercise={exercise} accent={accent} timerId={ladoTimerId} settings={settings} onUpdateSettings={onUpdateSettings} />}
-            </m.div>
+            </div>
             {timerSlot === i + 1 && settings.autoStartRestTimer !== true && (
-              <m.div layout="position" layoutDependency={`${foco}|${timerSlot}`} transition={RESORTE_LISTA}><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></m.div>
+              <div><div className="timer-hop"><RestTimer seconds={hasHeavy ? settings.restLong : settings.restShort} accent={accent} timerId={restTimerId} exerciseName={exercise.name} /></div></div>
             )}
           </React.Fragment>)}
-        </div>
+        </ListaQueSeAcomoda>
         </div>
         )}
         <FichasEjercicio items={fichas} />
@@ -18954,30 +18999,6 @@ function HojaDelPlan({ dia = null, semana = null, filas = [], hayPlan = false, e
 // entrenar normal), `descargaPrevia` (la mirás antes de tiempo, desde
 // Progreso o desde el aviso de que venís bajando) y lo que guarda las series
 // de descarga (`deloadProgress`, `setDeloadProgress`, `onFinishDeloadSession`).
-let LISTA_DE_EJERCICIOS_ARMADA = false;
-// Con Rutina oculta no se arma (24/12): se calculaba entera al volver, en el
-// mismo cuadro del cambio de pestaña. Al volver, primero entra lo de arriba y la
-// lista llega cuando terminó de deslizarse, o al primer gesto. Va aparte para
-// que Rutina no se redibuje cada vez que se muestra o se esconde.
-// De a un ejercicio por rato libre, y no en una transición (React las junta: el
-// cambio de pestaña esperaba a que terminara la lista entera). Un gesto o una
-// sesión en curso la arman de una.
-function ArmarLista({ onArmar, entera = false }) {
-  const aLaVista = useContext(PestanaActiva);
-  useEffect(() => {
-    if (!aLaVista) return undefined;
-    let quitar = null, id = 0, vivo = true;
-    const paso = (gesto) => {
-      if (!vivo) return;
-      if (gesto === true || entera) { onArmar(Infinity); return; }
-      onArmar((n) => n + 1);
-      id = enRatoLibre(() => { quitar?.(); quitar = cuandoSeAquiete(paso); }, 300);
-    };
-    const suelta = despuesDelArranque(() => { quitar = cuandoSeAquiete(paso); });
-    return () => { vivo = false; suelta(); quitar?.(); cancelarRato(id); };
-  }, [aLaVista, entera, onArmar]);
-  return null;
-}
 // Cada tarjeta recibe sólo sus borradores y se redibuja sólo si cambió algo
 // suyo (24/12): antes, tocar + en una serie redibujaba todas las del día.
 const TarjetaQuieta = vistaEstable(ExerciseCard);
@@ -18985,12 +19006,9 @@ function borradoresDe(drafts, id) {
   return Object.fromEntries(Object.entries(drafts || {}).filter(([k]) => k.startsWith(`${id}_`)));
 }
 function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStart, settings, weekSchedule, activeSession, onStartSession, onDisableAutoShowPrShare, onUpdateSettings = null, onSetPlanPaused = null, onRemovePlan = null, onGoToFieldSettings = null, sex = null, age = null, activeRoutineDef = null, onApplyOwnProgression = null, goToDaySignal = { id: null, n: 0 }, onSignalConsumed = null, semanaDescarga = false, descargaApagada = false, descargaPrevia = false, sesiones = null, onModoDescarga = null, onPreviaDescarga = null, onAdelantarDescarga = null, deloadProgress = {}, setDeloadProgress = null, onFinishDeloadSession = null, descargaTerminadaHoy = false }) {
-  // La lista de ejercicios, recién cuando se fue la pantalla de carga (18/12):
-  // al abrir la app queda debajo de la pantalla (empieza en y = 835 en un
-  // celular de 844) y es la mitad de los elementos de Rutina. Armarla en el
-  // primer dibujo demoraba la salida de la pantalla de carga; ahora se arma
-  // después, en una transición que no traba. Una sola vez por visita.
-  const [armados, setArmados] = useState(LISTA_DE_EJERCICIOS_ARMADA ? Infinity : 0);
+  // La lista de ejercicios se arma entera en el primer dibujo (24/12, "tarda un
+  // poquito en cargar todo"): de a uno se la veía aparecer, y en un teléfono alto
+  // está a la vista sin bajar. Lo que cuesta pasa detrás de la mancuerna.
   // Semana actual del ciclo — sólo hace falta el número (weekInCycle), para
   // que SetRow sepa si hay una meta cargada (modo "planned", ver
   // getPlannedTargetForWeek) para ESTA semana puntual.
@@ -19144,8 +19162,6 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
     onUpdateSettings({ extrasDeHoy: { fecha: hoyExtras, dias: { ...previo, [activeDay]: lista } } });
   };
   const [eligiendoExtra, setEligiendoExtra] = useState(false);
-  const listaYa = !!activeSession || !!goToDaySignal?.id;
-  const armarHasta = useCallback((n) => { if (n === Infinity) LISTA_DE_EJERCICIOS_ARMADA = true; setArmados(n); }, []);
   const day = useMemo(() => {
     const base = adaptacion ? diaDeAdaptacion(ROUTINE[activeDay]) : ROUTINE[activeDay];
     if (!base || !extrasDelDia.length) return base;
@@ -19552,9 +19568,8 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           key acá remontaba TODAS las tarjetas y se perdía su estado local
           (si estaba abierta, la nota a medio escribir, el calentamiento
           desplegado). Así se anima igual pero sin destruir nada. */}
-      {armados !== Infinity && <ArmarLista onArmar={armarHasta} entera={!!activeSession || armados >= day.exercises.length} />}
-      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3" style={armados === Infinity || (typeof window !== "undefined" && window.innerWidth >= 1024) ? undefined : { minHeight: day.exercises.length * 78 }}>
-        {(armados > 0 || listaYa) && (() => {
+      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {(() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
           const estaCompleto = (g) => g.every((ex) => ex.sets.every((_, i) => (logs[`${ex.id}_${i}`] || []).some((h) => h.date === today && !h.deload)));
@@ -19573,7 +19588,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           // Número de cada ejercicio en el día (01, 02…): las superseries
           // cuentan cada ejercicio, igual que se cuentan al hacerlas.
           const primeroDe = groups.map((_, i) => 1 + groups.slice(0, i).reduce((n, g) => n + g.length, 0));
-          return (listaYa ? groups : groups.slice(0, armados)).map((group, gi) => {
+          return groups.map((group, gi) => {
             // Descanso ENTRE ejercicios (opción, ver
             // settings.restBetweenExercises). Antes esto dibujaba un
             // cronómetro NUEVO entre tarjeta y tarjeta; ahora al guardar la
@@ -34998,7 +35013,6 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
 ============================================================================ */
 // Orden visual de las pestañas: define desde qué lado entra el contenido al
 // cambiar (si vas a una pestaña "más a la derecha", entra desde la derecha).
-const TAB_ORDER = ["rutina", "progreso", "social", "descarga", "rutinas", "entrenador_ia", "perfil"];
 // LAS PESTAÑAS GUARDADAS (03/11, pedido: "cuando cambio de pestaña hay como
 // un leve glitch, es como que se apaga por un microsegundo"). Antes cada
 // cambio de pestaña desarmaba la que dejabas y armaba la nueva de cero: con
@@ -35042,11 +35056,17 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // tarea de React), y en el siguiente rato libre se calcula lo que se ve
   // primero (estilos y armado). Juntos eran una sola tarea de 0,6 s con el
   // procesador 4 veces más lento; así son dos más cortas.
-  const [etapa, setEtapa] = useState(activa ? 2 : 0);
+  // Detrás de la mancuerna (24/12) no hay a quién trabarle nada: directo a la
+  // etapa que calcula, entera, y se guarda apenas pasó un cuadro.
+  const [detras] = useState(estaDetras);
+  const [etapa, setEtapa] = useState(activa ? 2 : detras ? 1 : 0);
+  // Una vez que se vio, ya no se arma de antemano.
+  const [vista, setVista] = useState(activa);
+  if (activa && !vista) setVista(true);
   const caja = useRef(null);
   const piezas = useRef([]);
   useEffect(() => {
-    if (etapa === 2) return undefined;
+    if (etapa === 2 || vista) return undefined;
     if (etapa === 0) {
       const ocio = enRatoLibre(() => {
         if (caja.current?.hidden) { piezas.current = piezasDe(caja.current); piezas.current.forEach(trabar); }
@@ -35056,6 +35076,7 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
     }
     // En tandas: suelta piezas y las mide hasta juntar unos 20 ms, y sigue en
     // el próximo rato libre. Un teléfono rápido la arma en dos o tres.
+    if (detras) { const c = requestAnimationFrame(() => setEtapa(2)); return () => cancelAnimationFrame(c); }
     let id = 0, t = 0;
     const tanda = () => {
       const desde = performance.now();
@@ -35069,10 +35090,11 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
     };
     tanda();
     return () => { cancelarRato(id); clearTimeout(t); };
-  }, [etapa]);
-  // Si la abrís a mitad de camino, se suelta todo antes de que se vea.
+  }, [etapa, detras, vista]);
+  // Si la abrís antes de que esté armada, se suelta todo antes de que se vea: un
+  // solo cambio, completo. Por tandas se notaba (24/12, "tarda en cargar todo").
   useLayoutEffect(() => { if (activa) piezas.current.splice(0).forEach(soltarPieza); }, [activa]);
-  const precalentando = !activa && etapa === 1;
+  const precalentando = !activa && etapa === 1 && !vista;
   return <PestanaActiva.Provider value={activa}><div ref={caja} className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
 // Las vistas de cada pestaña, que se redibujan sólo si cambió un dato suyo
@@ -35498,24 +35520,6 @@ function useMantenerPantalla(activo) {
 // lleva una píldora detrás del ícono (el patrón de Android y de iOS 18) y el
 // rótulo pasa a minúscula y más grande, que se lee sin esfuerzo.
 // Cada pestaña conserva su color propio (ver NAV_TABS): la píldora lo toma.
-// CUANDO SE AQUIETE EL CAMBIO DE PESTAÑA (24/12): la lista de ejercicios no
-// compite con un cambio en curso. Tocar o deslizar la página la adelanta: nunca
-// bajás a una lista vacía.
-const CAMBIO_MS = 1100;
-let ULTIMO_CAMBIO = -CAMBIO_MS;
-function anotarCambio() { ULTIMO_CAMBIO = performance.now(); }
-function cuandoSeAquiete(cb) {
-  let t = 0, hecho = false;
-  const eventos = ["pointerdown", "touchstart", "wheel", "keydown"];
-  const soltar = () => { clearTimeout(t); eventos.forEach((e) => window.removeEventListener(e, gesto, true)); };
-  const correr = (porGesto = false) => { if (hecho) return; hecho = true; soltar(); cb(porGesto); };
-  function gesto(e) { if (!e.target?.closest?.(".barra-pestanas")) correr(true); }
-  const mirar = () => { const falta = ULTIMO_CAMBIO + CAMBIO_MS - performance.now(); if (falta > 0) t = setTimeout(mirar, falta); else correr(); };
-  eventos.forEach((e) => window.addEventListener(e, gesto, { capture: true, passive: true }));
-  mirar();
-  return () => { hecho = true; soltar(); };
-}
-
 // La barra contesta el toque sola (24/12): lo tocado es estado suyo, así el
 // primer cuadro la muestra movida sin redibujar App ni la pestaña que dejás
 // (eran 0,1 a 0,3 s antes de que se viera algo). La pestaña se cambia recién
@@ -35530,7 +35534,6 @@ function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   useEffect(() => { if (!pedida) return undefined; const t = setTimeout(() => setPedida(null), 4000); return () => clearTimeout(t); }, [pedida]);
   const tab = pedida || tabActual;
   const setTab = (t) => {
-    anotarCambio();
     const n = ++turno.current;
     setPedida(t === tabActual ? null : t);
     requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
@@ -36137,14 +36140,9 @@ export default function App() {
   // Cambio de perfil → resetear la memoria visual efímera (racha vista y
   // rank-ups pendientes): son del perfil anterior, no de este.
   useEffect(() => { STREAK_VISTO = null; RECENT_RANK_UPS.clear(); }, [activeProfile]);
-  // Dirección del deslizamiento al cambiar de pestaña
-  const prevTabRef = useRef(tab);
-  const tabSlideClass = useMemo(() => {
-    const nueva = TAB_ORDER.indexOf(tab);
-    const vieja = TAB_ORDER.indexOf(prevTabRef.current);
-    return nueva >= vieja ? "tab-slide-right" : "tab-slide-left";
-  }, [tab]);
-  useEffect(() => { prevTabRef.current = tab; }, [tab]);
+  // La pestaña cambia de una, sin deslizarse (24/12, "se sigue trabando"): un
+  // deslizamiento que pierde cuadros se ve trabado aunque el corte sea chico.
+  // Las barras de pestañas de iOS y Android tampoco deslizan.
   useEffect(() => {
     try { window.history.pushState({ __sentinela: true }, ""); } catch { /* ignorado a propósito */ }
     const onPop = () => {
@@ -36541,7 +36539,11 @@ export default function App() {
     // el procesador 4 veces más lento, la tarea más larga de la primera
     // visita: Social de 0,52 a 0,1 s, Rutinas de 0,39 a 0,19 y Kettle de
     // 0,23 a 0,11.
-    const orden = ["progreso", "social", "rutinas", "entrenador_ia"];
+    // Primero, las que entren detrás de la mancuerna (24/12, "prefiero que
+    // cargue un poco más si después no se traba"; prepararDetras corta a tiempo).
+    // Las que no entren, como antes: después, de a una y de a poco.
+    let orden = ["progreso", "social", "rutinas", "entrenador_ia"];
+    const quitarDetras = prepararDetras(orden.map((t) => () => flushSync(() => setVisitadas((v) => (v.has(t) ? v : new Set(v).add(t))))), (hechas) => { orden = orden.slice(hechas); });
     let vivo = true, espera = 0, ocio = 0;
     const ocioso = (fn) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: 2500 }) : window.setTimeout(fn, 200));
     const cancelarOcio = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
@@ -36560,7 +36562,7 @@ export default function App() {
       }, k === 0 ? 1500 : 700);
     };
     siguiente(0);
-    return () => { vivo = false; window.clearTimeout(espera); cancelarOcio(ocio); };
+    return () => { vivo = false; quitarDetras(); window.clearTimeout(espera); cancelarOcio(ocio); };
   }, [hayPerfilParaPestanas]);
   const [tuAnio, setTuAnio] = useState(null); // cuándo sale: resumenPendiente, más abajo
   // Si esta cuenta es Premium (con el cobro apagado, nadie lo es ni lo
@@ -36607,8 +36609,8 @@ export default function App() {
     setTab("rutina");
   };
   const irAPestanaYa = (t) => (t === "descarga" ? irADescarga() : (setDescargaPrevia(false), setTab(t)));
-  // Los cambios de pestaña de la barra de abajo van con el deslizamiento de
-  // siempre (tab-slide, sin desvanecer). La transición de vista de pantalla
+  // Los cambios de pestaña de la barra de abajo son directos, sin
+  // deslizar (24/12). La transición de vista de pantalla
   // entera dejaba, a veces, un cuadro negro al entrar al Chatbot (03/11,
   // medido): queda sólo para el objeto que viaja desde Rutinas.
   // Sin estado de "cambiando" acá: cada estado de App redibuja la pestaña que
@@ -37191,14 +37193,17 @@ export default function App() {
     setTab("rutinas");
   };
 
-  const setLogs = useCallback((newLogsOrFn) => {
-    setProfiles((prev) => {
+  // `adelanto`: sólo escribirlo en el teléfono, ya (ver saveProfilesYa).
+  const perfilesAlDia = useRef(profiles);
+  useLayoutEffect(() => { perfilesAlDia.current = profiles; }, [profiles]);
+  const setLogs = useCallback((newLogsOrFn, adelanto = false) => {
+    const con = (prev) => {
       const cur = prev[activeProfile];
       const nextLogs = typeof newLogsOrFn === "function" ? newLogsOrFn(cur?.logs || {}) : newLogsOrFn;
-      const np = { ...prev, [activeProfile]: { ...cur, logs: nextLogs } };
-      saveProfiles(np);
-      return np;
-    });
+      return { ...prev, [activeProfile]: { ...cur, logs: nextLogs } };
+    };
+    if (adelanto) { saveProfilesYa(con(perfilesAlDia.current)); return; }
+    setProfiles((prev) => { const np = con(prev); saveProfiles(np); return np; });
   }, [activeProfile]);
   // `drafts` se guarda igual que `logs` (full-replace), pero son los valores
   // tipeados-sin-guardar de reps/kg/RPE en cada serie — ver SetRow. Sobreviven
@@ -37952,8 +37957,6 @@ export default function App() {
   const activeWeightUnit = getProfileSettings(profiles[activeProfile]).weightUnit ?? "kg";
   return (
     <WeightUnitCtx.Provider value={activeWeightUnit}>
-    <LazyMotion features={cargarAnimaciones} strict>
-    <MotionConfig reducedMotion="user">
     <div className={`app-fondo min-h-screen bg-[#0c0d10] text-white font-sans lg:flex ${themeClass}`} style={{ "--small-text-scale": smallTextScale, "--tono-pagina": TONO_ACTUAL }}>
       {/* Escudo fijo de la status bar — cubre la zona de batería/hora sin
           importar cuánto hayas scrolleado. El color es siempre #0c0d10. */}
@@ -38001,21 +38004,21 @@ export default function App() {
             según haya o no sesión. */}
         <main className={`max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 pt-1 lg:pt-4 space-y-4 ${haySesionActiva && getProfileSettings(profile).modoGimnasio ? "modo-gimnasio" : ""}`} data-dock-alto="" style={{ "--dock-alto": DOCK_ALTO, paddingBottom: "calc(7rem + var(--dock-alto, 0px) + env(safe-area-inset-bottom, 0px))" }}>
           <div className="relative">
-            <div key={tab} className={tabSlideClass}>
+            <div key={tab}>
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
             <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession && !(tab === "social" && faltanNormas(profile?.googleUid, profile?.settings))} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
-            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
+            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
               const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .dia-rutina") || null;
               cambiarConTransicion(() => goToSection("rutina", "go-to-day", dayKey), { direccion: "izq", viaja: tocado, destino: ".dia-hero" });
             }} /></PestanaGuardada>}
-            {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
+            {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
             <RoutineViewQuieta alDia={alDia} sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
-            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
-            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
+            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
       </div>
@@ -38114,8 +38117,6 @@ export default function App() {
       )}
       </div>
     </div>
-    </MotionConfig>
-    </LazyMotion>
     </WeightUnitCtx.Provider>
   );
 }
