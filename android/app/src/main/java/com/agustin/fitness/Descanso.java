@@ -58,14 +58,12 @@ final class Descanso {
     static final String MAS15 = "com.agustin.fitness.descanso.MAS15";
     static final String REINICIAR = "com.agustin.fitness.descanso.REINICIAR";
     static final String CERRAR = "com.agustin.fitness.descanso.CERRAR";
+    static final String REVISAR = "com.agustin.fitness.descanso.REVISAR";
     static final String FIN = "com.agustin.fitness.descanso.FIN";
 
     // La app a la vista: el aviso del final lo da la propia app (el sonido y
     // el dock), y la notificación pasa a "fin" sin sonar. Lo fija el plugin.
     static volatile boolean enPrimerPlano = false;
-    // La app es la que se está usando. Se apaga antes que enPrimerPlano: en Recientes la
-    // app sigue a la vista sin pausarse, y cerrarla desde ahí la mata sin otro aviso.
-    static volatile boolean adelante = false;
     // El plugin vivo, para avisarle a la web en el momento.
     static volatile RestTimerPlugin plugin = null;
 
@@ -165,6 +163,10 @@ final class Descanso {
 
     // ── Lo que hacen los botones y la alarma ──────────────────────────────
     static void aplicar(Context c, String accion) {
+        if (REVISAR.equals(accion)) {
+            if (!enPrimerPlano) repintar(c);
+            return;
+        }
         JSONObject e = leer(c);
         if (e == null) {
             // Sin descanso guardado (se cerró desde la app): fuera la notificación.
@@ -300,13 +302,31 @@ final class Descanso {
         } catch (SecurityException ignored) { }
     }
 
-    /** Al salir de la app o volver: la misma notificación en el formato que toca, sin sonar. Si la persona la sacó, no vuelve. */
-    static void adelante(Context c, boolean si) {
-        if (adelante == si) return;
-        adelante = si;
-        repintar(c);
+    // Cerrar la app desde Recientes la mata sin pausarla, y la notificación quedaría con el
+    // diseño, que bloqueado pierde su lugar. Android sólo dice que otra cosa se puso
+    // adelante (Recientes, pero también el panel): mientras dura, una alarma a seis segundos
+    // se corre cada cuatro. Si la app muere, llega y pone la de Android.
+    private static final android.os.Handler VIGIA = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    static void vigilarCierre(Context c, boolean si) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        if (am == null) return;
+        VIGIA.removeCallbacksAndMessages(null);
+        PendingIntent pi = intento(c, REVISAR, 9110);
+        JSONObject e = si && enPrimerPlano && Aviso.diseno(c) && Aviso.enVivo(c) ? leer(c) : null;
+        String estado = e != null ? e.optString("estado", "") : "";
+        if (!"corre".equals(estado) && !"pausa".equals(estado)) { am.cancel(pi); return; }
+        long cuando = System.currentTimeMillis() + 6000L;
+        try {
+            if (alarmasExactas(c)) am.setExact(AlarmManager.RTC_WAKEUP, cuando, pi);
+            else am.set(AlarmManager.RTC_WAKEUP, cuando, pi);
+        } catch (SecurityException se) {
+            am.set(AlarmManager.RTC_WAKEUP, cuando, pi);
+        }
+        VIGIA.postDelayed(() -> vigilarCierre(c, true), 4000L);
     }
 
+    /** Al salir de la app o volver: la misma notificación en el formato que toca, sin sonar. Si la persona la sacó, no vuelve. */
     static void repintar(Context c) {
         if (!Aviso.diseno(c) || !Aviso.enVivo(c)) return;
         JSONObject e = leer(c);

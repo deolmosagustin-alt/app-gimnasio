@@ -75,11 +75,15 @@ public class RestTimerPlugin extends Plugin {
     @Override
     protected void handleOnResume() {
         Descanso.enPrimerPlano = true;
+        Descanso.repintar(getContext());
     }
 
     @Override
     protected void handleOnPause() {
+        // También al apagarse la pantalla con la app abierta.
         Descanso.enPrimerPlano = false;
+        Descanso.vigilarCierre(getContext(), false);
+        Descanso.repintar(getContext());
     }
 
     @Override

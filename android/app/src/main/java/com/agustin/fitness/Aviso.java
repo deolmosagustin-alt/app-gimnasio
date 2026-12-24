@@ -39,7 +39,7 @@ final class Aviso {
      */
     static boolean chip(Context c) {
         String cuando = ajustes(c).getString("cuando", "nunca");
-        return "siempre".equals(cuando) || ("afuera".equals(cuando) && !Descanso.adelante);
+        return "siempre".equals(cuando) || ("afuera".equals(cuando) && !Descanso.enPrimerPlano);
     }
 
     interface Intentos { PendingIntent de(String accion, int lugar); }
