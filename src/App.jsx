@@ -2978,7 +2978,7 @@ const ANIMATION_CSS = letraEscalable(`
 /* Cambio de pestaña: la entrante se desliza sutilmente desde su dirección */
 /* LA TRANSICIÓN DE VISTA ENTRE PESTAÑAS (cambiarConTransicion): la de antes
    se va hacia un lado y se apaga; la nueva entra desde el lado de su pestaña.
-   Mientras dura, el deslizamiento de siempre (tab-slide) se apaga: si no, la
+   Mientras dura, nada más se mueve: si no, la
    pantalla nueva se movería dos veces. Las barras fijas, quietas. */
 /* El contenido de cada pestaña guardada, con el mismo aire entre bloques
    que ponía main (space-y-4) cuando los bloques eran sus hijos directos. */
@@ -3819,7 +3819,6 @@ button.chip-reloj { cursor: pointer; }
 /* Con el teclado abierto (ver useTecladoAbierto): sin el dock ni la barra. */
 .teclado-abierto .session-bar-dock, .teclado-abierto .barra-pestanas { visibility: hidden; opacity: 0; pointer-events: none; }
 .app-bar { view-transition-name: barra-arriba; }
-:root[data-vt] .tab-slide-right, :root[data-vt] .tab-slide-left { animation: none; }
 /* Sin "apagón": la pantalla de antes queda entera abajo y la nueva entra por
    encima (se prende en la primera mitad y termina de acomodarse después). Si
    las dos se apagaban y prendían a la vez, a mitad de camino la pantalla
@@ -3838,10 +3837,6 @@ button.chip-reloj { cursor: pointer; }
 ::view-transition-group(barra-pestanas), ::view-transition-group(barra-arriba) { animation-duration: var(--dur-chico, .24s); }
 /* Sin desvanecer: la pestaña nueva arrancaba invisible y la pantalla se
    apagaba un instante al cambiar (03/11, medido: hasta 44 % más oscura). */
-@keyframes tabSlideRight { from { transform: translateX(28px); } to { transform: translateX(0); } }
-@keyframes tabSlideLeft  { from { transform: translateX(-28px); } to { transform: translateX(0); } }
-.tab-slide-right { animation: tabSlideRight var(--dur-pantalla, .42s) var(--sale, ease-out) backwards; }
-.tab-slide-left  { animation: tabSlideLeft var(--dur-pantalla, .42s) var(--sale, ease-out) backwards; }
 /* El título grande de la pestaña se achica y se apaga mientras bajás, hasta
    que la barra de arriba lo toma (barraCompacta): ya no pasa cortado por
    debajo de la barra. Atado al scroll de la página, fuera del hilo principal. */
@@ -4007,7 +4002,7 @@ button.chip-reloj { cursor: pointer; }
   .thinking-dots::after { animation: none !important; content: "..." !important; }
   .thinking-lift, .thinking-wave, .thinking-rep, .thinking-halo, .thinking-eq,
   .badge-pop, .superset-draw, .dot-bounce, .msg-in, .wake-up, .day-mark,
-  .breathe, .hist-enter, .streak-jump, .tab-slide-right, .tab-slide-left,
+  .breathe, .hist-enter, .streak-jump,
   .timer-hop, .session-start-pop, .session-start-text, .session-chip-in,
   .cell-pop, .sparkle-spin, .session-chip-ping, .session-bar-in,
   .tick-beat, .rest-done-flash { animation: none !important; }
@@ -5110,7 +5105,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .ejercicio-musculo { display: inline; font-size: 0.8125rem; font-weight: 500; color: var(--text-muted); }
 .ejercicio-sub { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-top: 6px; min-width: 0; }
 .ejercicio-sub > * { flex: none; }
-.ejercicio-sub > .ejercicio-musculo { flex: 0 1 auto; min-width: 0; line-height: 1.3; text-wrap: pretty; }
+.ejercicio-sub > .ejercicio-musculo { flex: 0 1 auto; min-width: min-content; line-height: 1.3; text-wrap: pretty; overflow-wrap: normal; word-break: normal; }
+@media (max-width: 359px) { .ejercicio-sub > .chip-plan.estancado svg { display: none; } }
 .ejercicio.completo .ejercicio-nombre { color: var(--text-muted); }
 /* Las series de un ejercicio cerrado: una rayita por serie, de tiza la
    que ya hiciste hoy. */
@@ -8132,8 +8128,7 @@ button.foco-ref.alterna:active .ref-interruptor { transform: scale(.94); }
 .ref-interruptor > span { display: grid; place-items: center; width: 24px; height: 20px; border-radius: 999px; color: var(--text-faint); transition: background var(--dur-chico), color var(--dur-chico); }
 .ref-interruptor > span.on { background: var(--surface-3); color: var(--text-strong); }
 .foco-ref.record .ref-interruptor > span.on { color: var(--record); }
-.foco-corregir { position: relative; display: grid; place-items: center; width: 24px; height: 24px; color: var(--text-faint); }
-.foco-corregir::after { content: ""; position: absolute; inset: -10px -3px -10px -17px; }
+button.foco-ref { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 /* ── LA LISTA DE EJERCICIOS (13/11): a la derecha, qué cargar; las rayitas de
    las series un poco más grandes y la flecha más callada. El ejercicio
@@ -15584,6 +15579,28 @@ function describePlannedOutcome(target, hecho, esRecord, unit) {
 }
 
 const SIN_MARCA = Object.freeze({ rm: 0, reps: 0 });
+// Tocar hace una cosa y mantener apretado, otra (24/12: el récord se corrige
+// así, sin lápiz a la vista). Si movés el dedo para
+// bajar la pantalla no cuenta. El menú contextual (clic derecho o la tecla de
+// menú) hace lo mismo que mantener.
+// Lo que se abre lejos del dedo se trae al medio de la pantalla.
+function llevarALaVista(el) { el?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+function BotonQueSeMantiene({ mantener, tocar, ms = 450, children, ...resto }) {
+  const gesto = useRef({ t: 0, ya: false, x: 0, y: 0 });
+  const soltar = () => clearTimeout(gesto.current.t);
+  const cumplir = () => { gesto.current.ya = true; mantener(); };
+  useEffect(() => () => clearTimeout(gesto.current.t), []);
+  return (
+    <button {...resto}
+      onPointerDown={(e) => { soltar(); gesto.current = { t: mantener && !e.button ? setTimeout(cumplir, ms) : 0, ya: false, x: e.clientX, y: e.clientY }; }}
+      onPointerMove={(e) => { if (Math.hypot(e.clientX - gesto.current.x, e.clientY - gesto.current.y) > 10) soltar(); }}
+      onPointerUp={soltar} onPointerLeave={soltar} onPointerCancel={soltar}
+      onContextMenu={(e) => { if (!mantener) return; e.preventDefault(); soltar(); if (!gesto.current.ya) cumplir(); }}
+      onClick={() => { if (gesto.current.ya) { gesto.current.ya = false; return; } tocar(); }}>
+      {children}
+    </button>
+  );
+}
 function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, accent, logs, setLogs, drafts = {}, setDrafts, autoShowPrShare = true, onDisableAutoShowPrShare, hasActiveSession = true, cardio = false, dumbbellDouble = null, fieldSettings = DEFAULT_SETTINGS, onUpdateSettings = null, sex = null, age = null, restTimerId = null, restSeconds = null, isLastSet = false, totalSets = null, weekInCycle = null, nextRestTimerId = null, nextRestSeconds = null, nextExerciseName = null, activa = true, onEnfocar = null, objetivoSiguiente = null, objetivoProximo = null, cicloActual = null, adaptacion = false, logsGenerales = null, ficha = null, onFicha = null, mejorEjercicio = SIN_MARCA, ladoTimerId = null, vueltaTimerId = null, siguienteDeLaVuelta = null }) {
   // Modo "rutina planificada" (ver DEFAULT_SETTINGS.trainingMode): si hay
   // una meta cargada para ESTA semana, se muestra "Marca a alcanzar" en
@@ -16270,7 +16287,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     ) : null
   );
   const panelCorreccion = editingPR && !cardio && (
-    <div className="mt-2 rounded-2xl p-3 space-y-2.5 bounce-in" style={{ backgroundColor: "var(--panel-sunken)" }}>
+    <div ref={llevarALaVista} className="mt-2 rounded-2xl p-3 space-y-2.5 bounce-in" style={{ backgroundColor: "var(--panel-sunken)" }}>
       <p className="text-[13px] font-bold flex items-center gap-1.5 text-slate-200"><Edit3 size={13} /> Corregir récord</p>
       <div className="flex flex-wrap gap-2 items-center">
         <input type="number" inputMode="decimal" placeholder="Reps" aria-label="Reps del récord" value={editReps} onChange={(e) => setEditReps(e.target.value)} className="w-20 h-10 bg-slate-800 rounded-xl px-2 text-center text-[15px] font-semibold text-white focus:outline-none" />
@@ -16552,28 +16569,27 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
         ) : (
           // La vez pasada ⇄ el récord (23/12, pedido: "antes se switchaba
           // tocándolo… a mí me gustaba eso"): se ve uno y se toca para ver el
-          // otro, en todas las series (`settings.refDelPlan`). Con el récord a
-          // la vista, el lápiz lo corrige. Con uno solo no hay qué alternar.
+          // otro, en todas las series (`settings.refDelPlan`), también cuando la
+          // vez pasada fue tu récord: escondido ahí, salía en una serie sola
+          // (24/12). Con el récord a la vista, mantenerlo apretado lo corrige.
           (() => {
-            const hayDos = !!(lastSession && recordVisto && !pasadaEsRecord);
-            const verRecord = !lastSession || pasadaEsRecord || (hayDos && fieldSettings?.refDelPlan === "record");
-            const ref = verRecord ? recordVisto : lastSession, alterna = hayDos && !!onUpdateSettings;
-            const dicho = `${pasadaEsRecord ? "La vez pasada hiciste tu récord" : verRecord ? "Tu récord" : "La vez pasada"}${ref.deSerie ? `, en la serie ${ref.deSerie}` : ""}: ${marcaDicha(ref)}`;
-            const Tag = alterna ? "button" : "span";
+            const hayDos = !!(lastSession && recordVisto);
+            const verRecord = !lastSession || (hayDos && fieldSettings?.refDelPlan === "record");
+            const ref = verRecord ? recordVisto : lastSession, alterna = hayDos && !!onUpdateSettings, corrige = verRecord && !!currentPR;
+            const dicho = `${verRecord ? (pasadaEsRecord ? "Tu récord, el de la vez pasada" : "Tu récord") : pasadaEsRecord ? "La vez pasada, que fue tu récord" : "La vez pasada"}${ref.deSerie ? `, en la serie ${ref.deSerie}` : ""}: ${marcaDicha(ref)}`;
+            const Tag = alterna || corrige ? BotonQueSeMantiene : "span";
+            const alternar = () => { if (!alterna) { abrirCorreccion(); return; } haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); };
             return (
               <span className="foco-refs" data-recorrido="marcas-serie">
-                {verRecord && currentPR && (
-                  <button onClick={abrirCorreccion} className="foco-corregir" aria-label="Corregir tu récord"><Edit3 size={13} aria-hidden="true" /></button>
-                )}
-                <Tag className={`foco-ref ${verRecord ? "record" : "antes"} ${alterna ? "alterna" : ""}`} aria-label={`${dicho}${alterna ? `. Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}`}
-                  {...(alterna ? { onClick: () => { haptic(8); onUpdateSettings({ refDelPlan: verRecord ? "antes" : "record" }); } } : { role: "img" })}>
+                <Tag className={`foco-ref ${verRecord ? "record" : "antes"} ${alterna ? "alterna" : ""}`} aria-label={`${dicho}${alterna ? `. Tocá para ver ${verRecord ? "la vez pasada" : "tu récord"}` : ""}${corrige ? ". Mantené apretado para corregirlo" : ""}`}
+                  {...(alterna || corrige ? { mantener: corrige ? () => { haptic(18); abrirCorreccion(); } : null, tocar: alternar } : { role: "img" })}>
                   {alterna ? (
                     <span className="ref-interruptor" aria-hidden="true">
                       <span className={verRecord ? "" : "on"}><History size={12} /></span>
                       <span className={verRecord ? "on" : ""}><Trophy size={12} /></span>
                     </span>
                   ) : <>
-                    {(!verRecord || pasadaEsRecord) && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
+                    {!verRecord && <History size={12} className="foco-ref-icono" aria-hidden="true" />}
                     {verRecord && <Trophy size={12} className="foco-ref-icono" aria-hidden="true" />}
                   </>}
                   <b aria-hidden="true">{textoDeMarca(ref, pesoApp)}</b>
@@ -34994,7 +35010,6 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
 ============================================================================ */
 // Orden visual de las pestañas: define desde qué lado entra el contenido al
 // cambiar (si vas a una pestaña "más a la derecha", entra desde la derecha).
-const TAB_ORDER = ["rutina", "progreso", "social", "descarga", "rutinas", "entrenador_ia", "perfil"];
 // LAS PESTAÑAS GUARDADAS (03/11, pedido: "cuando cambio de pestaña hay como
 // un leve glitch, es como que se apaga por un microsegundo"). Antes cada
 // cambio de pestaña desarmaba la que dejabas y armaba la nueva de cero: con
@@ -36133,14 +36148,9 @@ export default function App() {
   // Cambio de perfil → resetear la memoria visual efímera (racha vista y
   // rank-ups pendientes): son del perfil anterior, no de este.
   useEffect(() => { STREAK_VISTO = null; RECENT_RANK_UPS.clear(); }, [activeProfile]);
-  // Dirección del deslizamiento al cambiar de pestaña
-  const prevTabRef = useRef(tab);
-  const tabSlideClass = useMemo(() => {
-    const nueva = TAB_ORDER.indexOf(tab);
-    const vieja = TAB_ORDER.indexOf(prevTabRef.current);
-    return nueva >= vieja ? "tab-slide-right" : "tab-slide-left";
-  }, [tab]);
-  useEffect(() => { prevTabRef.current = tab; }, [tab]);
+  // La pestaña cambia de una, sin deslizarse (24/12, "se sigue trabando"): un
+  // deslizamiento que pierde cuadros se ve trabado aunque el corte sea chico.
+  // Las barras de pestañas de iOS y Android tampoco deslizan.
   useEffect(() => {
     try { window.history.pushState({ __sentinela: true }, ""); } catch { /* ignorado a propósito */ }
     const onPop = () => {
@@ -36603,8 +36613,8 @@ export default function App() {
     setTab("rutina");
   };
   const irAPestanaYa = (t) => (t === "descarga" ? irADescarga() : (setDescargaPrevia(false), setTab(t)));
-  // Los cambios de pestaña de la barra de abajo van con el deslizamiento de
-  // siempre (tab-slide, sin desvanecer). La transición de vista de pantalla
+  // Los cambios de pestaña de la barra de abajo son directos, sin
+  // deslizar (24/12). La transición de vista de pantalla
   // entera dejaba, a veces, un cuadro negro al entrar al Chatbot (03/11,
   // medido): queda sólo para el objeto que viaja desde Rutinas.
   // Sin estado de "cambiando" acá: cada estado de App redibuja la pestaña que
@@ -37997,21 +38007,21 @@ export default function App() {
             según haya o no sesión. */}
         <main className={`max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 pt-1 lg:pt-4 space-y-4 ${haySesionActiva && getProfileSettings(profile).modoGimnasio ? "modo-gimnasio" : ""}`} data-dock-alto="" style={{ "--dock-alto": DOCK_ALTO, paddingBottom: "calc(7rem + var(--dock-alto, 0px) + env(safe-area-inset-bottom, 0px))" }}>
           <div className="relative">
-            <div key={tab} className={tabSlideClass}>
+            <div key={tab}>
             <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
             <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession && !(tab === "social" && faltanNormas(profile?.googleUid, profile?.settings))} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
-            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"} clase={tabSlideClass}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
+            {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {
               const tocado = document.activeElement?.closest?.(".rack-kb-pesa, .dia-rutina") || null;
               cambiarConTransicion(() => goToSection("rutina", "go-to-day", dayKey), { direccion: "izq", viaja: tocado, destino: ".dia-hero" });
             }} /></PestanaGuardada>}
-            {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"} clase={tabSlideClass}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
+            {verPestana("rutina") && <PestanaGuardada nombre="rutina" activa={tab === "rutina"}>{!enDescarga && <OnboardingTasksCard profile={profile} cycleStart={cycleStart} logs={logs} onGoToProfile={() => setTab("perfil")} onOpenFieldSettings={() => setShowFieldIntro(true)} onDone={() => handleUpdateProfile({ onboardingDone: true })} />}
             {/* La semana de descarga es Rutina en modo descarga (ver RoutineView). */}
             <RoutineViewQuieta alDia={alDia} sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
-            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"} clase={tabSlideClass}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
-            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"} clase={tabSlideClass}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"} clase={tabSlideClass}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
-            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"} clase={tabSlideClass}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
+            {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
+            {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>
       </div>
