@@ -36272,26 +36272,29 @@ export default function App() {
   const abrirAyuda = useCallback((ver) => setAyuda({ ver, nov: novedadesParaVos() }), []);
   // (profile se declara más abajo: se lee recién cuando corre el efecto.)
   // Nunca encima de otra ventana (Tu año, un resumen, la bienvenida, el
-  // recorrido): se fija cada 4 s, hasta diez veces, si la pantalla está libre.
-  // Empieza a los 3,2 s: un resumen pendiente sale antes (a los 2,5) y va primero.
+  // recorrido): se fija seguido, unos 40 s, si la pantalla está libre. Apenas se
+  // va la pantalla de carga (24/12: tardaba 5 s y parecía que salía por cambiar de
+  // pestaña), pero nunca antes de que se decida el resumen pendiente, que va
+  // primero (hasta 2,5 s desde que se dibujó la app).
   useEffect(() => {
+    const nacio = performance.now();
     let t = 0, intentos = 0, vivo = true;
     const probar = () => {
-      if (!vivo || intentos++ > 10) return;
+      if (!vivo || intentos++ > 25) return;
       // Tampoco en plena sesión (entre series, con el reloj del descanso):
       // queda para la próxima vez que abras la app.
       const ocupada = AUDIO_EN_SESION || !!document.querySelector(".modal-overlay, [role='dialog'], .aviso-arriba");
       if (!ocupada && novedadesPendientes()) {
         // Una vuelta más, por si en ese instante se abrió un resumen.
         t = setTimeout(() => {
-          if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .aviso-arriba")) { t = setTimeout(probar, 4000); return; }
+          if (!vivo || AUDIO_EN_SESION || document.querySelector(".modal-overlay, [role='dialog'], .aviso-arriba")) { t = setTimeout(probar, 1500); return; }
           setAyuda((a) => a || { ver: "asoma", real: true, nov: novedadesParaVos() });
-        }, 600);
+        }, 300);
         return;
       }
-      t = setTimeout(probar, 4000);
+      t = setTimeout(probar, 1500);
     };
-    const quitar = despuesDelArranque(() => { t = setTimeout(probar, 3200); });
+    const quitar = despuesDelArranque(() => { t = setTimeout(probar, Math.max(300, nacio + 2800 - performance.now())); });
     // Sólo en desarrollo: modusfit-ver-novedades, desde qué número.
     const ver = import.meta.env.DEV ? (e) => setAyuda({ ver: "asoma", nov: novedadesParaVos(e.detail ?? null) }) : null;
     if (ver) window.addEventListener("modusfit-ver-novedades", ver);
