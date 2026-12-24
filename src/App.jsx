@@ -12438,24 +12438,31 @@ function estadoDescanso(v) {
 
 // Hook: el estado de UN descanso, al cuarto de segundo mientras corre (la
 // barra avanza suave) y quieto el resto del tiempo.
-// `porSegundo` (el reloj chico del dock): sólo se redibuja cuando cambia el
+// `cada` "segundo" (el reloj chico del dock): sólo se redibuja cuando cambia el
 // segundo. En 54 px el arco se corre menos de un píxel por segundo; dibujarlo
 // cuatro veces por segundo con su transición tenía el hilo principal ocupado
 // durante todo el descanso (24/12). Uno corto (entre lados) sigue fino.
-function useRelojDescanso(timerId, porSegundo = false) {
+// `cada` "estado" (la serie, el renglón de la tarjeta): sólo al llegar a cero.
+// La serie entera se dibujaba cuatro veces por segundo durante el descanso
+// entre lados. Terminado, a todos les alcanza con el segundo.
+function useRelojDescanso(timerId, cada = "cuarto") {
   useSyncExternalStore(suscribirDescansos, leerVersionDescansos, leerVersionDescansos);
   const v = timerId ? ACTIVE_REST_TIMERS[timerId] : null;
   const corriendo = !!v?.endTime;
   const [, setPulso] = useState(0);
   useEffect(() => {
     if (!corriendo) return;
-    const latir = () => setPulso((n) => (porSegundo && (v.total || 0) >= 60 ? Math.ceil((v.endTime - Date.now()) / 1000) : n + 1));
+    const latir = () => setPulso((n) => {
+      const falta = Math.ceil((v.endTime - Date.now()) / 1000);
+      if (cada === "estado") return falta > 0 ? 0 : -1;
+      return falta <= 0 || (cada === "segundo" && (v.total || 0) >= 60) ? falta : n + 1;
+    });
     const id = setInterval(latir, 250);
     // Al volver de otra app el intervalo pudo haber estado frenado: se
     // redibuja enseguida con la hora real, no al próximo cuarto de segundo.
     document.addEventListener("visibilitychange", latir);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", latir); };
-  }, [corriendo, porSegundo, v?.endTime, v?.total]);
+  }, [corriendo, cada, v?.endTime, v?.total]);
   return { ...estadoDescanso(v), datos: v || null };
 }
 
@@ -12766,7 +12773,7 @@ const relojDeLado = (timerId) => (timerId ? `lado:${timerId}` : null);
 function EntreLados({ exercise, accent, timerId, settings, onUpdateSettings }) {
   const [eligiendo, setEligiendo] = useState(false);
   const idLado = relojDeLado(timerId);
-  const { estado } = useRelojDescanso(idLado || "__sin__");
+  const { estado } = useRelojDescanso(idLado || "__sin__", "estado");
   const valor = settings?.entreLados?.[exercise?.id];
   if (!exercise || exercise.cardio || !onUpdateSettings || typeof valor !== "number") return null;
   const seg = valor;
@@ -12814,7 +12821,7 @@ function FichasEjercicio({ items }) {
 }
 
 function RestTimer({ seconds, accent, timerId = "default", exerciseName = "" }) {
-  const { estado } = useRelojDescanso(timerId);
+  const { estado } = useRelojDescanso(timerId, "estado");
   if (estado !== "idle") return null;
   return (
     <div className="descanso descanso-quieto" style={{ "--c": accent }}>
@@ -12845,7 +12852,7 @@ function DescansoEnDock({ embebido = false }) {
 // el reloj de pared, para verlo de lejos con el celular apoyado en el banco,
 // pausarlo o restarle 15 segundos.
 function FilaDescansoDock({ timerId, embebido = false }) {
-  const { estado, restante, fraccion, total = 0, pasado = 0, datos } = useRelojDescanso(timerId, true);
+  const { estado, restante, fraccion, total = 0, pasado = 0, datos } = useRelojDescanso(timerId, "segundo");
   const [grande, setGrande] = useState(false);
   if (estado === "idle") return null;
   const listo = estado === "done";
@@ -15707,7 +15714,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // (El reloj del lado es del ejercicio, no del descanso: en una superserie sólo
   // el último tiene descanso, y a los demás el de entre lados no les arrancaba.)
   const ladoId = activa ? relojDeLado(ladoTimerId) : null;
-  const lado = useRelojDescanso(ladoId || "__sin__");
+  const lado = useRelojDescanso(ladoId || "__sin__", "estado");
   const [ladoVisible, setLadoVisible] = useState("i");
   const [estadoLadoVisto, setEstadoLadoVisto] = useState(lado.estado);
   if (estadoLadoVisto !== lado.estado) {
