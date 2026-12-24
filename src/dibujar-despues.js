@@ -6,7 +6,9 @@
 import { flushSync } from "react-dom";
 
 let pendiente = null;
-const EVENTOS = ["pointerdown", "touchstart", "keydown", "click"];
+// Los dos últimos: si la app se tapa o se cierra, el guardado completo sale ahí
+// (se escuchan en captura, antes que la copia en la nube y el respaldo).
+const EVENTOS = ["pointerdown", "touchstart", "keydown", "click", "visibilitychange", "pagehide"];
 
 function hacer() {
   const p = pendiente;
