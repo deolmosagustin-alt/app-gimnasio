@@ -88,6 +88,7 @@ import { leerBloque, normalizarAccion, sinInventar, sinBloques, borradorVisible,
 import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
 import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
+import { consejosParaWidget } from "./consejos-widget.js";
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
 import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
@@ -22944,8 +22945,13 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
   // Cuántas series van en cada ejercicio de la lista de hoy: si los hacés en otro orden, el widget no se confunde.
   const deHoy = agenda[0].key ? (comoHoy(ROUTINE[agenda[0].key], agenda[0].key)?.exercises || []).slice(0, 12) : [];
   const por = deHoy.map((ex) => (ex.cardio ? 0 : (ex.sets || []).filter((_, i) => ((logs || {})[`${ex.id}_${i}`] || []).some((h) => h.date === hoyStr && !!h.deload === enDescarga)).length));
-  let dichoDeKettle = null;
-  try { dichoDeKettle = loQueDiriaKettle({ ...profile, logs: logs || {} }, "entrenador_ia", { cycleStart })?.texto || null; } catch (e) { console.warn("[widgets] Kettle", e?.message || e); }
+  // `lista` (28/12, APK 1.0.36): varios consejos para pasar deslizando. Un APK anterior lee sólo `texto`.
+  let dichoDeKettle = null, consejos = [];
+  try {
+    const dicho = loQueDiriaKettle({ ...profile, logs: logs || {} }, "entrenador_ia", { cycleStart });
+    dichoDeKettle = dicho?.texto || null;
+    consejos = consejosParaWidget({ dichos: dicho ? [dicho, ...(dicho.otras || [])] : [], hoy: hoyStr, lunes: localDateStr(lunes), hechos, planeados, racha, record, agenda, enDescarga, faltanParaDescarga: info && ajustes.deloadEnabled !== false && faltan > 0 ? faltan : null });
+  } catch (e) { console.warn("[widgets] Kettle", e?.message || e); }
   const tiempos = [...new Set([descansos.corto, descansos.largo, 60, 90, 120, 180, 240])].filter((x) => x > 0).slice(0, 4).sort((a, b) => a - b);
   return {
     v: 5,
@@ -22955,7 +22961,7 @@ function estadoDeWidgets({ profile, logs, cycleStart }) {
     semanas: { lunes: localDateStr(lunes), v: volumenes, u: unidadW === "lbs" ? "lb" : "kg" },
     record,
     ahora: { hechas, listo: hoyW.estado === "hecho", sesion: !!sesion, sigue, por },
-    kettle: dichoDeKettle ? { texto: dichoDeKettle.slice(0, 160) } : null,
+    kettle: dichoDeKettle || consejos.length ? { texto: (dichoDeKettle || "").slice(0, 160), lista: consejos } : null,
     tira: { lunes: localDateStr(lunes), dias: dias.map((x) => ({ s: x.series, c: x.color })), racha, hechos, planeados },
     sup: suplementosParaWidget(profile.suplementos, profile.suplementosTomas, hoyStr),
     descanso: { tiempos, tuyos: [descansos.corto, descansos.largo], alerta: ALERTA_DESCANSO },

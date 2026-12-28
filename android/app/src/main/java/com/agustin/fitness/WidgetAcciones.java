@@ -16,7 +16,7 @@ import java.util.Locale;
 
 /**
  * Lo que se toca en un widget y se resuelve acá, sin abrir la app: anotar un
- * suplemento y arrancar un descanso. (Pausar, seguir, reiniciar y cerrar el
+ * suplemento, arrancar un descanso y pasar al consejo que sigue. (Pausar, seguir, reiniciar y cerrar el
  * descanso van al mismo receptor que los botones de la notificación.)
  *
  * Las tomas se guardan en el teléfono: { "2026-11-14": { id: [n, t] } }, con
@@ -27,6 +27,7 @@ import java.util.Locale;
 public class WidgetAcciones extends BroadcastReceiver {
     static final String SUP = "com.agustin.fitness.widget.SUP";
     static final String DESCANSO = "com.agustin.fitness.widget.DESCANSO";
+    static final String CONSEJO = "com.agustin.fitness.widget.CONSEJO";
     private static final String KEY_TOMAS = "tomas";
 
     @Override
@@ -42,6 +43,8 @@ public class WidgetAcciones extends BroadcastReceiver {
             TodayWidgetPlugin.avisar("tomas");
         } else if (DESCANSO.equals(intent.getAction())) {
             try { Descanso.iniciarRapido(c, Math.max(5, Math.min(Integer.parseInt(dato), 3600))); } catch (Exception e) { /* un dato roto */ }
+        } else if (CONSEJO.equals(intent.getAction())) {
+            try { ModusWidget.pasarConsejo(c, Integer.parseInt(dato)); } catch (Exception e) { /* un widget que ya no está */ }
         }
     }
 

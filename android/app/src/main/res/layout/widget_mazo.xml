@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El widget de Kettle con varios consejos (Android 12 en adelante): Kettle va
+     en la imagen, quieto, y su pieza de texto es un mazo que se desliza hacia
+     arriba o abajo. Lo acomoda KettleMazo.java. Los puntitos van dibujados en
+     cada tarjeta; "mazo_sigue" es la zona que los hace tocables. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/today_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:targetApi="31">
+
+    <ImageView
+        android:id="@+id/modus_widget_imagen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"/>
+
+    <FrameLayout
+        android:id="@+id/mazo_caja"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_mazo_caja"
+        android:clipToOutline="true">
+
+        <StackView
+            android:id="@+id/mazo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:loopViews="false"/>
+
+        <FrameLayout
+            android:id="@+id/mazo_sigue"
+            android:layout_width="48dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:background="@drawable/widget_toque"/>
+    </FrameLayout>
+</FrameLayout>
