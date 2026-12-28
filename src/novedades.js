@@ -43,6 +43,7 @@ export const HISTORIAL = [
   { n: 26, fecha: "2026-12-23", clave: "borrado", peso: 1, f: "google", para: (c) => c.google, t: "Lo borrado, borrado en todos lados", di: "Lo que borrás en un teléfono ya no vuelve desde el otro." },
   { n: 27, fecha: "2026-12-23", clave: "bloquear", peso: 2, f: "bloquear", para: (c) => c.google, t: "Reportar y bloquear", di: "¿Alguien te molesta? Tocá los tres puntos de su perfil. No se entera." },
   { n: 28, fecha: "2026-12-23", clave: "alternar", peso: 2, f: "marcas", t: "La vez pasada o tu récord", di: "Tocá esta marca y pasa a tu récord. ¿Está mal? Mantenelo apretado y lo corregís." },
+  { n: 29, fecha: "2026-12-28", clave: "candado", peso: 1, f: "iniciar", t: "Primero, iniciar la sesión", di: "Si anotás sin iniciar la sesión, el tilde se traba y te llevo al botón. Lo que escribiste no se pierde." },
 ];
 
 const ultimo = (h) => h.reduce((m, x) => Math.max(m, x.n), 0);

@@ -20,6 +20,9 @@ let mal = 0; const ok = (t, x) => { if (!x) mal++; console.log(x ? "✓" : "✗"
 p.on("pageerror", (e) => ok(`error de la página: ${e.message}`, false));
 await p.route(/googleapis\.com|gstatic/, (r) => r.abort());
 await p.addInitScript((d) => { if (!localStorage.gym_profiles_v2) Object.entries(d).forEach(([k, v]) => localStorage.setItem(k, v)); }, D);
+// La fecha del perfil de muestra: con la de hoy, sale el cartel del ciclo terminado y tapa todo.
+const ult = [...D.gym_profiles_v2.matchAll(/"date":"(\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]).sort().at(-1);
+await p.clock.setFixedTime(new Date(`${ult}T19:00:00`));
 await p.goto(`${url}?pestana=rutina`); await p.locator(".dia-hero").first().waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
 const R = p.locator('[data-pestana="rutina"]'), dias = await R.locator(".selector-dias button").count();
 const cuenta = { con: 0, sin: 0, primera: 0 };

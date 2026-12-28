@@ -137,6 +137,14 @@ try {
     ok("los pesos de descarga se pueden cargar (de a 2,5 kg)", cargables, pesos.map((p) => p.replace(/\s+/g, " ")).join(" | "));
     ok("las series que sobran van tachadas", (await page.locator(".dia-seccion .ejercicio.abierto .descarga-sobra").count()) > 0);
     console.log(`    ${await captura(page, "descarga-ejercicio")}`);
+    // Sin sesión no se marca: el candado (28/12). Con la sesión, sí.
+    await page.locator(".dia-seccion .ejercicio.abierto .descarga-marcar").first().click();
+    await page.waitForTimeout(300);
+    ok("sin sesión, el candado", (await page.locator(".descarga-marcar.trabada").count()) === 1 && (await page.locator(".descarga-marcar[aria-pressed='true']").count()) === 0);
+    await page.waitForTimeout(1500);
+    await page.locator('[data-recorrido="iniciar"]').click();
+    await page.waitForTimeout(4500);
+    if (!(await page.locator(".dia-seccion .ejercicio.abierto").count())) { await page.locator(".dia-seccion .ejercicio-cabecera").first().click(); await page.waitForTimeout(700); }
     // Marcar la primera.
     await page.locator(".dia-seccion .ejercicio.abierto .descarga-marcar").first().click();
     await page.waitForTimeout(600);
@@ -146,7 +154,7 @@ try {
     const enLogs = Object.values(p?.logs || {}).some((v) => Array.isArray(v) && v.some((h) => h.deload && h.date === "2026-11-05"));
     ok("queda guardada como serie de descarga", marcas.length === 1 && enLogs, `${marcas.length} marca, en el historial: ${enLogs}`);
     ok("la barra carga un disco", (await page.locator(".dia-seccion .barra-cargada .disco-lugar .disco-entra").count()) === 1);
-    ok("ofrece terminar la descarga de hoy", (await page.getByRole("button", { name: /Terminar la descarga de hoy/ }).count()) === 1);
+    ok("la sesión de descarga se termina desde la barra", (await page.locator(".boton-finalizar:visible").count()) >= 1);
     // Pasar a entrenamiento normal y volver: con el sello de la semana.
     await page.locator(".sello-semana").click();
     await page.getByRole("button", { name: "Empezar el ciclo" }).click(); // pregunta antes (22/12)

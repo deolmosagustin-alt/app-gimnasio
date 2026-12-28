@@ -4982,9 +4982,20 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
    lo justo para que la palabra más larga (--largo, en letras) entre
    entera. Nunca se parte una palabra. */
 .selector-dias {
+  position: relative; isolation: isolate;
   display: flex; gap: 3px; padding: 4px; border-radius: 26px;
   background: var(--surface-1); box-shadow: inset 0 0 0 1px var(--hairline);
 }
+/* La píldora que viaja: mide una solapa y se corre --i lugares (el gap es 3). */
+.dia-pildora {
+  position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px;
+  width: calc((100% - 8px - (var(--n) - 1) * 3px) / var(--n)); border-radius: 999px;
+  background: color-mix(in oklab, var(--c, var(--tono)) 20%, var(--surface-1));
+  transform: translateX(calc(var(--i) * (100% + 3px)));
+  transition: transform .42s cubic-bezier(.3, 1.25, .45, 1), background-color .3s ease;
+}
+.light-mode .dia-pildora { background: color-mix(in oklab, var(--c, var(--tono)) 15%, white); }
+@media (prefers-reduced-motion: reduce) { .dia-pildora { transition: none; } }
 /* Los días, con el mismo formato que el riel de Progreso y Social
    (.pestanas-internas, pedido del 04/11): las del medio con las esquinas
    suaves, las de las puntas redondeadas hacia afuera y la elegida, píldora
@@ -4994,18 +5005,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   flex: 1 1 0; min-width: 0; min-height: 56px;
   border-radius: 22px;
   background: transparent; color: var(--text-muted);
-  transition: border-radius .5s var(--resorte), background-color .25s ease, color .2s ease, transform .2s ease;
+  transition: color .25s ease, transform .2s ease;
 }
 .dia-solapa:active { transform: scale(.96); }
 .selector-dias > .dia-solapa:first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
 .selector-dias > .dia-solapa:last-child { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
-.dia-solapa[aria-selected="true"], .dia-solapa.elegida {
-  border-radius: 999px;
-  color: color-mix(in oklab, var(--c, var(--tono)) 72%, white) !important;
-  background: color-mix(in oklab, var(--c, var(--tono)) 20%, var(--surface-1)) !important;
-}
-.dia-solapa[aria-selected="true"] .dia-solapa-texto, .dia-solapa.elegida .dia-solapa-texto { font-weight: 700; }
-.light-mode .dia-solapa[aria-selected="true"], .light-mode .dia-solapa.elegida { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black) !important; background: color-mix(in oklab, var(--c, var(--tono)) 15%, white) !important; }
+.dia-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c, var(--tono)) 72%, white) !important; }
+.dia-solapa[aria-selected="true"] .dia-solapa-texto { font-weight: 700; }
+.light-mode .dia-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black) !important; }
 .dia-solapa-hoy { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 14px; height: 3px; border-radius: 2px; background: var(--text-faint); }
 .dia-solapa[aria-selected="true"] .dia-solapa-hoy { background: color-mix(in oklab, var(--c, var(--tono)) 72%, white); }
 .light-mode .dia-solapa[aria-selected="true"] .dia-solapa-hoy { background: color-mix(in oklab, var(--c, var(--tono)) 72%, black); }
@@ -5226,6 +5233,16 @@ button.foco-campo-rotulo:active { background: var(--velo); }
   transition: transform .25s var(--resorte), background-color .2s ease;
 }
 .foco-guardar:active { transform: scale(.92); }
+/* Sin sesión: el candado cierra y el botón se sacude (useCandado). */
+.foco-guardar.trabada, .boton-pildora.trabada { animation: candadoSacude .5s ease-out .12s; }
+.foco-guardar.trabada { color: var(--text-strong); background: var(--surface-3); box-shadow: inset 0 0 0 1.5px var(--hairline-fuerte); }
+@keyframes candadoSacude { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+.candado-arco { animation: candadoCierra .22s cubic-bezier(.4, 0, .2, 1) backwards; }
+@keyframes candadoCierra { from { transform: translateY(-4px); } }
+.iniciar-dentro { display: inline-flex; align-items: center; gap: 8px; }
+.boton-pildora:has(> .reclama) { animation: iniciarReclama .55s ease-in-out .45s 2; }
+@keyframes iniciarReclama { 50% { transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .foco-guardar.trabada, .boton-pildora.trabada, .candado-arco, .boton-pildora:has(> .reclama) { animation: none; } }
 .serie-foco.va-record .foco-guardar, .foco-guardar.hecha { background: var(--record); color: #1c1505; }
 /* − y + debajo de cada número: chicos, de contorno, sin relleno. */
 .foco-ajustes-fila { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1.35fr); margin-top: 8px; padding: 0 6px 0 2px; }
@@ -5256,8 +5273,12 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 .ticket-papel {
   position: relative; padding: 24px 20px 22px; color: #232326; background: #f3f3ef;
   font-size: 14px; line-height: 1.35; box-shadow: 0 18px 40px -20px rgba(0,0,0,.9);
-  /* A saltitos de un renglón, como la impresora térmica de la caja (03/11). */
-  animation: ticketSale var(--dur-momento, 1.1s) steps(11, end) both;
+  /* Sale de corrido, como el papel de la caja (28/12, "parece que anda
+     trabado"): hasta el 24/12 iba en 11 saltos, y con un ticket largo cada uno
+     movía más de 100 px. Sólo transform, en su capa; la primera décima espera
+     a que el papel esté pintado. */
+  will-change: transform;
+  animation: ticketSale 1.5s cubic-bezier(.32, .28, .3, 1) .1s both;
 }
 .ticket-papel::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 10px;
@@ -13352,7 +13373,7 @@ function SessionSummaryModal({ resumen, onClose }) {
   const unit = useWeightUnit();
   const [compartir, setCompartir] = useState(false);
   // La impresora suena mientras sale el ticket (si los sonidos están prendidos).
-  useEffect(() => { sonarImpresora(); }, []);
+  useEffect(() => { sonarImpresora(18, 1.35); }, []);
   if (!resumen) return null;
   const u = weightLabel(unit);
   const lineas = resumen.lineas || [];
@@ -13369,7 +13390,7 @@ function SessionSummaryModal({ resumen, onClose }) {
   // vuelve a salir de la ranura al cerrarla).
   return (
     <>
-      <div className="fixed inset-0 z-[140] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 modal-bg-in modal-overlay" style={compartir ? { visibility: "hidden" } : undefined} onClick={onClose}>
+      <div className="fixed inset-0 z-[140] bg-black/90 flex items-center justify-center p-4 modal-bg-in modal-overlay" style={compartir ? { visibility: "hidden" } : undefined} onClick={onClose}>
         <div className="ticket-marco" role="dialog" aria-modal="true" aria-label="El ticket de tu sesión" onClick={(e) => e.stopPropagation()}>
           <div className="ticket-ranura" aria-hidden="true" />
           <div className="ticket-salida">
@@ -15862,7 +15883,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // lado izquierdo y el visor pasa solo al derecho; tocás el ✓ con el derecho
   // y la serie se da por hecha"). Arranca el descanso entre lados si hay uno.
   // Las pestañas Izq. y Der. quedan para corregir un lado.
+  const [trabada, frenar] = useCandado();
   const listoIzquierdo = () => {
+    if (frenar(hasActiveSession || yaRegistradaHoy)) return;
     const r = parseFloat(draft.reps ?? sugerido?.reps ?? ""), k = parseFloat(draft.kg ?? sugerido?.kg ?? "");
     if (!(r > 0) || isNaN(k) || k < 0) { setFeedback({ type: "error", msg: `Completá reps y ${weightLabel(unit)} del lado izquierdo.` }); return; }
     setFeedback(null);
@@ -15998,6 +16021,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     } catch { /* ignorado a propósito */ }
   };
   const handleSave = () => {
+    if (frenar(hasActiveSession || yaRegistradaHoy)) return;
     if (cardio) {
       // Si el cronómetro estuvo corriendo, usar el tiempo transcurrido
       const autoMinutes = cardioElapsed > 0 ? Math.round(cardioElapsed / 60 * 10) / 10 : null;
@@ -16415,7 +16439,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
                   <input type="number" inputMode="decimal" placeholder="—" value={km} onChange={(e) => updateDraft({ km: e.target.value })} className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-2.5 num-display text-xl font-extrabold text-center text-white focus:outline-none focus:border-teal-500/50 transition" />
                 </div>
               )}
-              <button ref={saveBtnRef} onClick={handleSave} aria-label="Guardar cardio" className={`boton-pildora shrink-0 ${filaSoloGuardar ? "flex-1" : ""}`} style={saved ? { background: "#34d399", color: "#022c22" } : undefined}>
+              <button ref={saveBtnRef} onClick={handleSave} aria-label="Guardar cardio" className={`boton-pildora shrink-0 ${filaSoloGuardar ? "flex-1" : ""} ${trabada ? "trabada" : ""}`} style={saved ? { background: "#34d399", color: "#022c22" } : undefined}>
                 {saved ? <Check size={18} /> : <Save size={17} />} {saved ? "Listo" : "Guardar"}
               </button>
             </div>
@@ -16654,8 +16678,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
             ? <button onClick={cambiarUnidad} aria-label={`Pasar a ${unit === "kg" ? "libras" : "kilos"} en toda la app`} className="foco-campo-rotulo">{u}<ArrowUpDown size={10} className="rotate-90" /></button>
             : <span className="foco-campo-rotulo" aria-hidden="true">{u}</span>}
         </div>
-        <button ref={saveBtnRef} onClick={porLado ? listoIzquierdo : handleSave} aria-label={porLado ? "Listo el lado izquierdo: pasar al derecho" : "Guardar serie"} className={`foco-guardar ${saved ? "hecha" : ""}`}>
-          <Check size={24} strokeWidth={2.6} className={saved ? "draw-check" : ""} />
+        <button ref={saveBtnRef} onClick={porLado ? listoIzquierdo : handleSave} aria-label={porLado ? "Listo el lado izquierdo: pasar al derecho" : "Guardar serie"} className={`foco-guardar ${saved ? "hecha" : ""} ${trabada ? "trabada" : ""}`}>
+          {trabada ? <Candado /> : <Check size={24} strokeWidth={2.6} className={saved ? "draw-check" : ""} />}
         </button>
       </div>
       {/* − y + debajo de cada número, sin abrir el teclado: en Android el
@@ -18134,7 +18158,7 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
   // cada vez que cambia cualquier cosa.
   const [yaAnimado, setYaAnimado] = useState(false);
   const cajonesHoy = usePrimeraVezHoy("cajones");
-  useEffect(() => { const t = setTimeout(() => setYaAnimado(true), 900); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (!cajonesHoy) return undefined; const t = setTimeout(() => setYaAnimado(true), 900); return () => clearTimeout(t); }, [cajonesHoy]);
   if (!cycleStart || !weekInfo) return null;
   const { cycleWeeks, trainWeeks } = weekInfo;
   // Las del ciclo en curso (22/12: contaba siempre desde el primero, y en el
@@ -18173,7 +18197,84 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
    SESSION BAR — botón de Iniciar sesión (arriba) / estado en curso con
    tiempo transcurrido. El de Finalizar sesión vive abajo, en RoutineView.
 ============================================================================ */
+// LA BARRA DE LOS DÍAS (28/12, pedido: "mejorar la transición en la barra
+// superior que cambia los días"): una sola píldora que viaja hasta el día que
+// tocaste, en vez de apagarse en uno y prenderse en otro. Contesta al toque: lo
+// tocado es estado de la barra, y el día (que es pesado) se dibuja después.
+function SelectorDias({ orden, dias, activo, sugerido, onElegir }) {
+  const [tocado, setTocado] = useState(null);
+  if (tocado === activo) setTocado(null);
+  const elegido = tocado && orden.includes(tocado) ? tocado : activo;
+  const indice = orden.indexOf(elegido);
+  const { minHeight } = dayTabTextSizing(orden.length);
+  // Todas las solapas con la misma letra: la que necesita el nombre más largo
+  // (03/11: con nombres de distinto largo se veían desparejas).
+  const medidas = orden.map((d) => etiquetaDeDia(dias[d].label));
+  const larga = Math.max(...medidas.map((m) => m.larga)), total = Math.max(...medidas.map((m) => m.total));
+  const elegir = (k) => {
+    if (k === elegido) return;
+    haptic(6);
+    setTocado(k);
+    dibujarDespues(() => startTransition(() => onElegir(k)));
+  };
+  return (
+    <div className="selector-dias" role="tablist" aria-label="Días de tu rutina" style={{ "--n": orden.length, "--i": Math.max(0, indice) }}>
+      {indice >= 0 && <span className="dia-pildora" style={{ "--c": dias[elegido].color }} aria-hidden="true" />}
+      {orden.map((k, i) => (
+        <button key={k} onClick={() => elegir(k)} title={dias[k].label} role="tab" aria-selected={elegido === k}
+          className="dia-solapa relative flex items-center justify-center py-2.5 px-2 text-center min-w-0"
+          style={{ "--c": dias[k].color, minHeight: `${Math.max(minHeight + 22, 56)}px` }}>
+          {/* El día que toca hoy lleva una rayita, aunque estés mirando otro. */}
+          {k === sugerido && <span className="dia-solapa-hoy" aria-label="Toca hoy" />}
+          <span className="dia-solapa-texto" style={{ "--largo": larga, "--total": total, "--fs-max": tamanoMaxSolapa(orden.length) }}>{medidas[i].texto}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+// SIN SESIÓN NO SE ANOTA (28/12, pedido: "cuando intentás registrar un peso sin
+// haber iniciado sesión, que haya alguna animación como de bloqueo y que te
+// redirija al botón"): el ✓ se cierra con candado y sacude, y la pantalla sube
+// hasta "Iniciar sesión", que late. Lo escrito queda. No frena corregir algo ya
+// anotado hoy ni anotar en otro día con una sesión en curso.
+const EVENTO_FALTA_SESION = "modusfit-falta-sesion";
+function useCandado() {
+  const [trabada, setTrabada] = useState(null);
+  const t = useRef([]);
+  useEffect(() => () => t.current.forEach(clearTimeout), []);
+  const frenar = (libre, clave = "serie") => {
+    if (libre || AUDIO_EN_SESION) return false;
+    haptic([18, 50, 18]);
+    t.current.forEach(clearTimeout);
+    setTrabada(clave);
+    t.current = [
+      setTimeout(() => window.dispatchEvent(new CustomEvent(EVENTO_FALTA_SESION)), 620),
+      setTimeout(() => setTrabada(null), 1500),
+    ];
+    return true;
+  };
+  return [trabada, frenar];
+}
+function Candado({ size = 24 }) {
+  return (
+    <svg className="candado" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="candado-arco" d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11" />
+      <rect x="4.5" y="11" width="15" height="10" rx="2.5" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 function SessionStartBar({ activeSession, onStart, color = "#14B8A6" }) {
+  const boton = useRef(null);
+  const [reclama, setReclama] = useState(0);
+  useEffect(() => {
+    const llamar = () => {
+      if (!boton.current?.checkVisibility?.()) return;
+      llevarALaVista(boton.current);
+      setReclama((n) => n + 1);
+    };
+    window.addEventListener(EVENTO_FALTA_SESION, llamar);
+    return () => window.removeEventListener(EVENTO_FALTA_SESION, llamar);
+  }, []);
   // Con una sesión en curso este componente no dibuja nada.
   //
   // Reporte: "se repite el cronómetro, capaz sacar el recuadro de sesión en
@@ -18184,9 +18285,12 @@ function SessionStartBar({ activeSession, onStart, color = "#14B8A6" }) {
   // acá, cancelar la sesión, se mudó al paso de confirmación de esa barra.
   if (activeSession) return null;
   return (
-    <button onClick={onStart} className="boton-pildora invite-pulse" data-recorrido="iniciar" style={{ "--c": color }}>
-      <Play size={16} className="fill-current" /> Iniciar sesión
-    </button>
+    <>
+      <button ref={boton} onClick={onStart} className="boton-pildora invite-pulse" data-recorrido="iniciar" style={{ "--c": color }}>
+        <span key={reclama} className={`iniciar-dentro ${reclama ? "reclama" : ""}`}><Play size={16} className="fill-current" /> Iniciar sesión</span>
+      </button>
+      <span className="sr-only" role="status">{reclama ? "Para anotar, primero iniciá la sesión." : ""}</span>
+    </>
   );
 }
 
@@ -19074,21 +19178,12 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   // Dirección del último cambio de día, para que las tarjetas entren
   // deslizándose desde el lado correcto (como pasar páginas).
   const gridRef = useRef(null);
-  const prevDayRef = useRef(activeDay);
-  useEffect(() => {
-    const prev = DAY_ORDER.indexOf(prevDayRef.current);
-    const now = DAY_ORDER.indexOf(activeDay);
-    prevDayRef.current = activeDay;
-    if (prev === -1 || now === -1 || prev === now) return;
-    const el = gridRef.current;
-    if (!el) return;
-    const cls = now > prev ? "slide-right" : "slide-left";
-    el.classList.remove("slide-right", "slide-left");
-    // Forzar reflow para que el navegador reinicie la animación aunque sea
-    // la misma clase que la vez anterior.
-    void el.offsetWidth;
-    el.classList.add(cls);
-  }, [activeDay]);
+  const [haciaDonde, setHaciaDonde] = useState(0);
+  const elegirDia = (k) => {
+    if (k === activeDay) return;
+    setHaciaDonde(Math.sign(DAY_ORDER.indexOf(k) - DAY_ORDER.indexOf(activeDay)));
+    setActiveDay(k);
+  };
   // La sesión activa solo "cuenta" en el día donde se inició. Al cambiar de
   // día se ve sin sesión (podés iniciar otra o solo registrar), pero la
   // sesión original sigue corriendo en su día — no se resetea.
@@ -19292,29 +19387,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           El elegido se vuelve una píldora llena de su color (el resorte
           cierra las puntas) y le da el tono a la pantalla (ver ponerTono).
           Los demás van sin color. */}
-      <div className="selector-dias" role="tablist" aria-label="Días de tu rutina">
-        {(() => {
-          const { minHeight } = dayTabTextSizing(DAY_ORDER.length);
-          // Todas las solapas con la misma letra: la que necesita el nombre más
-          // largo (03/11: con nombres de distinto largo, cada una tenía su
-          // tamaño y se veían desparejas).
-          const medidas = DAY_ORDER.map((d) => etiquetaDeDia(ROUTINE[d].label));
-          const largaComun = Math.max(...medidas.map((m) => m.larga));
-          const totalComun = Math.max(...medidas.map((m) => m.total));
-          return DAY_ORDER.map((k) => (
-          <button key={k} onClick={() => setActiveDay(k)} title={ROUTINE[k].label} role="tab" aria-selected={activeDay === k}
-            className="dia-solapa relative flex items-center justify-center py-2.5 px-2 text-center min-w-0 active:scale-95"
-            style={{ "--dia": ROUTINE[k].color, minHeight: `${Math.max(minHeight + 22, 56)}px` }}>
-            {/* El día que toca hoy lleva un punto: se ve sin tener que
-                abrirlo, aunque estés mirando otro. */}
-            {k === suggestedDay && <span className="dia-solapa-hoy" aria-label="Toca hoy" />}
-            {/* El tamaño de la letra sale de la palabra MÁS LARGA y del
-                ancho real de la solapa (ver .dia-solapa-texto): la palabra
-                siempre entra entera, nunca "HOMBRO / S /…". */}
-            {(() => { const { texto } = etiquetaDeDia(ROUTINE[k].label); return <span className="dia-solapa-texto" style={{ "--largo": largaComun, "--total": totalComun, "--fs-max": tamanoMaxSolapa(DAY_ORDER.length) }}>{texto}</span>; })()}
-          </button>
-        )); })()}
-      </div>
+      <SelectorDias orden={DAY_ORDER} dias={ROUTINE} activo={activeDay} sugerido={suggestedDay} onElegir={elegirDia} />
 
       {/* EL DÍA, EN UN SOLO BLOQUE: el nombre enorme, la barra cargada y el
           botón para empezar; abajo, el calentamiento y los ejercicios. Todo
@@ -19322,7 +19395,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           otra. */}
       <section
         key={activeDay}
-        className={`dia-seccion relative tab-fade-in ${modoDescarga ? "en-descarga" : ""}`}
+        className={`dia-seccion relative ${haciaDonde > 0 ? "slide-right" : haciaDonde < 0 ? "slide-left" : "tab-fade-in"} ${modoDescarga ? "en-descarga" : ""}`}
         style={{ "--c": day.color }}
         aria-label={modoDescarga ? `Día ${day.label}, semana de descarga` : `Día ${day.label}`}
       >
@@ -20255,9 +20328,15 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
 // pantalla arrancaba casi transparente. Los componentes la leen con
 // usePrimeraVezHoy, que la fija al montar (un nuevo render no la corta).
 const PRIMERA_DEL_DIA = {};
+// Se decide cuando la pestaña SE VE, no cuando se arma (28/12, "no está más la
+// animación del escaneo"): desde el 24/12 las pestañas se arman detrás de la
+// mancuerna, y lo que se mueve al entrar se gastaba ahí, sin que nadie lo viera.
+// Prueba: node scripts/fluidez/entradas.mjs dist
 function usePrimeraVezHoy(clave) {
-  const [primera] = useState(() => primeraVezHoy(clave));
-  return primera;
+  const activa = useContext(PestanaActiva);
+  const [primera, setPrimera] = useState(null);
+  useLayoutEffect(() => { if (activa && primera === null) setPrimera(primeraVezHoy(clave)); }, [activa, primera, clave]);
+  return primera === true;
 }
 function primeraVezHoy(clave) {
   if (clave in PRIMERA_DEL_DIA) return false;
@@ -20286,6 +20365,7 @@ function marcarDescargaVista() {
 // descarga) no se marcan.
 function SeriesDescarga({ exercise, descarga, accent, logs, logsGenerales = null, settings, cicloActual = null, restTimerId = null, restSeconds = null, onUpdateSettings = null }) {
   const { divisor, pct, unit, progreso, hoy, previa, onMarcar } = descarga;
+  const [trabada, frenar] = useCandado();
   const u = weightLabel(unit);
   const quedan = seriesDeDescarga(exercise.sets.length, divisor);
   const salto = saltoDe(settings, exercise.id, unit);
@@ -20380,12 +20460,12 @@ function SeriesDescarga({ exercise, descarga, accent, logs, logsGenerales = null
               </span>
               {!previa && (
                 <button
-                  onClick={() => onMarcar?.(`${exercise.id}_${f.i}`, entrada, descanso)}
+                  onClick={() => { if (!frenar(f.hecha, f.i)) onMarcar?.(`${exercise.id}_${f.i}`, entrada, descanso); }}
                   aria-pressed={f.hecha}
                   aria-label={f.hecha ? "Hecha: tocá para desmarcarla" : "Marcar como hecha"}
-                  className={`foco-guardar descarga-marcar ${f.hecha ? "hecha" : ""}`}
+                  className={`foco-guardar descarga-marcar ${f.hecha ? "hecha" : ""} ${trabada === f.i ? "trabada" : ""}`}
                 >
-                  <Check size={22} strokeWidth={3} />
+                  {trabada === f.i ? <Candado size={22} /> : <Check size={22} strokeWidth={3} />}
                 </button>
               )}
             </div>
@@ -21037,6 +21117,7 @@ function buildBodyHighlighterData(ranks, view = null) {
     .map(([slug, lvl]) => ({ name: slug, muscles: [slug], frequency: lvl + 1 }));
 }
 
+const MUNECO_ESCANEADO = { ya: false };
 function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backRef, rankMode = "general", pulseMuscles = null, sex = null }) {
   const highlightedColors = BODY_HIGHLIGHT_COLORS;
   const data = useMemo(() => buildBodyHighlighterData(ranks), [ranks]);
@@ -21071,17 +21152,16 @@ function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backR
   // abajo. Se dispara al abrir la pantalla Y cada vez que cambiás entre
   // "General" y "Según tu contexto", porque ahí todos los colores se
   // recalculan: la animación deja ver ese cambio en vez de que aparezca de
-  // golpe. Al abrir la pantalla, sólo la primera vez del día (03/11: el cuerpo
-  // arrancaba gris en cada visita a Progreso y la pantalla parecía apagarse);
+  // golpe. Al entrar, una vez por apertura de la app y recién cuando el muñeco
+  // aparece en la pantalla (28/12: armada oculta, se cancelaba y no volvía);
   // al cambiar de modo, siempre.
-  const cargaHoy = usePrimeraVezHoy("musculos");
   const modoAnimado = useRef(null);
   useEffect(() => {
     const cambioDeModo = modoAnimado.current !== null && modoAnimado.current !== rankMode;
     modoAnimado.current = rankMode;
-    if (!cambioDeModo && !cargaHoy) return undefined;
+    if (!cambioDeModo && MUNECO_ESCANEADO.ya) return undefined;
     const limpiezas = [];
-    const t = setTimeout(() => {
+    const escanear = () => {
       [frontRef, backRef].forEach((ref) => {
         const svg = ref.current?.querySelector("svg");
         // Con Progreso oculta (armada de antemano) no hay nada que ver, y
@@ -21116,9 +21196,18 @@ function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backR
         const tc = setTimeout(() => { polys.forEach((p) => { p.style.animation = ""; }); }, 1400);
         limpiezas.push(tc);
       });
-    }, 80);
-    return () => { clearTimeout(t); limpiezas.forEach(clearTimeout); };
-  }, [rankMode, cargaHoy]);
+    };
+    let mira = null;
+    if (cambioDeModo) limpiezas.push(setTimeout(escanear, 80));
+    else if (frontRef.current && typeof IntersectionObserver !== "undefined") {
+      mira = new IntersectionObserver(([e]) => {
+        if (!e.isIntersecting || document.getElementById("arranque") || !e.target.checkVisibility?.({ opacityProperty: true })) return;
+        mira.disconnect(); MUNECO_ESCANEADO.ya = true; escanear();
+      }, { threshold: [0.15, 0.3] });
+      mira.observe(frontRef.current);
+    }
+    return () => { mira?.disconnect(); limpiezas.forEach(clearTimeout); };
+  }, [rankMode]);
 
   // LATIDO DE RANGO NUEVO: los músculos que subieron de rango desde la última
   // visita laten con brillo. Solo brillo (nada de escalar: un polygon SVG
@@ -36846,6 +36935,7 @@ export default function App() {
     const ver = (e) => {
       const ctx = notifCtxRef.current || {};
       const { periodo, prefijo } = e.detail || {};
+      if (periodo === "ticket") { const ses = (ctx.profile?.trainingSessions || []).slice().sort((x, y) => x.date < y.date ? 1 : -1)[0]; if (ses) setSessionSummary(armarTicket({ logs: ctx.logs || {}, profile: ctx.profile, cycleStart: ctx.profile?.cycleStart, fecha: ses.date, dayKey: ses.dayKey || ses.day, conMetas: true })); return; }
       if (periodo === "tu-anio") { setTuAnio(Number(prefijo) || new Date().getFullYear()); return; }
       if (periodo === "semana") { setWeeklyRecap(computeWeekRecap(ctx.logs || {}, ctx.profile?.trainingSessions || [], diasPlaneados(ctx.profile))); return; }
       const data = computePrefixRecap(ctx.logs || {}, ctx.profile?.trainingSessions || [], prefijo);
