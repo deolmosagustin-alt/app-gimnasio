@@ -2,8 +2,8 @@ package com.agustin.fitness;
 
 import static com.agustin.fitness.WidgetDibujo.*;
 
-import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 
@@ -522,11 +522,10 @@ final class WidgetDiscos {
     }
 
     /**
-     * Kettle en su pieza y lo que dice en la otra. Con varios consejos, la pieza
-     * del texto es una tarjeta por consejo: o la que toca, dibujada acá, o todas
-     * aparte (`mazo`) para pasarlas con el dedo.
+     * Kettle en su pieza y lo que dice en la otra. Con varios consejos se ve uno
+     * por vez (`cual`) y tocar la frase pasa al que sigue.
      */
-    static void kettle(Lienzo l, Dicho k, int cual, boolean mazo) {
+    static void kettle(Lienzo l, Dicho k, int cual) {
         float w = l.w, h = l.h;
         if (l.uno()) { asoma(l, pieza(l, 0, 0, w, h, NEGRO), w / 2f, h, Math.min(w, h) * 1.02f, k.cara); return; }
         float[] t; // la pieza del texto
@@ -539,7 +538,7 @@ final class WidgetDiscos {
             asoma(l, pieza(l, 0, 0, an, h, NEGRO), an / 2f, h, Math.min(an * (l.alto() ? 1.16f : 1.02f), h * 1.02f), k.cara);
             t = new float[]{an + CORTE, 0, w, h};
         }
-        // En media fila no entra una frase: va lo corto, sin mazo.
+        // En media fila no entra una frase: va lo corto.
         List<String> van = new ArrayList<>();
         if (l.alto() || !l.media()) {
             Canvas c = l.c;
@@ -557,51 +556,36 @@ final class WidgetDiscos {
             }
             return;
         }
-        if (!mazo) {
-            int i = Math.floorMod(cual, n);
-            tarjeta(l, van.get(i), t, i, n);
-            float cy = (t[1] + t[3]) / 2f, alto = Math.min(t[3] - t[1], 72);
-            l.p.dice = "Kettle: " + van.get(i);
-            l.zonas(t[2] - 48, cy - alto / 2f, t[2], cy + alto / 2f, 1);
-            l.zona(0, 0, "consejo", "Otro consejo");
-            return;
-        }
-        WidgetDibujo.Mazo m = l.p.mazo = new WidgetDibujo.Mazo();
-        m.x = Math.round(t[0] * l.d); m.y = Math.round(t[1] * l.d);
-        m.w = Math.round(t[2] * l.d) - m.x; m.h = Math.round(t[3] * l.d) - m.y;
-        // El sistema le pone un tope a la memoria de cada widget: uno muy grande va con algo menos de resolución.
-        float e = Math.min(1, (float) Math.sqrt(2_000_000.0 / ((double) m.w * m.h * n)));
-        Canvas c = l.c;
-        boolean trasluz = l.trasluz;
-        l.trasluz = false; // la transparencia la pone el mazo entero
-        for (int i = 0; i < n; i++) {
-            Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(m.w * e)), Math.max(1, Math.round(m.h * e)), Bitmap.Config.ARGB_8888);
-            l.c = new Canvas(b);
-            l.c.scale(l.d * e, l.d * e);
-            l.c.translate(-t[0], -t[1]);
-            tarjeta(l, van.get(i), t, i, n);
-            m.tarjetas.add(b);
-            m.textos.add(van.get(i));
-        }
-        l.c = c;
-        l.trasluz = trasluz;
+        // Tocar la frase pasa al que sigue; tocar a Kettle abre la charla. (Hasta
+        // la 1.0.36 se deslizaba con un StackView, y en el teléfono no andaba.)
+        int i = Math.floorMod(cual, n);
+        tarjeta(l, van.get(i), t, i, n);
+        l.p.dice = "Kettle: " + van.get(i);
+        l.zonas(t[0], t[1], t[2], t[3], 1);
+        l.zona(0, 0, "consejo", van.get(i) + " Tocá para ver otro consejo");
     }
+
+    /** Lo que ocupa a la derecha la flecha de "el que sigue". */
+    private static final float BOTON = 38;
 
     /** La frase en su pieza, lo más grande que entre; 0 si no entra. */
     private static float frase(Lienzo l, String s, float[] t, boolean conPuntos) {
         boolean arriba = l.alto() && l.media();
-        float x = t[0] + M, y = arriba ? 11 : 10, libre = t[2] - x - (arriba ? M : 12) - (conPuntos ? 10 : 0);
+        float x = t[0] + M, y = arriba ? 11 : 10, libre = t[2] - x - (conPuntos ? BOTON : arriba ? M : 12);
         return parrafo(l, s, x, y, libre, t[3] - 2 * y, arriba ? 17 : l.alto() ? 20 : 16, 12, CLARO, TEXTO, -1, 0);
     }
 
-    /** Un consejo, con los puntitos en columna: dicen cuál es y que se pasa hacia arriba o abajo. */
+    /** Un consejo, con la flecha del que sigue y cuál es de cuántos. */
     private static void tarjeta(Lienzo l, String s, float[] t, int i, int n) {
         pieza(l, t[0], t[1], t[2], t[3], NEGRO);
         frase(l, s, t, true);
-        float x = t[2] - 11, paso = 9, y = (t[1] + t[3]) / 2f - paso * (n - 1) / 2f;
-        for (int k = 0; k < n; k++, y += paso) {
-            if (k == i) l.c.drawRoundRect(new RectF(x - 2, y - 5, x + 2, y + 5), 2, 2, pincel(VERDE));
-            else l.c.drawCircle(x, y + (k < i ? -1.5f : 1.5f), 2, pincel(0xFF5A5E6C));
-        }
+        float x = t[2] - 20, y = (t[1] + t[3]) / 2f - 6;
+        l.c.drawCircle(x, y, 12, pincel(0xFF23262E));
+        Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
+        f.setStyle(Paint.Style.STROKE); f.setStrokeWidth(2.2f); f.setStrokeCap(Paint.Cap.ROUND); f.setStrokeJoin(Paint.Join.ROUND); f.setColor(CLARO);
+        Path p = new Path();
+        p.moveTo(x - 2, y - 4.5f); p.lineTo(x + 2.5f, y); p.lineTo(x - 2, y + 4.5f);
+        l.c.drawPath(p, f);
+        texto(l, (i + 1) + "/" + n, x, y + 25, 11, 0xFFA3A7B3, ANGOSTA, 0, 600);
     }
 }

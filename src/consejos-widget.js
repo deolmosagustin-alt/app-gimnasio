@@ -1,5 +1,5 @@
 // LOS CONSEJOS DEL WIDGET DE KETTLE (28/12/2026): de tres a cinco, para pasarlos
-// deslizando (ver KettleMazo.java). Sin IA: primero lo que Kettle diría en el
+// tocando la frase (ver WidgetDiscos.kettle). Sin IA: primero lo que Kettle diría en el
 // chat (sugerenciaDeKettle y sus `otras`) y después cómo venís con la semana, el
 // récord, la descarga y la racha. Sólo con datos de la persona: si no hay, van
 // menos. `h` es hasta qué día vale cada uno: el widget se ve sin abrir la app, y

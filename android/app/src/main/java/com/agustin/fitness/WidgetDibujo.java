@@ -69,14 +69,6 @@ public final class WidgetDibujo {
         int cl, ct, cr, cb;                 // su caja, en px
         float cronoTam;
         int cronoColor = CLARO;
-        Mazo mazo;                          // los consejos de Kettle, para deslizar (KettleMazo)
-    }
-
-    /** Las tarjetas de Kettle, ya dibujadas, y dónde van, en px. */
-    static final class Mazo {
-        int x, y, w, h;
-        final List<Bitmap> tarjetas = new ArrayList<>();
-        final List<String> textos = new ArrayList<>();
     }
 
     static Typeface ANGOSTA, TEXTO;
@@ -288,11 +280,6 @@ public final class WidgetDibujo {
      * @param quieto  true en una vista previa: el reloj se dibuja en la imagen
      */
     public static Plano plano(Context ctx, String tipo, int w, int h, JSONObject estado, String hoy, JSONObject tomas, JSONObject vivo, int indice, boolean quieto, boolean trasluz) {
-        return plano(ctx, tipo, w, h, estado, hoy, tomas, vivo, indice, quieto, trasluz, false);
-    }
-
-    /** @param mazo los consejos de Kettle van aparte (Plano.mazo), para deslizarlos */
-    static Plano plano(Context ctx, String tipo, int w, int h, JSONObject estado, String hoy, JSONObject tomas, JSONObject vivo, int indice, boolean quieto, boolean trasluz, boolean mazo) {
         fuentes(ctx);
         Lienzo l = new Lienzo();
         l.d = ctx.getResources().getDisplayMetrics().density;
@@ -324,7 +311,7 @@ public final class WidgetDibujo {
             Dicho k = new Dicho(estado, hoy);
             l.p.raiz = "abrir:kettle";
             l.p.dice = "Kettle: " + k.texto;
-            WidgetDiscos.kettle(l, k, indice, mazo);
+            WidgetDiscos.kettle(l, k, indice);
         } else {
             Dia e = new Dia(estado, hoy);
             l.p.raiz = e.accion;

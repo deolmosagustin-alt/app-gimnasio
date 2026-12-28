@@ -152,7 +152,7 @@ public class WidgetFotosTest {
         }
     }
 
-    /** Los consejos de Kettle: cuáles van cada día, y el mazo armado como lo recibe el sistema. */
+    /** Los consejos de Kettle: cuáles van cada día, y pasar al que sigue tocando la frase. */
     @Test public void consejos() throws Exception {
         JSONObject e = base();
         e.getJSONObject("kettle").put("lista", new JSONArray("[{\"t\":\"Remo con barra lleva 4 semanas sin superar 8 × 72,5 kg.\",\"h\":\"2026-12-23\"},{\"t\":\"Vas 1 de 3 días esta semana.\",\"h\":\"2026-12-17\"},{\"t\":\"Tu último récord: 8 × 82,5 kg en Press Banca, el 14/12.\",\"h\":\"2026-12-23\"},{\"t\":\"Faltan 2 semanas para la descarga del ciclo.\",\"h\":\"2026-12-20\"}]"));
@@ -169,22 +169,22 @@ public class WidgetFotosTest {
         assertEquals(1, new WidgetDibujo.Dicho(e, HOY).textos.size());
         e.remove("ahora");
         for (int[] t : TAM) {
-            WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, "kettle", t[0] * 3, t[1] * 3, e, HOY, null, null, 0, false, false, true);
+            WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, "kettle", t[0] * 3, t[1] * 3, e, HOY, null, null, 0, false, false);
             boolean chico = t[0] < 115 || (t[0] < 215 && t[1] < 140);
-            assertEquals(t[0] + "x" + t[1], chico, p.mazo == null);
+            assertEquals(t[0] + "x" + t[1], chico, !"consejo".equals(p.acciones[0]));
             for (int i = 0; i < 5; i++) dibujar("consejo" + i, "kettle", t[0], t[1], e, null, i % 2 == 1);
-            for (int i = 0; p.mazo != null && i < p.mazo.tarjetas.size(); i++) guardar("mazo-" + t[0] + "x" + t[1] + "-" + i, p.mazo.tarjetas.get(i));
         }
-        if (android.os.Build.VERSION.SDK_INT < 31) return;
         e.put("fecha", WidgetAcciones.hoy());
         e.getJSONArray("agenda").getJSONObject(0).put("f", WidgetAcciones.hoy());
         ctx.getSharedPreferences(TodayWidgetPlugin.PREFS_NAME, 0).edit().putString(TodayWidgetPlugin.KEY_ESTADO, e.toString()).commit();
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int id = Shadows.shadowOf(mgr).createWidget(KettleWidget.class, R.layout.widget_zonas);
         View v = Shadows.shadowOf(mgr).getViewFor(id);
-        assertNotNull("el mazo", v.findViewById(R.id.mazo));
-        assertTrue("los puntitos se tocan", v.findViewById(R.id.mazo_sigue).hasOnClickListeners());
-        ModusWidget.pasarConsejo(ctx, id);
+        View frase = v.findViewById(R.id.wz00);
+        assertTrue("la frase se toca", frase != null && frase.hasOnClickListeners());
+        for (int i = 1; i <= 4; i++) { ModusWidget.pasarConsejo(ctx, id); assertEquals(i, WidgetAjustes.consejo(ctx, id)); }
+        ModusWidget.pintar(ctx, mgr, id, new Object[]{KettleWidget.class, "kettle", 320, 84});
+        assertEquals("con datos nuevos vuelve al primero", 0, WidgetAjustes.consejo(ctx, id));
     }
 
     @Test public void ajustes() throws Exception {

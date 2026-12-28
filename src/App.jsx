@@ -89,6 +89,7 @@ import { AI_SYSTEM_PROMPT_STATIC } from "./kettle-prompt.js";
 import { anotarSeries, borrarSeries, buscarSeries, corregirSeries, fechasDe, filasDe, firmaDe, medidaCorregida, moverSeries, origenDelRecord, parcheParaDeshacer, porFirma, queCambio, serieCorregida, sesionCorregida } from "./kettle-marcas.js";
 import { balanceEnTexto, planeadoContraHecho, sugerenciaDeKettle } from "./kettle-balance.js";
 import { consejosParaWidget } from "./consejos-widget.js";
+import { MUSCULOS, ZONAS, discosDe, inclinacion, leerBalanza, nombreDe, ponerEnLado } from "./balanza.js";
 import { leerConfig } from "./kettle-config.js";
 import { medidaValida } from "./progreso.js";
 import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAlResponder } from "./cuentas.js";
@@ -5809,7 +5810,23 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .equilibrio-rotulos { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); overflow-wrap: normal; word-break: normal; align-items: center; gap: 8px; font-size: 13px; line-height: 1.25; color: var(--text-muted); }
 .equilibrio-rotulos > span:last-child { text-align: right; }
 .equilibrio-rotulos b { display: block; font-size: 1.6rem; line-height: 1; font-weight: 750; color: var(--text-strong); }
-.equilibrio-veredicto { padding: 6px 12px; border-radius: 999px; font-weight: 650; font-size: 13px; text-align: center; color: var(--text-muted); background: var(--velo); }
+.balanza-lados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.balanza-lado { --c: color-mix(in oklab, #E5383B 68%, #8a8c92); min-width: 0; min-height: 64px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; align-content: center; gap: 4px; padding: 10px clamp(8px, 3vw, 12px); border-radius: 16px; text-align: left; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); transition: transform var(--dur-toque); }
+.balanza-lado.der { --c: color-mix(in oklab, #2F6FED 68%, #8a8c92); justify-items: end; text-align: right; }
+.balanza-lado:active { transform: scale(.97); }
+.balanza-lado.abierto { box-shadow: inset 0 0 0 2px var(--c); }
+.balanza-lado b { font-size: 1.6rem; line-height: 1; font-weight: 750; color: var(--text-strong); }
+.balanza-lado span { display: inline-flex; align-items: center; gap: 3px; font-size: min(14px, 3.9vw); line-height: 1.2; font-weight: 600; color: var(--text-muted); }
+.balanza-lado svg { flex: none; transition: transform var(--dur-chico) var(--sale); } .balanza-lado.abierto svg { transform: rotate(180deg); }
+.balanza-elegir { --c: color-mix(in oklab, #E5383B 68%, #8a8c92); display: grid; gap: 14px; padding: 4px 0 0; animation: balanzaAbre var(--dur-chico) var(--sale); }
+.balanza-elegir.der { --c: color-mix(in oklab, #2F6FED 68%, #8a8c92); }
+@keyframes balanzaAbre { from { opacity: 0; transform: translateY(-8px); } }
+.balanza-elegir h5 { font-size: 13px; font-weight: 650; color: var(--text-muted); }
+.balanza-elegir p { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.balanza-elegir p button { min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--text-strong); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+.balanza-elegir p button.va { color: #14151a; background: color-mix(in oklab, var(--c) 72%, white); box-shadow: none; }
+.balanza-elegir > .enlace-suave { justify-self: center; }
+.equilibrio-veredicto { justify-self: center; padding: 6px 12px; border-radius: 999px; font-weight: 650; font-size: 13px; text-align: center; color: var(--text-muted); background: var(--velo); }
 .equilibrio-veredicto.ok { color: var(--text-strong); }
 .equilibrio-pie { text-align: center; font-size: 12px; color: var(--text-faint); }
 .balance-simple { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -5885,7 +5902,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .modal-rutina-cuerpo .atleta-datos { background: var(--surface-2); box-shadow: none; }
 .modal-rutina-pie { display: grid; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--hairline); }
 .modal-rutina-activa { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; border-radius: 999px; font-size: 14px; font-weight: 650; color: var(--text-muted); background: var(--velo); }
-@media (prefers-reduced-motion: reduce) { .equilibrio-barra { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .equilibrio-barra, .balanza-elegir { animation: none; } }
 
 /* La semana perforada (carnet) y la semana como discos (aviso de descanso). */
 .semana-perforada { display: inline-flex; gap: 5px; }
@@ -16992,25 +17009,49 @@ function BarraEnEquilibrio({ izq, der, etiqueta, className = "" }) {
 // del otro, en la barra en equilibrio.
 const ROJO_EMPUJE = "color-mix(in oklab, #E5383B 68%, #8a8c92)";
 const AZUL_TRACCION = "color-mix(in oklab, #2F6FED 68%, #8a8c92)";
+// Qué va de cada lado se elige tocándolo (28/12, pedido; balanza.js): zonas
+// (series directas) o músculos (como en "Por músculo", el apoyo a medias).
+const CLAVE_BALANZA = "modusfit_balanza";
 function BarraEquilibrio({ routineDef, conPie = true }) {
-  const { empuje, traccion, piernas } = useMemo(() => cargaPorLado(routineDef), [routineDef]);
-  const total = empuje + traccion;
-  if (!total) return null;
-  const diferencia = (empuje - traccion) / total;
-  const discos = (n) => (n ? Math.max(1, Math.min(6, Math.round(n / 4))) : 0);
-  const parejo = Math.abs(diferencia) < 0.12;
-  const veredicto = parejo ? "Parejo" : diferencia > 0 ? "Más empuje" : "Más tracción";
+  const [balanza, setBalanza] = useState(() => { try { return leerBalanza(JSON.parse(localStorage.getItem(CLAVE_BALANZA))); } catch { return leerBalanza(null); } });
+  const [abierto, setAbierto] = useState(null); // "izq", "der" o null
+  const series = useMemo(() => {
+    const { empuje, traccion, piernas } = cargaPorLado(routineDef);
+    return { empuje, traccion, superior: empuje + traccion, inferior: piernas, ...Object.fromEntries(seriesSemanalesPorMusculo(routineDef).musculos.map((m) => [m.musculo, m.series])) };
+  }, [routineDef]);
+  if (!(series.superior + series.inferior)) return null;
+  const a = series[balanza.izq] || 0, b = series[balanza.der] || 0;
+  const porMusculo = !ZONAS[balanza.izq], [da, db] = discosDe(a, b, porMusculo), hacia = inclinacion(a, b);
+  const veredicto = hacia === "" ? "Sin series" : hacia === "parejo" ? "Parejo" : `Más ${nombreDe(balanza[hacia]).toLowerCase()}`;
+  const poner = (k) => {
+    const nueva = ponerEnLado(balanza, abierto, k);
+    haptic(8); setBalanza(nueva);
+    try { localStorage.setItem(CLAVE_BALANZA, JSON.stringify(nueva)); } catch { /* sin almacenamiento: vale por esta vez */ }
+  };
+  const lado = (l, valor) => (
+    <button type="button" className={`balanza-lado ${l} ${abierto === l ? "abierto" : ""}`} onClick={() => setAbierto((x) => (x === l ? null : l))} aria-expanded={abierto === l}
+      aria-label={`${l === "izq" ? "Lado izquierdo" : "Lado derecho"}: ${nombreDe(balanza[l])}, ${conComa(valor)} series por semana. Tocá para cambiarlo`}>
+      <b className="num-display">{conComa(valor)}</b><span>{nombreDe(balanza[l])}<ChevronDown size={15} aria-hidden="true" /></span>
+    </button>
+  );
   return (
     <div className="equilibrio">
-      {/* Rojo el empuje y azul la tracción, apagados con gris como el resto de Rutinas. */}
-      <BarraEnEquilibrio izq={{ valor: empuje, discos: discos(empuje), color: ROJO_EMPUJE }} der={{ valor: traccion, discos: discos(traccion), color: AZUL_TRACCION }}
-        etiqueta={`Empuje ${empuje} series, tracción ${traccion}: ${parejo ? "parejo" : veredicto.toLowerCase()}`} />
-      <div className="equilibrio-rotulos">
-        <span><b className="num-display">{empuje}</b> de empuje</span>
-        <span className={`equilibrio-veredicto ${parejo ? "ok" : ""}`}>{veredicto}</span>
-        <span><b className="num-display">{traccion}</b> de tracción</span>
-      </div>
-      {conPie && <p className="equilibrio-pie">Series por semana{piernas > 0 ? `; y ${piernas} de piernas` : ""}.</p>}
+      {/* Rojo un lado y azul el otro, apagados con gris como el resto de Rutinas. */}
+      <BarraEnEquilibrio key={`${balanza.izq}-${balanza.der}`} izq={{ valor: a, discos: da, color: ROJO_EMPUJE }} der={{ valor: b, discos: db, color: AZUL_TRACCION }}
+        etiqueta={`${nombreDe(balanza.izq)} ${conComa(a)} series, ${nombreDe(balanza.der)} ${conComa(b)}: ${veredicto.toLowerCase()}`} />
+      <p className={`equilibrio-veredicto ${hacia === "parejo" ? "ok" : ""}`} aria-live="polite">{veredicto}</p>
+      <div className="balanza-lados">{lado("izq", a)}{lado("der", b)}</div>
+      {abierto && (
+        <div className={`balanza-elegir ${abierto}`} role="group" aria-label={`Qué va del lado ${abierto === "izq" ? "izquierdo" : "derecho"}`}>
+          {[["Zonas", Object.keys(ZONAS)], ["Músculos", Object.keys(MUSCULOS)]].map(([t, l]) => (
+            <div key={t}><h5>{t}</h5><p>{l.map((k) => (
+              <button type="button" key={k} onClick={() => poner(k)} aria-pressed={balanza[abierto] === k} className={balanza[abierto] === k ? "va" : ""}>{nombreDe(k)}</button>
+            ))}</p></div>
+          ))}
+          <button type="button" className="enlace-suave" onClick={() => setAbierto(null)}><Check size={15} /> Listo</button>
+        </div>
+      )}
+      {conPie && <p className="equilibrio-pie">{porMusculo ? "Series por semana. Cuando un músculo ayuda, la serie vale media." : "Series por semana."}</p>}
     </div>
   );
 }
