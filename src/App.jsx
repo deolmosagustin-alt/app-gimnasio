@@ -3219,9 +3219,6 @@ const ANIMATION_CSS = letraEscalable(`
 .mes-portada.tinta-oscura .mes-portada-play { color: #121316; }
 @media (prefers-reduced-motion: reduce) { .mes-portada-mes, .mes-portada-medalla { animation: none; } }
 /* Las secciones del ticket (27/11): un rótulo impreso en negativo. */
-.ticket-seccion { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px -4px 8px; padding: 4px 8px; border-radius: 3px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: none; color: #f3f3ef; background: #1d1d1f; }
-.ticket-seccion.record { color: #1c1505; background: var(--record); }
-.ticket-seccion.falta { color: #1d1d1f; background: transparent; box-shadow: inset 0 0 0 1.5px #1d1d1f; }
 .ticket-fila.falto span:first-child { text-decoration: line-through; text-decoration-thickness: 1.5px; color: #6b6b70; }
 .ticket-fila.falto span:last-child { color: #6b6b70; }
 /* Las portadas de la semana y del año. */
@@ -3362,11 +3359,6 @@ button.chip-reloj { cursor: pointer; }
 .me-colgada { position: relative; justify-self: start; width: 92px; margin-bottom: 4px; z-index: 2; transform-origin: 50% 0; }
 .me-franja.vista .me-colgada { animation: meCuelga 1.6s cubic-bezier(.3, 1.4, .5, 1) .3s both; }
 @keyframes meCuelga { 0% { transform: translateY(-80px) rotate(16deg); opacity: 0; } 30% { opacity: 1; transform: rotate(-10deg); } 55% { transform: rotate(6deg); } 78% { transform: rotate(-2deg); } 100% { transform: none; } }
-.me-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
-.me-tres span { display: grid; gap: 4px; min-width: 0; }
-.me-tres span + span { padding-left: 14px; border-left: 1px solid rgba(255,255,255,.18); }
-.me-tres b { font-size: 40px; line-height: .9; font-weight: 900; font-stretch: 70%; }
-.me-tres small { font-size: 13px; color: rgba(255,255,255,.7); }
 .me-baja { margin: 18px 0 0; display: flex; justify-content: center; color: rgba(255,255,255,.6); animation: meBaja 1.8s ease-in-out 2s infinite; }
 @keyframes meBaja { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
 /* Días */
@@ -3387,8 +3379,6 @@ button.chip-reloj { cursor: pointer; }
 @keyframes meCelda { from { opacity: 0; transform: scale(.6); } }
 .me-cal button.fue:active { transform: scale(.9); }
 .me-cal button.elegido { box-shadow: 0 0 0 2px var(--b, #101114), 0 0 0 4px #f4f3ee; }
-.me-cal-veces { text-align: center; font-size: 18px; font-weight: 900; font-stretch: 70%; color: var(--luz); }
-.me-cal-veces.cero { color: rgba(255,255,255,.25); font-weight: 600; }
 .me-det { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.06); box-shadow: inset 4px 0 0 var(--luz); animation: spSube .35s cubic-bezier(.23, 1, .32, 1) both; }
 .me-det > div { display: grid; gap: 3px; min-width: 0; }
 .me-det b { font-size: 15px; } .me-det small { font-size: 12px; color: rgba(255,255,255,.65); }
@@ -3547,7 +3537,6 @@ button.chip-reloj { cursor: pointer; }
 /* El calendario: la copa del día con récord y el rótulo de las veces */
 .me-cal button { position: relative; }
 .me-cal-copa { position: absolute; top: 3px; right: 3px; color: #6b5216; }
-.me-cal-veces-cab { font-size: 11px !important; }
 @media (prefers-reduced-motion: reduce) {
   .jg-estallido i, .jg-vuelta-cara, .jg-ruleta.gira, .me-auto, .me-auto .rueda, .me-levantar-barra, .jg-vuelta-cara.dorso { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
@@ -5318,9 +5307,6 @@ button.foco-campo-rotulo:active { background: var(--velo); }
 /* Lo que el ticket dibuja, impreso en el papel con el color del día: una raya
    del volumen de cada ejercicio, las columnas de tus últimas veces (la de hoy
    en el color del día) y el reparto por región. */
-.ticket-ejercicio + .ticket-ejercicio { margin-top: 1px; }
-.ticket-raya { display: block; height: 4px; margin: 4px 0 6px; border-radius: 2px; background: #e4e4df; overflow: hidden; }
-.ticket-raya i { display: block; height: 100%; border-radius: inherit; background: color-mix(in oklab, var(--dia) 58%, #f3f3ef); }
 .ticket-subtitulo { margin-bottom: 8px; font-size: 13px; font-weight: 700; color: #4a4a4e; }
 .ticket-columnas { display: flex; align-items: flex-end; gap: 8px; height: 96px; padding: 0 2px; }
 .ticket-columna { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
@@ -8515,11 +8501,6 @@ button.foco-ref { touch-action: manipulation; user-select: none; -webkit-user-se
 }
 
 /* EL TICKET: la hora de entrada y la de salida, como el de un estacionamiento. */
-.ticket-horario { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.ticket-horario p { display: grid; gap: 1px; }
-.ticket-horario p:last-child { text-align: right; }
-.ticket-horario small { font-size: 12px; color: #6b6b70; }
-.ticket-horario b { font-size: 24px; font-weight: 800; font-stretch: 78%; line-height: 1.05; color: #1d1d1f; }
 .ticket-titulo .campana-icono { flex: none; }
 
 /* EL CUADERNO: renglones de 30 px, el margen del color del día, los
@@ -13218,8 +13199,8 @@ function objetivoDeSerie(exercise, setIndex, logs, weekInCycle, settings, unit, 
 // "0 % de volumen que tu último Push").
 function textoVsUltima({ pct, dia }) {
   const n = Math.round(Math.abs(Number(pct) || 0));
-  if (n === 0) return `El mismo volumen que tu último ${dia}`;
-  return `${n} % ${pct > 0 ? "más" : "menos"} volumen que tu último ${dia}`;
+  if (n === 0) return `Igual que tu último ${dia}`;
+  return `${n} % ${pct > 0 ? "más" : "menos"} que tu último ${dia}`;
 }
 function textoDuracion(min) {
   if (min == null || min < 1) return null;
@@ -13231,10 +13212,6 @@ function diaDelTicket(iso) {
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}`;
 }
 const horaDelTicket = (iso) => (iso ? horaAR(iso) : "");
-function fechaDelTicket(iso) {
-  if (!iso) return "";
-  return `${diaDelTicket(iso)}, ${horaDelTicket(iso)}`;
-}
 
 // EL TICKET DE UNA SESIÓN: lo que imprime SessionSummaryModal. Lo arma App
 // al terminar (armarResumenSesion) y el Historial para volver a verlo
@@ -13423,7 +13400,7 @@ function SessionSummaryModal({ resumen, onClose }) {
                 <div className="ticket-records">
                   <p><IconoCampana size={14} className="campana-icono" /> {resumen.prs.length === 1 ? "Récord nuevo" : `${resumen.prs.length} récords nuevos`}</p>
                   {resumen.prs.slice(0, detalle ? undefined : 3).map((pr) => (
-                    <p key={pr.id} className="ticket-fila"><span>{pr.nombre}</span><span>{pr.marca.replace("×", " × ")}</span></p>
+                    <p key={pr.id} className="ticket-fila"><span>{pr.nombre}</span><span>{pr.marca.replace("×", " × ").replace(/(\d)(kg|lbs?)$/, "$1 $2")}</span></p>
                   ))}
                 </div>
               )}
@@ -13496,27 +13473,11 @@ function dibujarTicket(ctx, W, H, resumen, unit) {
   const F = "'Mona Sans Variable', system-ui, sans-serif";
   const u = weightLabel(unit);
   const PAPEL = "#f3f3ef", TINTA = "#1d1d1f";
-  const dia = /^#[0-9a-f]{6}$/i.test(resumen.color || "") ? resumen.color : "#14B8A6";
-  // Los mismos tonos que el ticket de la pantalla (el canvas no entiende
-  // color-mix en todos los teléfonos): el color del día con tinta y con papel.
-  const rgb = (c) => `rgb(${c.join(",")})`;
-  const tonos = [rgb(mezclarHex(dia, TINTA, 0.75)), rgb(mezclarHex(dia, PAPEL, 0.58)), rgb(mezclarHex(dia, PAPEL, 0.34)), "#cfcfca"];
   const fondoTicket = COLORES_COMPARTIR.naranja; drawShareCardBase(ctx, W, H, fondoTicket);
   const lineas = (resumen.lineas || []).slice(0, 6);
-  const maxLinea = Math.max(1, ...lineas.map((l) => l.volumen || 0));
   const prs = (resumen.prs || []).slice(0, 3);
-  const historial = (resumen.historialDia || []).slice(-6);
-  const maxHist = Math.max(1, ...historial.map((h) => h.volumen));
-  const regiones = (resumen.regiones || []).slice(0, 4);
-  const totalReg = regiones.reduce((t, r) => t + r.series, 0) || 1;
-  const faltaron = (resumen.faltaron || []).slice(0, 4);
-  let conHist = historial.length > 1, conReg = regiones.length > 1;
   const px = 64, pw = W - 128;
-  // Lo que ocupa cada parte, hasta el código de barras y un margen abajo.
-  const medir = () => 600 + (resumen.entrada ? 92 : 0) + lineas.length * 48 + (conHist ? 310 : 0) + (conReg ? 170 : 0) + (prs.length ? 76 + prs.length * 34 : 0) + (faltaron.length ? 70 + faltaron.length * 34 : 0);
-  // Si no entra en la imagen, primero se va el reparto y después las columnas.
-  if (medir() > H - 150) conReg = false;
-  if (medir() > H - 150) conHist = false;
+  const medir = () => 640 + lineas.length * 40 + (prs.length ? 70 + prs.length * 36 : 0);
   // El alto exacto del papel: se dibuja una vez en borrador para medirlo
   // (27/11: con las secciones nuevas, la cuenta a ojo cortaba el código de
   // barras o dejaba papel en blanco) y después de verdad.
@@ -13537,107 +13498,28 @@ function dibujarTicket(ctx, W, H, resumen, unit) {
       ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "left"; ctx.fillText(izq, px + 26, y);
       if (!der) return;
       ctx.textAlign = "right"; ctx.fillText(der, px + pw - 26, y);
-      const a = ctx.measureText(der).width;
-      ctx.textAlign = "left";
-      const b = Math.min(ctx.measureText(izq).width, pw * 0.6);
-      ctx.strokeStyle = "#bdbdb8"; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(px + 34 + b, y - 5); ctx.lineTo(px + pw - 34 - a, y - 5); ctx.stroke(); ctx.setLineDash([]);
     };
     const corte = () => { y += 10; ctx.strokeStyle = "#b9b9b4"; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.moveTo(px + 22, y); ctx.lineTo(px + pw - 22, y); ctx.stroke(); ctx.setLineDash([]); y += 34; };
-    // El rótulo de cada sección, impreso en negativo (27/11).
-    const seccion = (t, estilo = "") => {
-      y += 4;
-      const fondo = estilo === "record" ? "#e8c36a" : estilo === "falta" ? null : TINTA;
-      ctx.beginPath(); ctx.roundRect(px + 20, y - 22, pw - 40, 32, 4);
-      if (fondo) { ctx.fillStyle = fondo; ctx.fill(); } else { ctx.strokeStyle = TINTA; ctx.lineWidth = 2; ctx.stroke(); }
-      ctx.font = `800 17px ${F}`; ctx.fillStyle = estilo === "record" ? "#1c1505" : estilo === "falta" ? TINTA : PAPEL; ctx.textAlign = "center";
-      ctx.fillText(t, W / 2, y); y += 40;
-    };
     const corto = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}.` : t);
-    centro("Modus Fit", `800 40px ${F}`, TINTA); y += 32;
-    centro(resumen.entrada ? diaDelTicket(resumen.fecha) : fechaDelTicket(resumen.fecha), `500 19px ${F}`, "#6b6b70"); y += 16;
-    corte();
-    if (resumen.entrada) {
-      ctx.font = `500 17px ${F}`; ctx.fillStyle = "#6b6b70";
-      ctx.textAlign = "left"; ctx.fillText("Entrada", px + 26, y);
-      ctx.textAlign = "right"; ctx.fillText("Salida", px + pw - 26, y);
-      y += 36;
-      ctx.font = `800 34px ${F}`; ctx.fillStyle = TINTA;
-      ctx.textAlign = "left"; ctx.fillText(horaDelTicket(resumen.entrada), px + 26, y);
-      ctx.textAlign = "right"; ctx.fillText(horaDelTicket(resumen.salida), px + pw - 26, y);
-      y += 6;
-      corte();
-    }
-    fila(`${resumen.dia || "Entrenamiento"}${resumen.descarga ? " · descarga" : ""}`, textoDuracion(resumen.minutos) || "", `700 24px ${F}`); y += 38;
-    seccion("Lo que hiciste");
-    lineas.forEach((l) => {
-      fila(corto(l.nombre, 24), `${l.series} ${l.series === 1 ? "serie" : "series"}`); y += 12;
-      ctx.fillStyle = tonos[1];
-      ctx.beginPath(); ctx.roundRect(px + 26, y, Math.max(8, ((l.volumen || 0) / maxLinea) * (pw - 52)), 6, 3); ctx.fill();
-      y += 36;
-    });
-    seccion("Total");
-    fila("Series", String(resumen.series)); y += 34;
-    fila("Ejercicios", faltaron.length ? `${resumen.ejercicios} de ${resumen.ejercicios + (resumen.faltaron || []).length}` : String(resumen.ejercicios)); y += 38;
-    fila("Volumen", `${miles(kgToDisplay(resumen.volumen, unit))} ${u}`, `800 27px ${F}`, TINTA); y += 18;
+    // Lo mismo que el ticket de la pantalla (28/12): el día, el número grande,
+    // los récords y los ejercicios. Nada más.
+    y += 6;
+    centro(corto(resumen.dia || "Entrenamiento", 20), `800 44px ${F}`, TINTA); y += 34;
+    centro(`${resumen.descarga ? "Descarga · " : ""}${diaDelTicket(resumen.fecha)}${textoDuracion(resumen.minutos) ? ` · ${textoDuracion(resumen.minutos)}` : ""}`, `500 19px ${F}`, "#6b6b70"); y += 116;
+    centro(resumen.volumen > 0 ? miles(kgToDisplay(resumen.volumen, unit)) : String(resumen.series), `850 112px ${F}`, TINTA); y += 40;
+    centro(resumen.volumen > 0 ? `${u} levantados` : "series", `650 24px ${F}`, "#4a4a4e"); y += 24;
     if (prs.length) {
-      y += 22;
-      seccion(prs.length === 1 ? "Récord de la sesión" : "Récords de la sesión", "record");
-      prs.forEach((pr) => { fila(corto(pr.nombre, 22), pr.marca.replace("×", " × "), `600 21px ${F}`, "#8a6a14"); y += 34; });
-    }
-    if (conHist) {
-      y += 22;
-      seccion(`Tus últimos ${resumen.dia || "entrenamientos"}`);
-      y -= 18;
-      const altoCol = 120, base = y + 28 + altoCol;
-      const paso = (pw - 52) / historial.length, ancho = Math.min(64, paso * 0.62);
-      historial.forEach((h, i) => {
-        const cx = px + 26 + paso * i + paso / 2;
-        const hh = Math.max(6, (h.volumen / maxHist) * altoCol);
-        ctx.fillStyle = h.hoy ? tonos[0] : tonos[3];
-        ctx.beginPath(); ctx.roundRect(cx - ancho / 2, base - hh, ancho, hh, [5, 5, 0, 0]); ctx.fill();
-        ctx.textAlign = "center";
-        if (h.hoy) { ctx.font = `700 18px ${F}`; ctx.fillStyle = TINTA; ctx.fillText(miles(kgToDisplay(h.volumen, unit)), cx, base - hh - 10); }
-        ctx.font = `${h.hoy ? 700 : 500} 17px ${F}`; ctx.fillStyle = h.hoy ? TINTA : "#6b6b70";
-        ctx.fillText(h.hoy && h.fecha === todayStr() ? "Hoy" : `${Number(h.fecha.slice(8, 10))}/${Number(h.fecha.slice(5, 7))}`, cx, base + 26);
-      });
-      y = base + 62;
-      if (resumen.vsUltima) { centro(textoVsUltima(resumen.vsUltima), `600 19px ${F}`, "#4a4a4e"); }
+      const alto = 52 + prs.length * 36;
       y += 14;
+      ctx.fillStyle = "#f0dfac"; ctx.beginPath(); ctx.roundRect(px + 20, y, pw - 40, alto, 16); ctx.fill();
+      y += 36; ctx.font = `800 21px ${F}`; ctx.fillStyle = "#3a2a07"; ctx.textAlign = "left";
+      ctx.fillText(resumen.prs.length === 1 ? "Récord nuevo" : `${resumen.prs.length} récords nuevos`, px + 38, y);
+      prs.forEach((pr) => { y += 36; ctx.font = `600 21px ${F}`; ctx.textAlign = "left"; ctx.fillText(corto(pr.nombre, 20), px + 38, y); ctx.textAlign = "right"; ctx.fillText(pr.marca.replace("×", " × ").replace(/(\d)(kg|lbs?)$/, "$1 $2"), px + pw - 38, y); });
+      y += 24;
     }
-    if (conReg) {
-      y += 4;
-      seccion("Dónde fue el trabajo");
-      y -= 18;
-      y += 6;
-      let x = px + 26;
-      const total = pw - 52 - (regiones.length - 1) * 4;
-      regiones.forEach((r, i) => {
-        const w = (r.series / totalReg) * total;
-        ctx.fillStyle = tonos[i];
-        ctx.beginPath(); ctx.roundRect(x, y, w, 16, i === 0 ? [8, 0, 0, 8] : i === regiones.length - 1 ? [0, 8, 8, 0] : 0); ctx.fill();
-        x += w + 4;
-      });
-      y += 48;
-      let lx = px + 26;
-      ctx.font = `500 18px ${F}`; ctx.textAlign = "left";
-      regiones.forEach((r, i) => {
-        const t = `${r.nombre} ${Math.round((r.series / totalReg) * 100)} %`;
-        ctx.fillStyle = tonos[i]; ctx.beginPath(); ctx.arc(lx + 6, y - 6, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#4a4a4e"; ctx.fillText(t, lx + 18, y);
-        lx += 18 + ctx.measureText(t).width + 22;
-      });
-      y += 30;
-    }
-    if (faltaron.length) {
-      y += 14;
-      seccion("Quedó sin hacer", "falta");
-      faltaron.forEach((f) => {
-        fila(corto(f.nombre, 24), `${f.series} ${f.series === 1 ? "serie" : "series"}`, `500 21px ${F}`, "#8d8d92");
-        const w = Math.min(ctx.measureText(corto(f.nombre, 24)).width, pw * 0.6);
-        ctx.strokeStyle = "#8d8d92"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px + 26, y - 7); ctx.lineTo(px + 26 + w, y - 7); ctx.stroke();
-        y += 34;
-      });
-    }
+    corte(); y += 4;
+    lineas.forEach((l) => { fila(corto(l.nombre, 28), `${l.series} ${l.series === 1 ? "serie" : "series"}`); y += 40; });
+    y -= 14;
     corte();
     centro("Gracias por entrenar. Volvé pronto.", `500 19px ${F}`, "#6b6b70"); y += 26;
     const barras = codigoDeBarras(`${resumen.fecha}${resumen.volumen}${resumen.series}`);
@@ -14994,8 +14876,6 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const mesNombre = capitalizar(NOMBRES_MES[m0]);
   const mesAntes = NOMBRES_MES[(m0 + 11) % 12];
   const autos = Math.round((data.volumen || 0) / 1500);
-  const totalRecords = data.records || 0;
-  const levantado = pesoGrande(data.volumen || 0, unit);
   const est = data.estrella;
   const kgEst = est?.mejor?.kg ? Math.round(kgToDisplay(est.mejor.kg, unit) * 10) / 10 : 0;
   const porDia = data.porDiaSemana || [];
