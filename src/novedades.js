@@ -45,8 +45,9 @@ export const HISTORIAL = [
   { n: 28, fecha: "2026-12-23", clave: "alternar", peso: 2, f: "marcas", t: "La vez pasada o tu récord", di: "Tocá esta marca y pasa a tu récord. ¿Está mal? Mantenelo apretado y lo corregís." },
   { n: 29, fecha: "2026-12-28", clave: "candado", peso: 1, f: "iniciar", t: "Primero, iniciar la sesión", di: "Si anotás sin iniciar la sesión, te llevo al botón. Lo que escribiste no se pierde." },
   { n: 30, fecha: "2026-12-28", clave: "avisosdiseno", peso: 2, f: "avisos", para: (c) => c.android, t: "Las notificaciones, con otro diseño", di: "Actualizá la app desde Google Play y tus avisos llegan con diseño nuevo." },
-  { n: 31, fecha: "2026-12-28", clave: "widgetkettle", peso: 1, f: "widgets", para: (c) => c.android, t: "Mis consejos, en el widget", di: "Actualizá la app y deslizá mi widget hacia arriba: hay más de un consejo." },
+  { n: 31, fecha: "2026-12-28", clave: "widgetkettle", peso: 1, f: "widgets", para: (c) => c.android, t: "Mis consejos, en el widget", di: "Actualizá la app y tocá lo que digo en mi widget: hay más de un consejo." },
   { n: 32, fecha: "2026-12-28", clave: "balanza", peso: 2, f: "balance", t: "La balanza, a tu elección", di: "Tocá un lado de la balanza y elegí qué comparar: un músculo o medio cuerpo." },
+  { n: 33, fecha: "2026-12-28", clave: "calendario", peso: 1, f: "historial", t: "El calendario, otra vez de papel", di: "Cada día que viniste lleva el color de lo que hiciste. Tocalo y te cuento." },
 ];
 
 const ultimo = (h) => h.reduce((m, x) => Math.max(m, x.n), 0);

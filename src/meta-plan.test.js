@@ -18,7 +18,7 @@ const codigo = [
   tomar("function applyProgressionToRoutine(", "/* ===="),
   "return { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan, applyWeeklyPlanToRoutine };",
 ].join("\n");
-const deps = { ladosDeMeta, huboParon, menosReps, vueltaDeParon, ultimaVezDe, fechasDelEjercicio, siguientePaso, redondearConReps, estimate1RM, todayStr, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, displayToKg, kgToDisplay };
+const deps = { ladosDeMeta, huboParon, menosReps, vueltaDeParon, ultimaVezDe, fechasDelEjercicio, siguientePaso, redondearConReps, estimate1RM, todayStr, hoyEntrenando: todayStr, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, displayToKg, kgToDisplay };
 const { metaDeHoy, textoDeMeta, applyProgressionToRoutine, summarizeRoutinePlan, planesParaSeguir, setExercisePlanPaused, removeExercisePlan, applyWeeklyPlanToRoutine } = new Function(...Object.keys(deps), codigo)(...Object.values(deps));
 
 const plan = { repRange: "8-10", plannedAt: 1, plannedProgression: [{ week: 1, kg: 60, reps: 8 }, { week: 2, kg: 60, reps: 9 }] };

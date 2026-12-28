@@ -186,22 +186,26 @@ export const CSS_HISTORIAL_EVOLUCION = `
 .chequeo .chequeo-pasos, .chequeo .chequeo-tabla, .chequeo .chequeo-lista, .recuadro-hundido { background: var(--panel-sunken); }
 .chequeo .chequeo-anotar { background: var(--surface-2); }
 .light-mode .rango-escena, .light-mode .mes, .light-mode .ev-escena, .light-mode .chequeo :is(.chequeo-pasos, .chequeo-tabla, .chequeo-lista), .light-mode .recuadro-hundido { box-shadow: inset 0 1px 2px rgba(20, 24, 34, .06), inset 0 0 0 1px var(--hairline); }
-/* EL MES, en el mismo recuadro oscuro que Rango y Evolución (23/12, pedido:
-   "el mismo formato que rango, más oscuro todavía, no clarito"). */
-.mes { --mes-fondo: var(--panel-sunken); --mes-hueco: var(--surface-2); --mes-tinta: var(--text-strong); --mes-suave: var(--text-muted); padding: 14px 14px 16px; background: var(--mes-fondo); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.light-mode .mes { --mes-hueco: #e3e4e2; }
+/* EL MES, DE PAPEL (28/12, pedido: "está muy chillón, capaz podamos volver al
+   calendario de papel de antes, pero adaptado"): el cartón de la tarjeta de
+   asistencia, impreso, con cada día teñido con la tinta apagada de lo que
+   hiciste. Es papel también en oscuro, un poco más bajo. Sin letra a mano ni
+   perforaciones, y con las esquinas de las demás piezas de Progreso. */
+.mes { --papel: #d8d3c5; --papel2: #cec8b8; --mes-fondo: var(--papel); --mes-tinta: #2b2823; --mes-suave: #5d5547; --mes-raya: rgba(80, 68, 50, .24); padding: 14px 14px 16px; background: radial-gradient(rgba(110, 90, 60, .07) .7px, transparent 1px) 0 0 / 5px 5px, linear-gradient(var(--papel), var(--papel2)); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.light-mode .mes { --papel: #f1ede2; --papel2: #e9e4d6; }
+.mes, .light-mode .mes { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 1px 3px rgba(0, 0, 0, .22); }
 .mes-cabeza { display: flex; align-items: center; justify-content: space-between; }
 .mes-cabeza p { flex: 1; text-align: center; white-space: nowrap; font-size: 16px; font-weight: 800; color: var(--mes-tinta); }
-.mes-cabeza button { width: 44px; height: 44px; color: var(--mes-tinta); background: var(--mes-hueco); } .mes-cabeza button:disabled { opacity: .35; }
-.mes-letras, .mes-grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.mes-cabeza button { width: 44px; height: 44px; color: var(--mes-tinta); background: transparent; box-shadow: inset 0 0 0 1.5px var(--mes-raya); } .mes-cabeza button:disabled { opacity: .35; }
+.mes-letras, .mes-grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .mes-letras { padding: 10px 0 8px; text-align: center; font-size: 12px; font-weight: 600; color: var(--mes-suave); }
 .mes-grilla { animation: mesEntra var(--dur-chico) var(--sale); }
 @keyframes mesEntra { from { opacity: 0; } }
-.mes-dia { --lleno: color-mix(in oklab, var(--dia) 70%, #a3a5ab); --lleno2: color-mix(in oklab, var(--dia2) 70%, #a3a5ab); min-width: 0; height: 44px; display: grid; place-items: center; border-radius: 12px; font-size: 15px; font-weight: 500; color: var(--mes-suave); background: var(--mes-hueco); }
-.mes-dia.futuro { background: transparent; }
-.mes-dia.fue { font-size: 16px; font-weight: 800; color: #0f1012; background: var(--lleno); }
+.mes-dia { --lleno: color-mix(in oklab, var(--dia) 37%, var(--papel)); --lleno2: color-mix(in oklab, var(--dia2) 37%, var(--papel)); min-width: 0; height: 44px; display: grid; place-items: center; border-radius: 8px; font-size: 15px; font-weight: 550; color: var(--mes-suave); box-shadow: inset 0 0 0 1px var(--mes-raya); }
+.mes-dia.futuro { opacity: .75; box-shadow: none; }
+.mes-dia.fue { font-size: 16px; font-weight: 800; color: #201d19; background: var(--lleno); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--dia) 45%, rgba(70, 58, 40, .35)); }
 .mes-dia.dos { background: linear-gradient(135deg, var(--lleno) 50%, var(--lleno2) 50%); }
-.mes-dia.hoy { box-shadow: 0 0 0 2px var(--mes-fondo), 0 0 0 4px var(--mes-tinta); }
+.mes-dia.hoy { box-shadow: inset 0 0 0 2px var(--mes-tinta); }
 .mes-dia.hoy:not(.fue) { font-weight: 800; color: var(--mes-tinta); }
 button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active { transform: scale(.93); }
 .mes button:focus-visible { outline: 2px solid var(--mes-tinta); outline-offset: 2px; }
