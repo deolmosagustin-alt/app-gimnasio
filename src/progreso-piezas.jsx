@@ -31,6 +31,9 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
   const nuevos = filas.filter((f) => f.nuevo);
   const records = lineas.filter((f) => f.esRecord).length;
   const [sel, setSel] = useState(null);
+  // Los tres primeros, y el resto a un toque (28/12, pedido: "más simples").
+  const [todos, setTodos] = useState(false);
+  const verTodos = (n) => !todos && n > 3 && <button className="enlace-suave abanico-todos" onClick={() => setTodos(true)}>Ver los {n} ejercicios</button>;
   const elegida = lineas.find((f) => f.id === sel) || lineas[0];
   const u = unidad === "lbs" ? "lb" : "kg";
   const marca = (m, corporal, conUnidad = true) => (corporal ? `${m.reps} reps` : `${m.reps} × ${coma(kgToDisplay(m.kg, unidad))}${conUnidad ? ` ${u}` : ""}`);
@@ -42,8 +45,9 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
       <div className="abanico">
         <div className="abanico-titular"><b className="num-display">{nuevos.length}</b><span>{nuevos.length === 1 ? "primera marca" : "primeras marcas"}<small>El próximo ciclo vas a ver cuánto subiste</small></span></div>
         <ul className="abanico-lista">
-          {nuevos.map((f) => <li key={f.id} className="abanico-fila"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-marca num-display">{marca(f.ahora, f.corporal)}</span></li>)}
+          {nuevos.slice(0, todos ? undefined : 3).map((f) => <li key={f.id} className="abanico-fila"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-marca num-display">{marca(f.ahora, f.corporal)}</span></li>)}
         </ul>
+        {verTodos(nuevos.length)}
       </div>
     );
   }
@@ -60,7 +64,7 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
         <Cambio valor={elegida.cambio} />
       </div>
       <ul className="abanico-lista" aria-label="Ejercicios">
-        {lineas.map((f) => (
+        {lineas.slice(0, todos ? undefined : 3).map((f) => (
           <li key={f.id}>
             <button aria-pressed={f === elegida} onClick={() => setSel(f.id)} className={`abanico-fila ${f === elegida ? "activa" : ""}`}>
               <span className="abanico-nombre">{f.nombre}{f.esRecord && <span className="sr-only">, récord</span>}</span>
@@ -68,10 +72,11 @@ export function CicloAbanico({ logs, fechas, unidad = "kg", nombreDe }) {
             </button>
           </li>
         ))}
-        {nuevos.map((f) => (
+        {(todos || lineas.length < 3) && nuevos.map((f) => (
           <li key={f.id} className="abanico-fila"><span className="abanico-nombre">{f.nombre}</span><span className="abanico-cambio">nuevo</span></li>
         ))}
       </ul>
+      {verTodos(lineas.length + (lineas.length < 3 ? 0 : nuevos.length))}
     </div>
   );
 }
@@ -479,6 +484,7 @@ export const CSS_PROGRESO = `
 .abanico-cambio.sube { color: #4ade80; background: color-mix(in oklab, #4ade80 13%, transparent); }
 .light-mode .abanico-cambio.sube { color: #15803d; background: color-mix(in oklab, #16a34a 12%, transparent); }
 .abanico-foco.record .abanico-cambio { color: var(--record); background: color-mix(in oklab, var(--record) 15%, transparent); }
+.abanico-todos { justify-self: center; min-height: 44px; }
 .abanico-lista { border-radius: 18px; background: var(--surface-2); box-shadow: var(--placa-canto); overflow: hidden; }
 .abanico-lista li + li { box-shadow: inset 0 1px 0 var(--hairline); }
 .abanico-fila { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; text-align: left; }

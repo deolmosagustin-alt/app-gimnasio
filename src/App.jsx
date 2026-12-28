@@ -3340,7 +3340,7 @@ button.chip-reloj { cursor: pointer; }
 .me-franja:first-of-type { margin-top: 0; clip-path: none; }
 .me-franja::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .12; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
 .me-curvas { position: absolute; inset: -10%; width: 120%; height: 120%; pointer-events: none; }
-.me-curvas path { fill: none; stroke: color-mix(in oklab, var(--luz) 40%, transparent); stroke-width: .35; opacity: 0; transform-origin: 50% 50%; transform-box: view-box; }
+.me-curvas path { fill: none; stroke: color-mix(in oklab, var(--luz) 13%, transparent); stroke-width: .35; opacity: 0; transform-origin: 50% 50%; transform-box: view-box; }
 .me-franja.vista .me-curvas path { animation: meCurva 1.4s cubic-bezier(.23, 1, .32, 1) calc(var(--k) * 70ms) forwards, meRespira 9s ease-in-out calc(1.4s + var(--k) * 70ms) 2 alternate; }
 @keyframes meCurva { from { opacity: 0; transform: scale(.7); } to { opacity: .8; transform: scale(1); } }
 @keyframes meRespira { from { transform: scale(1) rotate(0); } to { transform: scale(1.05) rotate(3deg); } }
@@ -3372,7 +3372,9 @@ button.chip-reloj { cursor: pointer; }
 /* Días */
 .me-dias { --b: #0b0c0f; --luz: color-mix(in oklab, var(--mes) 45%, white); }
 .me-cal { display: grid; gap: 0; }
-.me-cal-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 28px; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); }
+.me-portada-dato { margin: 6px 0 0; font-size: 20px; font-weight: 700; color: rgba(255,255,255,.8); }
+.me-portada-dato b { font-size: 40px; font-weight: 900; font-stretch: 70%; color: #fff; }
+.me-cal-fila { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); }
 .me-cal-fila.cab { border-top: 0; padding-bottom: 8px; }
 .me-cal-fila.cab small { text-align: center; font-size: 11px; font-weight: 750; color: rgba(255,255,255,.45); }
 .me-cal button, .me-cal-vacio { aspect-ratio: 1; border-radius: 12px; }
@@ -5289,12 +5291,20 @@ button.foco-campo-rotulo:active { background: var(--velo); }
   background: linear-gradient(135deg, #f3f3ef 6px, transparent 0) 0 0 / 12px 12px repeat-x, linear-gradient(-135deg, #f3f3ef 6px, transparent 0) 0 0 / 12px 12px repeat-x;
 }
 @keyframes ticketSale { from { transform: translateY(-100%); } to { transform: none; } }
-.ticket-marca { text-align: center; font-size: 1.5rem; font-weight: 800; font-stretch: 80%; letter-spacing: -0.01em; color: #1d1d1f; }
+.ticket-marca { text-align: center; font-size: 1.75rem; line-height: 1.05; overflow-wrap: anywhere; font-weight: 800; font-stretch: 80%; letter-spacing: -0.01em; color: #1d1d1f; }
 .ticket-fecha { margin-top: 2px; text-align: center; font-size: 13px; color: #6b6b70; }
 .ticket-papel hr { margin: 12px 0; border: 0; border-top: 1.5px dashed #b9b9b4; }
-.ticket-fila { display: flex; align-items: baseline; gap: 6px; margin-top: 5px; }
+.ticket-grande { margin: 18px 0 16px; text-align: center; color: #1d1d1f; }
+.ticket-grande b { display: block; font-size: 64px; line-height: .9; font-weight: 850; letter-spacing: -.02em; }
+.ticket-grande span { display: block; margin-top: 6px; font-size: 15px; font-weight: 650; color: #4a4a4e; }
+.ticket-grande p { margin-top: 8px; font-size: 13px; color: #6b6b70; }
+.ticket-records { padding: 12px 14px; border-radius: 14px; background: #f0dfac; color: #3a2a07; }
+.ticket-records > p:first-child { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 750; }
+.ticket-mas { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; margin-top: 10px; font-size: 14px; font-weight: 650; color: #4a4a4e; }
+.ticket-detalle { margin-top: 12px; padding-top: 6px; border-top: 1.5px dashed #b9b9b4; animation: fadeSlideIn .3s ease both; }
+.ticket-detalle .ticket-subtitulo { margin: 18px 0 8px; }
+.ticket-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .ticket-fila > span:first-child { min-width: 0; max-width: 64%; }
-.ticket-fila > i { flex: 1; min-width: 12px; border-bottom: 1.5px dotted #bdbdb8; transform: translateY(-4px); }
 .ticket-fila > span:last-child:not(:first-child) { flex: none; margin-left: auto; font-weight: 650; white-space: nowrap; }
 .ticket-fila.fuerte { justify-content: space-between; font-size: 15px; font-weight: 750; color: #1d1d1f; }
 .ticket-fila.total { font-size: 16px; font-weight: 800; color: #1d1d1f; }
@@ -13376,19 +13386,19 @@ function SessionSummaryModal({ resumen, onClose }) {
   useAndroidBack(onClose);
   const unit = useWeightUnit();
   const [compartir, setCompartir] = useState(false);
+  const [detalle, setDetalle] = useState(false);
   // La impresora suena mientras sale el ticket (si los sonidos están prendidos).
   useEffect(() => { sonarImpresora(18, 1.35); }, []);
   if (!resumen) return null;
   const u = weightLabel(unit);
   const lineas = resumen.lineas || [];
-  const maxLinea = Math.max(1, ...lineas.map((l) => l.volumen || 0));
   // Las últimas veces que hiciste este día, y hoy al final.
   const historial = resumen.historialDia || [];
   const maxHist = Math.max(1, ...historial.map((h) => h.volumen));
   // Dónde fue el trabajo: las series de hoy por región, cuatro a lo sumo.
   const regiones = (resumen.regiones || []).slice(0, 4);
   const totalReg = regiones.reduce((t, r) => t + r.series, 0) || 1;
-  const barras = codigoDeBarras(`${resumen.fecha}${resumen.volumen}${resumen.series}`);
+  const hayDetalle = historial.length > 1 || regiones.length > 1 || resumen.metas?.total > 0;
   // La imagen para compartir sale en un portal por debajo de este velo:
   // mientras está abierta, el ticket se esconde (sin desmontarse, así no
   // vuelve a salir de la ranura al cerrarla).
@@ -13399,87 +13409,63 @@ function SessionSummaryModal({ resumen, onClose }) {
           <div className="ticket-ranura" aria-hidden="true" />
           <div className="ticket-salida">
             <div className="ticket-papel" style={{ "--dia": resumen.color || "#14B8A6" }}>
-              <p className="ticket-marca">Modus Fit</p>
-              <p className="ticket-fecha">{resumen.entrada ? diaDelTicket(resumen.fecha) : fechaDelTicket(resumen.fecha)}</p>
-              <hr />
-              {/* La hora de entrada (la del molinete) y la de salida. */}
-              {resumen.entrada && (
-                <>
-                  <div className="ticket-horario">
-                    <p><small>Entrada</small><b>{horaDelTicket(resumen.entrada)}</b></p>
-                    <p><small>Salida</small><b>{horaDelTicket(resumen.salida)}</b></p>
-                  </div>
-                  <hr />
-                </>
-              )}
-              {/* 27/11 (pedido: "ordenar mejor y diferenciar las secciones del
-                  ticket del día"): cada parte con su rótulo impreso en negativo,
-                  como los de un ticket de caja, y en este orden: lo que hiciste,
-                  el total, los récords, contra las veces anteriores, dónde fue el
-                  trabajo y, al final, lo que quedó sin hacer. */}
-              <p className="ticket-fila fuerte"><span>{resumen.dia || "Entrenamiento"}{resumen.descarga ? " · descarga" : ""}</span>{textoDuracion(resumen.minutos) && <span>{textoDuracion(resumen.minutos)}</span>}</p>
-              <p className="ticket-seccion">Lo que hiciste</p>
-              {/* Cada ejercicio con sus series y, debajo, una raya impresa
-                  del volumen que se llevó: se ve en qué se te fue la sesión. */}
-              {lineas.map((l) => (
-                <div key={l.nombre} className="ticket-ejercicio">
-                  <p className="ticket-fila"><span>{l.nombre}</span><i aria-hidden="true" /><span>{l.series} {l.series === 1 ? "serie" : "series"}</span></p>
-                  <span className="ticket-raya" aria-hidden="true"><i style={{ width: `${Math.max(3, ((l.volumen || 0) / maxLinea) * 100)}%` }} /></span>
-                </div>
-              ))}
-              <p className="ticket-seccion">Total</p>
-              <p className="ticket-fila"><span>Series</span><i aria-hidden="true" /><span>{resumen.series}</span></p>
-              <p className="ticket-fila"><span>Ejercicios</span><i aria-hidden="true" /><span>{resumen.ejercicios}{resumen.faltaron?.length ? ` de ${resumen.ejercicios + resumen.faltaron.length}` : ""}</span></p>
-              {resumen.metas?.total > 0 && <p className="ticket-fila"><span>Metas del plan</span><i aria-hidden="true" /><span>{resumen.metas.cumplidas} de {resumen.metas.total}</span></p>}
-              {resumen.minutos > 0 && resumen.volumen > 0 && <p className="ticket-fila"><span>Por minuto</span><i aria-hidden="true" /><span>{miles(kgToDisplay(resumen.volumen / resumen.minutos, unit))} {u}</span></p>}
-              <p className="ticket-fila total"><span>Volumen</span><i aria-hidden="true" /><span>{miles(kgToDisplay(resumen.volumen, unit))} {u}</span></p>
+              {/* DE UN VISTAZO (28/12, pedido: "más fáciles de leer y más
+                  simples: es mucho número y texto"): qué hiciste, cuánto y si
+                  hubo récord. Lo demás, en "Ver el detalle". */}
+              <p className="ticket-marca">{resumen.dia || "Entrenamiento"}</p>
+              <p className="ticket-fecha">{resumen.descarga ? "Descarga · " : ""}{diaDelTicket(resumen.fecha)}{textoDuracion(resumen.minutos) ? ` · ${textoDuracion(resumen.minutos)}` : ""}</p>
+              <div className="ticket-grande">
+                <b className="num-display">{resumen.volumen > 0 ? miles(kgToDisplay(resumen.volumen, unit)) : resumen.series}</b>
+                <span>{resumen.volumen > 0 ? `${u} levantados` : resumen.series === 1 ? "serie" : "series"}</span>
+                {resumen.vsUltima && !resumen.faltaron?.length && <p>{textoVsUltima(resumen.vsUltima)}</p>}
+              </div>
               {resumen.prs.length > 0 && (
-                <>
-                  <p className="ticket-seccion record"><IconoCampana size={13} className="campana-icono" /> {resumen.prs.length === 1 ? "Récord de la sesión" : "Récords de la sesión"}</p>
-                  {resumen.prs.map((pr) => (
-                    <p key={pr.id} className="ticket-fila record"><span>{pr.nombre}</span><i aria-hidden="true" /><span>{pr.marca.replace("×", " × ")}</span></p>
+                <div className="ticket-records">
+                  <p><IconoCampana size={14} className="campana-icono" /> {resumen.prs.length === 1 ? "Récord nuevo" : `${resumen.prs.length} récords nuevos`}</p>
+                  {resumen.prs.slice(0, detalle ? undefined : 3).map((pr) => (
+                    <p key={pr.id} className="ticket-fila"><span>{pr.nombre}</span><span>{pr.marca.replace("×", " × ")}</span></p>
                   ))}
-                </>
-              )}
-              {/* Contra las últimas veces de este mismo día: columnas
-                  impresas, la de hoy en el color del día. */}
-              {historial.length > 1 && (
-                <>
-                  <p className="ticket-seccion">Tus últimos {resumen.dia || "entrenamientos"}</p>
-                  <div className="ticket-columnas" role="img" aria-label={`Volumen de las últimas ${historial.length} sesiones de ${resumen.dia || "este día"}: ${historial.map((h) => miles(kgToDisplay(h.volumen, unit))).join(", ")} ${u}`}>
-                    {historial.map((h) => (
-                      <div key={h.fecha} className={`ticket-columna ${h.hoy ? "hoy" : ""}`}>
-                        <b>{h.hoy ? miles(kgToDisplay(h.volumen, unit)) : ""}</b>
-                        <i style={{ height: `${Math.max(4, (h.volumen / maxHist) * 100)}%` }} />
-                        <span>{h.hoy && h.fecha === todayStr() ? "Hoy" : `${Number(h.fecha.slice(8, 10))}/${Number(h.fecha.slice(5, 7))}`}</span>
-                      </div>
-                    ))}
-                  </div>
-                  {resumen.vsUltima && <p className="ticket-nota">{textoVsUltima(resumen.vsUltima)}</p>}
-                </>
-              )}
-              {regiones.length > 1 && (
-                <>
-                  <p className="ticket-seccion">Dónde fue el trabajo</p>
-                  <div className="ticket-reparto" role="img" aria-label={regiones.map((r) => `${r.nombre}: ${r.series} series`).join(", ")}>
-                    {regiones.map((r, i) => <i key={r.nombre} className={`t${i}`} style={{ flexGrow: r.series }} />)}
-                  </div>
-                  <p className="ticket-reparto-leyenda" aria-hidden="true">
-                    {regiones.map((r, i) => <span key={r.nombre}><i className={`t${i}`} />{r.nombre} {Math.round((r.series / totalReg) * 100)} %</span>)}
-                  </p>
-                </>
-              )}
-              {resumen.faltaron?.length > 0 && (
-                <>
-                  <p className="ticket-seccion falta">Quedó sin hacer</p>
-                  {resumen.faltaron.map((f) => (
-                    <p key={f.id} className="ticket-fila falto"><span>{f.nombre}</span><i aria-hidden="true" /><span>{f.series} {f.series === 1 ? "serie" : "series"}</span></p>
-                  ))}
-                </>
+                </div>
               )}
               <hr />
-              <p className="ticket-gracias">Gracias por entrenar. Volvé pronto.</p>
-              <div className="ticket-codigo" aria-hidden="true">{barras.map((w, i) => <i key={i} style={{ width: w, opacity: i % 7 === 3 ? 0 : 1 }} />)}</div>
+              {lineas.map((l) => (
+                <p key={l.nombre} className="ticket-fila"><span>{l.nombre}</span><span>{l.series} {l.series === 1 ? "serie" : "series"}</span></p>
+              ))}
+              {(resumen.faltaron || []).map((f) => (
+                <p key={f.id} className="ticket-fila falto"><span>{f.nombre}</span><span>sin hacer</span></p>
+              ))}
+              {hayDetalle && !detalle && <button type="button" className="ticket-mas" onClick={() => setDetalle(true)}>Ver el detalle <ChevronDown size={15} /></button>}
+              {detalle && (
+                <div className="ticket-detalle">
+                  {resumen.entrada && <p className="ticket-fila"><span>Horario</span><span>{horaDelTicket(resumen.entrada)} a {horaDelTicket(resumen.salida)}</span></p>}
+                  <p className="ticket-fila"><span>Series</span><span>{resumen.series}</span></p>
+                  {resumen.metas?.total > 0 && <p className="ticket-fila"><span>Metas del plan</span><span>{resumen.metas.cumplidas} de {resumen.metas.total}</span></p>}
+                  {historial.length > 1 && (
+                    <>
+                      <p className="ticket-subtitulo">Tus últimos {resumen.dia || "entrenamientos"}</p>
+                      <div className="ticket-columnas" role="img" aria-label={`Volumen de las últimas ${historial.length} sesiones de ${resumen.dia || "este día"}: ${historial.map((h) => miles(kgToDisplay(h.volumen, unit))).join(", ")} ${u}`}>
+                        {historial.map((h) => (
+                          <div key={h.fecha} className={`ticket-columna ${h.hoy ? "hoy" : ""}`}>
+                            <i style={{ height: `${Math.max(4, (h.volumen / maxHist) * 100)}%` }} />
+                            <span>{h.hoy && h.fecha === todayStr() ? "Hoy" : `${Number(h.fecha.slice(8, 10))}/${Number(h.fecha.slice(5, 7))}`}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {regiones.length > 1 && (
+                    <>
+                      <p className="ticket-subtitulo">Dónde fue el trabajo</p>
+                      <div className="ticket-reparto" role="img" aria-label={regiones.map((r) => `${r.nombre}: ${r.series} series`).join(", ")}>
+                        {regiones.map((r, i) => <i key={r.nombre} className={`t${i}`} style={{ flexGrow: r.series }} />)}
+                      </div>
+                      <p className="ticket-reparto-leyenda" aria-hidden="true">
+                        {regiones.map((r, i) => <span key={r.nombre}><i className={`t${i}`} />{r.nombre} {Math.round((r.series / totalReg) * 100)} %</span>)}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <div className="ticket-botones">
@@ -14993,7 +14979,8 @@ function ResumenMes({ data, onClose, enCurso = false }) {
   const [anio, mes] = String(data.prefijo).split("-").map(Number);
   const m0 = (mes || 1) - 1;
   const porFechaDia = Object.fromEntries((data.diasDetalle || []).map((d) => [d.date, d]));
-  const [elegido, setElegido] = useState(data.mejorDia?.date || (data.diasDetalle || [])[0]?.date || null);
+  const [elegido, setElegido] = useState(null);
+  const [mas, setMas] = useState(false);
   const [abierto, setAbierto] = useState(null);
   const [raspado, setRaspado] = useState(false);
   const [diaHallado, setDiaHallado] = useState(null);
@@ -15032,38 +15019,30 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           {!enCurso && <div className="me-colgada" aria-hidden="true"><MedallaMes prefijo={data.prefijo} numero={data.dias} chica /></div>}
           <p className="me-ceja">{enCurso ? "Cómo vas" : "Tu mes"} · {anio}</p>
           <h3 className="me-titulo" style={{ "--letras": mesNombre.length }}>{mesNombre}</h3>
-          <div className="me-tres">
-            <span><b className="num-display">{data.dias}</b><small>{data.dias === 1 ? "día" : "días"}</small></span>
-            {data.volumen > 0
-              ? <span><b className="num-display">{numeroAR(levantado.valor, levantado.dec)}</b><small>{levantado.unidad}</small></span>
-              : <span><b className="num-display">{data.series}</b><small>{data.series === 1 ? "serie" : "series"}</small></span>}
-            <span><b className="num-display">{totalRecords}</b><small>{totalRecords === 1 ? "récord" : "récords"}</small></span>
-          </div>
+          <p className="me-portada-dato"><b className="num-display">{data.dias}</b> {data.dias === 1 ? "día" : "días"} en el gimnasio</p>
           <p className="me-baja" aria-hidden="true"><ChevronDown size={18} /></p>
         </Franja>
 
         <Franja clase="me-dias" derecha semilla={7} etiqueta="Los días que fuiste">
           <p className="me-frase">Fuiste <b>{data.dias} {data.dias === 1 ? "día" : "días"}</b>{ant ? <> · <span className={data.dias >= ant.dias ? "sube" : ""}>{data.dias === ant.dias ? `igual que ${mesAntes}` : `${conSigno(data.dias - ant.dias, 0)} contra ${mesAntes}`}</span></> : null}</p>
           <div className="me-cal" role="grid" aria-label={`Los días de ${NOMBRES_MES[m0]}`}>
-            <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}<small aria-hidden="true" className="me-cal-veces-cab">Veces</small></div>
+            <div className="me-cal-fila cab" role="row">{LETRAS_SEMANA.map((l, i) => <small key={i} aria-hidden="true">{l}</small>)}</div>
             {Array.from({ length: Math.ceil((vacios + total) / 7) }, (_, fila) => {
-              let veces = 0;
               const celdas = Array.from({ length: 7 }, (_, col) => {
                 const n = fila * 7 + col - vacios + 1;
                 if (n < 1 || n > total) return <span key={col} className="me-cal-vacio" />;
                 const f = `${data.prefijo}-${String(n).padStart(2, "0")}`;
                 const d = porFechaDia[f];
-                if (d) veces++;
                 return <button key={f} role="gridcell" disabled={!d} onClick={() => { haptic(8); setElegido(f); }} aria-pressed={elegido === f}
                   aria-label={d ? `${n}: ${d.etiqueta || "entrenaste"}, ${d.series} series` : `${n}: sin entrenar`}
                   className={`${d ? "fue" : ""} ${d?.records ? "con-record" : ""} ${elegido === f ? "elegido" : ""} ${f > hoy ? "futuro" : ""} ${f === hoy ? "hoy" : ""}`} style={{ "--d": `${(col + fila) * 45}ms` }}>{n}{d?.records ? <Trophy size={9} strokeWidth={2.6} className="me-cal-copa" aria-hidden="true" /> : null}</button>;
               });
-              return <div key={fila} className="me-cal-fila" role="row">{celdas}<b className={`me-cal-veces ${veces ? "" : "cero"}`} aria-label={`${veces} ${veces === 1 ? "día" : "días"} esa semana`}>{veces || "–"}</b></div>;
+              return <div key={fila} className="me-cal-fila" role="row">{celdas}</div>;
             })}
           </div>
           {sel && (
             <div key={elegido} className="me-det" aria-live="polite">
-              <div><b>{diaSemana(elegido)} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} {sel.series === 1 ? "serie" : "series"}{sel.volumen > 0 ? ` · ${volumenEnTexto(sel.volumen, unit)} ${u}` : ""}{sel.entrada ? ` · ${sel.entrada}` : ""}</small></div>
+              <div><b>{diaSemana(elegido)} {Number(elegido.slice(8, 10))}{sel.etiqueta ? ` · ${sel.etiqueta}` : ""}</b><small>{sel.series} {sel.series === 1 ? "serie" : "series"}</small></div>
               {sel.records > 0 && <span className="rec">{sel.records === 1 ? "Récord" : `${sel.records} récords`}</span>}
             </div>
           )}
@@ -15075,6 +15054,38 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
+        {marcas.length > 0 && (
+          <Franja clase="me-recs" derecha semilla={11} etiqueta="Tus récords">
+            <div className="me-recs-cab">
+              <span className="me-copa" aria-hidden="true"><Trophy size={30} /></span>
+              <p className="me-enorme num-display">{marcas.length}</p>
+            </div>
+            <p className="me-frase">{marcas.length === 1 ? "récord nuevo" : "récords nuevos"}</p>
+            {mejorMarca && (
+              <Raspadita texto="Raspá tu mejor récord" className="me-raspa" onListo={() => setRaspado(true)}>
+                <div className="me-premio">
+                  <small>Tu mejor récord del mes</small>
+                  <b>{mejorMarca.exercise}</b>
+                  <span className="num-display">{mejorMarca.reps} × {conComa(Math.round(kgToDisplay(mejorMarca.kg, unit) * 10) / 10)} <small>{u}</small></span>
+                </div>
+              </Raspadita>
+            )}
+            {(raspado || !mejorMarca) && <div className="me-lista">
+              {marcas.filter((m) => m !== mejorMarca).slice(0, mas ? 8 : 3).map((m, i) => {
+                const ab = abierto === m.exercise;
+                const kg = Math.round(kgToDisplay(m.kg, unit) * 10) / 10;
+                return (
+                  <button key={m.exercise} style={{ "--d": `${200 + i * 80}ms` }} className={ab ? "abierto" : ""} onClick={() => { haptic(8); setAbierto(ab ? null : m.exercise); }} aria-expanded={ab}>
+                    <span>{m.exercise}</span>
+                    <span className="m"><b>{m.kg > 0 ? `${m.reps} × ${conComa(kg)}` : `${m.reps} reps`}</b><small>{m.date ? fechaCorta(m.date) : ""}{m.kg > 0 ? ` · 1RM ${numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} ${u}` : ""}</small></span>
+                  </button>
+                );
+              })}
+            </div>}
+          </Franja>
+        )}
+
+        {mas && (<>
         {est && (
           <Franja clase="me-ej" derecha semilla={5} etiqueta="Tu ejercicio del mes">
             <p className="me-frase">Tu ejercicio del mes</p>
@@ -15084,6 +15095,15 @@ function ResumenMes({ data, onClose, enCurso = false }) {
               {est.primera && <span style={{ "--d": "350ms" }}><small>Primera vez</small><b>{fechaCorta(est.primera)}</b></span>}
               <span style={{ "--d": "480ms" }}><small>Días</small><b>{est.dias}</b></span>
               {kgEst > 0 && <span style={{ "--d": "610ms" }}><small>Mejor serie</small><b>{est.mejor.reps} × {conComa(kgEst)}</b></span>}
+            </div>
+          </Franja>
+        )}
+
+        {data.dias >= 3 && porDia.length === 7 && maxDia >= 2 && (
+          <Franja clase="me-cost" semilla={13} etiqueta="Qué días vas">
+            <p className="me-frase grande">{noFalla ? <>Los <b>{enPlural}</b> no fallás</> : <>Tu día: los <b>{enPlural}</b></>}</p>
+            <div className="me-barras7" aria-hidden="true">
+              {porDia.map((v, i) => <span key={i} className={i === topDia ? "top" : ""}><i style={{ "--f": v / maxDia, "--d": `${i * 60}ms` }} /><small>{LETRAS_SEMANA[i]}</small></span>)}
             </div>
           </Franja>
         )}
@@ -15117,37 +15137,6 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
-        {marcas.length > 0 && (
-          <Franja clase="me-recs" derecha semilla={11} etiqueta="Tus récords">
-            <div className="me-recs-cab">
-              <span className="me-copa" aria-hidden="true"><Trophy size={30} /></span>
-              <p className="me-enorme num-display">{marcas.length}</p>
-            </div>
-            <p className="me-frase">{marcas.length === 1 ? "récord nuevo" : "récords nuevos"}</p>
-            {mejorMarca && (
-              <Raspadita texto="Raspá tu mejor récord" className="me-raspa" onListo={() => setRaspado(true)}>
-                <div className="me-premio">
-                  <small>Tu mejor récord del mes</small>
-                  <b>{mejorMarca.exercise}</b>
-                  <span className="num-display">{mejorMarca.reps} × {conComa(Math.round(kgToDisplay(mejorMarca.kg, unit) * 10) / 10)} <small>{u}</small></span>
-                </div>
-              </Raspadita>
-            )}
-            {(raspado || !mejorMarca) && <div className="me-lista">
-              {marcas.slice(0, 5).map((m, i) => {
-                const ab = abierto === m.exercise;
-                const kg = Math.round(kgToDisplay(m.kg, unit) * 10) / 10;
-                return (
-                  <button key={m.exercise} style={{ "--d": `${200 + i * 80}ms` }} className={ab ? "abierto" : ""} onClick={() => { haptic(8); setAbierto(ab ? null : m.exercise); }} aria-expanded={ab}>
-                    <span>{m.exercise}</span>
-                    <span className="m"><b>{m.kg > 0 ? `${m.reps} × ${conComa(kg)}` : `${m.reps} reps`}</b><small>{m.date ? fechaCorta(m.date) : ""}{m.kg > 0 ? ` · 1RM ${numeroAR(kgToDisplay(estimate1RM(m.kg, m.reps), unit), 0)} ${u}` : ""}</small></span>
-                  </button>
-                );
-              })}
-            </div>}
-          </Franja>
-        )}
-
         {gente && (
           <Franja clase="me-amigos" semilla={17} etiqueta="Vos contra tus amigos">
             <p className="me-ceja">Vos contra tus amigos</p>
@@ -15155,18 +15144,12 @@ function ResumenMes({ data, onClose, enCurso = false }) {
           </Franja>
         )}
 
-        {data.dias >= 3 && porDia.length === 7 && maxDia >= 2 && (
-          <Franja clase="me-cost" semilla={13} etiqueta="Qué días vas">
-            <p className="me-frase grande">{noFalla ? <>Los <b>{enPlural}</b> no fallás</> : <>Tu día: los <b>{enPlural}</b></>}</p>
-            <div className="me-barras7" aria-hidden="true">
-              {porDia.map((v, i) => <span key={i} className={i === topDia ? "top" : ""}><i style={{ "--f": v / maxDia, "--d": `${i * 60}ms` }} /><small>{LETRAS_SEMANA[i]}</small></span>)}
-            </div>
-          </Franja>
-        )}
+        </>)}
 
         <Franja clase="me-fin" derecha semilla={15} etiqueta="Fin">
           <p className="me-frase grande">Vamos por {NOMBRES_MES[(m0 + 1) % 12]}</p>
-          {!enCurso && <button onClick={() => setHistorias(true)} className="sp-pildora tonal"><Play size={14} fill="currentColor" /> Verlo en historias</button>}
+          {!mas && (est || pesado?.volumen > 0) && <button onClick={() => { setMas(true); requestAnimationFrame(() => document.querySelector(".me-ej, .me-cost, .me-pesado")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="sp-pildora tonal">Ver más de {NOMBRES_MES[m0]}</button>}
+          {mas && !enCurso && <button onClick={() => setHistorias(true)} className="sp-pildora tonal"><Play size={14} fill="currentColor" /> Verlo en historias</button>}
           <button onClick={onClose} className="sp-pildora">{enCurso ? "Seguir" : "Listo"}</button>
         </Franja>
       </div>
