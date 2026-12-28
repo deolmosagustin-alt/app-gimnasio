@@ -18203,7 +18203,7 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
 // tocado es estado de la barra, y el día (que es pesado) se dibuja después.
 function SelectorDias({ orden, dias, activo, sugerido, onElegir }) {
   const [tocado, setTocado] = useState(null);
-  if (tocado === activo) setTocado(null);
+  if (tocado !== null && tocado === activo) setTocado(null);
   const elegido = tocado && orden.includes(tocado) ? tocado : activo;
   const indice = orden.indexOf(elegido);
   const { minHeight } = dayTabTextSizing(orden.length);

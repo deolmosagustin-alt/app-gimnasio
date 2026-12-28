@@ -10,6 +10,10 @@ if (vacio) Object.assign(P[n], { logs: {}, trainingSessions: [] });
 D.gym_profiles_v2 = JSON.stringify(P); D.modusfit_guardado_en = new Date().toISOString();
 const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await c.newPage();
 p.on("console", (m) => { if (m.text().startsWith("DBG")) console.log("   ", m.text()); });
+// El reloj, al día siguiente del último del perfil de muestra: con la fecha de hoy salen el
+// cartel del ciclo y los resúmenes, y la prueba se quedaba cerrándolos.
+const ULT = [...D.gym_profiles_v2.matchAll(/"date":"(\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]).sort().at(-1);
+await p.addInitScript((f) => { const O = Date, off = new O(`${f}T19:00:00`).getTime() + 86400000 - O.now(); window.Date = class extends O { constructor(...a) { if (a.length) super(...a); else super(O.now() + off); } static now() { return O.now() + off; } }; }, ULT);
 await p.addInitScript((d) => { if (!localStorage.gym_profiles_v2) Object.entries(d).forEach(([k, v]) => localStorage.setItem(k, v)); }, D);
 await p.goto(`${url}/?pestana=rutina`); await p.locator(".dia-hero").first().waitFor({ timeout: 60000 });
 await p.addLocatorHandler(p.locator(".modal-overlay").first(), async () => { await p.locator(".modal-overlay button").first().click(); });
