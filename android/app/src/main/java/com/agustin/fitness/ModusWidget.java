@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
@@ -103,6 +104,10 @@ public abstract class ModusWidget extends AppWidgetProvider {
             Intent i = new Intent(ctx, RestTimerReceiver.class).setAction(a);
             return PendingIntent.getBroadcast(ctx, 9203 + Math.abs(cual.hashCode() % 50), i, flags);
         }
+        return PendingIntent.getActivity(ctx, 0, abrir(ctx, accion), flags);
+    }
+
+    private static Intent abrir(Context ctx, String accion) {
         Intent abrir = new Intent(ctx, MainActivity.class);
         abrir.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         if (accion != null && accion.startsWith("abrir:")) {
@@ -117,7 +122,19 @@ public abstract class ModusWidget extends AppWidgetProvider {
             }
             abrir.setAction(MainActivity.ACCION_WIDGET).setData(u.build());
         }
-        return PendingIntent.getActivity(ctx, 0, abrir, flags);
+        return abrir;
+    }
+
+    /** El toque en los puntitos de Kettle, de ese widget. */
+    static PendingIntent otroConsejo(Context ctx, int id) {
+        Intent i = new Intent(ctx, WidgetAcciones.class).setAction(WidgetAcciones.CONSEJO).setData(Uri.parse("modusfit://consejo/" + id));
+        return PendingIntent.getBroadcast(ctx, 9204, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void pasarConsejo(Context ctx, int id) {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        WidgetAjustes.otroConsejo(ctx, id);
+        pintar(ctx, mgr, id, filaDe(mgr, id), true);
     }
 
     /** El tamaño del widget en dp, o el de la tabla si el sistema no lo dice. */
@@ -152,7 +169,9 @@ public abstract class ModusWidget extends AppWidgetProvider {
         return TABLA[4];
     }
 
-    static void pintar(Context ctx, AppWidgetManager mgr, int id, Object[] fila) {
+    static void pintar(Context ctx, AppWidgetManager mgr, int id, Object[] fila) { pintar(ctx, mgr, id, fila, false); }
+
+    private static void pintar(Context ctx, AppWidgetManager mgr, int id, Object[] fila, boolean pasa) {
         float d = ctx.getResources().getDisplayMetrics().density;
         String tipo = (String) fila[1];
         int[] dp = tamano(ctx, mgr, id, fila);
@@ -165,7 +184,15 @@ public abstract class ModusWidget extends AppWidgetProvider {
         // Los últimos siete días de los suplementos salen de las tomas del teléfono.
         if (tipo.startsWith("sup")) { try { est.put("_tomas", WidgetAcciones.tomas(ctx)); } catch (Exception e) { /* sin historia */ } }
         WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, tipo, w, h, est, hoy, WidgetAcciones.tomasDe(ctx, hoy), "descanso".equals(tipo) ? descansoVivo(ctx) : null,
-            tipo.startsWith("sup") ? lugar(ctx, mgr, id) : 0, false, WidgetAjustes.trasluz(ctx, id));
+            tipo.startsWith("sup") ? lugar(ctx, mgr, id) : "kettle".equals(tipo) ? WidgetAjustes.consejo(ctx, id) : 0, false, WidgetAjustes.trasluz(ctx, id), Build.VERSION.SDK_INT >= 31);
+        if (Build.VERSION.SDK_INT >= 31 && p.mazo != null) {
+            // Con datos nuevos se vuelve al primero, que es el que más importa.
+            if (!pasa) WidgetAjustes.primerConsejo(ctx, id);
+            // La plantilla de una colección tiene que poder completarse (FLAG_MUTABLE); el destino va fijo.
+            PendingIntent plantilla = PendingIntent.getActivity(ctx, 9205, abrir(ctx, p.raiz), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            mgr.updateAppWidget(id, KettleMazo.armar(ctx, id, p, intento(ctx, p.raiz), plantilla, WidgetAjustes.trasluz(ctx, id), WidgetAjustes.consejo(ctx, id)));
+            return;
+        }
 
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_zonas);
         v.setImageViewBitmap(R.id.modus_widget_imagen, p.bmp);
@@ -179,7 +206,7 @@ public abstract class ModusWidget extends AppWidgetProvider {
                 v.setViewVisibility(ZONAS[f][k], hay ? View.VISIBLE : View.GONE);
                 if (hay) {
                     String a = p.acciones[f * 5 + k];
-                    v.setOnClickPendingIntent(ZONAS[f][k], intento(ctx, a == null ? p.raiz : a));
+                    v.setOnClickPendingIntent(ZONAS[f][k], "consejo".equals(a) ? otroConsejo(ctx, id) : intento(ctx, a == null ? p.raiz : a));
                     v.setContentDescription(ZONAS[f][k], p.rotulos[f * 5 + k]);
                 }
             }

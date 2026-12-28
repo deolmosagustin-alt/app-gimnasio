@@ -231,5 +231,7 @@ export function sugerenciaDeKettle({ pantalla, hoy, logs, sesiones = [], modelo 
   }
   const mejor = b.sube[0];
   if (mejor && sinIr < 10) decir(["progreso"], { id: `sube:${mejor.id}:${mejor.ultima.fecha}`, texto: `${mejor.n} viene subiendo ${coma(mejor.pct)} %: ${mejor.ultima.conPeso ? "tu 1RM estimado pasó de" : "de"} ${mejor.antes} a ${mejor.ahora}.`, etiqueta: null, prioridad: 30 });
-  return xs.sort((a, c) => c.prioridad - a.prioridad)[0] || null;
+  // Lo demás que tenía para decir va en `otras` (los consejos del widget).
+  const [primera, ...otras] = xs.sort((a, c) => c.prioridad - a.prioridad);
+  return primera ? { ...primera, otras } : null;
 }

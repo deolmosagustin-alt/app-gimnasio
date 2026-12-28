@@ -22,6 +22,7 @@ public class WidgetBordesTest {
         for (String tipo : new String[]{"hoy", "descanso", "sup", "sup1", "semana", "semana:record", "semana:volumen", "kettle"}) for (int w : ws) for (int h : hs)
             for (String e : new String[]{"normal", "vacio", "largo", "sesion"}) {
                 WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.estado(e), HOY, null, null, 9, true, false);
+                if ("kettle".equals(tipo)) WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.estado(e), HOY, null, null, 0, false, true, true);
                 if ("descanso".equals(tipo)) WidgetDibujo.plano(ctx, tipo, w, h, WidgetFotosTest.base(), HOY, null, WidgetFotosTest.vivo("corre"), 0, false, false);
             }
     }

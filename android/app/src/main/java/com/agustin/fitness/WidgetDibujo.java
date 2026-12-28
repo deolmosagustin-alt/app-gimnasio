@@ -69,6 +69,14 @@ public final class WidgetDibujo {
         int cl, ct, cr, cb;                 // su caja, en px
         float cronoTam;
         int cronoColor = CLARO;
+        Mazo mazo;                          // los consejos de Kettle, para deslizar (KettleMazo)
+    }
+
+    /** Las tarjetas de Kettle, ya dibujadas, y dónde van, en px. */
+    static final class Mazo {
+        int x, y, w, h;
+        final List<Bitmap> tarjetas = new ArrayList<>();
+        final List<String> textos = new ArrayList<>();
     }
 
     static Typeface ANGOSTA, TEXTO;
@@ -197,7 +205,7 @@ public final class WidgetDibujo {
 
     /** Lo que no se separa al cambiar de renglón ("9 × 72,5 kg", "4 de 4"), con espacios duros. */
     private static String pegado(String s) {
-        return s.trim().replaceAll(" × ", "\u00A0×\u00A0").replaceAll("(\\d) (kg|lb|reps?|min|de)\\b", "$1\u00A0$2").replaceAll("(\\d\u00A0de) (\\d)", "$1\u00A0$2");
+        return s.trim().replaceAll(" × ", "\u00A0×\u00A0").replaceAll("(\\d) (kg|lb|reps?|min|de|ejercicios?|días?|semanas?)(?![\\p{L}])", "$1\u00A0$2").replaceAll("(\\d\u00A0de) (\\d)", "$1\u00A0$2");
     }
 
     /** Los renglones, parejos: el ancho más chico que no suma ninguno. */
@@ -216,7 +224,8 @@ public final class WidgetDibujo {
     private static List<String> cortar(String s, Paint p, float max) {
         List<String> out = new ArrayList<>();
         String r = "";
-        for (String palabra : pegado(s).split("\\s+")) {
+        // No "\\s": en Android también es el espacio duro, y partía lo pegado.
+        for (String palabra : pegado(s).split("[ \\t\\n]+")) {
             String t = r.isEmpty() ? palabra : r + " " + palabra;
             if (p.measureText(t) <= max || r.isEmpty()) r = t;
             else { out.add(r); r = palabra; }
@@ -275,10 +284,15 @@ public final class WidgetDibujo {
      * @param hoy     la fecha de hoy (AAAA-MM-DD); en una vista previa, la del estado de muestra
      * @param tomas   las tomas de hoy: { id: [n, t] }
      * @param vivo    el descanso en curso (Descanso.leer) o null
-     * @param indice  cuál de los suplementos le toca a un bloque suelto
+     * @param indice  cuál de los suplementos le toca a un bloque suelto, o cuál de los consejos se ve
      * @param quieto  true en una vista previa: el reloj se dibuja en la imagen
      */
     public static Plano plano(Context ctx, String tipo, int w, int h, JSONObject estado, String hoy, JSONObject tomas, JSONObject vivo, int indice, boolean quieto, boolean trasluz) {
+        return plano(ctx, tipo, w, h, estado, hoy, tomas, vivo, indice, quieto, trasluz, false);
+    }
+
+    /** @param mazo los consejos de Kettle van aparte (Plano.mazo), para deslizarlos */
+    static Plano plano(Context ctx, String tipo, int w, int h, JSONObject estado, String hoy, JSONObject tomas, JSONObject vivo, int indice, boolean quieto, boolean trasluz, boolean mazo) {
         fuentes(ctx);
         Lienzo l = new Lienzo();
         l.d = ctx.getResources().getDisplayMetrics().density;
@@ -310,7 +324,7 @@ public final class WidgetDibujo {
             Dicho k = new Dicho(estado, hoy);
             l.p.raiz = "abrir:kettle";
             l.p.dice = "Kettle: " + k.texto;
-            WidgetDiscos.kettle(l, k);
+            WidgetDiscos.kettle(l, k, indice, mazo);
         } else {
             Dia e = new Dia(estado, hoy);
             l.p.raiz = e.accion;
@@ -568,6 +582,8 @@ public final class WidgetDibujo {
     static final class Dicho {
         static final int NORMAL = 0, CONTENTO = 1, DORMIDO = 2, FUERZA = 3;
         String texto, corto;
+        /** Todo lo que tiene para decir hoy, en orden; el primero es `texto`. */
+        final List<String> textos = new ArrayList<>();
         int cara = NORMAL;
         Dicho(JSONObject estado, String hoy) {
             Dia d = new Dia(estado, hoy);
@@ -578,8 +594,20 @@ public final class WidgetDibujo {
             else if (d.descansa) { cara = DORMIDO; corto = "Hoy, descanso"; texto = "Hoy descansás" + (d.viene.isEmpty() ? "." : ". " + d.cuando + (d.faltanDias == 1 ? ", " : " toca ") + d.viene + "."); }
             else { corto = "Hoy, " + d.titulo; texto = "Hoy toca " + d.titulo + (d.cuanto().isEmpty() ? "." : ": " + d.cuanto() + "."); }
             String dicho = k == null ? "" : k.optString("texto", "").trim();
+            String delDia = texto;
             // En plena sesión manda la serie que sigue.
             if (!dicho.isEmpty() && !d.sesion) texto = dicho;
+            textos.add(texto);
+            if (d.vacio || d.sesion) return;
+            // Los demás consejos, mientras valgan: cada uno trae hasta qué día.
+            if (!textos.contains(delDia)) textos.add(delDia);
+            JSONObject todo = estado.optJSONObject("kettle");
+            JSONArray lista = todo == null ? null : todo.optJSONArray("lista");
+            for (int i = 0; lista != null && i < lista.length() && textos.size() < 5; i++) {
+                JSONObject c = lista.optJSONObject(i);
+                String t = c == null ? "" : c.optString("t", "").trim();
+                if (!t.isEmpty() && hoy.compareTo(c.optString("h", "")) <= 0 && !textos.contains(t)) textos.add(t);
+            }
         }
     }
 

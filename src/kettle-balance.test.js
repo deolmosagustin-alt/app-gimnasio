@@ -111,6 +111,11 @@ describe("sugerenciaDeKettle", () => {
     expect(de(armar({ triceps: 2, militar: (k) => 50 - k }), "rutinas").texto).toContain("Tríceps en Polea quedó sin hacer 3 de las últimas 4 veces de Empuje");
     expect(de(armar({ piernas: 5 }), "perfil", { recordatorio: false }).accion).toEqual({ type: "config_notificaciones", reminderEnabled: true });
   });
+  it("lo demás que tiene para decir va en otras, en orden", () => {
+    const s = de(armar({ piernas: 5 }), "entrenador_ia");
+    expect(s.otras.length).toBeGreaterThan(0);
+    expect([s, ...s.otras].map((x) => x.prioridad)).toEqual([s, ...s.otras].map((x) => x.prioridad).sort((a, b) => b - a));
+  });
   it("la marca mal tipeada va primero, con la pregunta armada", () => {
     const s = de(armar({ banca: (k) => (k === 1 ? 180 : 80) }), "progreso");
     expect(s.prioridad).toBe(90);

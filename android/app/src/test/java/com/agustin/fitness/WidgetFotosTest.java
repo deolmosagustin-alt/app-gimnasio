@@ -152,6 +152,41 @@ public class WidgetFotosTest {
         }
     }
 
+    /** Los consejos de Kettle: cuáles van cada día, y el mazo armado como lo recibe el sistema. */
+    @Test public void consejos() throws Exception {
+        JSONObject e = base();
+        e.getJSONObject("kettle").put("lista", new JSONArray("[{\"t\":\"Remo con barra lleva 4 semanas sin superar 8 × 72,5 kg.\",\"h\":\"2026-12-23\"},{\"t\":\"Vas 1 de 3 días esta semana.\",\"h\":\"2026-12-17\"},{\"t\":\"Tu último récord: 8 × 82,5 kg en Press Banca, el 14/12.\",\"h\":\"2026-12-23\"},{\"t\":\"Faltan 2 semanas para la descarga del ciclo.\",\"h\":\"2026-12-20\"}]"));
+        java.util.List<String> hoy = new WidgetDibujo.Dicho(e, HOY).textos;
+        assertEquals(hoy.toString(), 5, hoy.size());
+        assertEquals("Remo con barra lleva 4 semanas sin superar 8 × 72,5 kg.", hoy.get(0));
+        // Al otro día, sin abrir la app: primero lo de ese día y sin lo que venció.
+        java.util.List<String> maniana = new WidgetDibujo.Dicho(e, "2026-12-18").textos;
+        assertEquals(maniana.toString(), 4, maniana.size());
+        assertTrue(maniana.toString(), !maniana.get(0).startsWith("Remo") && !maniana.contains("Vas 1 de 3 días esta semana."));
+        // Lo que mandaba la web de antes sigue andando, y en plena sesión, una sola cosa.
+        assertEquals(2, new WidgetDibujo.Dicho(base(), HOY).textos.size());
+        e.put("ahora", estado("sesion").getJSONObject("ahora"));
+        assertEquals(1, new WidgetDibujo.Dicho(e, HOY).textos.size());
+        e.remove("ahora");
+        for (int[] t : TAM) {
+            WidgetDibujo.Plano p = WidgetDibujo.plano(ctx, "kettle", t[0] * 3, t[1] * 3, e, HOY, null, null, 0, false, false, true);
+            boolean chico = t[0] < 115 || (t[0] < 215 && t[1] < 140);
+            assertEquals(t[0] + "x" + t[1], chico, p.mazo == null);
+            for (int i = 0; i < 5; i++) dibujar("consejo" + i, "kettle", t[0], t[1], e, null, i % 2 == 1);
+            for (int i = 0; p.mazo != null && i < p.mazo.tarjetas.size(); i++) guardar("mazo-" + t[0] + "x" + t[1] + "-" + i, p.mazo.tarjetas.get(i));
+        }
+        if (android.os.Build.VERSION.SDK_INT < 31) return;
+        e.put("fecha", WidgetAcciones.hoy());
+        e.getJSONArray("agenda").getJSONObject(0).put("f", WidgetAcciones.hoy());
+        ctx.getSharedPreferences(TodayWidgetPlugin.PREFS_NAME, 0).edit().putString(TodayWidgetPlugin.KEY_ESTADO, e.toString()).commit();
+        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        int id = Shadows.shadowOf(mgr).createWidget(KettleWidget.class, R.layout.widget_zonas);
+        View v = Shadows.shadowOf(mgr).getViewFor(id);
+        assertNotNull("el mazo", v.findViewById(R.id.mazo));
+        assertTrue("los puntitos se tocan", v.findViewById(R.id.mazo_sigue).hasOnClickListeners());
+        ModusWidget.pasarConsejo(ctx, id);
+    }
+
     @Test public void ajustes() throws Exception {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         int id = Shadows.shadowOf(mgr).createWidget(TodayWidgetProvider.class, R.layout.widget_zonas);
