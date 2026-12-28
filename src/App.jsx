@@ -33741,7 +33741,9 @@ function RoutineBuilder({ initialRoutine, onCancel, onSave, dumbbellDouble = nul
     ...day, exercises: day.exercises.map((e, j) => (j === exIdx ? { ...e, sets } : e)),
   })));
   // Cambiar uno por otro conserva las series (salvo que pase de fuerza a
-  // cardio o al revés) y la superserie.
+  // cardio o al revés) y la superserie. El plan y el récord no: son del
+  // ejercicio que se va (28/12: Cruce de Poleas venía escrito con los 60 kg
+  // del Press Banca).
   const swapExercise = (dayIdx, exIdx, libEx) => {
     const viejo = days[dayIdx]?.exercises[exIdx];
     if (!viejo) return;
@@ -33749,7 +33751,7 @@ function RoutineBuilder({ initialRoutine, onCancel, onSave, dumbbellDouble = nul
       ...day,
       exercises: day.exercises.map((e, j) => (j !== exIdx ? e : {
         id: libEx.id, libId: libEx.id, name: libEx.name, muscle: libEx.muscle,
-        sets: !!libEx.cardio === !!e.cardio ? e.sets : (libEx.cardio ? mkSets(1, "") : mkSets(3, "8-10")),
+        sets: !!libEx.cardio === !!e.cardio ? (e.sets || []).map(serieSinPlan) : (libEx.cardio ? mkSets(1, "") : mkSets(3, "8-10")),
         cardio: !!libEx.cardio, supersetNext: !!e.supersetNext,
       })),
     }))));
@@ -34655,7 +34657,10 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
   // cada cosa?" — así no hay que ir después a Rutinas a configurarlo
   // aparte. Reactivar una rutina YA guardada (que ya tiene su propio
   // cronograma) no pasa por este paso, va directo.
+  // Una tuya, recién armada o importada, se guarda ya: con "atrás" en "¿Qué
+  // días entrenás?" se perdía entera aunque hubieras tocado Guardar (28/12).
   const handleUseClick = (id, def) => {
+    if (def && def.source !== "preset") onUpdate(id, { ...def, weekSchedule: getRoutineWeekSchedule(def) });
     if (def) { setPendingActivation({ id, def: { ...def, weekSchedule: getRoutineWeekSchedule(def) } }); setMode("scheduleSetup"); }
     else onActivate(id, null);
   };
@@ -37852,12 +37857,14 @@ export default function App() {
     if (resumen.series > 0) salirPorElMolinete(resumen);
     if (updatedTrainingSessions) checkWeeklyRecap(updatedTrainingSessions);
   };
+  // Los borradores se van con la sesión, como al finalizar: lo escrito y no
+  // guardado volvía en la serie la semana siguiente (28/12).
   const handleCancelSession = () => {
     detenerCronometrosDeSesion();
     setProfiles((prev) => {
       const p = prev[activeProfile];
       if (!p?.activeSession) return prev;
-      const np = { ...prev, [activeProfile]: { ...p, activeSession: null } };
+      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, drafts: {} } };
       saveProfiles(np);
       return np;
     });
@@ -37895,7 +37902,7 @@ export default function App() {
       if (!p) return prev;
       const repetida = yaEsta(p.trainingSessions);
       if (repetida && !p.activeSession) return prev;
-      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, ...(repetida ? {} : { trainingSessions: [...(p.trainingSessions || []), finished] }) } };
+      const np = { ...prev, [activeProfile]: { ...p, activeSession: null, drafts: {}, ...(repetida ? {} : { trainingSessions: [...(p.trainingSessions || []), finished] }) } };
       saveProfiles(np);
       return np;
     });
