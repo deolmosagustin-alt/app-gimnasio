@@ -5207,15 +5207,19 @@ button.foco-campo-rotulo::after { inset: -2px -10px -12px; }
 .foco-cancelar { margin-left: auto; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted); background: var(--velo); }
 /* El visor: un pozo con los dos números y el ✓ de tiza. */
 .foco-visor {
-  display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) 60px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1.6fr) 60px; align-items: center;
   margin-top: 10px; padding: 4px 6px 4px 2px; border-radius: 18px;
   background: var(--panel-sunken); box-shadow: inset 0 1px 2px rgba(0,0,0,0.55), inset 0 0 0 1px var(--hairline);
 }
 .light-mode .foco-visor { box-shadow: inset 0 1px 2px rgba(0,0,0,0.06), inset 0 0 0 1px var(--hairline); }
-.foco-campo { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+/* El peso entra siempre entero (28/12: 102,5 se leía "102," a 320 px y en
+   modo gimnasio hasta 412): su columna es más ancha que la de las reps y la
+   letra se achica sólo si no entra. Cada cifra mide unos 0,38 em (--cifras). */
+.foco-campo { container-type: inline-size; width: 100%; position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .foco-input {
   width: 100%; height: 62px; padding: 0 2px; border: 0; border-radius: 12px; background: transparent; text-align: center;
-  color: var(--text-strong); font-size: 3.1rem; line-height: 1; font-weight: 650; font-stretch: 78%; letter-spacing: -0.035em; font-variant-numeric: tabular-nums;
+  color: var(--text-strong); line-height: 1; font-weight: 650;
+  font-size: min(var(--alto-letra, 3.1rem) * var(--escala-titulo, 1), (100cqw - 6px) / (0.39 * var(--cifras, 2))); font-stretch: 78%; letter-spacing: -0.035em; font-variant-numeric: tabular-nums;
   -moz-appearance: textfield; appearance: textfield; caret-color: var(--text-strong);
   transition: background-color .15s ease;
 }
@@ -7124,8 +7128,8 @@ label.ajuste-rotulo { display: block; }
 .aviso-social-cerrar { flex: none; width: 32px; height: 32px; }
 /* MODO GIMNASIO: en la sesión, los números de la serie y sus − y + más
    grandes, para leerlos y tocarlos con el teléfono apoyado en el banco. */
-.modo-gimnasio .foco-input { height: 82px; font-size: 4.3rem; }
-.modo-gimnasio .foco-visor { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr) 70px; }
+.modo-gimnasio .foco-input { --alto-letra: 4.3rem; height: 82px; }
+.modo-gimnasio .foco-visor { grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1.6fr) 70px; }
 .modo-gimnasio .foco-guardar { width: 66px; height: 66px; }
 .modo-gimnasio .foco-ajustes button { width: 56px; height: 48px; }
 /* UN TONO POR PESTAÑA: el interruptor prendido, en el color de la pestaña
@@ -8058,8 +8062,8 @@ label.ajuste-rotulo { display: block; }
 .light-mode .serie-copa .serie-sello.record, .light-mode .foco-record-sello { color: #fff; }
 .serie-copa:active .serie-sello { transform: scale(.95); }
 .foco-pasada { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.foco-hoy { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 650; color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); background: color-mix(in oklab, var(--c, var(--tono)) 14%, transparent); }
-.light-mode .foco-hoy { color: color-mix(in oklab, var(--c, var(--tono)) 75%, black); }
+.foco-titulo .foco-hoy, .foco-hoy { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 650; color: color-mix(in oklab, var(--c, var(--tono)) 72%, white); background: color-mix(in oklab, var(--c, var(--tono)) 14%, transparent); }
+.light-mode .foco-titulo .foco-hoy, .light-mode .foco-hoy { color: color-mix(in oklab, var(--c, var(--tono)) 75%, black); }
 
 /* ── EL RESUMEN DEL CICLO (12/11) ── */
 @keyframes barraCiclo { from { transform: scaleX(0); } }
@@ -16036,6 +16040,9 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       // en tu rutina. Si después lo borrás o lo cambiás por otra variante,
       // el registro tiene que seguir contando lo que pasó.
       const entry = { date: today, minutes: m };
+      // Guardado, el reloj vuelve a cero (28/12: seguía corriendo, y "Editar"
+      // pisaba los 12 minutos con lo que llevara).
+      if (cardioElapsed > 0) reiniciarCardio();
       // Solo agregamos los campos si tienen valor: Firestore rechaza undefined
       // y haría fallar la sincronización del perfil entero.
       if (exerciseName) entry.exName = exerciseName;
@@ -16373,10 +16380,10 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
           )}
           {/* La vez pasada también en el cardio (21/12: sólo salía el récord). */}
           {lastSession?.minutes > 0 && !(recordCardio?.minutes === lastSession.minutes) && (
-            <span className="serie-chip" style={{ color: "var(--text-muted)", backgroundColor: "var(--velo)" }} aria-label={`La vez pasada: ${lastSession.minutes} minutos`}><History size={12} /> {lastSession.minutes} min{lastSession.km ? ` · ${lastSession.km} km` : ""}</span>
+            <span className="serie-chip" style={{ color: "var(--text-muted)", backgroundColor: "var(--velo)" }} aria-label={`La vez pasada: ${lastSession.minutes} minutos`}><History size={12} /> {conComa(lastSession.minutes)} min{lastSession.km ? ` · ${lastSession.km} km` : ""}</span>
           )}
           {recordCardio?.minutes ? (
-            <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }} aria-label={`Tu récord: ${recordCardio.minutes} minutos`}><Trophy size={12} /> {recordCardio.minutes} min{recordCardio.km ? ` · ${recordCardio.km} km` : ""}</span>
+            <span className="serie-chip" style={{ color: "var(--text-strong)", backgroundColor: "var(--velo)" }} aria-label={`Tu récord: ${recordCardio.minutes} minutos`}><Trophy size={12} /> {conComa(recordCardio.minutes)} min{recordCardio.km ? ` · ${recordCardio.km} km` : ""}</span>
           ) : (
             <span className="text-[12px] text-slate-500">Primera vez</span>
           )}
@@ -16388,7 +16395,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
             <div className="serie-linea">
               <span className="galleta serie-galleta llena girada" aria-hidden="true"><Check size={16} strokeWidth={3} /></span>
               <span className="serie-linea-valor">
-                <b>{todayCardio.minutes}</b><small>min</small>
+                <b>{conComa(todayCardio.minutes)}</b><small>min</small>
                 {todayCardio.km ? <><i>·</i><b>{todayCardio.km}</b><small>km</small></> : null}
               </span>
               <button onClick={() => updateDraft({ minutes: String(todayCardio.minutes), km: String(todayCardio.km || ""), editing: true })} className="ml-auto text-[13px] font-semibold px-3.5 h-9 rounded-full transition text-slate-300" style={{ backgroundColor: "var(--surface-3)" }}>Editar</button>
@@ -16668,12 +16675,12 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
             renglón, así la tarjeta no salta al tocar el + (27/11). */}
         {liveBeats && <span className="foco-record-sello" role="status"><Trophy size={11} /> récord</span>}
         <div className="foco-campo">
-          <input type="number" inputMode="decimal" enterKeyHint="next" aria-label="Repeticiones" placeholder="–" value={reps} onFocus={seleccionarAlEnfocar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); kgInputRef.current?.focus(); } }} onChange={(e) => updateDraft({ reps: e.target.value })} className="foco-input" />
+          <input type="number" inputMode="decimal" enterKeyHint="next" aria-label="Repeticiones" placeholder="–" value={reps} onFocus={seleccionarAlEnfocar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); kgInputRef.current?.focus(); } }} onChange={(e) => updateDraft({ reps: e.target.value })} className="foco-input" style={{ "--cifras": Math.max(2, String(reps).length) }} />
           <span className="foco-campo-rotulo" aria-hidden="true">reps</span>
         </div>
         <span className="foco-por" aria-hidden="true">×</span>
         <div className="foco-campo">
-          <input ref={kgInputRef} type="text" inputMode="decimal" autoComplete="off" enterKeyHint="done" aria-label={`Peso en ${u}`} placeholder="–" value={String(kg).replace(".", ",")} onFocus={seleccionarAlEnfocar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); saveBtnRef.current?.click(); } }} onChange={(e) => { const v = e.target.value.replace(",", ".").replace(/[^0-9.]/g, ""); const [a, ...b] = v.split("."); updateDraft({ kg: b.length ? `${a}.${b.join("").slice(0, 2)}` : a }); }} className="foco-input" />
+          <input ref={kgInputRef} type="text" inputMode="decimal" autoComplete="off" enterKeyHint="done" aria-label={`Peso en ${u}`} placeholder="–" value={String(kg).replace(".", ",")} onFocus={seleccionarAlEnfocar} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); saveBtnRef.current?.click(); } }} onChange={(e) => { const v = e.target.value.replace(",", ".").replace(/[^0-9.]/g, ""); const [a, ...b] = v.split("."); updateDraft({ kg: b.length ? `${a}.${b.join("").slice(0, 2)}` : a }); }} className="foco-input" style={{ "--cifras": Math.max(2, String(kg).length) }} />
           {cambiarUnidad
             ? <button onClick={cambiarUnidad} aria-label={`Pasar a ${unit === "kg" ? "libras" : "kilos"} en toda la app`} className="foco-campo-rotulo">{u}<ArrowUpDown size={10} className="rotate-90" /></button>
             : <span className="foco-campo-rotulo" aria-hidden="true">{u}</span>}
@@ -16716,12 +16723,12 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
               </span>
             )}
             <div className="foco-campo">
-              <input type="number" inputMode="decimal" aria-label="Repeticiones del lado derecho" placeholder="–" value={repsD} onFocus={seleccionarAlEnfocar} onChange={(e) => updateDraft({ repsD: e.target.value })} className="foco-input" />
+              <input type="number" inputMode="decimal" aria-label="Repeticiones del lado derecho" placeholder="–" value={repsD} onFocus={seleccionarAlEnfocar} onChange={(e) => updateDraft({ repsD: e.target.value })} className="foco-input" style={{ "--cifras": Math.max(2, String(repsD).length) }} />
               <span className="foco-campo-rotulo" aria-hidden="true">reps</span>
             </div>
             <span className="foco-por" aria-hidden="true">×</span>
             <div className="foco-campo">
-              <span className="foco-input foco-input-fijo" aria-label={`El mismo peso: ${String(kg).replace(".", ",")} ${u}`}>{String(kg).replace(".", ",") || "–"}</span>
+              <span className="foco-input foco-input-fijo" style={{ "--cifras": Math.max(2, String(kg).length) }} aria-label={`El mismo peso: ${String(kg).replace(".", ",")} ${u}`}>{String(kg).replace(".", ",") || "–"}</span>
               <span className="foco-campo-rotulo" aria-hidden="true">{u}</span>
             </div>
             <button ref={saveBtnDerRef} onClick={handleSave} aria-label="Guardar la serie con los dos lados" className={`foco-guardar ${saved ? "hecha" : ""}`}>
@@ -36017,7 +36024,7 @@ function FichaEjemplo({ s }) {
                 <div className="foco-visor">
                   <div className="foco-campo"><span className={`foco-input flex items-center justify-center ${escrita ? "" : "vacio"}`}>{escrita ? (on("showProgressionSuggestion") ? "9" : "8") : "–"}</span><span className="foco-campo-rotulo">reps</span></div>
                   <span className="foco-por">×</span>
-                  <div className="foco-campo"><span className={`foco-input flex items-center justify-center ${escrita ? "" : "vacio"}`}>{escrita ? k(77.5) : "–"}</span><span className="foco-campo-rotulo">{u}</span></div>
+                  <div className="foco-campo"><span className={`foco-input flex items-center justify-center ${escrita ? "" : "vacio"}`} style={{ "--cifras": 4 }}>{escrita ? k(77.5) : "–"}</span><span className="foco-campo-rotulo">{u}</span></div>
                   <span className="foco-guardar"><Check size={24} strokeWidth={2.6} /></span>
                 </div>
                 {escrita && (
