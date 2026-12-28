@@ -118,7 +118,7 @@ try {
     await page.waitForTimeout(600);
     const historia = await page.evaluate(() => window.__dia);
     ok("abre como Rutina y se transforma en la descarga", historia[0] === false && historia[historia.length - 1] === true, JSON.stringify(historia));
-    ok("el título dice que es la semana de descarga", /Semana de descarga/.test(await page.locator(".titulo-pagina").innerText()));
+    ok("el título dice que es la semana de descarga", /Semana de descarga/.test(await page.locator(".titulo-pagina:visible").innerText()));
     const afuera = await page.locator(".dia-seccion .barra-cargada .disco-lugar.afuera").count();
     const lugares = await page.locator(".dia-seccion .barra-cargada .disco-lugar").count();
     ok("la barra suelta los discos que sobran", afuera > 0 && afuera < lugares, `${afuera} de ${lugares} afuera`);

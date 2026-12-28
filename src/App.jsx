@@ -2832,23 +2832,11 @@ const ANIMATION_CSS = letraEscalable(`
    Todas cortas (≤600ms) y con propósito: comunican un cambio de estado, no
    decoran. Se disfrutan la primera vez y no molestan la número 300. */
 
-/* Muñeco: BARRIDO DE ENERGÍA. Una onda de luz recorre el cuerpo de arriba
-   hacia abajo y va "cargando" cada músculo a su paso: brilla un instante y
-   se asienta en su color de rango. Como un escáner que activa el cuerpo. */
-@keyframes muscleCharge {
-  0%   { opacity: 0.15; filter: brightness(0.6) saturate(0.4); }
-  45%  { opacity: 1;    filter: brightness(2.1) saturate(1.5); }
-  100% { opacity: 1;    filter: brightness(1)   saturate(1); }
-}
-/* BUG FIX: fill-mode "backwards" (no "both") — el final de esta animación
-   (opacity:1, filter normal) YA es el estado natural del elemento sin
-   animar, así que no se pierde nada visualmente al no retenerlo. "both"
-   dejaba un filter distinto de "none" pegado para siempre (aunque
-   visualmente idéntico), y un ancestro con transform/filter ≠ none rompe
-   el centrado de cualquier modal fixed que tenga adentro (mismo bug que
-   ya se había resuelto para .timer-hop, ver comentario más abajo, pero no
-   se había aplicado acá ni al resto de las animaciones de esta lista). */
-.muscle-charge { animation: muscleCharge 0.55s cubic-bezier(0.33, 1, 0.68, 1) backwards; }
+/* El escaneo del muñeco (escanearFigura): dos ventanas que bajan. */
+.escaneo { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; contain: strict; }
+.escaneo > div { position: absolute; inset: 0 0 auto 0; overflow: hidden; will-change: transform; }
+.escaneo > div > div { will-change: transform; }
+.escaneo > .luz { opacity: .72; -webkit-mask-image: linear-gradient(transparent, #000 45%, #000 60%, transparent); mask-image: linear-gradient(transparent, #000 45%, #000 60%, transparent); }
 
 
 /* Subida de rango: el músculo late con su color */
@@ -21180,6 +21168,48 @@ function buildBodyHighlighterData(ranks, view = null) {
 }
 
 const MUNECO_ESCANEADO = { ya: false };
+// EL ESCANEO, SIN TRABAR (28/12): dos copias quietas del muñeco, una apagada que
+// se va destapando de arriba abajo y una encendida que se ve por una franja.
+// Cada una es una ventana que baja con su contenido subiendo lo mismo: sólo
+// `transform`, que lo mueve la placa. Antes eran 66 músculos con brillo y
+// saturación propios, repintados en cada cuadro justo al entrar a Progreso.
+// Se arma recién con la pestaña a la vista: a un observador puesto detrás de la
+// pantalla de carga el navegador no le avisa cuando el muñeco aparece.
+function AlVerElMuneco({ de, escanear }) {
+  const activa = useContext(PestanaActiva);
+  useEffect(() => {
+    if (!activa || MUNECO_ESCANEADO.ya || !de.current || typeof IntersectionObserver === "undefined") return undefined;
+    const mira = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting || MUNECO_ESCANEADO.ya || document.getElementById("arranque")) return;
+      mira.disconnect(); MUNECO_ESCANEADO.ya = true; escanear.current?.();
+    }, { threshold: [0.15, 0.3] });
+    mira.observe(de.current);
+    return () => mira.disconnect();
+  }, [activa, de, escanear]);
+  return null;
+}
+function escanearFigura(svg) {
+  const marco = svg.closest("[data-figura]");
+  if (!marco || !svg.animate) return () => {};
+  const alto = svg.getBoundingClientRect().height, arriba = svg.getBoundingClientRect().top - marco.getBoundingClientRect().top, franja = Math.round(alto * 0.2);
+  const capa = document.createElement("div");
+  capa.className = "escaneo"; capa.setAttribute("aria-hidden", "true"); capa.style.top = `${arriba}px`; capa.style.height = `${alto}px`;
+  const ventana = (color, h, clase) => {
+    const v = document.createElement("div"), d = document.createElement("div"), copia = svg.cloneNode(true);
+    v.className = clase; v.style.height = `${h}px`; d.style.height = `${alto}px`;
+    copia.querySelectorAll("polygon, path").forEach((p) => { p.removeAttribute("style"); p.style.fill = color; });
+    d.append(copia); v.append(d); capa.append(v); return [v, d];
+  };
+  const tapa = ventana("#2a2d32", alto, "tapa"), luz = ventana("#d5dbe2", franja, "luz");
+  marco.append(capa);
+  capa.animate([{ opacity: 0 }, { opacity: 1 }], 140);
+  const op = { duration: 1050, delay: 260, easing: "cubic-bezier(.45, .05, .4, 1)", fill: "both" }, y = (v) => ({ transform: `translate3d(0, ${v}px, 0)` });
+  const mover = ([v, d], de, a) => { v.animate([y(de), y(a)], op); return d.animate([y(-de), y(-a)], op); };
+  mover(luz, -franja, alto);
+  const fin = () => capa.remove(), ult = mover(tapa, 0, alto);
+  ult.onfinish = fin; ult.oncancel = fin;
+  return fin;
+}
 function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backRef, rankMode = "general", pulseMuscles = null, sex = null }) {
   const highlightedColors = BODY_HIGHLIGHT_COLORS;
   const data = useMemo(() => buildBodyHighlighterData(ranks), [ranks]);
@@ -21217,58 +21247,25 @@ function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backR
   // golpe. Al entrar, una vez por apertura de la app y recién cuando el muñeco
   // aparece en la pantalla (28/12: armada oculta, se cancelaba y no volvía);
   // al cambiar de modo, siempre.
+  const escanearRef = useRef(null);
   const modoAnimado = useRef(null);
   useEffect(() => {
     const cambioDeModo = modoAnimado.current !== null && modoAnimado.current !== rankMode;
     modoAnimado.current = rankMode;
-    if (!cambioDeModo && MUNECO_ESCANEADO.ya) return undefined;
     const limpiezas = [];
     const escanear = () => {
       [frontRef, backRef].forEach((ref) => {
         const svg = ref.current?.querySelector("svg");
         // Con Progreso oculta (armada de antemano) no hay nada que ver, y
         // medirla obligaba a calcularla entera (24/12).
-        if (!svg?.checkVisibility?.({ opacityProperty: true })) return;
-        const polys = Array.from(svg.querySelectorAll("polygon"));
-        if (!polys.length) return;
-        // Posición vertical de cada músculo (su punto más alto)
-        const conY = polys.map((p) => {
-          const nums = (p.getAttribute("points") || "").split(/[\s,]+/).map(Number).filter((n) => !isNaN(n));
-          const ys = nums.filter((_, i) => i % 2 === 1);
-          return { p, y: ys.length ? Math.min(...ys) : 0 };
-        });
-        const minY = Math.min(...conY.map((c) => c.y));
-        const maxY = Math.max(...conY.map((c) => c.y));
-        const span = Math.max(1, maxY - minY);
-        // Reiniciamos la animación antes de asignarla: sin esto, al cambiar de
-        // modo el navegador ve la misma regla y no la vuelve a correr. Se
-        // apagan todas, se mide UNA vez y se prenden todas: midiendo músculo por
-        // músculo eran 66 recálculos seguidos (0,3 a 0,7 s con el procesador 4
-        // veces más lento, 24/12).
-        polys.forEach((p) => { p.style.animation = "none"; });
-        void svg.getBoundingClientRect();
-        conY.forEach(({ p, y }) => {
-          // El retraso es proporcional a qué tan abajo está: la carga tarda
-          // ~700ms en recorrer el cuerpo entero.
-          const delay = Math.round(((y - minY) / span) * 700);
-          p.style.animation = `muscleCharge 0.55s cubic-bezier(0.33,1,0.68,1) ${delay}ms both`;
-        });
-        // Al terminar, limpiamos el estilo inline para no interferir con el
-        // resaltado del músculo seleccionado ni con futuros repintados.
-        const tc = setTimeout(() => { polys.forEach((p) => { p.style.animation = ""; }); }, 1400);
-        limpiezas.push(tc);
+        // (Sin mirar la opacidad: al entrar, la sección todavía está en 0.)
+        if (!svg?.checkVisibility?.()) return;
+        limpiezas.push(escanearFigura(svg));
       });
     };
-    let mira = null;
     if (cambioDeModo) limpiezas.push(setTimeout(escanear, 80));
-    else if (frontRef.current && typeof IntersectionObserver !== "undefined") {
-      mira = new IntersectionObserver(([e]) => {
-        if (!e.isIntersecting || document.getElementById("arranque") || !e.target.checkVisibility?.({ opacityProperty: true })) return;
-        mira.disconnect(); MUNECO_ESCANEADO.ya = true; escanear();
-      }, { threshold: [0.15, 0.3] });
-      mira.observe(frontRef.current);
-    }
-    return () => { mira?.disconnect(); limpiezas.forEach(clearTimeout); };
+    escanearRef.current = escanear;
+    return () => limpiezas.forEach((x) => (typeof x === "function" ? x() : clearTimeout(x)));
   }, [rankMode]);
 
   // LATIDO DE RANGO NUEVO: los músculos que subieron de rango desde la última
@@ -21384,14 +21381,15 @@ function MuscleHighlighterBody({ ranks, selected, onMuscleClick, frontRef, backR
 
   return (
     <div className="figura-cuerpo flex gap-2 justify-center items-start">
+      <AlVerElMuneco de={frontRef} escanear={escanearRef} />
       <div className="flex-1 min-w-0 max-w-[180px]">
-        <div ref={frontRef} onClick={handlePolygonClick("front")} className="relative">
+        <div ref={frontRef} data-figura="" onClick={handlePolygonClick("front")} className="relative">
           <Figura data={data} type="anterior" bodyColor="#3c4146" highlightedColors={highlightedColors} onClick={MODEL_NOOP_CLICK} style={MODEL_STYLE} svgStyle={MODEL_STYLE} />
         </div>
         <p className="text-center text-[11px] text-slate-400 mt-1">De frente</p>
       </div>
       <div className="flex-1 min-w-0 max-w-[180px]">
-        <div ref={backRef} onClick={handlePolygonClick("back")} className="relative">
+        <div ref={backRef} data-figura="" onClick={handlePolygonClick("back")} className="relative">
           <Figura data={data} type="posterior" bodyColor="#3c4146" highlightedColors={highlightedColors} onClick={MODEL_NOOP_CLICK} style={MODEL_STYLE} svgStyle={MODEL_STYLE} />
         </div>
         <p className="text-center text-[11px] text-slate-400 mt-1">De espalda</p>
@@ -35217,6 +35215,19 @@ const soltarPieza = (p) => p.style.removeProperty("content-visibility");
 const enRatoLibre = (fn, tope) => (window.requestIdleCallback ? window.requestIdleCallback(fn, { timeout: tope }) : window.setTimeout(fn, 60));
 const cancelarRato = (id) => (window.cancelIdleCallback ? window.cancelIdleCallback(id) : window.clearTimeout(id));
 
+// LA PESTAÑA, AL TOQUE (28/12, "siguen trabando un poco las pestañas"): ya están
+// armadas, así que se muestra la que tocaste en el mismo cuadro que la barra,
+// con `hidden` a mano; React se pone al día después (deja lo mismo). Antes se
+// esperaba a que redibujara. Sólo si está armada (`data-armada`); si no, como siempre.
+let PESTANA_PEDIDA = null;
+function mostrarPestanaYa(t) {
+  const va = document.querySelector(`.pestana-guardada[data-pestana="${t}"][data-armada]`);
+  // La que ya se ve no queda "pedida": si no, le ganaría a un cambio de adentro.
+  PESTANA_PEDIDA = va?.hidden ? t : null;
+  if (!PESTANA_PEDIDA) return;
+  document.querySelectorAll(".pestana-guardada[data-armada], .titulo-de").forEach((el) => { const no = el.dataset.pestana !== t; if (el.hidden !== no) el.hidden = no; });
+  window.scrollTo(0, 0);
+}
 const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", nombre = null, children }) {
   const guardado = useRef(children);
   // eslint-disable-next-line react-hooks/refs -- el contenido de la última vez que se vio, a propósito
@@ -35271,7 +35282,7 @@ const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = ""
   // solo cambio, completo. Por tandas se notaba (24/12, "tarda en cargar todo").
   useLayoutEffect(() => { if (activa) piezas.current.splice(0).forEach(soltarPieza); }, [activa]);
   const precalentando = !activa && etapa === 1 && !vista;
-  return <PestanaActiva.Provider value={activa}><div ref={caja} className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
+  return <PestanaActiva.Provider value={activa}><div ref={caja} className={`pestana-guardada ${activa ? clase : ""} ${precalentando ? "precalentando" : ""}`} data-pestana={nombre || undefined} data-armada={activa || vista || etapa === 2 ? "" : undefined} style={nombre && TONO_DE_PESTANA[nombre] ? { "--tono": TONO_DE_PESTANA[nombre] } : undefined} hidden={!activa && !precalentando}>{contenido}</div></PestanaActiva.Provider>;
 }, (antes, ahora) => !antes.activa && !ahora.activa);
 // Las vistas de cada pestaña, que se redibujan sólo si cambió un dato suyo
 // (vista-estable.jsx). Lo que lean por afuera de sus props va en `alDia`.
@@ -35714,6 +35725,7 @@ function BottomBar({ tab: tabActual, setTab: cambiarA }) {
   const setTab = (t) => {
     const n = ++turno.current;
     setPedida(t === tabActual ? null : t);
+    mostrarPestanaYa(t);
     requestAnimationFrame(() => setTimeout(() => { if (n === turno.current) cambiarA(t); }, 0));
   };
   return (
@@ -36358,7 +36370,10 @@ export default function App() {
   // YA NO salta al último mensaje en el primer render (ver didMountRef en
   // EntrenadorIAChat), ya no hay nada con qué pelear — todas las pestañas,
   // Entrenador IA incluido, arrancan arriba del todo por igual.
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [tab]);
+  // Si la barra ya la mostró (y subió), no se vuelve a subir: podés estar bajando.
+  // Tocar otra en el medio: manda la última, aunque llegue tarde el cambio anterior.
+  useLayoutEffect(() => { if (PESTANA_PEDIDA && PESTANA_PEDIDA !== tab) mostrarPestanaYa(PESTANA_PEDIDA); });
+  useEffect(() => { if (PESTANA_PEDIDA !== tab) window.scrollTo({ top: 0 }); PESTANA_PEDIDA = null; }, [tab]);
   // (Los permisos de notificación y el canal se piden en el efecto
   // requestNotifPermission más abajo — un solo lugar, sin duplicar.)
   // Historial del Entrenador IA: persistido en el perfil (como logs/drafts),
@@ -38207,8 +38222,8 @@ export default function App() {
             según haya o no sesión. */}
         <main className={`max-w-xl lg:max-w-3xl xl:max-w-4xl mx-auto px-4 pt-1 lg:pt-4 space-y-4 ${haySesionActiva && getProfileSettings(profile).modoGimnasio ? "modo-gimnasio" : ""}`} data-dock-alto="" style={{ "--dock-alto": DOCK_ALTO, paddingBottom: "calc(7rem + var(--dock-alto, 0px) + env(safe-area-inset-bottom, 0px))" }}>
           <div className="relative">
+            {Object.keys(TAB_INTRO).map((t) => <div key={t} className="titulo-de" data-pestana={t} hidden={t !== tab}><TituloPestana tab={t} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} /></div>)}
             <div key={tab}>
-            <TituloPestana tab={tab} descansa={descansaHoy} descarga={isDeloadWeek && getProfileSettings(profile).deloadEnabled !== false} />
             <PrimeraVezRecorrido tab={tab} nuevo={(profile?.trainingSessions?.length || 0) < 3 && !profile?.activeSession && !(tab === "social" && faltanNormas(profile?.googleUid, profile?.settings))} activo={!!ayuda} onEmpezar={() => abrirAyuda("primera")} />
             </div>
             {verPestana("rutinas") && <PestanaGuardada nombre="rutinas" activa={tab === "rutinas"}><RoutinesViewQuieta alDia={alDia} openScheduleSignal={openSectionSignal.id === "week-schedule" ? openSectionSignal.n : 0} openEditorSignal={openSectionSignal.id === "routine-editor" ? openSectionSignal.n : 0} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profile={profile} forced={false} onActivate={handleActivateRoutine} onUpdate={handleUpdateRoutine} onArchive={handleDeleteRoutine} onUpdateProfile={handleUpdateProfile} onGoToDay={(dayKey) => {

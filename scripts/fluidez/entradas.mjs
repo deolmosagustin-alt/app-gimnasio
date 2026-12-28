@@ -22,7 +22,7 @@ async function ver(armadas) {
         await new Promise((r) => requestAnimationFrame(r));
         for (const a of document.getAnimations()) {
           const e = a.effect?.target; if (!e || a.playState !== "running" || !a.animationName) continue;
-          if (!e.closest(".pestana-guardada:not([hidden])")) continue;
+          if (e.closest(".pestana-guardada:not([hidden])")?.dataset.pestana !== { Progreso: "progreso", Social: "social", Rutinas: "rutinas", Kettle: "entrenador_ia" }[t]) continue;
           const v = m.get(a.animationName) || { n: new Set(), t0: 1e9 }; v.n.add(e); v.t0 = Math.min(v.t0, Math.round(a.currentTime)); m.set(a.animationName, v);
         }
       }

@@ -56,3 +56,12 @@ Guiones nuevos: `segunda.mjs <dir> [--causas] [--css=archivo]` (volver a una pes
 No sirvió: dejar las pestañas visitadas pintadas en su propia capa, sacar sombras y desenfoques, y sacar `content-visibility: auto` de los bloques: los mismos milisegundos.
 
 **El tope, de 0,8 a 2,5 s** (24/12, "que en esa pantalla de carga se carguen todas las pestañas"). Con 0,8 s entraban las cinco sólo en una computadora rápida; con el procesador 2 a 4 veces más lento, 2 o 3. Con sesión, mediana de 3, procesador 3 veces más lento: el peor cuadro al entrar a Social, de 333 a 83 ms; la app aparece a los 5,5 s y no a los 4,5 (2 veces más lento: 3,4 contra 3,3). Sin medir en un teléfono. Es lo que React recomienda para pestañas: dibujarlas ocultas de antemano (react.dev/reference/react/Activity, "Pre-rendering content that's likely to become visible").
+
+## La pestaña, en el mismo toque (28/12, "siguen trabando un poco las pestañas")
+
+1. **La barra muestra la pestaña ella misma** (`mostrarPestanaYa`, en App.jsx): si ya está armada (`data-armada`), le cambia `hidden` a mano en el toque y React se pone al día después, dejando lo mismo. Antes se esperaba a que React redibujara. Si tocás otra en el medio manda la última (`PESTANA_PEDIDA`). Los títulos de todas están siempre (`.titulo-de`): para una prueba, `.titulo-pagina:visible`.
+2. **El escaneo del muñeco** eran 66 músculos con `filter` propio, repintados en cada cuadro durante 1,2 s, justo al entrar a Progreso. Ahora son dos copias quietas detrás de una ventana que baja (`escanearFigura`): sólo `transform`. Y sale siempre: el observador se arma con la pestaña a la vista (`AlVerElMuneco`); puesto detrás de la mancuerna, a veces no avisaba.
+
+Medido en Chrome de escritorio, procesador 4 veces más lento, con sesión, dos corridas intercaladas de 3 vueltas (`toque.mjs <dirA> <dirB> --v=3`), del toque a la pestaña dibujada. Primera entrada a Progreso: 393 y 382 ms → 236 y 181. Al volver: Progreso 196 y 181 → 152 y 124; Kettle 168 y 186 → 110 y 111; Social 179 y 142 → 105 y 122; Rutina 169 y 157 → 152 y 139; Rutinas quedó igual. El peor cuadro al volver a Rutina, de 61 y 57 a 38 y 26. La primera de Social dio una vez mejor (168 → 139) y otra peor (106 → 234): ahí no se puede decir nada. **Sin medir en un teléfono.**
+
+Pruebas: `node scripts/probar-pestanas.mjs [dir]` (también a los apurones, con el procesador 6 veces más lento). `vivas.mjs <dir>` dice qué se anima al entrar a cada pestaña.
