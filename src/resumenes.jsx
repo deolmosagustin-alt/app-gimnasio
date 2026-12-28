@@ -380,6 +380,8 @@ function useVentana(ref, irA) {
 
 // DIAL: la semana es la esfera del reloj de pared, en siete gajos; los días
 // que fuiste se encienden en orden con su color.
+// "Espalda baja" no se parte al cambiar de renglón.
+const pegado = (t) => t.replace(/ /g, "\u00a0");
 function SemanaDial({ dias, centro, sub }) {
   const R = 92, C = 2 * Math.PI * R, hueco = 10, largo = C / 7 - hueco;
   return (
@@ -405,11 +407,17 @@ function SemanaNueva({ data, onClose }) {
   const u = weightLabel(unit);
   const [i, setI] = useState(0);
   const vol = Math.round(kgToDisplay(data?.volumen || 0, unit));
-  const cuenta = useCuenta(vol, i === 1);
   const caja = useRef(null);
   const marca = (data?.marcas || [])[0];
   // Sin kilos (peso corporal o cardio) no hay "Levantaste 0": van las series o los minutos.
-  const pantallas = ["semana", vol > 0 ? "volumen" : "series", ...(marca ? ["marca"] : vol > 0 ? ["series"] : [])];
+  const { mujer } = useFotoDelPerfil();
+  // 28/12 (pedido: "es muy simple, le falta"): cuatro pantallas con cuerpo. Los
+  // días con su nombre, lo que trabajaste en el muñeco, los kilos contra las
+  // otras semanas y lo mejor de la semana, haya récord o no.
+  const vistos = [...new Set((data?.musculos || []).filter((m) => grupoDeMusculo(m.nombre)).map((m) => musculoPrincipal(m.nombre)))].slice(0, 3);
+  const mejor = marca ? null : (data?.topEjercicios || []).filter((e) => e.mejor?.reps > 0).sort((a, b) => (b.volumen || 0) - (a.volumen || 0))[0];
+  const pantallas = ["semana", ...(vistos.length ? ["cuerpo"] : []), ...(vol > 0 ? ["volumen"] : ["series"]), ...(marca ? ["marca"] : mejor ? ["mejor"] : [])];
+  const cuenta = useCuenta(vol, pantallas[i] === "volumen");
   const ultima = i === pantallas.length - 1;
   const mover = (n) => setI((k) => Math.max(0, Math.min(pantallas.length - 1, k + n)));
   useVentana(caja, mover);
@@ -435,7 +443,8 @@ function SemanaNueva({ data, onClose }) {
   const p = pantallas[i];
   const tono = pastel(dias.find((d) => d.series)?.color || "#7aa2ff");
   return createPortal(
-    <div ref={caja} tabIndex={-1} className="ws" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono }}>
+    <div ref={caja} tabIndex={-1} className="ws" role="dialog" aria-modal="true" aria-label={`Tu semana ${numeroDeSemana(lunes)}`} style={{ "--tono": tono, "--luz": { semana: tono, cuerpo: "#8fe0c4", volumen: "#8fb4ff", series: "#8fb4ff", marca: "#e8c56f", mejor: "#c7a6ff" }[p] }}>
+      <span className="ws-luz" aria-hidden="true" />
       <div className="ws-arriba">
         <span className="ws-chip">Semana {numeroDeSemana(lunes)} · {fechas}</span>
         <button onClick={onClose} aria-label="Cerrar" className="ws-redondo"><X size={18} /></button>
@@ -445,6 +454,22 @@ function SemanaNueva({ data, onClose }) {
           {p === "semana" && (<>
             <p className="ws-frase">Tu semana</p>
             <SemanaDial dias={dias} centro={data.dias} sub={subDial} />
+            <ul className="ws-dias">{dias.filter((d) => d.series).map((d) => <li key={d.f} style={{ "--c": pastel(d.color) }}><i aria-hidden="true" />{capitalizar(d.nombre)}{d.etiqueta ? <b>{d.etiqueta}</b> : null}</li>)}</ul>
+            {data.rachaSemanas >= 2 && <p className="ws-pildora">{data.rachaSemanas >= 8 ? "8 semanas seguidas o más" : `${data.rachaSemanas} semanas seguidas`}</p>}
+          </>)}
+          {p === "cuerpo" && (<>
+            <p className="ws-frase">Trabajaste</p>
+            <div className="ws-cuerpo" role="img" aria-label={`Lo que más trabajaste: ${vistos.join(", ")}`}><CuerpoCarta musculos={data.musculos} mujer={mujer} id="sem" /></div>
+            <p className="ws-nombre chico">{vistos.length > 1 ? `${vistos.slice(0, -1).map(pegado).join(", ")} y ${pegado(vistos.at(-1).toLowerCase())}` : vistos[0]}</p>
+            <p className="ws-sub">{data.series} {data.series === 1 ? "serie" : "series"} en total</p>
+          </>)}
+          {p === "mejor" && (<>
+            <p className="ws-frase">Lo más fuerte de la semana</p>
+            <p className="ws-nombre">{mejor.nombre}</p>
+            {mejor.mejor.kg > 0
+              ? <p className="ws-enorme" style={enormeEstilo(`${mejor.mejor.reps}×${conComa(Math.round(kgToDisplay(mejor.mejor.kg, unit) * 10) / 10)}`)}>{mejor.mejor.reps}<span>×</span>{conComa(Math.round(kgToDisplay(mejor.mejor.kg, unit) * 10) / 10)}<small>{u}</small></p>
+              : <p className="ws-enorme">{mejor.mejor.reps}<small>reps</small></p>}
+            <p className="ws-sub">{data.soloDescarga ? "En semana de descarga" : "Tu mejor serie"}</p>
           </>)}
           {p === "volumen" && (<>
             <p className="ws-frase">Levantaste</p>
@@ -453,7 +478,7 @@ function SemanaNueva({ data, onClose }) {
               : typeof data.vsAnterior === "number" && <p className={`ws-pildora ${data.vsAnterior > 0 ? "sube" : ""}`}>{data.vsAnterior === 0 ? `Igual que ${contra}` : `${Math.abs(data.vsAnterior)} % ${data.vsAnterior > 0 ? "más" : "menos"} que ${contra}`}</p>}
             {historia.length > 1 && (
               <div className="ws-historia" aria-hidden="true">
-                {historia.map((h, k) => <i key={k} className={h.actual ? "actual" : ""} style={{ "--f": h.volumen / maxH, "--i": k }} />)}
+                {historia.map((h, k) => <span key={k} className={h.actual ? "actual" : ""}><i style={{ "--f": h.volumen / maxH, "--i": k }} /><small>{h.actual ? "Ésta" : h.etiqueta}</small></span>)}
               </div>
             )}
           </>)}
@@ -670,9 +695,21 @@ const CSS_NUEVO = letraEscalable(`
 .ws-sub, .wr-sub { margin: 0; font-size: 17px; font-weight: 650; color: var(--suave); }
 .ws-pildora { margin: 4px 0 0; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 750; background: var(--tenue); color: var(--suave); }
 .ws-pildora.sube { color: #0c0d10; background: #8fe0a6; }
-.ws-historia { display: flex; align-items: flex-end; gap: 6px; height: 64px; margin-top: 10px; }
-.ws-historia i { width: 14px; height: calc(8px + 56px * var(--f)); border-radius: 4px; background: var(--tenue); transform-origin: bottom; animation: wsColumna .6s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.35s + var(--i) * 50ms); }
-.ws-historia i.actual { background: var(--tono); }
+.ws-luz { position: absolute; inset: auto -30% -34% -30%; height: 80%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--luz) 42%, transparent), transparent); pointer-events: none; }
+.ws-dias { display: grid; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ws-dias li { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; color: var(--suave); }
+.ws-dias i { width: 10px; height: 10px; border-radius: 999px; background: var(--c); }
+.ws-dias b { font-weight: 800; color: var(--tinta); overflow-wrap: anywhere; }
+.ws-cuerpo { width: min(84vw, 340px); height: min(46vh, 380px); color: #5b5e66; }
+.ws-cuerpo .se-cuerpo .m { opacity: .55; }
+.ws-cuerpo .se-cuerpo .m.on { fill: var(--luz) !important; filter: none; }
+.ws-nombre.chico { font-size: clamp(24px, 7.4vw, 34px); line-height: 1.05; }
+.ws-historia { display: flex; align-items: flex-end; gap: 7px; width: min(86vw, 330px); height: 170px; margin-top: 14px; }
+.ws-historia span { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 7px; }
+.ws-historia small { font-size: 11px; font-weight: 700; color: var(--suave); white-space: nowrap; }
+.ws-historia .actual small { color: var(--tinta); }
+.ws-historia i { width: 100%; height: calc(8px + 135px * var(--f)); border-radius: 7px; background: rgba(242,242,238,.22); transform-origin: bottom; animation: wsColumna .6s cubic-bezier(.23, 1, .32, 1) both; animation-delay: calc(.35s + var(--i) * 50ms); }
+.ws-historia .actual i { background: var(--luz); }
 @keyframes wsColumna { from { transform: scaleY(0); } }
 .ws-dial { position: relative; width: min(78vw, 300px); aspect-ratio: 1; }
 .ws-dial svg { width: 100%; height: 100%; overflow: visible; }

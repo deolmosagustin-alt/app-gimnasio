@@ -5806,6 +5806,13 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
 .equilibrio-veredicto { padding: 6px 12px; border-radius: 999px; font-weight: 650; font-size: 13px; text-align: center; color: var(--text-muted); background: var(--velo); }
 .equilibrio-veredicto.ok { color: var(--text-strong); }
 .equilibrio-pie { text-align: center; font-size: 12px; color: var(--text-faint); }
+.balance-simple { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.balance-grupo h4 { font-size: 14px; font-weight: 700; color: var(--text-strong); }
+.balance-grupo p { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.balance-grupo span { padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.balance-grupo.bien span { color: var(--accion-tinta); background: var(--accion-fondo); }
+.balance-grupo.poco span { color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--hairline-fuerte); }
+.balance-mas { justify-self: center; min-height: 44px; }
 /* Las series por músculo, en barras lisas. */
 .balance-fila { display: grid; grid-template-columns: 104px minmax(0, 1fr) 2.4em; align-items: center; gap: 10px; }
 .balance-nombre { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--text-muted); }
@@ -16979,7 +16986,7 @@ function BarraEnEquilibrio({ izq, der, etiqueta, className = "" }) {
 // del otro, en la barra en equilibrio.
 const ROJO_EMPUJE = "color-mix(in oklab, #E5383B 68%, #8a8c92)";
 const AZUL_TRACCION = "color-mix(in oklab, #2F6FED 68%, #8a8c92)";
-function BarraEquilibrio({ routineDef }) {
+function BarraEquilibrio({ routineDef, conPie = true }) {
   const { empuje, traccion, piernas } = useMemo(() => cargaPorLado(routineDef), [routineDef]);
   const total = empuje + traccion;
   if (!total) return null;
@@ -16997,7 +17004,7 @@ function BarraEquilibrio({ routineDef }) {
         <span className={`equilibrio-veredicto ${parejo ? "ok" : ""}`}>{veredicto}</span>
         <span><b className="num-display">{traccion}</b> de tracción</span>
       </div>
-      <p className="equilibrio-pie">Series por semana{piernas > 0 ? `; y ${piernas} de piernas` : ""}.</p>
+      {conPie && <p className="equilibrio-pie">Series por semana{piernas > 0 ? `; y ${piernas} de piernas` : ""}.</p>}
     </div>
   );
 }
@@ -34564,6 +34571,40 @@ function BalanceMuscular({ routineDef, compacto = true }) {
   );
 }
 
+// EL BALANCE, DE UN VISTAZO (28/12, pedido: "está como muy complejo, quiero que
+// lo simplifiques"): la balanza y qué músculos trabajan bien y cuáles podrían
+// trabajar más (la raya de siempre, SERIES_REFERENCIA). Los números, los
+// minutos y los rangos quedan en "Ver los números".
+function BalanceSimple({ routineDef }) {
+  const [numeros, setNumeros] = useState(false);
+  const { musculos } = useMemo(() => seriesSemanalesPorMusculo(routineDef), [routineDef]);
+  if (!musculos.length) return null;
+  const grupos = [
+    { t: "Trabajan bien", c: "bien", l: musculos.filter((m) => m.series >= SERIES_REFERENCIA) },
+    { t: "Podrían trabajar más", c: "poco", l: musculos.filter((m) => m.series < SERIES_REFERENCIA) },
+  ].filter((g) => g.l.length);
+  return (
+    <div className="balance-simple">
+      <div className="balance-escena recuadro-hundido"><BarraEquilibrio routineDef={routineDef} conPie={numeros} /></div>
+      {grupos.map((g) => (
+        <section key={g.c} className={`balance-grupo ${g.c}`} aria-label={g.t}>
+          <h4>{g.t}</h4>
+          <p>{g.l.map((m) => <span key={m.musculo}>{m.musculo}</span>)}</p>
+        </section>
+      ))}
+      <button className="enlace-suave balance-mas" onClick={() => setNumeros((v) => !v)} aria-expanded={numeros}>
+        <ChevronDown size={15} style={{ transform: numeros ? "rotate(180deg)" : "none" }} /> {numeros ? "Ocultar los números" : "Ver los números"}
+      </button>
+      {numeros && (
+        <div className="space-y-4 tab-fade-in">
+          <BalanceMuscular routineDef={routineDef} />
+          <AnaliticaRutina routineDef={routineDef} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Vista previa de una rutina ANTES de activarla. Hoy la activás a ciegas: el
 // nombre y "4 días" no te dicen si te sirve. Acá ves los días, sus ejercicios
 // y el balance muscular, y recién ahí decidís. Los días arrancan colapsados
@@ -34613,13 +34654,7 @@ function RoutinePreviewModal({ routineDef, routineName, onActivate, onClose, yaA
 
           <section className="space-y-3" aria-label="Cómo reparte el trabajo">
             <h4 className="seccion-titulo">Cómo reparte el trabajo</h4>
-            <BarraEquilibrio routineDef={routineDef} />
-            <BalanceMuscular routineDef={routineDef} />
-          </section>
-
-          <section className="space-y-3" aria-label="La rutina en números">
-            <h4 className="seccion-titulo">La rutina en números</h4>
-            <AnaliticaRutina routineDef={routineDef} />
+            <BalanceSimple routineDef={routineDef} />
           </section>
         </div>
 
@@ -34981,9 +35016,7 @@ function RoutinesView({ profile, forced, onActivate, onUpdate, onArchive, onUpda
             <div className="space-y-4 tab-fade-in">
               {/* Empuje contra tracción, en la balanza: si una pesa más, la
                   barra se inclina. Abajo, el detalle por músculo. */}
-              <div className="balance-escena recuadro-hundido"><BarraEquilibrio routineDef={activeDef} /></div>
-              <BalanceMuscular routineDef={activeDef} />
-              <AnaliticaRutina routineDef={activeDef} />
+              <BalanceSimple routineDef={activeDef} />
             </div>
           )}
 
