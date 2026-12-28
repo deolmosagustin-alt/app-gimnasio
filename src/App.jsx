@@ -95,7 +95,7 @@ import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAl
 import { vistaEstable } from "./vista-estable.jsx";
 import { anotarBajas, bajasDelReseteo, unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
-import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
+import { fechaDeSesion, hoyDeEntrenar, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, conSerieDeDescarga, serieQueSigue,
   ultimaVezDe, ladosDeMeta, fechasDelEjercicio, huboParon, menosReps, vueltaDeParon, propuestaDeSerie,
 } from "./entrenamiento.js";
@@ -1662,7 +1662,7 @@ function todayWeekdayKey(date = new Date()) {
 
 function getStagnationInfo(exercise, logs) {
   let stagnant = false, maxGapDays = 0;
-  const today = todayStr();
+  const today = hoyEntrenando();
   exercise.sets.forEach((s, i) => {
     const key = `${exercise.id}_${i}`, hist = logs[key] || [];
     const override = logs[`${key}_pr_override`];
@@ -2025,6 +2025,12 @@ function getPlannedTargetForWeek(set, weekInCycle, trainingMode = "planned") {
    ciclo en que se cargó (`plannedCycle`, ver sellarPlan).
 ============================================================================ */
 // El ciclo en curso: lo fija App (null sin fecha de inicio del ciclo).
+// ENTRENAR PASADA LA MEDIANOCHE (28/12, pedido: "si entrenás y pasan las 12,
+// que se asigne al día que comenzaste"): lo que se anota y lo que cuenta como
+// "hecho hoy" en la rutina va con el día en que empezó la sesión. La fija App.
+let SESION_ABIERTA = null;
+function ponerSesionAbierta(s) { SESION_ABIERTA = s; }
+const hoyEntrenando = () => hoyDeEntrenar(SESION_ABIERTA);
 let CICLO_ACTUAL = null;
 function ponerCicloActual(n) { CICLO_ACTUAL = n; }
 // `ahora`: el mismo sello para todas las copias de un ejercicio que está en
@@ -2474,7 +2480,7 @@ function summarizeRoutinePlan(model, weekInCycle = null, { logs = null, cicloAct
       // metaDeHoy); sin ellos, lo cargado para esta semana.
       meta: iPlan >= 0 && weekInCycle != null && !terminado
         ? (logs
-          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDeCopia(logs, ex, iPlan, fechasPorDia), weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, ex.id, todayStr()), porLado: seAnotaPorLado(settings, ex), saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
+          ? metaDeHoy({ ...sets[iPlan], plannedPaused: false }, historiaDeCopia(logs, ex, iPlan, fechasPorDia), weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, ex.id, hoyEntrenando()), porLado: seAnotaPorLado(settings, ex), saltoKg: settings ? displayToKg(saltoDe(settings, ex.id, settings.weightUnit === "lbs" ? "lbs" : "kg"), settings.weightUnit === "lbs" ? "lbs" : "kg") : 2.5 })
           : getPlannedTargetForWeek({ ...sets[iPlan], plannedPaused: false }, weekInCycle))
         : null,
     };
@@ -13206,9 +13212,9 @@ function compartirAutoHoy() {
 function objetivoDeSerie(exercise, setIndex, logs, weekInCycle, settings, unit, cicloActual = CICLO_ACTUAL, logsGenerales = null) {
   const setDef = exercise?.sets?.[setIndex];
   if (!setDef || exercise.cardio) return null;
-  const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, fechas: fechasDelEjercicio(logsGenerales || logs, exercise.id, todayStr()), porLado: seAnotaPorLado(settings, exercise), saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
+  const meta = metaDeHoy(setDef, logs?.[`${exercise.id}_${setIndex}`], weekInCycle, settings?.trainingMode, { cicloActual, fechas: fechasDelEjercicio(logsGenerales || logs, exercise.id, hoyEntrenando()), porLado: seAnotaPorLado(settings, exercise), saltoKg: displayToKg(saltoDe(settings, exercise.id, unit), unit) });
   if (meta?.kg != null && meta?.reps) return `meta ${textoDeMeta(meta, unit)}`;
-  const record = recordDeSerie(logs, logsGenerales, exercise.id, setIndex, todayStr(), setDef.pr);
+  const record = recordDeSerie(logs, logsGenerales, exercise.id, setIndex, hoyEntrenando(), setDef.pr);
   return record ? `récord ${textoDeMeta(record, unit)}` : "primera vez";
 }
 // Cómo te fue contra la vez pasada de ese día, dicho como se dice: "12 % más
@@ -15673,7 +15679,7 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   // lo que uno espera: la unidad es cómo lee los pesos esta persona, no una
   // propiedad de una serie suelta.
   const unit = globalUnit;
-  const key = `${exerciseId}_${setIndex}`, prKey = `${key}_pr_override`, today = todayStr();
+  const key = `${exerciseId}_${setIndex}`, prKey = `${key}_pr_override`, today = hoyEntrenando();
   // Memoizado: es la dependencia de lo que sigue y, sin esto, `logs[key] || []` devuelve un array NUEVO en
   // cada render cuando la serie todavía no tiene historial, recalculándolos
   // siempre al pedo.
@@ -17569,7 +17575,7 @@ function useLogsDelDia(exercise, logs, setLogs, dia, fechasPorDia) {
     setLogs((prev) => {
       const nuevo = typeof sig === "function" ? sig(vista) : sig;
       const out = { ...nuevo };
-      const hoy = todayStr();
+      const hoy = hoyEntrenando();
       for (let i = 0; i < n; i++) {
         const k = `${id}_${i}`;
         const otros = (prev[k] || []).filter((h) => !esDelDia(h, dia, fechasPorDia));
@@ -17633,7 +17639,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
   // inicial: si te salteás una, el timer se queda antes del hueco, que es donde
   // te falta trabajo). 0 = arriba de todo; N = justo debajo de la serie N.
   // Al completar TODAS vuelve a 0, listo para la próxima vuelta.
-  const hoyStr = todayStr();
+  const hoyStr = hoyEntrenando();
   const timerSlot = useMemo(() => {
     if (exercise.cardio || hideTimer) return -1; // sin timer intercalado
     let hechas = 0;
@@ -17694,7 +17700,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
     // escalón de hoy es el que toca por lo que hiciste, no por el calendario.
     const iPlan = sets.indexOf(conPlan[0]);
     const terminado = planTerminado(conPlan[0], cicloActual);
-    const hoyMeta = terminado ? null : metaDeHoy({ ...conPlan[0], plannedPaused: false }, logs[`${exercise.id}_${iPlan}`], weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, exercise.id, todayStr()) });
+    const hoyMeta = terminado ? null : metaDeHoy({ ...conPlan[0], plannedPaused: false }, logs[`${exercise.id}_${iPlan}`], weekInCycle, "planned", { cicloActual, fechas: fechasDelEjercicio(logs, exercise.id, hoyEntrenando()) });
     return { sets: conPlan.length, paused: sets.some((s) => s.plannedPaused), terminado, pasoHoy: hoyMeta?.paso ?? null, semanas };
   }, [exercise.sets, exercise.id, logs, weekInCycle, cicloActual]);
   // Si el modo general está en "Récord", ninguna serie persigue su meta
@@ -19258,7 +19264,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   // para esa sesión nada más"): van en settings.extrasDeHoy, con la fecha; al
   // otro día ya no salen. Sus series se guardan como las de cualquier
   // ejercicio (Progreso y los récords las ven), pero la rutina no cambia.
-  const hoyExtras = todayStr();
+  const hoyExtras = hoyEntrenando();
   const extrasHoy = settings?.extrasDeHoy;
   const extrasDelDia = useMemo(() => (extrasHoy?.fecha === hoyExtras ? extrasHoy.dias?.[activeDay] || [] : []), [extrasHoy, hoyExtras, activeDay]);
   const guardarExtras = (lista) => {
@@ -19298,7 +19304,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
     return () => clearTimeout(t);
   }, [pideDescarga, transformada]);
   const modoDescarga = pideDescarga && transformada;
-  const hoyDescarga = todayStr();
+  const hoyDescarga = hoyEntrenando();
   const divisorDescarga = settings.deloadSetDivisor || 2;
   const pctDescarga = settings.deloadPct || 0.9;
   const unidadDescarga = settings?.weightUnit === "lbs" ? "lbs" : "kg";
@@ -19354,19 +19360,19 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   const faltanParaDescarga = weekInfo && !esSemanaDescarga ? Math.max(1, weekInfo.trainWeeks - weekInfo.weekInCycle + 1) : null;
   // Series hechas hoy en el día que estás mirando, para la barra cargada.
   // Mismo criterio de "hecha hoy" que las tarjetas (sin marcas de descarga).
+  const hoy = hoyEntrenando();
   const avanceDia = useMemo(() => {
-    const hoy = todayStr();
     let total = 0, hechas = 0;
     (day?.exercises || []).forEach((ex) => (ex.sets || []).forEach((_, i) => {
       total++;
       if ((logs[`${ex.id}_${i}`] || []).some((h) => h.date === hoy && !h.deload)) hechas++;
     }));
     return { total, hechas };
-  }, [day, logs]);
+  }, [day, logs, hoy]);
   const [resetKeys, setResetKeys] = useState({});
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const today = todayStr();
+  const today = hoy;
 
   const handleResetDay = () => {
     // En la descarga, "resetear" borra sólo las series de descarga de hoy.
@@ -20324,7 +20330,7 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
   // La historia, como en la serie de siempre: la de este día o la del ejercicio
   // entero (22/12: en un ejercicio en dos días, la primera vez decía "con un
   // peso cómodo" aunque tuviera meses de marcas).
-  const hist = historiaDeSerie(logs, logsGenerales, exercise.id, setIndex, todayStr());
+  const hist = historiaDeSerie(logs, logsGenerales, exercise.id, setIndex, hoyEntrenando());
   const desde = localDateStr(new Date(Date.now() - 28 * 86400000));
   const recientes = hist.filter((h) => h.date >= desde);
   if (recientes.length) return { ...recientes.reduce((a, b) => (puntaje(b) > puntaje(a) ? b : a)), de: "reciente" };
@@ -20332,7 +20338,7 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
   const ov = logs?.[`${exercise.id}_${setIndex}_pr_override`];
   if (ov && (exercise.cardio ? ov.minutes > 0 : ov.reps > 0)) return { ...ov, de: "record" };
   if (s.pr && (exercise.cardio ? s.pr.minutes > 0 : s.pr.reps > 0)) return { ...s.pr, de: "record" };
-  const cercana = marcasDeLaSerie(logs, logsGenerales, exercise.id, setIndex, todayStr());
+  const cercana = marcasDeLaSerie(logs, logsGenerales, exercise.id, setIndex, hoyEntrenando());
   return cercana ? { ...cercana, de: "ultima" } : null;
 }
 // UNA VEZ POR DÍA (03/11, el análisis estético): los momentos que se mueven
@@ -24650,8 +24656,8 @@ function useUserStreaks(uids) {
       // Entrenando ahora: la sesión abierta de hoy (de menos de seis horas) va
       // primero, con las series que lleva.
       const abierta = full.enCurso?.startedAt ? new Date(full.enCurso.startedAt) : null;
-      if (abierta && localDateStr(abierta) === localDateStr(new Date()) && Date.now() - abierta.getTime() < 6 * 3600 * 1000) {
-        const hoyStr = localDateStr(new Date());
+      if (abierta && Date.now() - abierta.getTime() < 6 * 3600 * 1000) {
+        const hoyStr = localDateStr(abierta); // pasada la medianoche sigue siendo la del día que empezó
         let seriesHoy = 0;
         Object.entries(full.logs || {}).forEach(([k, arr]) => { if (!k.endsWith("_pr_override") && Array.isArray(arr)) arr.forEach((h) => { if (h?.date === hoyStr && !h.deload) seriesHoy++; }); });
         const dayDef = model?.days?.[full.enCurso.dayKey] || (full.activeRoutineSnapshot ? buildRoutineModel(full.activeRoutineSnapshot).days?.[full.enCurso.dayKey] : null);
@@ -27876,7 +27882,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     // La sesión abierta cuenta como la de hoy desde que tocás "Iniciar
     // sesión" (pedido: "cuando inicio la sesión debería aparecer y
     // actualizarse"); antes aparecías recién al finalizar.
-    const abierta = profile?.activeSession?.startedAt ? { date: todayStr(), dayKey: profile.activeSession.dayKey, startedAt: profile.activeSession.startedAt, enCurso: true } : null;
+    const abierta = profile?.activeSession?.startedAt ? { date: hoyEntrenando(), dayKey: profile.activeSession.dayKey, startedAt: profile.activeSession.startedAt, enCurso: true } : null;
     const mia = abierta || (mias.length ? mias.reduce((x, y) => (y.date > x.date ? y : x)) : null);
     const dias = mia ? Math.max(0, Math.floor((new Date() - new Date(`${mia.date}T00:00:00`)) / 86400000)) : 99;
     if (mia && dias <= KUDOS_MAX_DAYS_AGO) {
@@ -30432,7 +30438,7 @@ function planDeRecord(action, ctx) {
   }
   const reps = numeroO(action.reps) ?? (origen?.h.reps || null);
   const kg = kgExacto(profile, ej.id, numeroO(action.kg), settings) ?? (origen ? origen.h.kg ?? null : suenaAPesoCorporal(ej.name) ? 0 : null);
-  if (ej.cardio || !(reps > 0) || kg == null || !serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
+  if (ej.cardio || !(reps > 0) || kg == null || !serieCorregida({ date: hoyEntrenando(), reps, kg }, { reps, kg })) return null;
   const nuevo = prScore(kg, reps);
   if (origen && !origen.manual && nuevo < origen.puntos) {
     const iguales = filasDe(logs, ej.id).filter((f) => !f.h.deload && (set == null || f.set === set) && f.h.kg === origen.h.kg && f.h.reps === origen.h.reps);
@@ -30441,7 +30447,7 @@ function planDeRecord(action, ctx) {
     return elegirCual("Ese récord está en más de una serie", [`${ej.name}, ${marcaTexto(origen.h, settings)}. ¿Cuál estaba mal?`], iguales.slice(0, 6).map((f) => ({ texto: `${fechaTexto(f.h.date)}, serie ${f.set + 1}`, action: { ...corregir, firmas: [firmaDe(f)] } })));
   }
   const setFinal = set ?? (origen?.manual ? origen.set : 0), prKey = `${ej.id}_${setFinal}_pr_override`;
-  const poner = (prev) => ({ ...prev, [prKey]: { kg, reps, date: todayStr(), manual: true } });
+  const poner = (prev) => ({ ...prev, [prKey]: { kg, reps, date: hoyEntrenando(), manual: true } });
   return {
     kind: "record", title: "Corregir récord", items: [`${ej.name} · Serie ${setFinal + 1}: ${marcaTexto({ kg, reps }, settings)}`],
     recordPreview: { exerciseName: ej.name, reps, kg, unit: settings?.weightUnit || "kg" },
@@ -30698,10 +30704,10 @@ function planDeLoDemas(action, ctx) {
     return { kind: "list", title: `Desanotar ${sup.nombre}`, items: [`Tomas de hoy: ${n} → ${n - 1}`], confirmLabel: "Desanotar", confirm: () => onUpdateProfile({ suplementosTomas: { ...(profile?.suplementosTomas || {}), [hoy]: { ...(profile?.suplementosTomas?.[hoy] || {}), [sup.id]: [n - 1, Date.now()] } } }) };
   }
   if (action.type === "sumar_hoy" && action.quitar === true) {
-    const extras = settings?.extrasDeHoy?.fecha === todayStr() ? settings.extrasDeHoy.dias || {} : {};
+    const extras = settings?.extrasDeHoy?.fecha === hoyEntrenando() ? settings.extrasDeHoy.dias || {} : {};
     const en = Object.entries(extras).flatMap(([dk, l]) => l.map((e) => ({ dk, e }))).find((x) => nombreCoincide(x.e.name, String(action.exercise || "")));
     if (!en || !onUpdateSettings) return noSePudo("No hay nada sumado sólo por hoy", ["Si es de tu rutina, decime que lo saque de la rutina."]);
-    return { kind: "list", title: "Quitarlo de hoy", items: [`${en.e.name} sale de hoy. Lo que ya anotaste queda.`], confirmLabel: "Quitar", confirm: () => onUpdateSettings({ extrasDeHoy: { fecha: todayStr(), dias: { ...extras, [en.dk]: extras[en.dk].filter((e) => e.id !== en.e.id) } } }) };
+    return { kind: "list", title: "Quitarlo de hoy", items: [`${en.e.name} sale de hoy. Lo que ya anotaste queda.`], confirmLabel: "Quitar", confirm: () => onUpdateSettings({ extrasDeHoy: { fecha: hoyEntrenando(), dias: { ...extras, [en.dk]: extras[en.dk].filter((e) => e.id !== en.e.id) } } }) };
   }
   return null;
 }
@@ -30811,7 +30817,7 @@ function buildActionPlan(action, ctx) {
     const copias = activa ? copiasDeRutina(activa.model).filter((c) => c.id === lib.id) : [];
     const esEste = (e) => (e.idOverride || (e.libId && EXERCISE_LIBRARY_BY_ID[e.libId]?.id) || e.id) === lib.id;
     const dia = copias[0]?.repetido ? diaDeKettle(profile, activa.def, action.day, esEste) : null;
-    const hoyEn = (h) => h?.date === todayStr() && !h.deload && (!dia || !h.dia || h.dia === dia);
+    const hoyEn = (h) => h?.date === hoyEntrenando() && !h.deload && (!dia || !h.dia || h.dia === dia);
     // Sin decir cuál, la primera que todavía no anotaste hoy: antes iba siempre
     // a la serie 1, y la segunda marca pisaba a la primera.
     const nSeries = (copias.find((c) => c.dayKey === dia) || copias[0])?.sets?.length || 8;
@@ -30821,7 +30827,7 @@ function buildActionPlan(action, ctx) {
     const rpe = rpeDicho >= 1 && rpeDicho <= 10 ? rpeDicho : null;
     const key = `${lib.id}_${setIndex}`;
     const pisa = (profile?.logs?.[key] || []).find(hoyEn);
-    if (!serieCorregida({ date: todayStr(), reps, kg }, { reps, kg })) return null;
+    if (!serieCorregida({ date: hoyEntrenando(), reps, kg }, { reps, kg })) return null;
     return {
       kind: "set", title: pisa ? "Corregir la serie de hoy" : "Registrar marca de hoy",
       ...(pisa ? { avisos: [`Hoy dice ${marcaTexto(pisa, settings)}: queda ${marcaTexto({ reps, kg }, settings)}.`] } : {}),
@@ -30830,7 +30836,7 @@ function buildActionPlan(action, ctx) {
       confirmLabel: "Guardar",
       confirm: () => {
         if (!onLogSet) return;
-        const entry = { date: todayStr(), reps, kg, exName: lib.name, exMuscle: lib.muscle };
+        const entry = { date: hoyEntrenando(), reps, kg, exName: lib.name, exMuscle: lib.muscle };
         if (rpe != null) entry.rpe = rpe;
         if (dia) entry.dia = dia;
         onLogSet((prev) => ({ ...prev, [key]: [...(prev[key] || []).filter((h) => !hoyEn(h)), entry] }));
@@ -31187,7 +31193,7 @@ function buildActionPlan(action, ctx) {
     const dayKey = diaDeKettle(profile, activeDef, action.day);
     if (!dayKey || !activeDef.days[dayKey]) return null;
     const day = activeDef.days[dayKey];
-    const today = todayStr();
+    const today = hoyEntrenando();
     return {
       kind: "list", title: `Reiniciar "${day.label}" de hoy`,
       items: [`Se borra lo que anotaste hoy en ${day.label}. Los otros días no cambian.`],
@@ -31292,7 +31298,7 @@ function buildActionPlan(action, ctx) {
     if (!activeDef || !lib || !onUpdateSettings) return null;
     const dayKey = diaDeKettle(profile, activeDef, action.day);
     if (!dayKey || !activeDef.days?.[dayKey]) return null;
-    const hoy = todayStr();
+    const hoy = hoyEntrenando();
     const setsCount = Math.max(1, Math.min(6, Math.round(Number(action.setsCount) || 3)));
     const repRange = String(action.repRange || "8-10").slice(0, 9);
     const previo = settings?.extrasDeHoy?.fecha === hoy ? settings.extrasDeHoy.dias || {} : {};
@@ -36721,6 +36727,7 @@ export default function App() {
   const cicloEnCurso = profile && cycleStart ? getWeekInfo(cycleStart, getProfileSettings(profile))?.cycleNumber ?? null : null;
   // Al dibujar, como applyRoutineModel: las pestañas se redibujan una sola vez
   // cuando cambia el ciclo y tienen que encontrarlo ya puesto.
+  ponerSesionAbierta(profile?.activeSession || null);
   ponerCicloActual(cicloEnCurso);
   // La semana de descarga se hace en Rutina misma (ver RoutineView,
   // `modoDescarga`); antes de que llegue la podés mirar (descargaPrevia). Antes
@@ -36770,7 +36777,7 @@ export default function App() {
   setThemeMode(themeClass === "light-mode");
   // Lo que las pestañas leen por afuera de sus props: el día (todayStr), el
   // tema (tint), la rutina en uso (ROUTINE) y el ciclo (CICLO_ACTUAL).
-  const alDia = { dia: todayStr(), tema: themeClass, ciclo: cicloEnCurso, rutina: profile?.routines?.[profile?.activeRoutineId] || null };
+  const alDia = { dia: `${todayStr()} ${hoyEntrenando()}`, tema: themeClass, ciclo: cicloEnCurso, rutina: profile?.routines?.[profile?.activeRoutineId] || null };
 
   // Limpieza automática de récords-override obsoletos (datos fantasma). Corre
   // una vez cuando entrás con un perfil: si hay un override viejo que tu
@@ -37223,7 +37230,7 @@ export default function App() {
     // En la semana de adaptación cuentan las series que quedan (ver RoutineView).
     const dia = diaEntero && !profile?.activeSession?.deload && esSemanaDeAdaptacion(cycleStart, getProfileSettings(profile), logs) ? diaDeAdaptacion(diaEntero) : diaEntero;
     if (!dia?.exercises?.length) return { done: 0, total: 0 };
-    const hoy = todayStr();
+    const hoy = hoyEntrenando();
     let done = 0, total = 0;
     if (profile?.activeSession?.deload) {
       const divisor = getProfileSettings(profile).deloadSetDivisor || 2;

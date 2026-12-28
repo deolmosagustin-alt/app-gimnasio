@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fechaDeSesion, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
+import { fechaDeSesion, hoyDeEntrenar, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
 
 const d = (s) => new Date(s); // hora local
 const activa = { dayKey: "push", startedAt: d("2026-12-20T23:30:00").toISOString() };
@@ -38,4 +38,15 @@ describe("sesionQueSeCierra (2.12: iniciar otro día)", () => {
     expect(r.endedAt).toBe(activa.startedAt);
   });
   it("la de descarga queda marcada", () => expect(sesionTerminada({ ...activa, deload: true }, { ahora }).deload).toBe(true));
+});
+
+describe("hoyDeEntrenar (pasar la medianoche entrenando)", () => {
+  it("sigue siendo el día en que empezaste", () => {
+    expect(hoyDeEntrenar(activa, d("2026-12-20T23:50:00"))).toBe("2026-12-20");
+    expect(hoyDeEntrenar(activa, d("2026-12-21T00:10:00"))).toBe("2026-12-20");
+  });
+  it("una olvidada desde anoche ya no cuenta", () => expect(hoyDeEntrenar(activa, d("2026-12-21T09:00:00"))).toBe("2026-12-21"));
+  it("sin sesión, o con una fecha rota o futura, es hoy", () => {
+    for (const a of [null, {}, { startedAt: "x" }, { startedAt: d("2026-12-22T10:00:00").toISOString() }]) expect(hoyDeEntrenar(a, d("2026-12-21T00:10:00"))).toBe("2026-12-21");
+  });
 });

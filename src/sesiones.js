@@ -22,6 +22,15 @@ export function fechaDeSesion(startedAt, logs, exerciseIds = [], ahora = new Dat
   return Object.keys(cuenta).sort().reduce((m, f) => (cuenta[f] > (cuenta[m] || 0) ? f : m), empezo);
 }
 
+// El "hoy" de quien está entrenando: con una sesión abierta hace menos de seis
+// horas, el día en que la empezó. Sin eso, a las 00:00 lo hecho se borraba de la
+// pantalla y las series que faltaban quedaban en el día siguiente, sin sesión.
+export function hoyDeEntrenar(activa, ahora = new Date()) {
+  const inicio = activa?.startedAt ? new Date(activa.startedAt) : null;
+  const pasaron = inicio ? ahora - inicio : NaN;
+  return pasaron >= 0 && pasaron < SESION_LARGA_MS ? fechaLocal(inicio) : fechaLocal(ahora);
+}
+
 // La sesión terminada, como se guarda en trainingSessions.
 export function sesionTerminada(activa, { logs, exerciseIds = [], routineId = null, ahora = new Date() } = {}) {
   const s = { date: fechaDeSesion(activa.startedAt, logs, exerciseIds, ahora), dayKey: activa.dayKey, startedAt: activa.startedAt, endedAt: ahora.toISOString() };
