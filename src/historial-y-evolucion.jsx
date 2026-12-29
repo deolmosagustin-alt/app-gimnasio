@@ -7,6 +7,8 @@ import { coma, corta, signo, useAncho } from "./progreso-ayudas.js";
 import { conRecords, lunesDe, ms, porSemana, sumarDias } from "./progreso.js";
 import { DIAS_LARGOS, MESES_LARGOS } from "./formato.js";
 import { localDateStr } from "./utils";
+import { Riel } from "./riel.jsx";
+import { useLado, cambia } from "./riel-ayudas.js";
 
 /* ============================================================================
    EL MES: el casillero entero en el color de lo que hiciste ese día (en
@@ -23,6 +25,7 @@ export function MesHistorial({ sesiones, rutina, onAbrir, hoy }) {
   const porFecha = useMemo(() => Object.fromEntries(sesiones.map((s) => [s.date, s])), [sesiones]);
   const primera = sesiones[sesiones.length - 1]?.date.slice(0, 7) || mes;
   const mover = (n) => { const x = localDateStr(new Date(y, m - 1 + n, 1, 12)).slice(0, 7); if (x >= primera && x <= hoy.slice(0, 7)) setMes(x); };
+  const lado = useLado(y * 12 + m);
   const { dias, claves } = useMemo(() => {
     const desde = lunesDe(`${mes}-01`), ultimo = localDateStr(new Date(y, m, 0, 12)), lista = [];
     for (let d = desde; d <= ultimo || lista.length % 7; d = sumarDias(d, 1)) lista.push(d.startsWith(mes) ? d : null);
@@ -48,7 +51,7 @@ export function MesHistorial({ sesiones, rutina, onAbrir, hoy }) {
         <button className="boton-redondo" onClick={() => mover(1)} disabled={mes >= hoy.slice(0, 7)} aria-label="Mes siguiente"><Flecha der /></button>
       </div>
       <div className="mes-letras" aria-hidden="true">{LETRAS.map((l, i) => <span key={i}>{l}</span>)}</div>
-      <div className="mes-grilla" key={mes}>
+      <div key={mes} {...cambia(lado, "mes-grilla")}>
         {dias.map((d, i) => {
           if (!d) return <span key={i} />;
           const s = porFecha[d], n = Number(d.slice(8, 10)), ks = s ? cuales(s, rutina) : [], Caja = s ? "button" : "span";
@@ -99,9 +102,13 @@ const Dibujo = memo(function Dibujo({ m, decimales, id }) {
 });
 
 // Tiene su propio estado: elegir una sesión no vuelve a dibujar la gráfica.
-function Panel({ puntos: todos, unidad, decimales, titulo, nombre, marcas, onMetrica, onMarcar, periodo, alto }) {
+function Panel({ clave, puntos: todos, unidad, decimales, titulo, nombre, marcas, onMetrica, onMarcar, periodo, alto }) {
   const escena = useRef(null), caja = useRef(null), w = useAncho(caja), svg = useRef(null), dedo = useRef(null), id = `ev${useId().replace(/\W/g, "")}`;
   const [activo, setActivo] = useState(null);
+  // Otra métrica, otro período u otro ejercicio (29/12): el recuadro se queda y
+  // la línea nueva crece desde abajo. Sólo la primera se dibuja de punta a punta.
+  const [vista, setVista] = useState({ clave, cambio: false });
+  if (vista.clave !== clave) { setVista({ clave, cambio: true }); setActivo(null); }
   const puntos = useMemo(() => porSemana(todos), [todos]), n = puntos.length;
   const m = useMemo(() => (w && n > 1 ? medir(puntos, w, alto) : null), [puntos, n, w, alto]);
   let fin = n - 1; while (fin > 0 && puntos[fin].descarga) fin--;
@@ -140,13 +147,13 @@ function Panel({ puntos: todos, unidad, decimales, titulo, nombre, marcas, onMet
         {n === 1 && <div className="ev-detalle"><span>{dia}</span>{marcar}</div>}
       </div>
       <div ref={caja} className="ev-plano" style={{ height: n > 1 ? alto : 0 }}>
-        {m && <>
+        {m && <div key={clave} className={`ev-capa ${vista.cambio ? "crece" : ""}`}>
           <svg ref={svg} width={w} height={alto} role="slider" tabIndex={0} aria-label={`${nombre}, sesión por sesión`} aria-valuemin={1} aria-valuemax={n} aria-valuenow={i + 1} aria-valuetext={`${grande} ${unidad}${p.record ? ", récord" : ""}, ${dia}`}
             onPointerDown={bajar} onPointerMove={mover} onPointerUp={() => { dedo.current = null; }} onPointerCancel={cortar} onKeyDown={teclas}>
             <Dibujo m={m} decimales={decimales} id={id} />
           </svg>
           <span className={`ev-dedo ${tocado ? "tocado" : ""} ${i === m.r ? "oro" : ""} ${p.descarga ? "hueco" : ""}`} aria-hidden="true" style={{ transform: `translate(${m.xs[i]}px, ${m.ys[i]}px)` }} />
-        </>}
+        </div>}
       </div>
       {n > 1 && <div className="ev-fechas"><span aria-hidden="true">{corta(puntos[0].fecha)}{puntos[0].fecha.slice(0, 4) !== puntos[n - 1].fecha.slice(0, 4) && `/${puntos[0].fecha.slice(2, 4)}`}</span>{periodo}<span aria-hidden="true">{corta(puntos[n - 1].fecha)}</span></div>}
     </div>
@@ -171,9 +178,9 @@ export function Evolucion({ filas, cardio, uLabel = "kg", marcas = SIN_MARCAS, n
   }, [filas, iMet, per?.k, cardio, uLabel]);
   if (!puntos.length) return <div className="ev-escena"><p className="ev-vacio">Guardá una serie de este ejercicio en Rutina y acá empieza tu línea.</p></div>;
   return (
-    <Panel key={`${nombre}${iMet}${rango}`} puntos={puntos} unidad={met.u} decimales={met.d ?? 1} titulo={met.l} nombre={`${met.l} de ${nombre}`} marcas={marcas} alto={alto}
+    <Panel clave={`${nombre}|${iMet}|${per?.k || "todo"}`} puntos={puntos} unidad={met.u} decimales={met.d ?? 1} titulo={met.l} nombre={`${met.l} de ${nombre}`} marcas={marcas} alto={alto}
       onMetrica={metricas.length > 1 && !fija ? () => setMetrica((iMet + 1) % metricas.length) : null} onMarcar={onMarcar}
-      periodo={periodos.length > 0 && !fija && <div className={`ev-periodo ${periodos.length > 2 ? "aparte" : ""}`} role="tablist" aria-label="Período">{[...periodos, { k: "todo", l: "Todo" }].map((r) => <button key={r.k} role="tab" aria-label={r.largo} aria-selected={(per?.k || "todo") === r.k} onClick={() => setRango(r.k)}>{r.l}</button>)}</div>} />
+      periodo={periodos.length > 0 && !fija && <Riel medido className={`ev-periodo ${periodos.length > 2 ? "aparte" : ""}`} role="tablist" aria-label="Período">{[...periodos, { k: "todo", l: "Todo" }].map((r) => <button key={r.k} role="tab" aria-label={r.largo} aria-selected={(per?.k || "todo") === r.k} onClick={() => setRango(r.k)}>{r.l}</button>)}</Riel>} />
   );
 }
 
@@ -199,8 +206,6 @@ export const CSS_HISTORIAL_EVOLUCION = `
 .mes-cabeza button { width: 44px; height: 44px; color: var(--mes-tinta); background: transparent; box-shadow: inset 0 0 0 1.5px var(--mes-raya); } .mes-cabeza button:disabled { opacity: .35; }
 .mes-letras, .mes-grilla { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .mes-letras { padding: 10px 0 8px; text-align: center; font-size: 12px; font-weight: 600; color: var(--mes-suave); }
-.mes-grilla { animation: mesEntra var(--dur-chico) var(--sale); }
-@keyframes mesEntra { from { opacity: 0; } }
 .mes-dia { --lleno: color-mix(in oklab, var(--dia) 37%, var(--papel)); --lleno2: color-mix(in oklab, var(--dia2) 37%, var(--papel)); min-width: 0; height: 44px; display: grid; place-items: center; border-radius: 8px; font-size: 15px; font-weight: 550; color: var(--mes-suave); box-shadow: inset 0 0 0 1px var(--mes-raya); }
 .mes-dia.futuro { opacity: .75; box-shadow: none; }
 .mes-dia.fue { font-size: 16px; font-weight: 800; color: #201d19; background: var(--lleno); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--dia) 45%, rgba(70, 58, 40, .35)); }
@@ -217,7 +222,7 @@ button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active
 .ev-escena { --ev: color-mix(in oklab, var(--c, var(--tono)) 82%, #8a8c92); width: 100%; text-align: left; background: var(--panel-sunken); overflow: hidden; contain: layout paint style; }
 .ev-vacio { padding: 26px 18px; font-size: 14px; color: var(--text-muted); }
 .ev-lectura { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; padding: 16px 18px 0; }
-.ev-numero { display: flex; align-items: baseline; gap: 5px; color: var(--text-strong); }
+.ev-numero { min-height: 50px; display: flex; align-items: baseline; gap: 5px; color: var(--text-strong); }
 .ev-numero b { font-size: 50px; line-height: 1; } .ev-numero.largo b { font-size: 36px; }
 .ev-numero small { font-size: 15px; color: var(--text-muted); }
 .ev-cambio { font-size: 16px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
@@ -230,6 +235,9 @@ button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active
 .ev-sola .ev-lectura { padding-bottom: 12px; }
 .ev-metrica { display: inline-flex; align-items: center; gap: 5px; }
 .ev-plano { position: relative; margin: 0 8px; clip-path: inset(-20px -20px 0); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.ev-capa { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.ev-capa.crece { animation: evCrece .32s var(--sale) backwards; } .ev-capa.crece .ev-linea { animation: none; }
+@keyframes evCrece { from { opacity: 0; transform: scaleY(.82); } }
 .ev-plano svg { position: absolute; left: 0; top: 0; display: block; outline: none; cursor: pointer; touch-action: pan-y; }
 .ev-plano svg:focus-visible { outline: 2px solid var(--text-muted); outline-offset: -3px; border-radius: 14px; }
 .ev-oro { fill: var(--record); font-weight: 750; font-size: 13px; }
@@ -247,11 +255,12 @@ button.mes-dia { transition: transform var(--dur-toque); } button.mes-dia:active
 .ev-dedo.hueco::after { background: var(--panel-sunken); border-color: var(--text-strong); }
 .ev-fechas { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 18px; font-size: 12px; color: var(--text-faint); }
 .ev-periodo { display: flex; }
-.ev-periodo button { min-width: 44px; min-height: 44px; padding: 0 5px; font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
-.ev-periodo button[aria-selected="true"] { font-weight: 800; color: var(--text-strong); }
+.ev-periodo button { min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 13px; font-weight: 650; color: var(--text-muted); white-space: nowrap; }
+.ev-periodo button[aria-selected="true"] { color: var(--text-strong); }
+.ev-periodo > .riel-pildora, .light-mode .ev-periodo > .riel-pildora { top: 7px; bottom: 7px; background: var(--velo-fuerte); }
 /* Con cuatro períodos (o en un teléfono angosto) no entran entre las dos fechas. */
 .ev-fechas:has(.aparte) { flex-wrap: wrap; padding-top: 10px; } .ev-periodo.aparte { order: 3; width: 100%; justify-content: center; }
 @media (max-width: 360px) { .mes { padding-inline: 8px; } .mes-letras, .mes-grilla { gap: 3px; } .ev-numero b { font-size: 38px; } .ev-numero.largo b { font-size: 30px; } .ev-numero small, .ev-cambio { font-size: 13px; }
   .ev-fechas:has(.ev-periodo) { flex-wrap: wrap; padding-top: 10px; } .ev-periodo { order: 3; width: 100%; justify-content: center; } }
-@media (prefers-reduced-motion: reduce) { .ev-linea, .mes-grilla { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ev-linea, .ev-capa.crece { animation: none; } }
 `;

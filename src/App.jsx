@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, startTransition } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, createContext, useContext, useSyncExternalStore, useId, startTransition, useDeferredValue } from "react";
 import { createPortal, flushSync } from "react-dom";
 // Terminación: los dígitos de los relojes ruedan (NumberFlow) y las series se
 // acomodan deslizándose al guardar (ListaQueSeAcomoda), en vez de saltar.
@@ -6,6 +6,8 @@ import NumberFlow from "@number-flow/react";
 import { RelojQueGira } from "./reloj-que-gira.jsx";
 import { ListaQueSeAcomoda } from "./lista-que-se-acomoda.jsx";
 import { dibujarDespues } from "./dibujar-despues.js";
+import { Riel } from "./riel.jsx";
+import { useLado, cambia, CSS_RIEL } from "./riel-ayudas.js";
 import { despuesDelArranque, prepararDetras, estaDetras } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 import {
@@ -1879,7 +1881,7 @@ async function generateWarmupWithAI(dayExercises, dayLabel) {
 // tocó el calentamiento) se cae al auto-armado de siempre (pickWarmupDrills).
 const PORCENTAJES_1RM = [60, 70, 75, 80, 85, 90];
 
-function GeneralWarmupCard({ exercises, warmupKeys, accent }) {
+function GeneralWarmupCard({ exercises, warmupKeys, accent, lado = 0 }) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState({});
   const drills = useMemo(() => {
@@ -1892,7 +1894,7 @@ function GeneralWarmupCard({ exercises, warmupKeys, accent }) {
 
   if (!drills.length) return null;
   return (
-    <div className="tarjeta-tonal overflow-hidden" style={{ "--c": accent }}>
+    <div className={`tarjeta-tonal overflow-hidden ${lado ? "cambia" : ""}`} style={{ "--c": accent, "--lado": lado }}>
       <button onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-3 px-3.5 py-3 text-left transition active:scale-[0.99]">
         <span className="galleta icono-galleta" aria-hidden="true"><Activity size={16} /></span>
         <div className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-2">
@@ -2837,6 +2839,7 @@ const ANIMATION_CSS = letraEscalable(`
 .escaneo { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; contain: strict; }
 .escaneo > div { position: absolute; inset: 0 0 auto 0; overflow: hidden; will-change: transform; }
 .escaneo > div > div { will-change: transform; }
+.por-escanear [data-figura] svg :is(polygon, path) { fill: #2a2d32 !important; }
 .escaneo > .luz { opacity: .72; -webkit-mask-image: linear-gradient(transparent, #000 45%, #000 60%, transparent); mask-image: linear-gradient(transparent, #000 45%, #000 60%, transparent); }
 
 
@@ -2865,10 +2868,6 @@ const ANIMATION_CSS = letraEscalable(`
 @media (prefers-reduced-motion: reduce) { .invite-pulse::after { animation: none; opacity: 0; } }
 
 /* Entrada de las tarjetas al cambiar de día (según dirección) */
-@keyframes slideFromRight { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes slideFromLeft { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: translateX(0); } }
-.slide-right { animation: slideFromRight 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.slide-left { animation: slideFromLeft 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 
 /* Latido de la racha + destello dorado si aumentó */
 @keyframes streakBeat { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.22); } 55% { transform: scale(0.97); } }
@@ -3485,7 +3484,7 @@ button.chip-reloj:not([aria-disabled]) { cursor: pointer; }
 .me-amigos { --b: #0b0a12; --luz: #c9b8ff; background: radial-gradient(90% 55% at 0% 100%, #2a2052, #0b0a12 75%); }
 .me-segmento { display: inline-flex; justify-self: start; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); }
 .me-segmento button { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 750; color: rgba(255,255,255,.7); transition: background-color .2s ease, color .2s ease; }
-.me-segmento button.on { background: var(--luz); color: #12101e; }
+.me-segmento button.activo { color: #12101e; }
 .me-carrera { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
 .me-carrera li { display: grid; grid-template-columns: 22px minmax(0, 76px) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.85); animation: spSube .45s cubic-bezier(.23, 1, .32, 1) var(--d) both; }
 .me-carrera-puesto { font-size: 20px; font-weight: 900; color: rgba(255,255,255,.5); text-align: right; }
@@ -3989,7 +3988,7 @@ button.chip-reloj:not([aria-disabled]) { cursor: pointer; }
 /* Respeta a quien pidió menos movimiento en su sistema */
 @media (prefers-reduced-motion: reduce) {
   .muscle-charge, .rank-up-pulse, .draw-check path, .number-pop, .bar-fill,
-  .slide-right, .slide-left, .streak-beat, .streak-glow,
+  .streak-beat, .streak-glow,
   .elastic-in, .skeleton, .row-enter, .row-flash, .row-leave, .activate-pulse,
   .thinking-dots::after { animation: none !important; content: "..." !important; }
   .thinking-lift, .thinking-wave, .thinking-rep, .thinking-halo, .thinking-eq,
@@ -4964,9 +4963,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
    color lleno es del botón principal. */
 .segmentado > button.activo {
   color: color-mix(in oklab, var(--c, var(--tono)) 72%, white) !important;
-  background: color-mix(in oklab, var(--c, var(--tono)) 20%, var(--surface-1)) !important;
 }
-.light-mode .segmentado > button.activo { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black) !important; background: color-mix(in oklab, var(--c, var(--tono)) 15%, white) !important; }
+.light-mode .segmentado > button.activo { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black) !important; }
 .cardio-reloj {
   border-radius: 22px; padding: 12px 12px 14px 16px;
   background: var(--surface-2);
@@ -4991,7 +4989,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   width: calc((100% - 8px - (var(--n) - 1) * 3px) / var(--n)); border-radius: 999px;
   background: color-mix(in oklab, var(--c, var(--tono)) 20%, var(--surface-1));
   transform: translateX(calc(var(--i) * (100% + 3px)));
-  transition: transform .42s cubic-bezier(.3, 1.25, .45, 1), background-color .3s ease;
 }
 .light-mode .dia-pildora { background: color-mix(in oklab, var(--c, var(--tono)) 15%, white); }
 @media (prefers-reduced-motion: reduce) { .dia-pildora { transition: none; } }
@@ -5010,14 +5007,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .selector-dias > .dia-solapa:first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
 .selector-dias > .dia-solapa:last-child { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
 .dia-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c, var(--tono)) 72%, white) !important; }
-.dia-solapa[aria-selected="true"] .dia-solapa-texto { font-weight: 700; }
 .light-mode .dia-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black) !important; }
 .dia-solapa-hoy { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: 14px; height: 3px; border-radius: 2px; background: var(--text-faint); }
 .dia-solapa[aria-selected="true"] .dia-solapa-hoy { background: color-mix(in oklab, var(--c, var(--tono)) 72%, white); }
 .light-mode .dia-solapa[aria-selected="true"] .dia-solapa-hoy { background: color-mix(in oklab, var(--c, var(--tono)) 72%, black); }
 .dia-solapa-texto {
   display: block; text-align: center;
-  font-weight: 600; letter-spacing: -0.005em; line-height: 1.1;
+  font-weight: 650; letter-spacing: -0.005em; line-height: 1.1;
   font-size: var(--fs-max, 0.9rem);
   font-size: min(var(--fs-max, 0.95rem), calc(100cqi / var(--largo, 6) * 1.45), calc(100cqi / var(--total, 6) * 2.5));
   overflow-wrap: normal; word-break: normal; hyphens: manual;
@@ -5056,7 +5052,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 }
 .dia-bajada { margin-top: 8px; font-size: 0.875rem; line-height: 1.4; color: var(--text-muted); text-wrap: pretty; }
 .dia-barra { margin-top: 14px; }
-.dia-hero .boton-pildora { width: 100%; margin-top: 16px; }
+.dia-hero .boton-pildora { width: 100%; margin-top: 16px; transition: border-radius .4s var(--resorte), transform .25s var(--resorte), background-color var(--dur-chico) ease; }
 /* EL DÍA, EN UN SOLO BLOQUE: el encabezado, el calentamiento y los
    ejercicios en la misma placa. Adentro, las partes se separan con un canto
    fino; la que está abierta se hunde un escalón. El color del día está en
@@ -5624,18 +5620,17 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
   flex: 1 1 0; min-width: 0; min-height: 56px; padding: 8px 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border-radius: 22px !important; background: transparent; color: var(--text-muted);
-  font-size: 0.75rem; font-weight: 600; line-height: 1.1; text-align: center;
-  transition: border-radius .5s var(--resorte), background-color .25s ease, color .2s ease, transform .2s ease;
+  font-size: 0.75rem; font-weight: 650; line-height: 1.1; text-align: center;
+  transition: color .2s ease, transform .2s ease;
 }
 .pestana-interna:active { transform: scale(.96); }
 .pestanas-internas > .pestana-interna:first-child { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
 .pestanas-internas > .pestana-interna:last-child { border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
 .pestana-interna[aria-selected="true"] {
-  border-radius: 999px; font-weight: 700;
+  border-radius: 999px;
   color: color-mix(in oklab, var(--c, var(--tono)) 72%, white);
-  background: color-mix(in oklab, var(--c, var(--tono)) 20%, var(--surface-1));
 }
-.light-mode .pestana-interna[aria-selected="true"] { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black); background: color-mix(in oklab, var(--c, var(--tono)) 15%, white); }
+.light-mode .pestana-interna[aria-selected="true"] { color: color-mix(in oklab, var(--c, var(--tono)) 72%, black); }
 /* ── LA SEMANA DE DESCARGA, ADENTRO DE RUTINA ─────────────────────────────
    La misma vista, transformada: la barra suelta los discos de afuera (se
    deslizan por la manga, de goma negra, y vuelven al pasar a entrenamiento
@@ -6194,9 +6189,9 @@ label.ajuste-rotulo { display: block; }
 }
 .armado-solapa:active { transform: scale(.96); }
 .armado-solapa small { font-size: 0.75rem; font-weight: 600; color: var(--text-faint); }
-.armado-solapa[aria-selected="true"] { font-weight: 750; color: color-mix(in oklab, var(--c) 72%, white); background: color-mix(in oklab, var(--c) 20%, var(--surface-1)); box-shadow: none; }
+.armado-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c) 72%, white); }
 .armado-solapa[aria-selected="true"] small { color: color-mix(in oklab, var(--c) 50%, var(--text-muted)); }
-.light-mode .armado-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c) 72%, black); background: color-mix(in oklab, var(--c) 15%, white); }
+.light-mode .armado-solapa[aria-selected="true"] { color: color-mix(in oklab, var(--c) 72%, black); }
 .armado-solapa.mas { padding: 0 16px 0 12px; color: var(--text-strong); background: var(--velo); box-shadow: none; }
 /* El día, en su placa. */
 .armado-dia { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 12px 10px; border-radius: 28px; background: var(--surface-1); box-shadow: var(--placa-canto), var(--sombra-placa); }
@@ -8055,8 +8050,8 @@ label.ajuste-rotulo { display: block; }
    en la placa más clara, no en un pozo. */
 .grupo-ajustes .segmentado { background: var(--panel-sunken); }
 .grupo-ajustes .segmentado > button { height: 40px; font-size: 0.8125rem; color: var(--text-muted); }
-.grupo-ajustes .segmentado > button.activo { color: var(--accion-tinta) !important; background: var(--accion-fondo) !important; box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 2px 6px -2px rgba(0,0,0,.45); }
-.light-mode .grupo-ajustes .segmentado > button.activo { color: var(--accion-tinta) !important; background: var(--accion-fondo) !important; }
+.grupo-ajustes .segmentado > button.activo { color: var(--accion-tinta) !important; }
+.light-mode .grupo-ajustes .segmentado > button.activo { color: var(--accion-tinta) !important; }
 .grupo-ajustes .ajuste-pasos { background: var(--surface-2); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
 .grupo-ajustes .ajuste-pasos-control button { color: color-mix(in oklab, var(--tono) 75%, white); background: color-mix(in oklab, var(--tono) 14%, var(--surface-3)); box-shadow: none; }
 .light-mode .grupo-ajustes .ajuste-pasos-control button { color: color-mix(in oklab, var(--tono) 75%, black); background: color-mix(in oklab, var(--tono) 14%, white); }
@@ -9172,6 +9167,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
 @media (prefers-reduced-motion: reduce) { .cajon.sube { animation: none !important; } }
 ${CSS_PROGRESO}
 ${CSS_HISTORIAL_EVOLUCION}
+${CSS_RIEL}
 ${CSS_SEGURIDAD}
 `);
 
@@ -11811,13 +11807,13 @@ function PanelCronoCardio({ accent, modo, corriendo, transcurrido, objetivoSeg =
   const tiempo = cuenta ? (empezado ? faltan : objetivoSeg) : transcurrido;
   return (
     <div className="space-y-2.5" style={{ "--c": accent }}>
-      <div className="segmentado" role="tablist" aria-label="Modo del cronómetro">
+      <Riel className="segmentado" role="tablist" aria-label="Modo del cronómetro">
         {[{ k: "stopwatch", l: "Cronómetro", icono: <Clock size={13} /> }, { k: "countdown", l: "Cuenta regresiva", icono: <Timer size={13} /> }].map((o) => (
           <button key={o.k} role="tab" aria-selected={modo === o.k} onClick={() => onCambiarModo(o.k)} className={modo === o.k ? "activo" : ""}>
             {o.icono} {o.l}
           </button>
         ))}
-      </div>
+      </Riel>
       {cuenta && !empezado && entradaObjetivo}
       <div className={`cardio-reloj ${empezado ? "en-marcha" : ""}`}>
         <div className="flex items-center gap-2">
@@ -14897,9 +14893,9 @@ function CarreraAmigos({ gente, unit }) {
   const valor = (x) => { if (por === "dias") return `${x.dias} ${x.dias === 1 ? "día" : "días"}`; const g = pesoGrande(x.volumen, unit); return `${numeroAR(g.valor, g.corta === "t" || g.corta === "mil lb" ? 1 : 0)} ${g.corta}`; };
   return (<>
     <p className="me-frase grande">{puesto === 1 ? (empate ? "Empataste arriba" : "Les ganaste a todos") : `Quedaste ${puesto}.º de ${orden.length}`}</p>
-    {hayPeso && hayDias && <div className="me-segmento" role="tablist" aria-label="Comparar por">
-      {[["dias", "Días"], ["volumen", unit === "lbs" ? "Libras" : "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "on" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
-    </div>}
+    {hayPeso && hayDias && <Riel className="me-segmento" role="tablist" aria-label="Comparar por">
+      {[["dias", "Días"], ["volumen", unit === "lbs" ? "Libras" : "Toneladas"]].map(([k, t]) => <button key={k} role="tab" aria-selected={por === k} className={por === k ? "activo" : ""} onClick={() => { haptic(8); setPor(k); }}>{t}</button>)}
+    </Riel>}
     <ol key={por} className="me-carrera">
       {orden.map((x, k) => (
         <li key={x.uid} className={x.yo ? "yo" : ""} style={{ "--f": x[por] / max, "--d": `${120 + k * 90}ms`, "--c": x.color || "#8a8c92" }}>
@@ -17465,7 +17461,7 @@ function discosDeUnLado(n) {
 // descarga: ver RoutineView). Los demás quedan donde estaban, como cuando se
 // descarga una barra de verdad; los que salen se deslizan por la manga y
 // vuelven si pasás al entrenamiento normal.
-function BarraCargada({ hechas = 0, total = 0, alto = 30, etiqueta = null, className = "", detalle = false, escalonado = false, sobria = false, fuera = 0 }) {
+function BarraCargada({ hechas = 0, total = 0, alto = 30, etiqueta = null, className = "", detalle = false, escalonado = false, sobria = false, fuera = 0, dia = "", entra = false }) {
   // Ids propios para los degradés: con dos barras en pantalla (la del día y
   // la del dock), ids repetidos hacen que una pinte con los de la otra.
   const uid = `bc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -17538,7 +17534,8 @@ function BarraCargada({ hechas = 0, total = 0, alto = 30, etiqueta = null, class
           lugar es el mismo elemento siempre (key por lugar), así un disco que
           sale de la barra en la descarga se desliza afuera, de goma negra, en
           vez de desaparecer; y vuelve al pasar al entrenamiento normal. */}
-      {discos.map((d) => (
+      {[true, false].map((izq) => <g key={`${dia}${izq}`} className={`discos-lado ${entra ? "entra" : ""}`} style={{ "--desde-lado": izq ? "-26px" : "26px" }}>
+      {discos.filter((d) => d.izquierda === izq).map((d) => (
         <g key={`l${d.n}`} className={`disco-lugar ${d.afuera ? "afuera" : ""}`} style={{ "--hacia": d.izquierda ? "-34px" : "34px", transitionDelay: `${(d.afuera ? t - 1 - d.n : d.n - quedan) * 45}ms` }}>
           {d.cargado ? (
             // El disco entra desde la punta de la manga, como en el gimnasio, y
@@ -17555,6 +17552,7 @@ function BarraCargada({ hechas = 0, total = 0, alto = 30, etiqueta = null, class
           )}
         </g>
       ))}
+      </g>)}
       {/* Los collarines, contra el último disco cargado de cada lado. */}
       {/* El collarín se cierra cada vez que entra un disco (key por cuántos
           hay cargados, así la animación vuelve a correr). */}
@@ -18254,6 +18252,16 @@ function WeekCalendar({ cycleStart, logs, sessions, settings = DEFAULT_SETTINGS,
 // superior que cambia los días"): una sola píldora que viaja hasta el día que
 // tocaste, en vez de apagarse en uno y prenderse en otro. Contesta al toque: lo
 // tocado es estado de la barra, y el día (que es pesado) se dibuja después.
+// Al cambiar de día, el nombre y la barra cambian con la píldora y la lista de
+// ejercicios (lo pesado, casi toda debajo de la pantalla) viene detrás sin
+// frenar: hasta que está lista queda la de antes (29/12).
+function DiaDetras({ dia, children }) {
+  const listo = useDeferredValue(dia) === dia, antes = useRef(children);
+  // eslint-disable-next-line react-hooks/refs -- lo último que se vio, a propósito
+  if (listo) antes.current = children;
+  // eslint-disable-next-line react-hooks/refs -- ídem
+  return listo ? children : antes.current;
+}
 function SelectorDias({ orden, dias, activo, sugerido, onElegir }) {
   const [tocado, setTocado] = useState(null);
   if (tocado !== null && tocado === activo) setTocado(null);
@@ -18268,7 +18276,7 @@ function SelectorDias({ orden, dias, activo, sugerido, onElegir }) {
     if (k === elegido) return;
     haptic(6);
     setTocado(k);
-    dibujarDespues(() => startTransition(() => onElegir(k)));
+    dibujarDespues(() => onElegir(k));
   };
   return (
     <div className="selector-dias" role="tablist" aria-label="Días de tu rutina" style={{ "--n": orden.length, "--i": Math.max(0, indice) }}>
@@ -18789,11 +18797,11 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
               {paso === 1 && (
                 <section className="plan-ia-bloque bounce-in" aria-label="Qué ejercicios">
                   <p className="ficha-grupo-titulo">¿Qué ejercicios querés planificar?</p>
-                  <div className="armado-riel" role="tablist" aria-label="De qué días">
+                  <Riel medido className="armado-riel" role="tablist" aria-label="De qué días">
                     {[{ k: "todos", l: "Toda la rutina" }, ...dias.map((dk) => ({ k: dk, l: model.days[dk]?.label || dk, c: model.days[dk]?.color }))].map((o) => (
                       <button key={o.k} role="tab" aria-selected={dayKey === o.k} onClick={() => setDayKey(o.k)} className="armado-solapa" style={{ "--c": o.c || "var(--tono)" }}><span>{o.l}</span></button>
                     ))}
-                  </div>
+                  </Riel>
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => setExcluidos(new Set())} className="armado-chip">Todos</button>
                     <button onClick={() => setExcluidos(new Set(candidatos.filter((e) => !e.mejor).map((e) => e.pk)))} className="armado-chip">Con marcas</button>
@@ -18971,10 +18979,10 @@ function PlanificadorIAModal({ routineDef, trainWeeks, logs, settings = DEFAULT_
             <div className="modal-rutina-cuerpo">
               <p className="armado-nota">{aAplicar.length} {aAplicar.length === 1 ? "ejercicio" : "ejercicios"}, de la semana {desdeSemana} a la {desdeSemana + semanasReales - 1}. Nada se guarda hasta que toques Aplicar.</p>
               {plan.local && <p className="ficha-aviso plan-local"><Info size={15} /> {plan.local}</p>}
-              <div className="segmentado chico" role="tablist" aria-label="Cómo ver el plan">
+              <Riel className="segmentado chico" role="tablist" aria-label="Cómo ver el plan">
                 <button role="tab" aria-selected={vista === "semanas"} onClick={() => setVista("semanas")} className={vista === "semanas" ? "activo" : ""}>Semana por semana</button>
                 <button role="tab" aria-selected={vista === "ejercicios"} onClick={() => setVista("ejercicios")} className={vista === "ejercicios" ? "activo" : ""}>Por ejercicio</button>
-              </div>
+              </Riel>
               {vista === "semanas" && (
                 <div className="plan-semanas-hojas">
                   {porSemana.map((sem) => (
@@ -19231,10 +19239,10 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   // Dirección del último cambio de día, para que las tarjetas entren
   // deslizándose desde el lado correcto (como pasar páginas).
   const gridRef = useRef(null);
-  const [haciaDonde, setHaciaDonde] = useState(0);
+  const [lado, setLado] = useState(0);
   const elegirDia = (k) => {
     if (k === activeDay) return;
-    setHaciaDonde(Math.sign(DAY_ORDER.indexOf(k) - DAY_ORDER.indexOf(activeDay)));
+    setLado(Math.sign(DAY_ORDER.indexOf(k) - DAY_ORDER.indexOf(activeDay)));
     setActiveDay(k);
   };
   // La sesión activa solo "cuenta" en el día donde se inició. Al cambiar de
@@ -19446,9 +19454,12 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           botón para empezar; abajo, el calentamiento y los ejercicios. Todo
           en la misma placa; antes eran tarjetas sueltas una debajo de la
           otra. */}
+      {/* Al pasar de un día a otro la placa, la pared, el piso y la barra se
+          quedan (29/12, pedido: "cuando pasa de push a pull, que sea más
+          limpio"): cambian sólo el nombre, los discos y los ejercicios. Antes
+          se borraba y se volvía a armar la sección entera. */}
       <section
-        key={activeDay}
-        className={`dia-seccion relative ${haciaDonde > 0 ? "slide-right" : haciaDonde < 0 ? "slide-left" : "tab-fade-in"} ${modoDescarga ? "en-descarga" : ""}`}
+        className={`dia-seccion relative ${modoDescarga ? "en-descarga" : ""}`}
         style={{ "--c": day.color }}
         aria-label={modoDescarga ? `Día ${day.label}, semana de descarga` : `Día ${day.label}`}
       >
@@ -19479,7 +19490,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
               hay magnesio donde se agarra la barra. */}
           <div className="escena-placa">
           {preguntaSello && <ConfirmarSello caso={preguntaSello} settings={settings} semana={weekInCycle || 1} onNo={() => setPreguntaSello(null)} onSi={() => { setPreguntaSello(null); onModoDescarga(preguntaSello === "hacer"); }} />}
-          {(() => { const { larga, total } = etiquetaDeDia(day.label); return <h2 className="dia-titulo barra-protagonista-titulo" style={{ "--largo": larga, "--total": total }}>{day.label}</h2>; })()}
+          {(() => { const { larga, total } = etiquetaDeDia(day.label); return <h2 key={activeDay} className={`dia-titulo barra-protagonista-titulo ${lado ? "cambia" : ""}`} style={{ "--lado": lado, "--largo": larga, "--total": total }}>{day.label}</h2>; })()}
           {/* En la semana de descarga el sello ya dice qué semana es. */}
           {modoDescarga && (previa || !conSello) ? (
             <span className="dia-chip descarga"><Zap size={12} /> {previa ? "Así va a ser tu descarga" : "Semana de descarga"}</span>
@@ -19488,7 +19499,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           )}
           {(day.description || (conSello && !previa)) && (
             <div className="cinta-con-sello">
-              {day.description && <p className="tarima-cinta a-mano">{day.description}</p>}
+              {day.description && <p key={activeDay} {...cambia(lado, "tarima-cinta a-mano")}>{day.description}</p>}
               {/* EL SELLO (04/11, elegido entre seis propuestas): en la semana
                   de descarga, un sello de goma sobre la cinta dice qué hacés
                   esta semana, como si el profe te la hubiera marcado; tocarlo
@@ -19552,6 +19563,8 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           {avanceDia.total > 0 && (
             <div className={`dia-barra escena-barra ${arranca ? "se-desengancha" : ""}`}>
               <BarraCargada
+                dia={activeDay}
+                entra={lado !== 0}
                 hechas={modoDescarga ? avanceDescarga.hechas : avanceDia.hechas}
                 total={avanceDia.total}
                 fuera={modoDescarga ? avanceDia.total - avanceDescarga.total : 0}
@@ -19674,14 +19687,15 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           esta tarjeta es una guía aparte, no un campo de registro, y se
           probó que taparla dejaba a la mayoría de los perfiles (ficha
           mínima por default) sin verla nunca. */}
-      {settings?.showGeneralWarmup !== false && <GeneralWarmupCard exercises={day.exercises} warmupKeys={day.warmup} accent={day.color} />}
+      <DiaDetras dia={activeDay}>
+      {settings?.showGeneralWarmup !== false && <GeneralWarmupCard key={`c-${activeDay}`} lado={lado} exercises={day.exercises} warmupKeys={day.warmup} accent={day.color} />}
 
       {/* La animación de deslizamiento se dispara reiniciando la clase por
           JS (ver el efecto de slideDir) en vez de con key={activeDay}: usar
           key acá remontaba TODAS las tarjetas y se perdía su estado local
           (si estaba abierta, la nota a medio escribir, el calentamiento
           desplegado). Así se anima igual pero sin destruir nada. */}
-      <div ref={gridRef} className="dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <div key={`e-${activeDay}`} ref={gridRef} {...cambia(lado, "dia-ejercicios grid grid-cols-1 lg:grid-cols-2 gap-3")}>
         {(() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
@@ -19754,6 +19768,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
           });
         })()}
         </div>
+      </DiaDetras>
         {!modoDescarga && onUpdateSettings && (
           <div className="extra-de-hoy">
             {eligiendoExtra ? (
@@ -20166,11 +20181,11 @@ function ShareSummaryCard({ logs, trainingSessions = [] }) {
 
       {mode === "period" && (
         <div className="space-y-2.5">
-          <div className="segmentado">
+          <Riel className="segmentado">
             {SHARE_SUMMARY_PERIODS.map((opt) => (
               <button key={opt.k} onClick={() => setPeriod(opt.k)} aria-pressed={period === opt.k} className={period === opt.k ? "activo" : ""}>{opt.l}</button>
             ))}
-          </div>
+          </Riel>
           <p className="text-[11px] text-slate-500">{periodStats.daysTrained} día{periodStats.daysTrained === 1 ? "" : "s"} entrenado{periodStats.daysTrained === 1 ? "" : "s"} · {numeroEsAR(Math.round(kgToDisplay(periodStats.totalVol, unit)))} {weightLabel(unit)}×reps en este período.</p>
           <div className="flex gap-2">
             <button onClick={() => setMode(null)} className="px-3 py-2.5 rounded-xl bg-slate-800 text-slate-400 text-xs font-semibold">Atrás</button>
@@ -20227,6 +20242,7 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
   useEffect(() => { STREAK_VISTO = miniStats.streak; }, [miniStats.streak]);
   const sessionByDate = useMemo(() => { const m = {}; sessions.forEach((s) => { m[s.date] = s; }); return m; }, [sessions]);
   const [view, setView] = useState("calendar");
+  const ladoVista = useLado(view === "list" ? 1 : 0);
   const [selectedDate, setSelectedDate] = useState(null);
   const selectedSession = selectedDate ? sessionByDate[selectedDate] : null;
   const handleDeleteDay = (date) => { onDeleteDay?.(date); if (selectedDate === date) setSelectedDate(null); };
@@ -20251,10 +20267,10 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
             días/racha cuando la racha llega a 3 dígitos — con solo el ícono
             (ya inequívoco: grilla vs. lista) sobra espacio de sobra para que
             los chips crezcan sin que la fila necesite partirse en dos. */}
-        <div className="segmentado !w-auto shrink-0" role="tablist" aria-label="Cómo ver el historial">
+        <Riel className="segmentado !w-auto shrink-0" role="tablist" aria-label="Cómo ver el historial">
           {[{ k: "calendar", icon: <LayoutGrid size={15} />, l: "Calendario" }, { k: "list", icon: <List size={15} />, l: "Lista" }].map((opt) => (
             <button key={opt.k} role="tab" aria-selected={view === opt.k} onClick={() => setView(opt.k)} aria-label={opt.l} title={opt.l} className={`!px-3.5 ${view === opt.k ? "activo" : ""}`}>{opt.icon}</button>          ))}
-        </div>
+        </Riel>
         {/* Días entrenados y racha — compactos, acoplados al historial.
             shrink-0 + whitespace-nowrap en cada chip: el texto no se puede
             achicar ni partir aunque el número llegue a 3 dígitos (100+ días
@@ -20270,13 +20286,13 @@ function SessionHistoryView({ logs, onDeleteDay, trainingSessions = [], weekSche
       <ShareSummaryCard logs={logs} />
 
       {view === "calendar" ? (
-        <div key="calendar" className="space-y-3 tab-fade-in">
+        <div key="calendar" {...cambia(ladoVista, "space-y-3")}>
           <MesHistorial sesiones={sessions} rutina={ROUTINE} onAbrir={setSelectedDate} hoy={todayStr()} />
           {/* Los resúmenes salen una sola vez, cuando les toca (10/12): ya
           no se vuelven a abrir desde el calendario. */}
         </div>
       ) : (
-        <div key="list" className="tab-fade-in">
+        <div key="list" {...cambia(ladoVista)}>
           {/* La lista: el índice del cuaderno. Tocar un día abre su hoja. */}
           <IndiceCuaderno sesiones={sessions} onAbrir={setSelectedDate} />
         </div>
@@ -21178,13 +21194,21 @@ const MUNECO_ESCANEADO = { ya: false };
 // saturación propios, repintados en cada cuadro justo al entrar a Progreso.
 // Se arma recién con la pestaña a la vista: a un observador puesto detrás de la
 // pantalla de carga el navegador no le avisa cuando el muñeco aparece.
+const destapar = () => document.querySelectorAll(".por-escanear").forEach((e) => e.classList.remove("por-escanear"));
 function AlVerElMuneco({ de, escanear }) {
   const activa = useContext(PestanaActiva);
+  // Hasta que lo escanean espera en gris (29/12: aparecía pintado, se apagaba y
+  // recién ahí se escaneaba).
+  useEffect(() => {
+    if (MUNECO_ESCANEADO.ya || !de?.current || typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    de.current.closest(".rango-escena")?.classList.add("por-escanear");
+    return destapar;
+  }, [de]);
   useEffect(() => {
     if (!activa || MUNECO_ESCANEADO.ya || !de.current || typeof IntersectionObserver === "undefined") return undefined;
     const mira = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting || MUNECO_ESCANEADO.ya || document.getElementById("arranque")) return;
-      mira.disconnect(); MUNECO_ESCANEADO.ya = true; escanear.current?.();
+      mira.disconnect(); MUNECO_ESCANEADO.ya = true; escanear.current?.(); destapar();
     }, { threshold: [0.15, 0.3] });
     mira.observe(de.current);
     return () => mira.disconnect();
@@ -21205,7 +21229,7 @@ function escanearFigura(svg) {
   };
   const tapa = ventana("#2a2d32", alto, "tapa"), luz = ventana("#d5dbe2", franja, "luz");
   marco.append(capa);
-  capa.animate([{ opacity: 0 }, { opacity: 1 }], 140);
+  if (!marco.closest(".por-escanear")) capa.animate([{ opacity: 0 }, { opacity: 1 }], 140);
   const op = { duration: 1050, delay: 260, easing: "cubic-bezier(.45, .05, .4, 1)", fill: "both" }, y = (v) => ({ transform: `translate3d(0, ${v}px, 0)` });
   const mover = ([v, d], de, a) => { v.animate([y(de), y(a)], op); return d.animate([y(-de), y(-a)], op); };
   mover(luz, -franja, alto);
@@ -21800,10 +21824,10 @@ function ManoAMano({ miFoto, miNombre, misRangos, mySex = null, suFoto, suNombre
       <section className="tarjeta-tonal p-4 space-y-3" aria-label="Los dos muñecos">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="seccion-titulo">Los dos, de cuerpo entero</h3>
-          <div className="segmentado chico" role="tablist" aria-label="Qué lado ver">
+          <Riel className="segmentado chico" role="tablist" aria-label="Qué lado ver">
             <button role="tab" aria-selected={vista === "front"} onClick={() => setVista("front")} className={vista === "front" ? "activo" : ""}>De frente</button>
             <button role="tab" aria-selected={vista === "back"} onClick={() => setVista("back")} className={vista === "back" ? "activo" : ""}>De espalda</button>
-          </div>
+          </Riel>
         </div>
         <div className="flex gap-2">
           <MiniBodyView ranks={cuerpos.mios} sex={mySex} label="Vos" view={vista} />
@@ -22139,11 +22163,11 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
       </div>
 
       <div>
-        <div className="segmentado" role="tablist" aria-label="Cómo se calcula tu rango">
+        <Riel className="segmentado" role="tablist" aria-label="Cómo se calcula tu rango">
           {[{ k: "general", l: "General" }, { k: "relative", l: "Según tu contexto" }].map((opt) => (
             <button key={opt.k} role="tab" aria-selected={mode === opt.k} onClick={() => onUpdateSettings?.({ muscleRankMode: opt.k })} className={mode === opt.k ? "activo" : ""}>{opt.l}</button>
           ))}
-        </div>
+        </Riel>
         {mode === "relative" && needsWeight && (
           <button onClick={onGoToProfile} className="w-full flex items-center justify-between gap-2 bg-blue-500/10 border border-blue-500/25 rounded-xl px-3 py-2.5 text-left hover:bg-blue-500/15 transition mt-2">
             <p className="text-[11px] text-blue-300/90">Para calcular "Según tu contexto" necesitamos tu peso corporal: agregalo en tu perfil (sexo y edad son opcionales, pero afinan más el cálculo).</p>
@@ -22493,6 +22517,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
 
   const [confirmResetProgress, setConfirmResetProgress] = useState(false);
   const [activeSection, setActiveSection] = useState("rank");
+  const lado = useLado(PROGRESS_SECTIONS.findIndex((x) => x.k === activeSection));
 
   return (
     <div className="space-y-4">
@@ -22513,13 +22538,13 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           selector de Social (Amigos/Buscar/Ranking/Entrenador): un solo
           elemento que se desliza y cambia de color, en vez de que cada
           botón prenda/apague su propio fondo de golpe. */}
-      <div className="pestanas-internas" role="tablist" aria-label="Secciones de Progreso">
+      <Riel className="pestanas-internas" role="tablist" aria-label="Secciones de Progreso">
         {PROGRESS_SECTIONS.map((s) => (
           <button key={s.k} data-seccion={s.k} role="tab" aria-selected={activeSection === s.k} onClick={() => setActiveSection(s.k)} className="pestana-interna">
             {s.icon}<span>{s.l}</span>
           </button>
         ))}
-      </div>
+      </Riel>
 
       {/* BUG FIX (pedido: "volviste a recuadrar dentro del anterior
           recuadro"): el intento anterior metía TODA la sección adentro de un
@@ -22527,7 +22552,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           quedaba una caja llenando exactamente otra caja. Acá no hace falta
           ningún contenedor extra: el lavado del color va sobre la tarjeta
           que YA existía en cada sección (ver los `background` de abajo). */}
-      <div key={activeSection} className="tab-fade-in space-y-3">
+      <div key={activeSection} {...cambia(lado, "space-y-3")}>
         {activeSection === "chart" && (() => {
           const colorEj = selEx?.color || EVOLUTION_CHART_COLOR;
           // LAS MARCAS DE LA SEMANA (16/11, pedido: "poder agregar marcadores
@@ -22575,7 +22600,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                 </div>
               ) : (
                 <>
-                  <Evolucion key={selId} filas={chartData} cardio={!!selEx?.cardio} uLabel={uLabel} marcas={marcas} nombre={selEx?.name || "este ejercicio"} onMarcar={(lunes) => setMarcando({ lunes })} />
+                  <Evolucion filas={chartData} cardio={!!selEx?.cardio} uLabel={uLabel} marcas={marcas} nombre={selEx?.name || "este ejercicio"} onMarcar={(lunes) => setMarcando({ lunes })} />
                   {marcando && <MarcaSemanaModal marcas={marcas} lunesInicial={marcando.lunes} onGuardar={guardarMarca} onClose={() => setMarcando(null)} />}
                 </>
               )}
@@ -24135,11 +24160,11 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
           </div>
           <div>
             <label className="ajuste-rotulo mb-1.5 block">Sexo</label>
-            <div className="segmentado">
+            <Riel className="segmentado">
               {[{ k: "M", l: "Masculino" }, { k: "F", l: "Femenino" }].map((opt) => (
                 <button key={opt.k} onClick={() => setEditSex(opt.k)} aria-pressed={editSex === opt.k} className={editSex === opt.k ? "activo" : ""}>{opt.l}</button>
               ))}
-            </div>
+            </Riel>
             <p className="text-[11px] text-slate-600 mt-1.5">Se usa sólo para calibrar mejor el rango por músculo (la fuerza relativa típica varía según esto).</p>
           </div>
           <div className="flex gap-3">
@@ -24272,7 +24297,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
               desc="La primera semana después de la descarga: tus pesos de siempre, con tres cuartos de las series y sin sumar reps."
               on={settings.adaptacionTrasDescarga !== false} onToggle={() => updateSettings({ adaptacionTrasDescarga: !(settings.adaptacionTrasDescarga !== false) })}
             />
-            <div><p className="ajuste-rotulo mb-2">Series en la descarga</p><div className="segmentado">{[{ k: 2, l: "La mitad" }, { k: 3, l: "Un tercio" }, { k: 4, l: "Un cuarto" }].map((opt) => <button key={opt.k} onClick={() => updateSettings({ deloadSetDivisor: opt.k })} aria-pressed={settings.deloadSetDivisor === opt.k} className={settings.deloadSetDivisor === opt.k ? "activo" : ""}>{opt.l}</button>)}</div></div>
+            <div><p className="ajuste-rotulo mb-2">Series en la descarga</p><Riel className="segmentado">{[{ k: 2, l: "La mitad" }, { k: 3, l: "Un tercio" }, { k: 4, l: "Un cuarto" }].map((opt) => <button key={opt.k} onClick={() => updateSettings({ deloadSetDivisor: opt.k })} aria-pressed={settings.deloadSetDivisor === opt.k} className={settings.deloadSetDivisor === opt.k ? "activo" : ""}>{opt.l}</button>)}</Riel></div>
           </>
         )}
       </CollapsibleSection>
@@ -24368,7 +24393,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
 
       <CollapsibleSection title="Descansos" subtitle={`${formatTime(settings.restShort)} – ${formatTime(settings.restLong)}`} icon={<Timer size={16} />} accent="#14B8A6" vista={<VistaAjuste tipo="descansos" />}>
         <EstadoAvisosDescanso />
-        <div><p className="ajuste-rotulo mb-2">Aviso al terminar</p><div className="segmentado">{[{ k: "sound", l: "Sonido" }, { k: "vibration", l: "Vibración" }, { k: "both", l: "Ambos" }].map((opt) => <button key={opt.k} onClick={() => updateSettings({ alertType: opt.k })} aria-pressed={settings.alertType === opt.k} className={settings.alertType === opt.k ? "activo" : ""}>{opt.l}</button>)}</div></div>
+        <div><p className="ajuste-rotulo mb-2">Aviso al terminar</p><Riel className="segmentado">{[{ k: "sound", l: "Sonido" }, { k: "vibration", l: "Vibración" }, { k: "both", l: "Ambos" }].map((opt) => <button key={opt.k} onClick={() => updateSettings({ alertType: opt.k })} aria-pressed={settings.alertType === opt.k} className={settings.alertType === opt.k ? "activo" : ""}>{opt.l}</button>)}</Riel></div>
         <div className="space-y-2">
           {[{ key: "restLong", label: "Ejercicios pesados" }, { key: "restShort", label: "Los demás ejercicios" }].map(({ key, label }) => (
             <AjustePasos key={key} rotulo={label} valor={formatTime(settings[key])} onMenos={() => adjustRest(key, -15)} onMas={() => adjustRest(key, 15)} menos={`15 segundos menos: ${label.toLowerCase()}`} mas={`15 segundos más: ${label.toLowerCase()}`} />
@@ -24488,43 +24513,43 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         vista={<VistaAjuste tipo="apariencia" datos={{ claro: settings.theme === "light", unidad: settings.weightUnit === "lbs" ? "lb" : "kg" }} />}>
         <div>
           <p className="ajuste-rotulo mb-2">Tema</p>
-          <div className="segmentado">
+          <Riel className="segmentado">
             {[{ k: "dark", l: "Oscuro", icon: <Moon size={13} /> }, { k: "light", l: "Claro", icon: <Sun size={13} /> }].map((opt) => (
               <button key={opt.k} onClick={() => updateSettings({ theme: opt.k })} aria-pressed={settings.theme === opt.k} className={settings.theme === opt.k ? "activo" : ""}>{opt.icon} {opt.l}</button>
             ))}
-          </div>
+          </Riel>
         </div>
         <div>
           <p className="ajuste-rotulo mb-2">Unidad de peso</p>
-          <div className="segmentado">
+          <Riel className="segmentado">
             {[{ k: "kg", l: "Kilogramos (kg)" }, { k: "lbs", l: "Libras (lbs)" }].map((opt) => (
               <button key={opt.k} onClick={() => updateSettings({ weightUnit: opt.k })} aria-pressed={settings.weightUnit === opt.k || (!settings.weightUnit && opt.k === "kg")} className={settings.weightUnit === opt.k || (!settings.weightUnit && opt.k === "kg") ? "activo" : ""}>{opt.l}</button>
             ))}
-          </div>
+          </Riel>
         </div>
         <div>
           <p className="ajuste-rotulo mb-2">Tamaño de letra</p>
-          <div className="segmentado">
+          <Riel className="segmentado">
             {TEXT_SCALE_OPTIONS.map((opt) => (
               <button key={opt.k} onClick={() => updateSettings({ textScale: opt.v })} aria-pressed={(settings.textScale ?? DEFAULT_SETTINGS.textScale) === opt.v} className={(settings.textScale ?? DEFAULT_SETTINGS.textScale) === opt.v ? "activo" : ""}>{opt.l}</button>
             ))}
-          </div>
+          </Riel>
         </div>
         <div>
           <p className="ajuste-rotulo mb-2">Letras chicas</p>
-          <div className="segmentado">
+          <Riel className="segmentado">
             {SMALL_TEXT_SCALE_OPTIONS.map((opt) => (
               <button key={opt.k} onClick={() => updateSettings({ smallTextScale: opt.v })} aria-pressed={(settings.smallTextScale ?? 1) === opt.v} className={(settings.smallTextScale ?? 1) === opt.v ? "activo" : ""}>{opt.l}</button>
             ))}
-          </div>
+          </Riel>
         </div>
         <div>
           <p className="ajuste-rotulo mb-2">Zoom con los dedos</p>
-          <div className="segmentado">
+          <Riel className="segmentado">
             {[{ v: false, l: "Desactivado" }, { v: true, l: "Activado" }].map((opt) => (
               <button key={String(opt.v)} onClick={() => updateSettings({ allowZoom: opt.v })} aria-pressed={(settings.allowZoom ?? false) === opt.v} className={(settings.allowZoom ?? false) === opt.v ? "activo" : ""}>{opt.l}</button>
             ))}
-          </div>
+          </Riel>
         </div>
       </CollapsibleSection>
       </div>
@@ -25571,10 +25596,10 @@ function TrainerLinksSection({ myUid, loading, trainerIncoming, studentsAccepted
         </button>
         {vinculando && (
           <div className="px-3.5 pb-3.5 space-y-2.5 tab-fade-in">
-            <div className="segmentado" style={{ "--c": SOCIAL_COLOR }}>
+            <Riel className="segmentado" style={{ "--c": SOCIAL_COLOR }}>
               <button onClick={() => setRole("trainer")} aria-pressed={role === "trainer"} className={role === "trainer" ? "activo" : ""}>Soy el entrenador</button>
               <button onClick={() => setRole("student")} aria-pressed={role === "student"} className={role === "student" ? "activo" : ""}>Soy el alumno</button>
-            </div>
+            </Riel>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" />
@@ -25823,6 +25848,7 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
   const unit = useWeightUnit();
   const [compartirPizarra, setCompartirPizarra] = useState(false);
   const [scope, setScope] = useState("amigos");
+  const ladoRanking = useLado(["amigos", "semana", "records", "global"].indexOf(scope));
   const [globalList, setGlobalList] = useState(null);
   const [globalError, setGlobalError] = useState(false);
   // "Cargando" se deriva en vez de guardarse aparte: evita un setState
@@ -25893,12 +25919,13 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
 
   return (
     <div className="space-y-3">
-      <div className="segmentado" role="tablist" aria-label="Cómo ordenar el ranking" style={{ "--c": SOCIAL_COLOR }}>
+      <Riel className="segmentado" role="tablist" aria-label="Cómo ordenar el ranking" style={{ "--c": SOCIAL_COLOR }}>
         <button role="tab" aria-selected={scope === "amigos"} onClick={() => setScope("amigos")} className={scope === "amigos" ? "activo" : ""}><Award size={14} /> Rango</button>
         <button role="tab" aria-selected={scope === "semana"} onClick={() => setScope("semana")} className={scope === "semana" ? "activo" : ""}><MarcasTiza dias={5} max={5} alto={13} decorativa /> Racha</button>
         <button role="tab" aria-selected={scope === "records"} onClick={() => setScope("records")} className={scope === "records" ? "activo" : ""}><Trophy size={14} /> Récords</button>
         {GLOBAL_RANKING_ENABLED && <button role="tab" aria-selected={scope === "global"} onClick={() => setScope("global")} className={scope === "global" ? "activo" : ""}>Global</button>}
-      </div>
+      </Riel>
+      <div key={scope} {...cambia(ladoRanking, "space-y-3")}>
       {scope === "amigos" && friendsRanking.length === 0 && (
         // Pedido: "la pestaña se ve medio vacía" — mismo criterio que el
         // estado vacío de Amigos: un botón directo en vez de sólo texto.
@@ -25995,6 +26022,7 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
       </div>
       {scope === "semana" && <QuienesNoComparten nombres={sinCompartir("entrenos")} que="cuándo entrenan" uno="cuándo entrena" />}
       {scope === "records" && <QuienesNoComparten nombres={sinCompartir("marcas")} que="sus marcas" />}
+      </div>
     </div>
   );
 }
@@ -26610,11 +26638,11 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
             <>
               {/* Cargar metas, o mirar y gobernar el plan entero. */}
               {puedeGestionar && (
-                <div className="segmentado" role="tablist" aria-label="Qué hacer">
+                <Riel className="segmentado" role="tablist" aria-label="Qué hacer">
                   {[{ k: "editar", l: "Cargar metas" }, { k: "resumen", l: "El plan entero" }].map((t) => (
                     <button key={t.k} role="tab" aria-selected={vista === t.k} onClick={() => setVista(t.k)} className={vista === t.k ? "activo" : ""}>{t.l}</button>
                   ))}
-                </div>
+                </Riel>
               )}
 
               {vista === "resumen" && puedeGestionar ? (
@@ -26652,10 +26680,10 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
                               </div>
                               <button onClick={() => setConfirmQuitar(confirmQuitar === e.pk ? null : e.pk)} aria-label={`Quitar el plan de ${e.nombre}`} className="armado-drill-boton"><Trash2 size={16} /></button>
                             </div>
-                            <div className="segmentado chico mt-2" role="group" aria-label={`Qué persigue ${e.nombre}`}>
+                            <Riel className="segmentado chico mt-2" role="group" aria-label={`Qué persigue ${e.nombre}`}>
                               <button onClick={() => e.pausado && onSetPlanPaused(e.id, false, diaDe(e))} aria-pressed={!e.pausado} className={!e.pausado ? "activo" : ""}><ClipboardCheck size={13} /> Su plan</button>
                               <button onClick={() => !e.pausado && onSetPlanPaused(e.id, true, diaDe(e))} aria-pressed={e.pausado} className={e.pausado ? "activo" : ""}><Trophy size={13} /> Tu récord</button>
-                            </div>
+                            </Riel>
                             {confirmQuitar === e.pk && (
                               <div className="plan-confirmar bounce-in">
                                 <p>Se borran las {e.semanas} semanas cargadas. No se puede deshacer.</p>
@@ -26724,13 +26752,13 @@ function ProgressionProposalComposer({ routineSnapshot, trainWeeks, onClose, onS
 
                   {/* Un día entero de corrido: el riel de los días, con su color. */}
                   {dayOrder.length > 1 && (
-                    <div className="armado-riel" role="tablist" aria-label="Día de la rutina">
+                    <Riel medido className="armado-riel" role="tablist" aria-label="Día de la rutina">
                       {dayOrder.map((dk) => (
                         <button key={dk} role="tab" aria-selected={dayKey === dk} onClick={() => { setDayKey(dk); setExpandedId(null); }} className="armado-solapa" style={{ "--c": model?.days?.[dk]?.color || "var(--tono)" }}>
                           <span>{model?.days?.[dk]?.label || dk}</span>
                         </button>
                       ))}
-                    </div>
+                    </Riel>
                   )}
 
                   {/* LAS SEMANAS, en escalera: más alta cuanto
@@ -27152,6 +27180,8 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   // Pantalla de página completa dentro de Social: el botón atrás de Android
   // vuelve a Social en vez de salir a otra pestaña.
   useAndroidBackHandler(onBack);
+  // Abre arriba de todo, y al volver Social queda donde estaba (29/12).
+  useLayoutEffect(() => { const y = window.scrollY; window.scrollTo(0, 0); return () => { requestAnimationFrame(() => window.scrollTo(0, y)); }; }, []);
   // Las marcas de la otra persona están en kg, igual que las propias: se
   // muestran en TU unidad, que es la única que sabés leer de un vistazo.
   const unit = useWeightUnit();
@@ -27166,6 +27196,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
   const [routineActivated, setRoutineActivated] = useState(false);
   // Desde el Ranking abre directo en el mano a mano; desde Amigos, en su perfil.
   const [comparing, setComparing] = useState(openComparing && !esYo);
+  const ladoPerfil = useLado(comparing ? 1 : 0);
   const [selectedMuscle, setSelectedMuscle] = useState(null);
   const [verEjercicios, setVerEjercicios] = useState(false);
   const [verQr, setVerQr] = useState(false);
@@ -27329,10 +27360,10 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
       {verPrivacidad && <PrivacidadModal profile={viewerProfile} onUpdateProfile={onUpdateProfile} onClose={() => setVerPrivacidad(false)} />}
 
       {state === "ok" && !esYo && !privado && (
-        <div className="segmentado" role="tablist" aria-label="Qué ver" style={{ "--c": SOCIAL_COLOR }}>
+        <Riel className="segmentado" role="tablist" aria-label="Qué ver" style={{ "--c": SOCIAL_COLOR }}>
           <button role="tab" aria-selected={!comparing} onClick={() => setComparing(false)} className={!comparing ? "activo" : ""}><User size={15} /> Su perfil</button>
           <button role="tab" aria-selected={comparing} onClick={() => setComparing(true)} className={comparing ? "activo" : ""}><Swords size={15} /> Mano a mano</button>
-        </div>
+        </Riel>
       )}
 
       {state === "loading" && (
@@ -27358,7 +27389,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
         </div>
       )}
       {state === "ok" && (privado ? <QuitarAmigo nombre={primerNombre} onQuitar={onRemoveFriend} /> : comparing ? (
-        <ManoAMano
+        <div key="mano" {...cambia(ladoPerfil)}><ManoAMano
           miFoto={viewerProfile?.avatarData}
           miNombre={viewerProfile?.name || viewerName}
           misRangos={myRanksForCompare}
@@ -27377,9 +27408,9 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
           comparte={comparte}
           suRangoDeFicha={basic?.topRank || null}
           retos={retos}
-        />
+        /></div>
       ) : (
-        <>
+        <div key="perfil" {...cambia(ladoPerfil, "space-y-4")}>
           {/* Tres datos de un vistazo: la racha (en marcas de tiza), esta
               semana y todo lo que entrenó. */}
           {comparte.entrenos && <div className="atleta-datos">
@@ -27569,7 +27600,7 @@ function FriendProfileView({ uid, viewerUid, viewerProfile, viewerName = null, i
           <NoComparte cosas={COSAS.filter((c) => !comparte[c])} esYo={esYo} />
 
           <QuitarAmigo nombre={primerNombre} onQuitar={onRemoveFriend} />
-        </>
+        </div>
       ))}
 
       {showComposer && (
@@ -27702,6 +27733,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   // cuenta, siempre.
   const uid = uidCuenta || (import.meta.env.DEV && typeof localStorage !== "undefined" && localStorage.getItem("modusfit_demo_social") === "1" ? "demo-yo" : uidCuenta);
   const [section, setSection] = useState("actividad"); // actividad | amigos | ranking | entrenador
+  const ladoSeccion = useLado(["actividad", "amigos", "ranking", "entrenador"].indexOf(section));
   const [viewingUid, setViewingUid] = useState(null);
   const [viewingAsTrainer, setViewingAsTrainer] = useState(false);
   // Pedido: "cuando lo seleccionás en el apartado de ranking que se abra
@@ -28359,7 +28391,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
 
       {/* Botones unidos (el mismo grupo que los días en Rutina): la sección
           elegida se vuelve una píldora llena. */}
-      <div className="pestanas-internas" role="tablist" aria-label="Secciones de Social">
+      <Riel className="pestanas-internas" role="tablist" aria-label="Secciones de Social">
         {SECTIONS.map((s) => {
           const badge = s.k === "amigos" ? friendIncoming.length : s.k === "entrenador" ? trainerIncoming.length + proposals.length : 0;
           return (
@@ -28369,7 +28401,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
             </button>
           );
         })}
-      </div>
+      </Riel>
 
       {/* Cada sección de Social vive en su propia tarjeta, con el mismo
           lenguaje que "Rango por músculo" en Progreso: superficie neutra
@@ -28380,7 +28412,7 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
           en vez de flotar suelto debajo. */}
       <div
         key={section}
-        className="seccion-social tab-fade-in"
+        {...cambia(ladoSeccion, "seccion-social")}
       >
         {/* Sin título propio: "Amigos", "Ranking"… ya lo dice la solapa
             pintada justo arriba. */}
@@ -29277,11 +29309,11 @@ function ArmadoEjercicio({ ex, i, abierto, onAbrir, siguiente, enlazadoArriba, e
           {!ex.cardio && onToggleDumbbell && /mancuerna/i.test(ex.name || "") && (
             <div className="armado-mancuernas">
               <span className="armado-campo-rotulo">¿Con cuántas mancuernas?</span>
-              <div className="segmentado chico">
+              <Riel className="segmentado chico">
                 {[{ v: 1, l: "Una" }, { v: 2, l: "Dos" }].map((o) => (
                   <button key={o.v} onClick={() => onToggleDumbbell(o.v)} aria-pressed={mancuerna === o.v} className={mancuerna === o.v ? "activo" : ""}>{o.l}</button>
                 ))}
-              </div>
+              </Riel>
               <p className="armado-nota">{mancuerna === 2 ? `Con dos de ${kgToDisplay(20, unit)} ${weightLabel(unit)}, tu rango cuenta ${kgToDisplay(40, unit)} ${weightLabel(unit)}.` : "El peso que anotes es el que cuenta para tu rango."}</p>
             </div>
           )}
@@ -33971,7 +34003,7 @@ function RoutineBuilder({ initialRoutine, onCancel, onSave, dumbbellDouble = nul
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
         className="armado-nombre" />
 
-      <div ref={rielRef} className="armado-riel" role="tablist" aria-label="Días de la rutina">
+      <Riel medido caja={rielRef} className="armado-riel" role="tablist" aria-label="Días de la rutina">
         {days.map((d, i) => (
           <button key={d.key} role="tab" aria-selected={d.key === dia?.key} onClick={() => setDiaKey(d.key)} className="armado-solapa" style={{ "--c": d.color }}
             aria-label={`${d.label || `DÍA ${i + 1}`}: ${d.exercises.length} ${d.exercises.length === 1 ? "ejercicio" : "ejercicios"}`}>
@@ -33980,7 +34012,7 @@ function RoutineBuilder({ initialRoutine, onCancel, onSave, dumbbellDouble = nul
           </button>
         ))}
         <button onClick={addDay} className="armado-solapa mas"><Plus size={15} /> Día</button>
-      </div>
+      </Riel>
 
       {dia && (
         <ArmadoDia key={dia.key} day={dia} dayIdx={idxSel} totalDays={days.length}
@@ -35242,6 +35274,8 @@ function mostrarPestanaYa(t) {
   if (!PESTANA_PEDIDA) return;
   document.querySelectorAll(".pestana-guardada[data-armada], .titulo-de").forEach((el) => { const no = el.dataset.pestana !== t; if (el.hidden !== no) el.hidden = no; });
   window.scrollTo(0, 0);
+  // Aparece en vez de saltar (29/12, "más limpio"): sólo opacidad, arriba de lo ya pintado.
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) va.animate?.([{ opacity: 0.3 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
 }
 const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", nombre = null, children }) {
   const guardado = useRef(children);
@@ -36187,11 +36221,11 @@ function FieldSettingsIntroModal({ settings, onUpdateSettings, onClose }) {
         <div className="modal-rutina-cuerpo">
           <section aria-label="Formato">
             <p className="ficha-grupo-titulo">Formato</p>
-            <div className="segmentado chico">
+            <Riel className="segmentado chico">
               {FORMATOS_FICHA.map((f) => (
                 <button key={f.key} onClick={() => onUpdateSettings({ ...f.valores })} aria-pressed={formatoDeFicha(s) === f.key} className={formatoDeFicha(s) === f.key ? "activo" : ""}>{f.nombre}</button>
               ))}
-            </div>
+            </Riel>
           </section>
           <FichaEjemplo s={s} />
 
@@ -36204,11 +36238,11 @@ function FieldSettingsIntroModal({ settings, onUpdateSettings, onClose }) {
                   {/* RIR (repeticiones en reserva) es el mismo dato al revés:
                       hay quien prefiere pensarlo así. */}
                   {o.key === "showRpe" && on("showRpe") && (
-                    <div className="segmentado chico bounce-in">
+                    <Riel className="segmentado chico bounce-in">
                       {[{ k: "rpe", l: "Como RPE" }, { k: "rir", l: "Como RIR" }].map((opt) => (
                         <button key={opt.k} onClick={() => onUpdateSettings({ rpeDisplayMode: opt.k })} aria-pressed={(s.rpeDisplayMode || "rpe") === opt.k} className={(s.rpeDisplayMode || "rpe") === opt.k ? "activo" : ""}>{opt.l}</button>
                       ))}
-                    </div>
+                    </Riel>
                   )}
                 </React.Fragment>
               ))}

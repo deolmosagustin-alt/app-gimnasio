@@ -8,6 +8,7 @@
      (decir "perdés grasa" con una cinta métrica sería un dato de salud que
      no tenemos).
    La lógica sin React vive en `progreso.js`, con pruebas. */
+import { Riel } from "./riel.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Ruler, Sun, X } from "lucide-react";
@@ -226,9 +227,9 @@ export function MedidasChequeo({ measurements = {}, photos = [], unidad = "kg", 
           </button>
           {mas && (
             <div className="chequeo-extras">
-              <div className="segmentado chico" role="tablist" aria-label="Qué medida">
+              <Riel className="segmentado chico" role="tablist" aria-label="Qué medida">
                 {extras.map((t) => <button key={t.k} role="tab" aria-selected={abierto === t.k} className={abierto === t.k ? "activo" : ""} onClick={() => setAbierto(t.k)}>{t.l}</button>)}
-              </div>
+              </Riel>
               {extras.some((t) => t.k === abierto) && anotar(abierto)}
             </div>
           )}
