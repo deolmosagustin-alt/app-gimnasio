@@ -94,7 +94,7 @@ El criterio del ACSM de dos sesiones seguidas no se adoptó. El usuario pidió e
 - **Cuánto:** la mitad de las series y menos peso con las mismas reps aleja mucho el fallo, y eso coincide con la evidencia. Lo que fallaba era el cálculo del peso.
 
 **Qué se cambió.**
-- **La base:** tu mejor serie de las últimas 4 semanas (o el pico del plan, si seguís uno). Antes era el récord de siempre. `baseDeDescarga`.
+- **La base:** tu mejor serie de las últimas 4 semanas (también con plan, desde el 29/12: el pico del plan podía pedir más de lo que levantaste). Antes era el récord de siempre. `baseDeDescarga`.
 - **El peso:** redondeado al salto del ejercicio (2,5 kg, 5 lb o lo que marque la máquina), y en un empate, al más liviano. Si ya es el peso más chico, bajan las reps; a peso corporal, también. `cargaDeDescarga`.
 - **Adelantarla:** `ejerciciosEnBaja` cuenta los ejercicios cuyas dos últimas sesiones quedaron, las dos, un 5 % abajo de su mejor serie del mes anterior, sin haber subido el peso. Con dos o más, Rutina dice "Venís bajando en N ejercicios: mirá la descarga". Desde la vista previa, "Hacerla esta semana" corre el inicio del ciclo para que esta sea la de descarga (`handleAdelantarDescarga`).
 - **Dónde:** la descarga ahora es Rutina misma, transformada. La barra suelta los discos que sobran, la hoja del plan se pliega, cada tarjeta se queda con sus series de descarga y las demás se tachan. Un selector en el día deja elegir entre entrenamiento y descarga. Desde Progreso se abre la vista previa en Rutina, no otra pestaña. La pantalla aparte (`DeloadView`) se sacó.
