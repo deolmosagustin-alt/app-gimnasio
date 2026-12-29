@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fechaDeSesion, hoyDeEntrenar, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
+import { fechaDeSesion, hoyDeEntrenar, sesionTerminada, sesionQueSeCierra, sinSesion } from "./sesiones.js";
 
 const d = (s) => new Date(s); // hora local
 const activa = { dayKey: "push", startedAt: d("2026-12-20T23:30:00").toISOString() };
@@ -48,5 +48,17 @@ describe("hoyDeEntrenar (pasar la medianoche entrenando)", () => {
   it("una olvidada desde anoche ya no cuenta", () => expect(hoyDeEntrenar(activa, d("2026-12-21T09:00:00"))).toBe("2026-12-21"));
   it("sin sesión, o con una fecha rota o futura, es hoy", () => {
     for (const a of [null, {}, { startedAt: "x" }, { startedAt: d("2026-12-22T10:00:00").toISOString() }]) expect(hoyDeEntrenar(a, d("2026-12-21T00:10:00"))).toBe("2026-12-21");
+  });
+});
+
+describe("sinSesion (corregir una serie después de finalizar)", () => {
+  it("la que ya contaba sigue contando", () => expect(sinSesion(false, s("2026-12-20"))).toBe(false));
+  it("sin sesión y sin nada guardado, no cuenta", () => {
+    expect(sinSesion(false, null)).toBe(true);
+    expect(sinSesion(false, s("2026-12-20", { noSession: true }))).toBe(true);
+  });
+  it("con una sesión en curso, cuenta siempre", () => {
+    expect(sinSesion(true, null)).toBe(false);
+    expect(sinSesion(true, s("2026-12-20", { noSession: true }))).toBe(false);
   });
 });

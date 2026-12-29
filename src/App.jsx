@@ -96,7 +96,8 @@ import { perfilDeLaCuenta, comoEntrar, resumenDeCopia, errorAlConfirmar, errorAl
 import { vistaEstable } from "./vista-estable.jsx";
 import { anotarBajas, bajasDelReseteo, unirAntesDeSubir, unirAlEntrar, aplicarUnion, leerMarcas, sumarMarca, nubeEsPropia, copiaMasNueva, horaDeGuardado, topeCharlas, perfilesConCharlasTopadas } from "./nube.js";
 import { ajustesDePrivacidad, comparteDe, conPrivacidadDe, COSAS, leerPrivacidad, loCompartido, nadaCompartido, NOMBRE_DE_COSA, NOMBRE_PROPIO, perfilPublicoFull, resumenDePrivacidad } from "./privacidad.js";
-import { fechaDeSesion, hoyDeEntrenar, sesionTerminada, sesionQueSeCierra } from "./sesiones.js";
+import { fechaDeSesion, hoyDeEntrenar, sesionTerminada, sesionQueSeCierra, sinSesion } from "./sesiones.js";
+import { leerSeriesYReps, tieneSeriesConX } from "./leer-series.js";
 import { rangoDeReps, siguientePaso, seriesDeDescarga, seriesDeAdaptacion, cargaDeDescarga, ejerciciosEnBaja, planDeEntrenador, equilibrarReps, redondearConReps, resumenDeCiclo, esDelDia, porFecha, puntajeAsistencia, puntajeMejorVersion, puntajeCarga, puntajeConstancia, notaDeLaSemana, marcasDeLaSerie, historiaDeSerie, recordDeSerie, recordPrestado, kgDeLoEscrito, logsDelDia, textoDeMarca, redondearAlSalto, rangoParaProgresar, copiasDeRutina, fechasDeSesiones, historiaDeCopia, ultimaDeCopia, suenaAPesoCorporal, deAPoco, mejorMarcaDeSerie, superaMarca, suenaLaCampana, conSerieDeDescarga, serieQueSigue,
   ultimaVezDe, ladosDeMeta, fechasDelEjercicio, huboParon, menosReps, vueltaDeParon, propuestaDeSerie,
 } from "./entrenamiento.js";
@@ -16069,7 +16070,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       if (exerciseName) entry.exName = exerciseName;
       if (exerciseMuscle) entry.exMuscle = exerciseMuscle;
       if (d && !isNaN(d)) entry.km = d; if (rpe != null) entry.rpe = rpe;
-      if (!hasActiveSession) entry.noSession = true;
+      const noSession = sinSesion(hasActiveSession, yaRegistradaHoy);
+      if (noSession) entry.noSession = true;
       if (adaptacion) entry.adapt = true;
       const metaHoyC = metaDeHoy(setDef, logs[key], weekInCycle, fieldSettings.trainingMode, { cicloActual, fechas });
       if (metaHoyC?.minutes != null) {
@@ -16086,7 +16088,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       if (override && !override.manual) { newLogs = { ...newLogs }; delete newLogs[prKey]; }
       setLogs(newLogs, true); autoStartRestTimer();
       if (isFirstEver || isPR) festejarRango(entry, isPR);
-      const noSession = !hasActiveSession;
       // Con una meta cargada, el patrón de comparación es la META y no el
       // récord (ver describePlannedOutcome, arriba, para el porqué).
       const fbC = describePlannedOutcome(metaHoyC, { minutes: m }, isPR, unit)
@@ -16141,7 +16142,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     if (exerciseName) entry.exName = exerciseName;
     if (exerciseMuscle) entry.exMuscle = exerciseMuscle;
     if (rpe != null) entry.rpe = rpe;
-    if (!hasActiveSession) entry.noSession = true;
+    const noSession = sinSesion(hasActiveSession, yaRegistradaHoy);
+    if (noSession) entry.noSession = true;
     if (adaptacion) entry.adapt = true;
     if (metaHoy && metaHoy.kg != null && metaHoy.reps) {
       entry.meta = { kg: metaHoy.kg, reps: metaHoy.reps };
@@ -16187,7 +16189,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
     // Corregir una serie ya hecha no toca el descanso que corre.
     if (!corrigiendo) autoStartRestTimer();
     if (isFirstEver || isPR) festejarRango(entry, isPR);
-    const noSession = !hasActiveSession;
     // suggestUp: llegar al tope del rango es la señal de un entrenador: la
     // próxima, el salto de peso de este ejercicio y volver al piso del rango
     // (ver siguientePaso). Con un plan, manda el plan.
@@ -20343,21 +20344,16 @@ function DeloadCardioTimer({ targetMinutes, accent, onComplete, timerId }) {
    Acá, las cuentas y las series; la crítica con la evidencia, en
    docs/critica-entrenamiento.md.
 ============================================================================ */
-// De qué serie sale la carga de la descarga. Siguiendo un plan, del pico del
-// plan de este ciclo (lo que venías levantando). Sin plan, de tu mejor serie
-// de las últimas cuatro semanas: antes salía de tu RÉCORD de siempre, y un
-// récord de hace meses (de antes de una lesión o de un parate) daba una
-// descarga más pesada que tu última semana de trabajo. Sin nada reciente, la
-// última vez; sin eso, el récord.
+// De qué serie sale la carga de la descarga: de tu mejor serie de las últimas
+// cuatro semanas, con plan o sin él. Antes, con plan, salía del pico del plan:
+// si te habías trabado en 9 × 60 y el plan llegaba a 75, la descarga pedía 67,5
+// (consultor, 29/12). Y antes de eso, de tu RÉCORD de siempre, que podía ser de
+// hace meses. Sin nada reciente, la última vez; sin historia, el pico del plan;
+// sin eso, el récord.
 function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_ACTUAL, logsGenerales = null) {
   const s = exercise?.sets?.[setIndex];
   if (!s) return null;
   const puntaje = (e) => (exercise.cardio ? (e?.minutes || 0) : prScore(e?.kg, e?.reps));
-  const plan = Array.isArray(s.plannedProgression) && s.plannedProgression.length && !s.plannedPaused && settings?.trainingMode === "planned" && !planTerminado(s, cicloActual) ? s.plannedProgression : null;
-  if (plan) {
-    const pico = plan.reduce((a, b) => (puntaje(b) > puntaje(a) ? b : a));
-    if (exercise.cardio ? pico.minutes > 0 : pico.reps > 0) return { ...pico, de: "plan" };
-  }
   // La historia, como en la serie de siempre: la de este día o la del ejercicio
   // entero (22/12: en un ejercicio en dos días, la primera vez decía "con un
   // peso cómodo" aunque tuviera meses de marcas).
@@ -20366,6 +20362,11 @@ function baseDeDescarga(exercise, setIndex, logs, settings, cicloActual = CICLO_
   const recientes = hist.filter((h) => h.date >= desde);
   if (recientes.length) return { ...recientes.reduce((a, b) => (puntaje(b) > puntaje(a) ? b : a)), de: "reciente" };
   if (hist.length) return { ...hist.reduce((a, b) => (b.date > a.date ? b : a)), de: "ultima" };
+  const plan = Array.isArray(s.plannedProgression) && s.plannedProgression.length && !s.plannedPaused && settings?.trainingMode === "planned" && !planTerminado(s, cicloActual) ? s.plannedProgression : null;
+  if (plan) {
+    const pico = plan.reduce((a, b) => (puntaje(b) > puntaje(a) ? b : a));
+    if (exercise.cardio ? pico.minutes > 0 : pico.reps > 0) return { ...pico, de: "plan" };
+  }
   const ov = logs?.[`${exercise.id}_${setIndex}_pr_override`];
   if (ov && (exercise.cardio ? ov.minutes > 0 : ov.reps > 0)) return { ...ov, de: "record" };
   if (s.pr && (exercise.cardio ? s.pr.minutes > 0 : s.pr.reps > 0)) return { ...s.pr, de: "record" };
@@ -29744,7 +29745,6 @@ function builderDaysFromRoutineDef(routineDef) {
    importado tenga nota técnica y video; si no lo reconoce, lo agrega igual
    como ejercicio personalizado.
 ============================================================================ */
-const SETREP_REGEX = /(\d+)\s*(?:series|sets)?\s*[x×X]\s*(\d+)\s*(?:[-–aA]\s*(\d+))?/;
 
 function normalizeExerciseText(s) {
   return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
@@ -29856,9 +29856,9 @@ function matchExerciseInRoutineModel(model, rawName) {
 }
 
 function isLikelyDayHeader(line, nextLine) {
-  if (SETREP_REGEX.test(line)) return false;
+  if (tieneSeriesConX(line)) return false;
   if (line.length > 40) return false;
-  const nextHasSets = nextLine && SETREP_REGEX.test(nextLine);
+  const nextHasSets = nextLine && tieneSeriesConX(nextLine);
   const looksLikeHeaderWord = /^(d[ií]a|day|push|pull|legs?|pecho|espalda|hombro|b[íi]ceps|tr[íi]ceps|piernas?|brazos?|torso|upper|lower|full ?body|lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo)/i.test(line);
   return nextHasSets || looksLikeHeaderWord || (line === line.toUpperCase() && /[A-ZÁÉÍÓÚ]/.test(line));
 }
@@ -29884,7 +29884,7 @@ function spreadsheetRowToFreeTextLine(line) {
 
 // BUG FIX (auditoría de importación): el cardio en un PDF/planilla real casi
 // nunca viene en formato "NxM" ("Cinta 20 min", "Bicicleta - 30 minutos") —
-// SETREP_REGEX nunca matcheaba esas líneas, y como isLikelyDayHeader tampoco
+// leerSeriesYReps nunca matcheaba esas líneas, y como isLikelyDayHeader tampoco
 // las reconoce como encabezado de día, se descartaban en silencio: el
 // cardio del PDF/Excel importado directamente desaparecía, sin ningún aviso
 // de que faltaba algo. Este regex es el equivalente en minutos.
@@ -29902,7 +29902,6 @@ const CARDIO_NAME_HINT_REGEX = /cardio|cinta|caminadora|bicicleta|el[íi]ptic|re
 // series de 12 a 15", sin la x. Las fechas (12/10/2026) no cuentan.
 const PIRAMIDE_REGEX = /(\d+)\s*(?:series|sets)?\s*[x×X]\s*(\d{1,2}(?:\s*\/\s*\d{1,2})+|\d{1,2}(?:\s*[-–]\s*\d{1,2}){2,})(?![\d/])/;
 const LISTA_DE_REPS_REGEX = /\s(\d{1,2}(?:\s*[-–/]\s*\d{1,2}){2,})\s*(?:reps?|repeticiones)?\s*$/i;
-const SERIES_DE_REGEX = /(\d+)\s*(?:series|sets)\s*(?:de\s*)?(\d+)(?:\s*(?:a|-|–)\s*(\d+))?/i;
 const FECHA_REGEX = /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/;
 
 // La viñeta o el número de una lista ("1.", "2)", "3 -", "- ", "• ", "4 Press").
@@ -29929,7 +29928,7 @@ function parseRoutineFromText(rawText) {
   lines.forEach((line, i) => {
     const conFecha = FECHA_REGEX.test(line);
     const piramide = conFecha ? null : line.match(PIRAMIDE_REGEX);
-    const m = piramide ? null : (line.match(SETREP_REGEX) || line.match(SERIES_DE_REGEX));
+    const m = piramide ? null : leerSeriesYReps(line);
     let lista = !piramide && !m && !conFecha ? line.match(LISTA_DE_REPS_REGEX) : null;
     // Una lista suelta sólo si antes hay un nombre (y no es "Semana 1-2-3").
     if (lista && (!/[a-záéíóúñ]{3}/i.test(line.slice(0, lista.index)) || /^(semana|d[ií]a|week)\b/i.test(line))) lista = null;
@@ -29944,9 +29943,8 @@ function parseRoutineFromText(rawText) {
       current.exercises.push(lib ? { libId: lib.id, sets } : { id: builderUid("imported"), name: namePart, muscle: "Personalizado", sets });
     } else if (m) {
       if (!current) { current = { label: "DÍA 1", exercises: [] }; days.push(current); }
-      const setsCount = Math.max(1, Math.min(8, parseInt(m[1], 10) || 3));
-      const repLow = m[2], repHigh = m[3] || m[2];
-      const repRange = repHigh && repHigh !== repLow ? `${repLow}-${repHigh}` : `${repLow}`;
+      const setsCount = Math.max(1, Math.min(8, m.series || 3));
+      const { repRange } = m;
       const namePart = line.slice(0, m.index).replace(/[-:–]\s*$/, "").trim() || `Ejercicio ${current.exercises.length + 1}`;
       const lib = matchExerciseToLibrary(namePart);
       current.exercises.push(lib

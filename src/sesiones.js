@@ -53,3 +53,8 @@ export function sesionQueSeCierra(activa, opciones) {
   if (ahora - new Date(activa.startedAt) > SESION_LARGA_MS) s.endedAt = activa.startedAt;
   return s;
 }
+
+// ¿La serie que se guarda queda "sin sesión" (no cuenta como día entrenado)?
+// Corregir una que ya contaba no la saca: después de finalizar, cambiar 5 reps
+// por 6 borraba el día del Historial (consultor, 29/12).
+export const sinSesion = (hayActiva, yaGuardadaHoy) => !hayActiva && (!yaGuardadaHoy || !!yaGuardadaHoy.noSession);
