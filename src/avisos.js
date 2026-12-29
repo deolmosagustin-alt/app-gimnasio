@@ -17,6 +17,19 @@ import { MESES_LARGOS, numeroEsAR } from "./formato.js";
 //   social, recordatorio, resumenes   los carteles
 export const DISENO_AVISOS = { descanso: true, chip: "afuera", barra: true, social: true, recordatorio: true, resumenes: true };
 
+// EL CHIP SEGÚN EL TELÉFONO (28/12, "a veces aparece como una versión anterior"): al
+// salir de la app el descanso pasaba al formato del sistema. En un Samsung eso no lo
+// pone primero (sólo destaca las apps de su lista) y se perdía el diseño: ahí va siempre
+// la placa. Sin saber el modelo (el navegador puede decir "K"), también.
+export function chipSegunModelo(modelo, pedido = DISENO_AVISOS.chip) {
+  const m = String(modelo || "").trim();
+  return !m || m === "K" || /^(SM-|SC-|SCG|SCV|samsung|galaxy)/i.test(m) ? "nunca" : pedido;
+}
+export async function modeloDelTelefono(nav = globalThis.navigator) {
+  try { const r = await nav.userAgentData.getHighEntropyValues(["model"]); if (r?.model) return r.model; } catch { /* sin ese dato, el texto del navegador */ }
+  return /Android [\d.]+; ([^;)]+?)(?: Build\/|;|\))/.exec(nav?.userAgent || "")?.[1] || "";
+}
+
 const AZUL = "#6C93E6", VIOLETA = "#9A7BE8", TURQUESA = "#14B8A6";
 const HORA = 3600000;
 

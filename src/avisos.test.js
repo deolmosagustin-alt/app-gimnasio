@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DISENO_AVISOS, colorAndroid, cartelRecordatorio, cartelSemana, cartelMes, cartelLlego, cartelReto, cartelPaso } from "./avisos.js";
+import { DISENO_AVISOS, chipSegunModelo, modeloDelTelefono, colorAndroid, cartelRecordatorio, cartelSemana, cartelMes, cartelLlego, cartelReto, cartelPaso } from "./avisos.js";
 
 const cuando = new Date(2026, 11, 27, 18, 0).getTime();
 const recap = { dias: 3, planeados: 4, series: 40, volumen: 12480, records: 2, diasDetalle: [{ date: "2026-12-21", color: "#D08A4E" }, { date: "2026-12-23", color: null }, { date: "2026-12-27", color: "#4FA08F" }] };
@@ -39,5 +39,18 @@ describe("los carteles del teléfono", () => {
     expect(cartelLlego({ id: 1, nombre: "", hora: "18:42" })).toMatchObject({ grande: "Un amigo", abajo: "Desde las 18:42" });
     expect(cartelReto({ id: 1, nombre: "Bruno", marca: "8 × 80 kg", ejercicio: "Press banca" }).corto).toBe("Superá 8 × 80 kg en Press banca");
     expect(cartelPaso({ id: 1, nombre: "Martina", musculo: "Pecho", suyo: "Oro 2", tuyo: null }).abajo).toBe("Oro 2. Todavía no tenés rango ahí");
+  });
+});
+
+describe("el formato del descanso al salir de la app", () => {
+  it("en un Samsung, o sin saber el modelo, siempre el nuestro", () => {
+    for (const m of ["SM-A556E", "SM-S938B", "Galaxy A55", "K", "", null]) expect(chipSegunModelo(m, "afuera")).toBe("nunca");
+    for (const m of ["Pixel 9", "sdk_gphone64_x86_64", "moto g85 5G"]) expect(chipSegunModelo(m, "afuera")).toBe("afuera");
+  });
+  it("saca el modelo del teléfono", async () => {
+    expect(await modeloDelTelefono({ userAgent: "Mozilla/5.0 (Linux; Android 16; SM-A556E Build/BP2A.250605.031; wv) AppleWebKit/537.36" })).toBe("SM-A556E");
+    expect(await modeloDelTelefono({ userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36" })).toBe("K");
+    expect(await modeloDelTelefono({ userAgent: "x", userAgentData: { getHighEntropyValues: async () => ({ model: "SM-A556E" }) } })).toBe("SM-A556E");
+    expect(await modeloDelTelefono({ userAgent: "Mozilla/5.0 (Windows NT 10.0)" })).toBe("");
   });
 });

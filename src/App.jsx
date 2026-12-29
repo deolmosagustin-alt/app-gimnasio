@@ -80,7 +80,7 @@ import { FORMAS, NOMBRE_DE_FORMA, COLORES_SUPLEMENTO, SUGERIDOS, MAX_SUPLEMENTOS
 import { ULTIMA_NOVEDAD, anotarAsomo, hastaDonde, novedadesDesde, puedeAsomarse, valeLaPena } from "./novedades.js";
 import { FUNCIONES as FUNCIONES_DE_LA_APP } from "./funciones.js";
 import { pesoGrande, resumenPendiente } from "./resumen-datos.js";
-import { DISENO_AVISOS, cartelRecordatorio, cartelSemana, cartelMes, cartelLlego, cartelReto, cartelPaso } from "./avisos.js";
+import { DISENO_AVISOS, chipSegunModelo, modeloDelTelefono, cartelRecordatorio, cartelSemana, cartelMes, cartelLlego, cartelReto, cartelPaso } from "./avisos.js";
 import { TRAIN_WEEKS, DELOAD_WEEKS, getWeekInfo, empezarProximoCiclo, salteoPendiente, fechasDeCiclo, inicioDeSemana, esSemanaDeAdaptacion } from "./ciclo.js";
 import { analisisParaKettle, consultaKettle, leerConsulta, lunesDe as lunesIsoDe } from "./kettle.js";
 import { detalleDeLaPregunta, respuestaExacta } from "./kettle-pregunta.js";
@@ -2989,6 +2989,8 @@ const ANIMATION_CSS = letraEscalable(`
      servía para casi nada. Así se calcula justo lo que vas a ver primero. */
   .pestana-guardada.precalentando { position: absolute !important; inset: 0 0 auto 0 !important; height: 100dvh !important; margin: 0 !important; overflow: hidden !important; opacity: 0 !important; z-index: -1 !important; }
   .pestana-guardada.precalentando > * { content-visibility: visible !important; }
+  /* La que estás por abrir, mientras el dedo sigue apoyado (prepararPestana). */
+  .pestana-guardada.por-verse { position: absolute !important; inset: 0 0 auto 0 !important; height: 100dvh !important; margin: 0 !important; overflow: hidden !important; opacity: 0 !important; z-index: -1 !important; }
   /* Ojo: nada de reglas con descendientes que dependan de [hidden] o de
      .precalentando (".pestana-guardada[hidden] *"): mostrar la pestaña
      obligaría a recalcular el estilo de todo lo de adentro, que es justo lo
@@ -3267,7 +3269,7 @@ const ANIMATION_CSS = letraEscalable(`
 .chip-reloj { gap: 7px; }
 .chip-reloj-tiempo { font-size: 1.05rem; font-weight: 750; font-stretch: 78%; color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .chip-reloj-series { font-size: 11px; font-weight: 650; color: var(--text-muted); }
-button.chip-reloj { cursor: pointer; }
+button.chip-reloj:not([aria-disabled]) { cursor: pointer; }
 /* LOS MUNDOS DE LOS RESÚMENES (30/11). */
 /* La semana: la tarjeta de fichar, en cartón, con tinta oscura y el naranja. */
 .resumen-periodo.de-semana.con-mundo {
@@ -11617,7 +11619,7 @@ let VERSION_PLUGIN_DESCANSO = null;
 async function versionPluginDescanso() {
   if (VERSION_PLUGIN_DESCANSO != null) return VERSION_PLUGIN_DESCANSO;
   try { const r = await RestTimerNotification.info(); VERSION_PLUGIN_DESCANSO = Number(r?.version) || 10; } catch { VERSION_PLUGIN_DESCANSO = 10; }
-  if (VERSION_PLUGIN_DESCANSO >= 17) RestTimerNotification.configurar({ descanso: DISENO_AVISOS.descanso, chip: DISENO_AVISOS.chip, barra: DISENO_AVISOS.barra }).catch(() => {});
+  if (VERSION_PLUGIN_DESCANSO >= 17) await RestTimerNotification.configurar({ descanso: DISENO_AVISOS.descanso, chip: chipSegunModelo(await modeloDelTelefono()), barra: DISENO_AVISOS.barra }).catch(() => {});
   return VERSION_PLUGIN_DESCANSO;
 }
 // LOS CARTELES (plugin v17, src/avisos.js): dice si los publicó el teléfono con
@@ -35220,7 +35222,22 @@ const cancelarRato = (id) => (window.cancelIdleCallback ? window.cancelIdleCallb
 // con `hidden` a mano; React se pone al día después (deja lo mismo). Antes se
 // esperaba a que redibujara. Sólo si está armada (`data-armada`); si no, como siempre.
 let PESTANA_PEDIDA = null;
+// Con el dedo apoyado (unos 80 ms antes de soltar) la pestaña ya se calcula,
+// invisible: al soltar sólo falta pintarla. Si soltás en otro lado, se guarda (un
+// rato después: con el dedo, el "salió" llega justo antes del toque).
+let POR_VERSE = null;
+function prepararPestana(t) {
+  const va = document.querySelector(`.pestana-guardada[data-pestana="${t}"][data-armada]`);
+  if (!va?.hidden || PESTANA_PEDIDA) return;
+  guardarPorVerse();
+  POR_VERSE = va; va.classList.add("por-verse"); va.hidden = false;
+}
+function guardarPorVerse() {
+  if (!POR_VERSE) return;
+  POR_VERSE.hidden = true; POR_VERSE.classList.remove("por-verse"); POR_VERSE = null;
+}
 function mostrarPestanaYa(t) {
+  guardarPorVerse();
   const va = document.querySelector(`.pestana-guardada[data-pestana="${t}"][data-armada]`);
   // La que ya se ve no queda "pedida": si no, le ganaría a un cambio de adentro.
   PESTANA_PEDIDA = va?.hidden ? t : null;
@@ -35411,13 +35428,14 @@ function ChipSesion({ startedAt, color, dia, done = 0, total = 0, onClick = null
     const primero = setTimeout(calcular, 0);
     return () => { clearInterval(id); clearTimeout(primero); };
   }, [startedAt]);
-  const Tag = onClick ? "button" : "div";
+  // Siempre el mismo elemento: cambiarlo en Rutina lo hacía entrar de nuevo, con su
+  // animación, en cada cambio de pestaña (28/12).
   return (
-    <Tag onClick={onClick || undefined} className="chip-sesion chip-reloj session-chip-in" style={{ "--c": color }} aria-label={`${dia ? `${dia}, ` : ""}${relojCorto(seg)} de sesión, ${Math.min(done, total)} de ${total} series${onClick ? ". Volver a tu entrenamiento" : ""}`}>
+    <button type="button" onClick={onClick || undefined} aria-disabled={onClick ? undefined : true} tabIndex={onClick ? undefined : -1} className="chip-sesion chip-reloj session-chip-in" style={{ "--c": color }} aria-label={`${dia ? `${dia}, ` : ""}${relojCorto(seg)} de sesión, ${Math.min(done, total)} de ${total} series${onClick ? ". Volver a tu entrenamiento" : ""}`}>
       <span className="galleta sesion-dock-latido" aria-hidden="true" />
       <span className="num-display chip-reloj-tiempo" aria-hidden="true">{seg >= 3600 ? `${Math.floor(seg / 3600)}:${String(Math.floor(seg / 60) % 60).padStart(2, "0")}:${String(seg % 60).padStart(2, "0")}` : relojCorto(seg)}</span>
       {total > 0 && <small className="chip-reloj-series" aria-hidden="true">{Math.min(done, total)}/{total}</small>}
-    </Tag>
+    </button>
   );
 }
 
@@ -35732,7 +35750,7 @@ function BottomBar({ tab: tabActual, setTab: cambiarA }) {
     <nav className="barra-pestanas" aria-label="Secciones de la app">
       <div className="max-w-xl mx-auto flex">
         {NAV_TABS.map(({ key, icon, label, color = "#14B8A6" }) => (
-          <button key={key} onClick={() => setTab(key)} aria-current={tab === key ? "page" : undefined} style={{ "--tab-color": color }}>
+          <button key={key} onClick={() => setTab(key)} onPointerDown={() => prepararPestana(key)} onPointerLeave={() => setTimeout(guardarPorVerse, 90)} onPointerCancel={guardarPorVerse} aria-current={tab === key ? "page" : undefined} style={{ "--tab-color": color }}>
             <span className="indicador" aria-hidden="true">
               {/* La píldora crece en su lugar, como la barra de Android (Material
                   3), sólo con CSS. Antes viajaba de pestaña en pestaña con el
