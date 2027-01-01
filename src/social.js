@@ -380,8 +380,15 @@ export async function getPublicFull(uid) {
     const snap = await getDoc(doc(db, "users", uid, "public", "full"));
     const datos = snap.exists() ? revisarPerfilPublico(snap.data()) : null;
     if (datos) CACHE_FULL.set(clave, { t: Date.now(), datos });
+    else CACHE_FULL.delete(clave);
     return datos;
-  } catch { return null; }
+  } catch (e) {
+    // Sin permiso (ya no son amigos, te bloqueó): se olvida lo guardado. Sin
+    // señal vale lo último que se leyó: antes el grupo entero desaparecía de
+    // la carrera y la planilla en el primer corte del gimnasio (31/12).
+    if (e?.code === "permission-denied") { CACHE_FULL.delete(clave); return null; }
+    return guardado?.datos ?? null;
+  }
 }
 
 // ============================== RANKING GLOBAL ==============================

@@ -19179,7 +19179,9 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   // de la rutina activa. Si hoy es descanso programado (o no hay cronograma
   // todavía), cae al viejo heurístico de "último día entrenado + 1" — pero
   // nunca bloquea nada: siempre podés elegir cualquier día con los chips.
-  const scheduledDay = useMemo(() => { const dk = weekSchedule?.[todayWeekdayKey()]; return dk && DAY_ORDER.includes(dk) ? dk : null; }, [weekSchedule]);
+  const scheduledDay = useMemo(() => { const dk = weekSchedule?.[todayWeekdayKey()]; return dk && DAY_ORDER.includes(dk) ? dk : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekSchedule, alDia]);
   const isRestToday = !!weekSchedule && !scheduledDay;
   const fallbackSuggested = useMemo(() => getSuggestedDay(logs), [logs]);
   // Si hoy es descanso programado, NO se sugiere ningún día: mostrar una
@@ -19198,23 +19200,31 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   // programado/sugerido de siempre.
   // Pedido: "una vez que iniciás una sesión y te vas de la página, cuando
   // vuelvas que te abra predeterminadamente esa sesión".
-  // RoutineView se DESMONTA al cambiar de pestaña, así que al volver este
-  // useState se vuelve a evaluar de cero y caía en el día programado de hoy.
+  // Sin esto, al volver caía en el día programado de hoy.
   // Si estabas entrenando Pull un día que el cronograma marca Push (te
   // adelantaste, o arrancaste ayer y seguís), volvías a Rutina y te
   // encontrabas OTRO día abierto, con la sesión en curso escondida atrás de
   // un chip. La sesión abierta gana sobre el cronograma: mientras haya una,
   // es lo único que estás haciendo.
   const sesionAbiertaDayKey = activeSession?.dayKey && DAY_ORDER.includes(activeSession.dayKey) ? activeSession.dayKey : null;
-  const [activeDay, setActiveDay] = useState(() => (goToDaySignal.id === "go-to-day" && goToDaySignal.payload) || sesionAbiertaDayKey || scheduledDay || (isRestToday ? DAY_ORDER[0] : fallbackSuggested));
-  // BUG FIX (mismo patrón que openScheduleSignal en RoutinesView): sin
-  // avisarle a App que la señal ya se consumió, queda prendida para
-  // siempre — cualquier otra forma de volver a esta pestaña (ej. la barra
-  // de abajo) volvería a saltar al mismo día viejo sin que nadie lo pidiera.
-  useEffect(() => {
-    if (goToDaySignal.id === "go-to-day" && goToDaySignal.n > 0) onSignalConsumed?.();
+  const [diaElegido, setActiveDay] = useState(() => (goToDaySignal.id === "go-to-day" && goToDaySignal.payload) || sesionAbiertaDayKey || scheduledDay || (isRestToday ? DAY_ORDER[0] : fallbackSuggested));
+  // La pestaña ya no se desmonta (PestanaGuardada): el día elegido puede no
+  // existir en la rutina nueva, y ahí Rutina se rompía ("Algo se rompió",
+  // 31/12). Se corrige acá al cambiar de rutina, con la pesa que tocaste en
+  // Rutinas, al volver con una sesión en curso y al abrir otro día. Avisarle a
+  // App que la señal se consumió evita que la barra de abajo salte al mismo día.
+  const activeDay = DAY_ORDER.includes(diaElegido) ? diaElegido : sesionAbiertaDayKey || scheduledDay || DAY_ORDER[0];
+  const pestanaActiva = useContext(PestanaActiva), fechaDeHoy = todayStr();
+  const visto = useRef({ activa: pestanaActiva, fecha: fechaDeHoy });
+  useLayoutEffect(() => {
+    const antes = visto.current;
+    visto.current = { activa: pestanaActiva, fecha: fechaDeHoy };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lo que cambió viene de afuera (la pesa tocada, la pestaña, la fecha)
+    if (goToDaySignal.id === "go-to-day") { if (DAY_ORDER.includes(goToDaySignal.payload)) setActiveDay(goToDaySignal.payload); onSignalConsumed?.(); return; }
+    if (sesionAbiertaDayKey) { if (pestanaActiva && !antes.activa) setActiveDay(sesionAbiertaDayKey); return; }
+    if (antes.fecha !== fechaDeHoy) setActiveDay(scheduledDay || DAY_ORDER[0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [goToDaySignal.n, pestanaActiva, fechaDeHoy, sesionAbiertaDayKey]);
   // Modo de entrenamiento accesible también desde acá (antes sólo estaba en
   // Perfil) — mismo par de opciones y el mismo atajo de "planificar mi
   // progresión", para no tener que salir de Rutina a cambiarlo. Segmentado
@@ -19401,14 +19411,18 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
   // Series hechas hoy en el día que estás mirando, para la barra cargada.
   // Mismo criterio de "hecha hoy" que las tarjetas (sin marcas de descarga).
   const hoy = hoyEntrenando();
+  // Un ejercicio que está en dos días de la rutina: acá cuentan (y se borran)
+  // sólo las series de este día (31/12: resetear Pull borraba las de Push).
+  const esDeEsteDia = (ex, h) => !repetidos.has(ex.id) || !h.dia || h.dia === activeDay;
   const avanceDia = useMemo(() => {
     let total = 0, hechas = 0;
     (day?.exercises || []).forEach((ex) => (ex.sets || []).forEach((_, i) => {
       total++;
-      if ((logs[`${ex.id}_${i}`] || []).some((h) => h.date === hoy && !h.deload)) hechas++;
+      if ((logs[`${ex.id}_${i}`] || []).some((h) => h.date === hoy && !h.deload && esDeEsteDia(ex, h))) hechas++;
     }));
     return { total, hechas };
-  }, [day, logs, hoy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, logs, hoy, activeDay, repetidos]);
   const [resetKeys, setResetKeys] = useState({});
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -19433,7 +19447,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
     // descarga (deload:true) se preservan, "reiniciar día" es para volver a
     // intentar el entrenamiento normal, no para perder lo ya registrado en
     // Descarga.
-    day.exercises.forEach((ex) => { ex.sets.forEach((_, i) => { const key = `${ex.id}_${i}`; if (newLogs[key]) { newLogs[key] = newLogs[key].filter((h) => h.date !== today || h.deload); if (!newLogs[key].length) delete newLogs[key]; } delete newDrafts[key]; }); });
+    day.exercises.forEach((ex) => { ex.sets.forEach((_, i) => { const key = `${ex.id}_${i}`; if (newLogs[key]) { newLogs[key] = newLogs[key].filter((h) => h.date !== today || h.deload || !esDeEsteDia(ex, h)); if (!newLogs[key].length) delete newLogs[key]; } delete newDrafts[key]; }); });
     setLogs(newLogs); setDrafts(newDrafts); setResetKeys((prev) => ({ ...prev, [activeDay]: (prev[activeDay] || 0) + 1 })); setConfirmReset(false);
   };
 
@@ -19699,7 +19713,7 @@ function RoutineView({ alDia = null, logs, setLogs, drafts, setDrafts, cycleStar
         {(() => {
           const groups = groupExercisesIntoSupersets(day.exercises);
           const diaDe = (ex) => (repetidos.has(ex.id) ? activeDay : null);
-          const estaCompleto = (g) => g.every((ex) => ex.sets.every((_, i) => (logs[`${ex.id}_${i}`] || []).some((h) => h.date === today && !h.deload)));
+          const estaCompleto = (g) => g.every((ex) => ex.sets.every((_, i) => (logs[`${ex.id}_${i}`] || []).some((h) => h.date === today && !h.deload && esDeEsteDia(ex, h))));
           // Id del cronómetro PROPIO de un grupo — el mismo que ya usa su
           // tarjeta (o la superserie entera). Es lo que permite que el
           // descanso entre ejercicios reuse ese cronómetro en vez de crear
@@ -36575,6 +36589,9 @@ export default function App() {
   const [visitadas, setVisitadas] = useState(() => new Set());
   if (tab && !visitadas.has(tab)) setVisitadas((v) => new Set(v).add(tab));
   const verPestana = (t) => tab === t || visitadas.has(t);
+  // Al volver a la app otro día, todo se pone en la fecha nueva.
+  const [, ponerFecha] = useState(todayStr);
+  useEffect(() => { const ver = () => { if (document.visibilityState === "visible") ponerFecha(todayStr()); }; document.addEventListener("visibilitychange", ver); return () => document.removeEventListener("visibilitychange", ver); }, []);
   const [showWelcome, setShowWelcome] = useState(false); // intro de la primera vez
   const [sessionSummary, setSessionSummary] = useState(null); // resumen al finalizar
   // El paywall de Premium: lo pide cualquier pantalla con pedirPaywall(motivo)
@@ -37348,9 +37365,11 @@ export default function App() {
       });
       return { done, total };
     }
+    // Un ejercicio repetido en otro día cuenta sólo con las series de éste.
+    const enOtroDia = (id) => Object.keys(ROUTINE || {}).some((k) => k !== dk && (ROUTINE[k]?.exercises || []).some((e) => e.id === id));
     dia.exercises.forEach((ex) => (ex.sets || []).forEach((_, i) => {
       total++;
-      if ((logs[`${ex.id}_${i}`] || []).some((h) => h.date === hoy && !h.deload)) done++;
+      if ((logs[`${ex.id}_${i}`] || []).some((h) => h.date === hoy && !h.deload && (!h.dia || h.dia === dk || !enOtroDia(ex.id)))) done++;
     }));
     return { done, total };
     // eslint-disable-next-line react-hooks/exhaustive-deps
