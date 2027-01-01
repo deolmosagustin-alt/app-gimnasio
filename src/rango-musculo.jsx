@@ -155,7 +155,6 @@ export const CSS_RANGO = `
 .rg-mejores span { display: grid; justify-items: center; gap: 2px; min-width: 0; }
 .rg-mejores b { margin-top: 6px; font-size: min(14px, 3.9vw); font-weight: 760; font-stretch: 88%; line-height: 1.15; text-align: center; }
 .rg-mejores small { font-size: min(12px, 3.8vw); line-height: 1.2; color: var(--text-muted); text-align: center; text-wrap: balance; }
-.ejercicio-sub > .ejercicio-rango { display: inline-flex; margin: -8px -4px -8px -6px; }
 @keyframes rgEntra { from { opacity: 0; transform: scale(.7); } }
 @keyframes rgLlena { from { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) { .rg-insignia, .rg-barra i { animation: none; } }

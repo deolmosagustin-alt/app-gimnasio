@@ -32,6 +32,8 @@ const ok = (n, c, d = "") => { if (!c) fallas++; console.log(`${c ? "  ✓" : " 
 const errores = [];
 const DATOS = JSON.parse(readFileSync(join(RAIZ, ".taste-skill", "demo-storage.json"), "utf8"));
 const [NOMBRE, MUESTRA] = Object.entries(JSON.parse(DATOS.gym_profiles_v2))[0];
+// La muestra es de octubre: sin esto sale el cartel de fin de ciclo o el resumen del mes y tapa todo.
+Object.assign(MUESTRA, { lastSeenCycleNumber: 999, lastSeenMonthRecap: "2099-01", lastSeenYearRecap: "2099" }); MUESTRA.settings = { ...MUESTRA.settings, tuAnioVisto: 2099, novedadVista: 9999 };
 const docs = new Map();
 let demora = 0; // lo que tarda en subir el perfil entero
 const context = await browser.newContext({ viewport: { width: ancho, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-AR", timezoneId: "America/Argentina/Buenos_Aires" });
@@ -110,7 +112,7 @@ ok("la fila dice qué está oculto", /Tus medidas: oculto/.test(await fila.inner
 await page.locator(".volver").click(); await page.locator(".pestanas-internas").first().waitFor(); await page.waitForTimeout(600);
 
 // Los que no comparten algo: Valen, cuándo entrena; Joaquín, marcas y rutina; Tomás, privado.
-const cuerpo = async () => (await page.locator('[data-pestana="social"]').innerText()).replace(/\s+/g, " ");
+const cuerpo = async () => (await page.locator('.pestana-guardada[data-pestana="social"]').innerText()).replace(/\s+/g, " ");
 ok("la semana dice quién no lo comparte", /Valen y Tomás no comparten cuándo entrenan/.test(await cuerpo()));
 ok("la planilla no inventa series de quien no las comparte", !/Joaquín Ríos (null|0 series|, )/.test(await cuerpo()) && !/null|undefined|NaN/.test(await cuerpo()));
 await page.locator(".pestanas-internas button", { hasText: "Ranking" }).click(); await page.waitForTimeout(500);

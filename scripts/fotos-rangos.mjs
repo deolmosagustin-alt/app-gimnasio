@@ -9,7 +9,7 @@ await p.addInitScript((x) => { for (const k in x) localStorage.setItem(k, x[k]);
 await p.waitForFunction(() => document.querySelector(".barra-pestanas") && !document.getElementById("arranque"), null, { timeout: 60000 }); await z(1500);
 const foto = (n) => p.screenshot({ path: `${D}${n}-${S}.png` }), ir = async (t) => { await p.locator(".barra-pestanas button", { hasText: new RegExp(`^${t}$`) }).tap(); await z(900); };
 const entra = async (sel) => { const m = await p.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 4 || e.getBoundingClientRect().right > innerWidth)).map((e) => `${e.className || e.textContent} ${e.scrollWidth}/${e.clientWidth}`), sel); ok(!m.length, `${sel} entra a ${ancho} ${m.join(" · ")}`); };
-ok(await p.locator(".ejercicio-rango:visible").count() > 0, "la insignia en cada ejercicio de Rutina"); await p.locator(".ejercicio:visible").first().scrollIntoViewIfNeeded(); await z(400); await foto("rutina");
+await p.locator(".ejercicio:visible").first().scrollIntoViewIfNeeded(); await z(400); await foto("rutina");
 await ir("Progreso"); await foto("progreso"); await p.locator(".rg-cerca").scrollIntoViewIfNeeded(); await z(900); await entra(".rg-cerca, .rg-cerca button"); await foto("cerca");
 await p.locator(".rg-cerca button").first().tap(); await z(1500); ok(await p.locator(".rg-cabeza").isVisible(), "tocar uno abre su rango"); await entra(".rg, .rg-opciones p, .rg-escalera"); await foto("musculo");
 await p.getByRole("button", { name: "Escala de rangos" }).click(); await z(600); ok(await p.getByText("del I al III").isVisible(), "abre la escala de rangos"); await p.locator("[role=dialog] [aria-label=Cerrar]").first().click(); await z(500);

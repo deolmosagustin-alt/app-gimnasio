@@ -49,7 +49,7 @@ export const HISTORIAL = [
   { n: 32, fecha: "2026-12-28", clave: "balanza", peso: 2, f: "balance", t: "La balanza, a tu elección", di: "Tocá un lado de la balanza y elegí qué comparar: un músculo o medio cuerpo." },
   { n: 33, fecha: "2026-12-28", clave: "calendario", peso: 1, f: "historial", t: "El calendario, otra vez de papel", di: "Cada día que viniste lleva el color de lo que hiciste. Tocalo y te cuento." },
   { n: 34, fecha: "2026-12-31", clave: "vibra", peso: 1, f: "descanso", para: (c) => c.android, t: "El teléfono vibra", di: "Actualizá la app y vas a sentir cada serie guardada y el final del descanso." },
-  { n: 35, fecha: "2026-12-31", clave: "rangos", peso: 3, f: "rango", t: "Tus rangos, más a la vista", di: "Tocá un músculo y te digo qué serie te falta para subir. También ves la insignia en Rutina." },
+  { n: 35, fecha: "2026-12-31", clave: "rangos", peso: 3, f: "rango", t: "Tus rangos, más a la vista", di: "Tocá un músculo y te digo qué serie te falta para subir. Y en Social hay podio." },
 ];
 
 const ultimo = (h) => h.reduce((m, x) => Math.max(m, x.n), 0);

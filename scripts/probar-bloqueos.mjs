@@ -34,6 +34,8 @@ const errores = [];
 
 const DATOS = JSON.parse(readFileSync(join(RAIZ, ".taste-skill", "demo-storage.json"), "utf8"));
 const [NOMBRE, MUESTRA] = Object.entries(JSON.parse(DATOS.gym_profiles_v2))[0];
+// La muestra es de octubre: sin esto sale el cartel de fin de ciclo o el resumen del mes y tapa todo.
+Object.assign(MUESTRA, { lastSeenCycleNumber: 999, lastSeenMonthRecap: "2099-01", lastSeenYearRecap: "2099" }); MUESTRA.settings = { ...MUESTRA.settings, tuAnioVisto: 2099, novedadVista: 9999 };
 const hoy = new Date(), dia = (d) => new Date(d.getTime() - 3 * 3600e3).toISOString().slice(0, 10);
 const lunes = (() => { const x = new Date(hoy); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return dia(x); })();
 const par = (a, b) => [a, b].sort().join("_");
@@ -74,8 +76,8 @@ const abrir = async (p, hash = "") => {
 };
 const hasta = async (f, ms = 5000) => { const fin = Date.now() + ms; while (Date.now() < fin) { try { if (await f()) return true; } catch { /* todavía no */ } await new Promise((r) => setTimeout(r, 100)); } return false; };
 const foto = async (n) => { await page.waitForTimeout(500); await page.screenshot({ path: join(SALIDA, `bloqueos-${n}-${sufijo}.png`) }); };
-const cuerpo = async () => (await page.locator('[data-pestana="social"]').innerText()).replace(/\s+/g, " ");
-const seccion = async (n) => { await page.locator('[data-pestana="social"] .pestanas-internas button', { hasText: n }).click(); await page.waitForTimeout(600); };
+const cuerpo = async () => (await page.locator('.pestana-guardada[data-pestana="social"]').innerText()).replace(/\s+/g, " ");
+const seccion = async (n) => { await page.locator('.pestana-guardada[data-pestana="social"] .pestanas-internas button', { hasText: n }).click(); await page.waitForTimeout(600); };
 const revisar = async (n, sel) => {
   const r = await page.evaluate((s) => {
     const el = document.querySelector(s); if (!el) return ["no está"];
@@ -124,7 +126,7 @@ ok("el reporte lleva lo justo", reporte?.[0] === `reportes_social/u1_beto_rutina
 await modal.getByRole("button", { name: "Listo" }).click();
 
 console.log("Bloquear");
-await seccion("Amigos"); await foto("solicitud"); await revisar("Amigos", '[data-pestana="social"] .solicitud');
+await seccion("Amigos"); await foto("solicitud"); await revisar("Amigos", '.pestana-guardada[data-pestana="social"] .solicitud');
 await page.locator(".amigo-cuerpo", { hasText: "Beto" }).click(); await page.locator(".casillero.abierto").waitFor(); await page.waitForTimeout(1600); await page.evaluate(() => scrollTo(0, 0)); await foto("perfil"); await revisar("el casillero", ".casillero.abierto .casillero-arriba");
 await menu("Beto Fernández").click(); await modal.getByRole("button", { name: "Bloquear" }).click(); await foto("bloquear"); await revisar("bloquear", ".persona-modal");
 await context.setOffline(true); await modal.getByRole("button", { name: "Bloquear" }).click();

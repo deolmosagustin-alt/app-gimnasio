@@ -10,6 +10,8 @@ import { Riel } from "./riel.jsx";
 import { useLado, cambia, CSS_RIEL } from "./riel-ayudas.js";
 import { recordarPorLogs } from "./rangos.js";
 import { DetalleRango, CercaDeSubir, MejoresRangos, CSS_RANGO } from "./rango-musculo.jsx";
+import { RangoNuevo, PodioRangos, CSS_RANGO_SOCIAL } from "./rango-social.jsx";
+import { useRangoNuevo, avisarRango, aQuienAlcanzas } from "./rango-avisos.js";
 import { despuesDelArranque, prepararDetras, estaDetras } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 import {
@@ -2847,8 +2849,6 @@ const ANIMATION_CSS = letraEscalable(`
 
 
 /* Subida de rango: el músculo late con su color */
-@keyframes rankUpPulse { 0%, 100% { filter: brightness(1); transform: scale(1); } 40% { filter: brightness(1.6); transform: scale(1.06); } }
-.rank-up-pulse { animation: rankUpPulse 0.9s ease-in-out 2; }
 
 /* Check que se dibuja solo (trazo del tilde) */
 @keyframes drawCheck { from { stroke-dashoffset: 30; } to { stroke-dashoffset: 0; } }
@@ -3990,7 +3990,7 @@ button.chip-reloj:not([aria-disabled]) { cursor: pointer; }
 
 /* Respeta a quien pidió menos movimiento en su sistema */
 @media (prefers-reduced-motion: reduce) {
-  .muscle-charge, .rank-up-pulse, .draw-check path, .number-pop, .bar-fill,
+  .muscle-charge, .draw-check path, .number-pop, .bar-fill,
   .streak-beat, .streak-glow,
   .elastic-in, .skeleton, .row-enter, .row-flash, .row-leave, .activate-pulse,
   .thinking-dots::after { animation: none !important; content: "..." !important; }
@@ -4402,7 +4402,6 @@ input, textarea, [contenteditable="true"] {
   --panel-grad-emerald: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-1) 100%);
   --timer-idle-bg: var(--surface-2);
   --timer-idle-border: var(--hairline);
-  --rankup-grad: linear-gradient(135deg, var(--surface-1), var(--surface-2));
   /* Barra de mensaje del Entrenador IA: va en un portal sobre <body>, así
      que sus variables viven acá, en :root. Vidrio ahumado. */
   --chat-bar-idle: rgba(26,26,29,0.8);
@@ -4442,7 +4441,6 @@ input, textarea, [contenteditable="true"] {
   --panel-grad-emerald: linear-gradient(180deg, #ffffff 0%, #fafaf9 100%);
   --timer-idle-bg: var(--surface-2);
   --timer-idle-border: var(--hairline);
-  --rankup-grad: linear-gradient(135deg, var(--surface-1), var(--surface-2));
   --chat-bar-idle: rgba(255,255,255,0.82);
   --chat-bar-listening: rgba(255,255,255,0.92);
   --chat-bar-editing: rgba(255,255,255,0.92);
@@ -6476,7 +6474,7 @@ label.ajuste-rotulo { display: block; }
   -webkit-mask: var(--forma-galleta) center / contain no-repeat; mask: var(--forma-galleta) center / contain no-repeat;
 }
 .ranking-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.ranking-nombre { display: block; font-size: 14px; font-weight: 700; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-nombre { display: block; font-size: 14px; font-weight: 700; color: var(--text-strong); line-height: 1.2; }
 .ranking-racha { display: inline-flex; align-items: center; gap: 7px; flex: none; }
 .ranking-racha b { font-size: 1.1rem; font-weight: 750; color: var(--text-strong); }
 
@@ -9107,6 +9105,7 @@ ${CSS_PROGRESO}
 ${CSS_HISTORIAL_EVOLUCION}
 ${CSS_RIEL}
 ${CSS_RANGO}
+${CSS_RANGO_SOCIAL}
 ${CSS_SEGURIDAD}
 `);
 
@@ -15492,58 +15491,12 @@ const CICLO_DE_MUESTRA = [1, 2, 3, 4, 5, 6].map((n) => ({ n, descarga: n === 6, 
    cambiar de día). Ahora sobreviven a eso — sólo se limpian cuando se
    resetea el día (resetKey) o se finaliza la sesión (ver RoutineView/App).
 ============================================================================ */
-// Modal que aparece cuando guardás una marca que te hace subir de rango.
-// Solo aparece cuando el tier cambia (ej: Oro II → Esmeralda I), no en
-// cada nuevo récord dentro del mismo tier.
-function RankUpModal({ from, to, muscleName, onClose }) {
-  useAndroidBack(onClose);
-  // BUG FIX: se abre desde adentro de la tarjeta del ejercicio (ExerciseCard,
-  // clase "stagger-item"), que tiene su propio backdrop-blur permanente —
-  // eso también arma un containing block para los descendientes fixed (no
-  // sólo un transform lo hace), así que sin portal el modal aparecía
-  // recortado, tapado por el header y con su botón "¡Vamos!" imposible de
-  // tocar. Igual que ExercisePickerModal y la barra del chat: sacarlo del
-  // árbol normal con createPortal a document.body.
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-5 modal-overlay bg-black/85" style={{ backdropFilter: "blur(8px)" }}>
-      <div className="relative w-full max-w-sm rounded-3xl overflow-hidden elastic-in" style={{ background: "var(--rankup-grad)", border: `2px solid ${tint(to.color, "40")}` }}>
-        {/* Glow de fondo */}
-        <div className="absolute inset-0 opacity-30 pointer-events-none" style={{ background: `radial-gradient(circle at 50% 30%, ${tint(to.color, "60")}, transparent 65%)` }} />
-        <div className="relative p-7 text-center space-y-5">
-          {/* Chips "SUBISTE DE RANGO" */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold" style={{ backgroundColor: tint(to.color, "20"), color: to.color, border: `1px solid ${tint(to.color, "40")}` }}>
-            Nuevo rango
-          </div>
-          {/* Flecha de progresión */}
-          <div className="flex items-center justify-center gap-4">
-            <div className="flex flex-col items-center gap-1.5 opacity-50">
-              <RankBadgeIcon tier={from.tier} sub={from.sub} color={from.color} size={60} />
-              <span className="text-[11px] font-bold" style={{ color: from.color }}>{from.tier} {from.sub}</span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <div className="text-xl">→</div>
-            </div>
-            <div className="flex flex-col items-center gap-1.5">
-              <div className="relative rank-up-pulse">
-                <div className="absolute inset-0 rounded-full blur-xl opacity-60" style={{ backgroundColor: to.color }} />
-                <RankBadgeIcon tier={to.tier} sub={to.sub} color={to.color} size={90} />
-              </div>
-              <span className="text-sm font-black" style={{ color: to.color }}>{to.tier} {to.sub}</span>
-            </div>
-          </div>
-          <div>
-            <p className="text-2xl font-black text-white">{to.tier}</p>
-            {muscleName && <p className="text-sm text-slate-400 mt-1">en {muscleName}</p>}
-          </div>
-          <button onClick={onClose} className="w-full py-3.5 rounded-2xl font-black !text-[color:var(--accion-tinta)] text-sm active:scale-95 transition-all" style={{ background: "var(--accion-fondo)", boxShadow: "none" }}>
-            Seguir entrenando
-          </button>
-        </div>
-      </div>
-    </div>,
-    capaDeVentanas()
-  );
+// Subiste de rango (ver rango-social.jsx). Vive en App y no en la serie: así no
+// depende de que la tarjeta siga abierta.
+function SubidasDeRango() {
+  const [s, cerrar] = useRangoNuevo();
+  useAndroidBack(s && s.from.tier !== s.to.tier ? cerrar : null);
+  return s ? createPortal(<RangoNuevo key={s.n} {...s} Insignia={RankBadgeIcon} onClose={cerrar} />, capaDeVentanas()) : null;
 }
 
 // BUG FIX (auditando el modo planificado): el mensaje al guardar una serie se
@@ -15885,7 +15838,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   const [editReps, setEditReps] = useState(""); const [editKg, setEditKg] = useState(""); const [saved, setSaved] = useState(false);
   const [campana, setCampana] = useState(null); // la campana de los récords: dónde sonó
   const [showPRShare, setShowPRShare] = useState(false);
-  const [rankUpInfo, setRankUpInfo] = useState(null); // { from, to, muscleName }
   const saveBtnRef = useRef(null);
   const saveBtnDerRef = useRef(null); // el ✓ de la cara del derecho
   const kgInputRef = useRef(null);
@@ -15976,8 +15928,8 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
       const despues = { ...antes, [key]: [...(antes[key] || []).filter((h) => h !== yaRegistradaHoy), entry] };
       const modo = fieldSettings.muscleRankMode === "relative" ? "relative" : "general";
       const [de, a] = [antes, despues].map((l) => getMuscleRank(grupo, getBest1RMForMuscleGroup(grupo, l, dumbbellDouble).best1RM, modo, fieldSettings.bodyWeightKg || 0, sex, age));
-      if (a.levelIdx <= de.levelIdx || a.tier === de.tier) return;
-      setTimeout(() => setRankUpInfo({ from: de, to: a, muscleName: MUSCLE_GROUP_BY_KEY[grupo]?.label }), trasLaCampana ? 1600 : 0);
+      if (!de.hasData || a.levelIdx <= de.levelIdx) return; // la primera marca estrena el rango, no lo sube
+      setTimeout(() => avisarRango({ from: de, to: a, musculo: MUSCLE_GROUP_BY_KEY[grupo]?.label }), trasLaCampana ? 1600 : 0);
       RECENT_RANK_UPS.add(grupo); // para que lata en Progreso
     } catch { /* ignorado a propósito */ }
   };
@@ -16238,7 +16190,6 @@ function SetRow({ exerciseId, exerciseName, exerciseMuscle, setIndex, setDef, ac
   );
   const modales = (
     <>
-      {rankUpInfo && <RankUpModal from={rankUpInfo.from} to={rankUpInfo.to} muscleName={rankUpInfo.muscleName} onClose={() => setRankUpInfo(null)} />}
       {showPRShare && !cardio && (
         <ShareImageModal
           title="Compartí tu marca"
@@ -17336,7 +17287,7 @@ function CarreraSemana({ filas = [], onVerPersona = null, vacios = 0 }) {
             <Tag role={Tag === "div" ? "group" : undefined} onClick={onVerPersona && !c.yo ? () => onVerPersona(c.uid) : undefined} className={`carrera-carril ${c.yo ? "yo" : ""} ${i === 0 && n > 0 ? "primero" : ""}`}
               >
               <span className="carrera-puesto">{i + 1}<span className="sr-only">º,</span></span>
-              <span className={`carrera-avatar ${c.rango ? "con-rango" : ""}`} style={c.rango ? { "--rango-c": c.rango } : undefined} aria-hidden="true">{c.foto ? <img src={c.foto} alt="" /> : String(c.nombre || "?").charAt(0).toUpperCase()}</span>
+              <span className="carrera-avatar-caja" aria-hidden="true"><span className={`carrera-avatar ${c.rango ? "con-rango" : ""}`} style={c.rango ? { "--rango-c": c.rango.color } : undefined}>{c.foto ? <img src={c.foto} alt="" /> : String(c.nombre || "?").charAt(0).toUpperCase()}</span>{c.rango && <RankBadgeIcon tier={c.rango.tier} sub={null} color={c.rango.color} size={30} />}</span>
               <span className="carrera-cuerpo">
                 <span className="carrera-nombre">{c.yo ? "Vos" : String(c.nombre || "").split(" ")[0]}</span>
                 <span aria-hidden="true"><CespedTrineo avance={n / largo} largo={largo} orden={i} /></span>
@@ -17741,7 +17692,6 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
                 bajaba a un tercer renglón. Ahora no se parte: el músculo
                 largo se acomoda en su lugar y las fichas quedan a su lado. */}
             <div className="ejercicio-sub">
-              {settings.showMuscle !== false && <InsigniaDeMusculo exerciseId={exercise.id} logs={logsTodos} settings={settings} sex={sex} age={age} clase="ejercicio-rango" />}
               {settings.showMuscle !== false && musculoPrincipal(exercise.muscle) && <span className="ejercicio-musculo" title={exercise.muscle}>{musculoPrincipal(exercise.muscle)}</span>}
               {exercise.extra && <span className="ejercicio-hoy">sólo hoy</span>}
               {/* Si el músculo ya dice "Cardio", el chip de cardio repetía la palabra. */}
@@ -21975,7 +21925,7 @@ function medidaDeRango(settings, unit) {
     de: (info) => ({ peso: kgToDisplay(info.bestKg || 0, unit), salto: saltoDe(settings, info.bestExerciseId, unit), aKg: (v) => displayToKg(v, unit) }),
   };
 }
-// La insignia del músculo de un ejercicio (Rutina y Evolución). El historial
+// La insignia del músculo de un ejercicio, en Evolución (en Rutina saturaba: se sacó el 31/12). El historial
 // llega en diferido: guardar una serie no espera a que se recalcule.
 const InsigniaDeMusculo = React.memo(function InsigniaDeMusculo({ exerciseId, logs: actuales, settings, sex, age, size = 28, clase }) {
   const logs = useDeferredValue(actuales), grupo = EXERCISE_LIBRARY_BY_ID[exerciseId]?.group;
@@ -24694,7 +24644,7 @@ function PublicUserCard({ uid, basic, streak = null, ultima = null, onClick = nu
         <span className="amigo-detalle">
           {rango && (
             <span className="amigo-rango tinta-rango" style={{ "--rango-c": rango.color }}>
-              <RankBadgeIcon tier={rango.tier} sub={null} color={rango.color} size={15} />{rango.tier} {rango.sub}
+              {children && <RankBadgeIcon tier={rango.tier} sub={null} color={rango.color} size={22} />}{rango.tier} {rango.sub}
             </span>
           )}
           {tieneRacha && <span className="amigo-racha"><MarcasTiza dias={streak} max={5} alto={12} decorativa />{streak} {streak === 1 ? "día" : "días"}</span>}
@@ -24708,7 +24658,7 @@ function PublicUserCard({ uid, basic, streak = null, ultima = null, onClick = nu
   return (
     <div className="amigo">
       {onClick ? (
-        <button onClick={onClick} className="amigo-cuerpo">{avatarAndName}{!children && <ChevronRight size={16} className="amigo-flecha" aria-hidden="true" />}</button>
+        <button onClick={onClick} className="amigo-cuerpo">{avatarAndName}{!children && rango && <span className="amigo-insignia" aria-hidden="true"><RankBadgeIcon tier={rango.tier} sub={null} color={rango.color} size={62} /></span>}{!children && <ChevronRight size={16} className="amigo-flecha" aria-hidden="true" />}</button>
       ) : (
         <div className="amigo-cuerpo">{avatarAndName}</div>
       )}
@@ -25720,9 +25670,9 @@ function LeaderboardRow({ position, name, username, avatarData, topRank, streakD
           <MarcasTiza dias={streakDays} max={5} alto={15} decorativa /><b className="num-display">{streakDays}</b>
         </span>
       ) : topRank && (
-        <span className="shrink-0 flex flex-col items-center gap-0.5">
-          <RankBadgeIcon tier={topRank.tier} sub={null} color={topRank.color} size={30} />
-          <span className="text-[11px] font-bold whitespace-nowrap tinta-rango" style={{ "--rango-c": topRank.color }}>{topRank.tier} {topRank.sub}</span>
+        <span className="shrink-0 flex items-center gap-1">
+          <span className="amigo-insignia"><RankBadgeIcon tier={topRank.tier} sub={null} color={topRank.color} size={54} /></span>
+          <span className="text-[13px] font-bold whitespace-nowrap tinta-rango" style={{ "--rango-c": topRank.color }}>{topRank.tier} {topRank.sub}</span>
         </span>
       )}
     </Tag>
@@ -25831,6 +25781,8 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
   const sinCompartir = (cosa) => quienesNo(friendAccepted, uid, activity, basics, cosa);
 
   const list = scope === "amigos" ? friendsRanking : scope === "semana" ? streakRanking : scope === "global" ? (globalList || []) : [];
+  // Cuántos van arriba, en el podio (por rango alcanza con dos).
+  const enPodio = list.length >= 3 ? 3 : scope === "amigos" && list.length === 2 ? 2 : 0;
 
   return (
     <div className="space-y-3">
@@ -25904,7 +25856,11 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
       {/* PODIO: con tres o más, los primeros tres suben a un podio (el
           primero al medio y más alto, como en una premiación) y el resto
           sigue en la lista de siempre. */}
-      {list.length >= 3 && (
+      {scope === "amigos" && list.length >= 2 && <>
+        <PodioRangos lista={list} Insignia={RankBadgeIcon} onVer={onViewPerson} />
+        <p className="pr-sigue">{aQuienAlcanzas(list)}</p>
+      </>}
+      {scope !== "amigos" && list.length >= 3 && (
         <div className="podio" role="list" aria-label="Los tres primeros">
           {[1, 0, 2].map((idx) => {
             const e = list[idx];
@@ -25928,12 +25884,12 @@ function LeaderboardSection({ uid, profile, myTopRank, friendAccepted, basics, a
           })}
         </div>
       )}
-      <div className={list.length === 3 ? "hidden" : "lista-placa"}>
+      <div className={list.length <= enPodio ? "hidden" : "lista-placa"}>
         {/* Fallback de key: un perfil local ("sin Google") no tiene
             googleUid todavía, así que "vos" en la lista puede llegar con
             uid undefined — sin el fallback, React tira "missing key"
             apenas esa fila entra en el array. */}
-        {list.map((entry, i) => (list.length >= 3 && i < 3) ? null : <LeaderboardRow key={entry.uid || (entry.isMe ? "me" : i)} position={i + 1} {...entry} onClick={onViewPerson ? () => onViewPerson(entry.uid, entry.isMe) : null} />)}
+        {list.map((entry, i) => i < enPodio ? null : <LeaderboardRow key={entry.uid || (entry.isMe ? "me" : i)} position={i + 1} {...entry} onClick={onViewPerson ? () => onViewPerson(entry.uid, entry.isMe) : null} />)}
       </div>
       {scope === "semana" && <QuienesNoComparten nombres={sinCompartir("entrenos")} que="cuándo entrenan" uno="cuándo entrena" />}
       {scope === "records" && <QuienesNoComparten nombres={sinCompartir("marcas")} que="sus marcas" />}
@@ -26985,7 +26941,7 @@ function CasilleroChico({ semilla = "", nombre, foto = null, rango = null, aplau
       <div className="casillero-calcos">
         <Rango onClick={Rango === "button" ? onRango : undefined} role={Rango === "span" ? "img" : undefined} className={`calco calco-rango ${rango ? "tinta-rango" : ""}`} style={rango ? { "--rango-c": rango.color } : undefined}
           aria-label={rango ? `Tu rango: ${rango.tier} ${rango.sub}${Rango === "button" ? ". Tocá para ver por qué" : ""}` : "Todavía sin rango"}>
-          {rango && <RankBadgeIcon tier={rango.tier} sub={null} color={rango.color} size={20} />}
+          {rango && <RankBadgeIcon tier={rango.tier} sub={null} color={rango.color} size={40} />}
           {rango ? `${rango.tier} ${rango.sub}` : "Sin rango"}
         </Rango>
         <span className="calco calco-papel" role="img" aria-label={`${aplausos} ${aplausos === 1 ? "aplauso" : "aplausos"}`}>
@@ -27827,12 +27783,12 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
   // LA SEMANA DEL GRUPO (la carrera): vos y tus amigos, con los días que entrenó cada
   // uno esta semana. Los que más fueron, arriba.
   const filasPizarra = useMemo(() => {
-    const yo = { uid: "yo", yo: true, nombre: profile?.name || profileName || "Vos", foto: profile?.avatarData || null, dias: miSemana, rango: myTopRank?.color || null };
+    const yo = { uid: "yo", yo: true, nombre: profile?.name || profileName || "Vos", foto: profile?.avatarData || null, dias: miSemana, rango: myTopRank || null };
     const otros = friendAccepted.map((fr) => {
       const otro = fr.users.find((u) => u !== uid);
       const act = streaks[otro];
       if (!act?.semana) return null;
-      return { uid: otro, nombre: basics[otro]?.name || "Tu amigo", foto: basics[otro]?.avatarData || null, dias: act.semana, rango: basics[otro]?.topRank?.color || null };
+      return { uid: otro, nombre: basics[otro]?.name || "Tu amigo", foto: basics[otro]?.avatarData || null, dias: act.semana, rango: basics[otro]?.topRank || null };
     }).filter(Boolean).sort((a, b) => b.dias.filter(Boolean).length - a.dias.filter(Boolean).length);
     return [yo, ...otros].slice(0, 8);
   }, [friendAccepted, streaks, basics, uid, profile, profileName, miSemana, myTopRank]);
@@ -27946,6 +27902,16 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
     const foto = { ...pasoAnterior, ...Object.fromEntries(Object.entries(adelanteAhora).map(([otro, lista]) => [otro, lista.map((r) => r.key)])) };
     try { localStorage.setItem(clavePaso, JSON.stringify(foto)); } catch { /* sin almacenamiento: no se avisa */ }
   }, [adelanteAhora, clavePaso, pasoAnterior]);
+  // UN AMIGO SUBIÓ DE RANGO desde la última vez (31/12): se compara contra el
+  // más alto que le viste, guardado en este teléfono; la primera vez sólo se guarda.
+  const claveRangos = `modusfit_rangos_amigos_${uid || "local"}`;
+  const [rangosVistos] = useState(() => { try { return JSON.parse(localStorage.getItem(claveRangos) || "null") || {}; } catch { return {}; } });
+  const subioRango = friendAccepted.map((f) => f.users.find((u) => u !== uid)).find((o) => rangosVistos[o] != null && (basics[o]?.topRank?.levelIdx ?? -1) > rangosVistos[o]) || null;
+  useEffect(() => {
+    const foto = { ...rangosVistos };
+    friendAccepted.forEach((f) => { const o = f.users.find((u) => u !== uid), n = basics[o]?.topRank?.levelIdx; if (n != null) foto[o] = Math.max(n, foto[o] ?? -1); });
+    try { localStorage.setItem(claveRangos, JSON.stringify(foto)); } catch { /* sin almacenamiento: no se avisa */ }
+  }, [friendAccepted, basics, uid, claveRangos, rangosVistos]);
   // RETOS: los que te mandaron y los que mandaste esta semana. Recibido uno,
   // queda en los avisos hasta que lo descartes; si ya lo superaste, lo dice.
   const unit = useWeightUnit();
@@ -28237,8 +28203,15 @@ function SocialView({ profile, profileName, uid: uidCuenta, onActivateRoutine, o
           quién te viene alcanzando en la racha ("being chased", estilo
           Strava). Renglones de notificación, sin las manchas de color que
           tenían como tarjetas. */}
-      {(kudosReceived.length > 0 || chaserFriend || tePaso || retosRecibidos.length > 0 || retoError) && (
+      {(kudosReceived.length > 0 || chaserFriend || tePaso || subioRango || retosRecibidos.length > 0 || retoError) && (
         <div className="space-y-2">
+          {subioRango && (
+            <button onClick={() => setViewingUid(subioRango)} className="aviso-social">
+              <span className="amigo-insignia" aria-hidden="true"><RankBadgeIcon tier={basics[subioRango].topRank.tier} sub={null} color={basics[subioRango].topRank.color} size={62} /></span>
+              <p><b>{basics[subioRango]?.name || "Tu amigo"}</b> subió a {basics[subioRango].topRank.tier} {basics[subioRango].topRank.sub}.</p>
+              <ChevronRight size={15} className="text-slate-500 shrink-0" />
+            </button>
+          )}
           {kudosReceived.length > 0 && (() => {
             const nombres = kudosReceived.map((k) => basics[k.fromUid]?.name).filter(Boolean);
             const quien = nombres.length === 0 ? `${kudosReceived.length} ${kudosReceived.length === 1 ? "persona" : "personas"}`
@@ -38221,6 +38194,7 @@ export default function App() {
       <BottomBar tab={tab} setTab={irAPestana} />
       {/* Siempre montado: es el único que garantiza que un descanso avise
           aunque la tarjeta dueña del cronómetro esté cerrada. */}
+      <SubidasDeRango />
       <VigilanteDescansos alertType={getProfileSettings(profile).alertType} sonidos={getProfileSettings(profile).sonidosGimnasio === true} />
       {/* Sesión en curso: cronómetro, avance y "Finalizar" siempre a mano,
           en cualquier pestaña. El overlay de arranque la taparía con su
