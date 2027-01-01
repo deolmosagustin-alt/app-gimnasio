@@ -8,6 +8,8 @@ import { ListaQueSeAcomoda } from "./lista-que-se-acomoda.jsx";
 import { dibujarDespues } from "./dibujar-despues.js";
 import { Riel } from "./riel.jsx";
 import { useLado, cambia, CSS_RIEL } from "./riel-ayudas.js";
+import { recordarPorLogs } from "./rangos.js";
+import { DetalleRango, CercaDeSubir, MejoresRangos, CSS_RANGO } from "./rango-musculo.jsx";
 import { despuesDelArranque, prepararDetras, estaDetras } from "./arranque.js";
 import { medir, empezarMedicionConCalma, quiereSerMedido, noMedir } from "./medicion.js";
 import {
@@ -1482,7 +1484,8 @@ function parseLogKey(key) {
 // versión anterior aunque ya hiciste 9×95). Se borra sin miedo. Los overrides
 // que SIGUEN siendo mayores que todo el historial son correcciones manuales
 // legítimas del usuario y NO se tocan. Devuelve { logs, changed }.
-function cleanObsoleteOverrides(logs) {
+const cleanObsoleteOverrides = recordarPorLogs(limpiarRecordsViejos);
+function limpiarRecordsViejos(logs) {
   if (!logs || typeof logs !== "object") return { logs, changed: false };
   const out = { ...logs };
   let changed = false;
@@ -5620,7 +5623,7 @@ number-flow-react { --number-flow-mask-height: 0.14em; --number-flow-char-height
   flex: 1 1 0; min-width: 0; min-height: 56px; padding: 8px 4px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   border-radius: 22px !important; background: transparent; color: var(--text-muted);
-  font-size: 0.75rem; font-weight: 650; line-height: 1.1; text-align: center;
+  font-size: min(0.75rem, 3.7vw); font-weight: 650; line-height: 1.1; text-align: center;
   transition: color .2s ease, transform .2s ease;
 }
 .pestana-interna:active { transform: scale(.96); }
@@ -7341,13 +7344,7 @@ label.ajuste-rotulo { display: block; }
    caucho reciclado, las juntas en forma de rompecabezas y el canto de la
    baldosa de adelante. Los cajones se paran sobre el piso con su sombra. */
 .ciclo-cajones.en-pared { position: relative; overflow: hidden; padding-bottom: 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='230' height='52'%3E%3Cpath d='M69.5 0v26M184.5 26v26' stroke='%23000' stroke-opacity='.4'/%3E%3Cpath d='M70.5 0v26M185.5 26v26' stroke='%23fff' stroke-opacity='.05'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 80% 70% at 22% 0%, rgba(255,255,255,.1), transparent 70%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.07) 0 1px, transparent 1px 25px, rgba(0,0,0,.42) 25px 26px),
-    repeating-linear-gradient(to bottom, rgba(0,0,0,.08) 0 26px, transparent 26px 52px),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.02) 0 1px, transparent 1px 4px, rgba(0,0,0,.03) 4px 5px, transparent 5px 9px),
-    linear-gradient(170deg, #5a5046, #4b4239 55%, #423a32);
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'230'%20height%3D'52'%3E%3Cpath%20d%3D'M69.5%200v26M184.5%2026v26'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-opacity%3D'0.45'%2F%3E%3Cpath%20d%3D'M70.5%200v26M185.5%2026v26'%20fill%3D'none'%20stroke%3D'%23fff'%20stroke-opacity%3D'0.06'%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse 85% 75% at 24% 0%, rgba(255,255,255,.1), transparent 70%), repeating-linear-gradient(to bottom, rgba(255,255,255,.075) 0 1px, transparent 1px 25px, rgba(0,0,0,.5) 25px 26px), repeating-linear-gradient(to bottom, rgba(0,0,0,.1) 0 26px, transparent 26px 52px), linear-gradient(170deg, #36383d, #2b2d31 55%, #26282c);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 0 6px rgba(0,0,0,.16), 0 12px 30px -18px rgba(0,0,0,.8); }
 .ciclo-cajones.en-pared .escalera-cabeza { color: #f2f3f5; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .ciclo-cajones.en-pared .escalera-cabeza :is(p, span):not(.num-display) { color: rgba(242,243,245,.8); }
@@ -7359,13 +7356,7 @@ label.ajuste-rotulo { display: block; }
 .piso-goma-caucho { fill: #1c1d20; }
 .piso-goma-junta { fill: none; stroke: #0b0c0d; stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .piso-goma .escalera-enlace { position: relative; z-index: 1; margin: 0; color: #e9eaee; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
-.light-mode .ciclo-cajones.en-pared { background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='230' height='52'%3E%3Cpath d='M69.5 0v26M184.5 26v26' stroke='%23000' stroke-opacity='.2'/%3E%3Cpath d='M70.5 0v26M185.5 26v26' stroke='%23fff' stroke-opacity='.5'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 80% 70% at 22% 0%, rgba(255,255,255,.45), transparent 70%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.5) 0 1px, transparent 1px 25px, rgba(0,0,0,.17) 25px 26px),
-    repeating-linear-gradient(to bottom, rgba(0,0,0,.035) 0 26px, transparent 26px 52px),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.14) 0 1px, transparent 1px 4px, rgba(0,0,0,.018) 4px 5px, transparent 5px 9px),
-    linear-gradient(170deg, #e3d8c8, #d9ccb9 55%, #d1c3ae); }
+.light-mode .ciclo-cajones.en-pared { background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'230'%20height%3D'52'%3E%3Cpath%20d%3D'M69.5%200v26M184.5%2026v26'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-opacity%3D'0.2'%2F%3E%3Cpath%20d%3D'M70.5%200v26M185.5%2026v26'%20fill%3D'none'%20stroke%3D'%23fff'%20stroke-opacity%3D'0.6'%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse 85% 75% at 24% 0%, rgba(255,255,255,.55), transparent 70%), repeating-linear-gradient(to bottom, rgba(255,255,255,.6) 0 1px, transparent 1px 25px, rgba(0,0,0,.16) 25px 26px), repeating-linear-gradient(to bottom, rgba(0,0,0,.03) 0 26px, transparent 26px 52px), linear-gradient(170deg, #dddfe3, #d1d4d9); }
 .light-mode .ciclo-cajones.en-pared .escalera-cabeza { color: #1d2433; text-shadow: 0 1px 0 rgba(255,255,255,.6); }
 .light-mode .ciclo-cajones.en-pared .escalera-cabeza :is(p, span):not(.num-display) { color: rgba(29,36,51,.72); }
 .light-mode .piso-goma-caucho { fill: #34363b; }
@@ -8650,47 +8641,6 @@ button.foco-ref { touch-action: manipulation; user-select: none; -webkit-user-se
 .vitrina-mas { display: flex; margin: 8px auto -6px; }
 @media (prefers-reduced-motion: reduce) { .resumen-medalla { animation: none; } }
 
-/* EL CINTURÓN y el detalle del rango */
-.rango-detalle { display: grid; gap: 14px; padding: 16px; border-radius: 22px; background: var(--surface-2); }
-.rango-detalle-cabeza { display: flex; align-items: center; gap: 14px; }
-.rango-detalle-musculo { font-size: 13px; font-weight: 600; color: var(--text-muted); }
-.rango-detalle-rango { margin-top: 1px; font-size: 1.5rem; font-weight: 800; font-stretch: 85%; line-height: 1.1; }
-.rango-detalle-rango.tinta-rango { color: color-mix(in oklab, var(--rango-c) 80%, #e8e8e8); }
-.light-mode .rango-detalle-rango.tinta-rango { color: color-mix(in oklab, var(--rango-c) 58%, black); }
-.rango-detalle-marca { margin-top: 4px; font-size: 13px; line-height: 1.35; color: var(--text-muted); text-wrap: pretty; }
-.rango-detalle-marca b { font-size: 15px; font-weight: 750; color: var(--text-strong); }
-.rango-detalle-falta { font-size: 14px; line-height: 1.4; color: var(--text-muted); text-wrap: pretty; }
-.rango-detalle-falta b { font-weight: 750; color: var(--text-strong); }
-.rango-detalle-falta b.tinta-rango { color: var(--rango-c); }
-.light-mode .rango-detalle-falta b.tinta-rango { color: color-mix(in oklab, var(--rango-c) 58%, black); }
-.rango-detalle-nota { font-size: 13px; color: var(--text-faint); }
-.cinturon { display: grid; gap: 8px; padding: 8px 0 2px; }
-.cinturon-correa {
-  position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: 40px; border-radius: 10px 22px 22px 10px;
-  background: #2b2a2e; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -2px 0 rgba(0,0,0,.35);
-}
-.light-mode .cinturon-correa { background: #3b393e; }
-.cinturon-correa::before { content: ""; position: absolute; inset: 5px 12px 5px 10px; border-top: 1.5px dashed rgba(255,255,255,.16); border-bottom: 1.5px dashed rgba(255,255,255,.16); border-radius: 4px 16px 16px 4px; pointer-events: none; }
-.cinturon-tramo { position: relative; }
-.cinturon-tramo + .cinturon-tramo { box-shadow: inset 1px 0 0 rgba(255,255,255,.05); }
-.cinturon-agujero { position: absolute; top: 50%; width: 8px; height: 8px; border-radius: 999px; transform: translate(-50%, -50%); background: #0e0e10; box-shadow: 0 0 0 1.5px rgba(255,255,255,.1), inset 0 1px 2px rgba(0,0,0,.8); }
-.cinturon-agujero:nth-child(1) { left: 25%; }
-.cinturon-agujero:nth-child(2) { left: 50%; }
-.cinturon-agujero:nth-child(3) { left: 75%; }
-.cinturon-agujero.gastado { width: 10px; height: 7px; box-shadow: 0 0 0 1.5px rgba(255,255,255,.24), inset 0 1px 2px rgba(0,0,0,.8); }
-.cinturon-hebilla {
-  position: absolute; top: -7px; bottom: -7px; width: 36px; transform: translateX(-84%);
-  border: 5px solid color-mix(in oklab, var(--rango) 72%, #8a8c92); border-radius: 9px; box-shadow: 0 3px 8px rgba(0,0,0,.45);
-  animation: hebillaAjusta .7s cubic-bezier(.3,1.4,.5,1) .1s both;
-}
-.cinturon-hebilla::after { content: ""; position: absolute; top: 50%; left: -2px; width: 31px; height: 5px; border-radius: 3px; transform: translateY(-50%); background: color-mix(in oklab, var(--rango) 55%, #c9ccd3); }
-@keyframes hebillaAjusta { from { opacity: 0; transform: translateX(-150%); } to { opacity: 1; transform: translateX(-84%); } }
-.cinturon-rangos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); text-align: center; }
-.cinturon-rangos span { font-size: 11px; font-weight: 600; font-stretch: 76%; color: var(--text-faint); white-space: nowrap; }
-.cinturon-rangos span.paso { color: var(--text-muted); }
-.cinturon-rangos span.actual { font-weight: 800; color: var(--rango-c); }
-.light-mode .cinturon-rangos span.actual { color: color-mix(in oklab, var(--rango-c) 58%, black); }
-@media (prefers-reduced-motion: reduce) { .cinturon-hebilla { animation: none; } }
 .rango-ejercicios { display: grid; gap: 6px; }
 .rango-ejercicios li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: var(--surface-2); font-size: 14px; font-weight: 600; color: var(--text-strong); }
 .rango-lista { display: grid; gap: 6px; }
@@ -8993,13 +8943,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
    fuiste siguen en tiza, escritas sobre la chapa. */
 .cajones-pizarra.en-chapa { --tiza: #e9e8e1; --tiza-suave: rgba(233,232,225,.5);
   padding: 10px 12px 0; border-radius: 12px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='40'%3E%3Cpath d='M57.5 0v20M152.5 20v20' stroke='%23000' stroke-opacity='.4'/%3E%3Cpath d='M58.5 0v20M153.5 20v20' stroke='%23fff' stroke-opacity='.05'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 80% 70% at 22% 0%, rgba(255,255,255,.1), transparent 70%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.07) 0 1px, transparent 1px 19px, rgba(0,0,0,.42) 19px 20px),
-    repeating-linear-gradient(to bottom, rgba(0,0,0,.08) 0 20px, transparent 20px 40px),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.02) 0 1px, transparent 1px 4px, rgba(0,0,0,.03) 4px 5px, transparent 5px 9px),
-    linear-gradient(170deg, #5a5046, #4b4239 55%, #423a32);
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'230'%20height%3D'52'%3E%3Cpath%20d%3D'M69.5%200v26M184.5%2026v26'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-opacity%3D'0.45'%2F%3E%3Cpath%20d%3D'M70.5%200v26M185.5%2026v26'%20fill%3D'none'%20stroke%3D'%23fff'%20stroke-opacity%3D'0.06'%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse 85% 75% at 24% 0%, rgba(255,255,255,.1), transparent 70%), repeating-linear-gradient(to bottom, rgba(255,255,255,.075) 0 1px, transparent 1px 25px, rgba(0,0,0,.5) 25px 26px), repeating-linear-gradient(to bottom, rgba(0,0,0,.1) 0 26px, transparent 26px 52px), linear-gradient(170deg, #36383d, #2b2d31 55%, #26282c);
   box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), inset 0 0 0 5px rgba(0,0,0,.16), inset 0 10px 18px -12px rgba(0,0,0,.55), 0 12px 24px -18px rgba(0,0,0,.9); }
 .cajones-pizarra.en-chapa::after { height: 16px; margin: 0 -12px; border-radius: 0 0 12px 12px;
   background:
@@ -9009,13 +8953,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(0,0,0,.35), 0 -1px 0 rgba(0,0,0,.45); }
 .cajones-pizarra.en-chapa .cajon { box-shadow: 0 3px 0 -1px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.18); }
 .light-mode .cajones-pizarra.en-chapa { --tiza: #3a3d43; --tiza-suave: rgba(58,61,67,.55);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='40'%3E%3Cpath d='M57.5 0v20M152.5 20v20' stroke='%23000' stroke-opacity='.2'/%3E%3Cpath d='M58.5 0v20M153.5 20v20' stroke='%23fff' stroke-opacity='.5'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 80% 70% at 22% 0%, rgba(255,255,255,.45), transparent 70%),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.5) 0 1px, transparent 1px 19px, rgba(0,0,0,.17) 19px 20px),
-    repeating-linear-gradient(to bottom, rgba(0,0,0,.035) 0 20px, transparent 20px 40px),
-    repeating-linear-gradient(to bottom, rgba(255,255,255,.14) 0 1px, transparent 1px 4px, rgba(0,0,0,.018) 4px 5px, transparent 5px 9px),
-    linear-gradient(170deg, #e3d8c8, #d9ccb9 55%, #d1c3ae);
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'230'%20height%3D'52'%3E%3Cpath%20d%3D'M69.5%200v26M184.5%2026v26'%20fill%3D'none'%20stroke%3D'%23000'%20stroke-opacity%3D'0.2'%2F%3E%3Cpath%20d%3D'M70.5%200v26M185.5%2026v26'%20fill%3D'none'%20stroke%3D'%23fff'%20stroke-opacity%3D'0.6'%2F%3E%3C%2Fsvg%3E"), radial-gradient(ellipse 85% 75% at 24% 0%, rgba(255,255,255,.55), transparent 70%), repeating-linear-gradient(to bottom, rgba(255,255,255,.6) 0 1px, transparent 1px 25px, rgba(0,0,0,.16) 25px 26px), repeating-linear-gradient(to bottom, rgba(0,0,0,.03) 0 26px, transparent 26px 52px), linear-gradient(170deg, #dddfe3, #d1d4d9);
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), inset 0 0 0 5px rgba(255,255,255,.35), 0 12px 24px -18px rgba(0,0,0,.35); }
 .light-mode .cajones-pizarra.en-chapa::after { background:
     repeating-linear-gradient(45deg, transparent 0 5px, rgba(255,255,255,.55) 5px 6.5px, transparent 6.5px 11px),
@@ -9168,6 +9106,7 @@ textarea.import-texto { min-height: 150px; font-size: 14px; line-height: 1.45; r
 ${CSS_PROGRESO}
 ${CSS_HISTORIAL_EVOLUCION}
 ${CSS_RIEL}
+${CSS_RANGO}
 ${CSS_SEGURIDAD}
 `);
 
@@ -17802,6 +17741,7 @@ function ExerciseCard({ exercise, accent, logs: logsTodos, setLogs: setLogsTodos
                 bajaba a un tercer renglón. Ahora no se parte: el músculo
                 largo se acomoda en su lugar y las fichas quedan a su lado. */}
             <div className="ejercicio-sub">
+              {settings.showMuscle !== false && <InsigniaDeMusculo exerciseId={exercise.id} logs={logsTodos} settings={settings} sex={sex} age={age} clase="ejercicio-rango" />}
               {settings.showMuscle !== false && musculoPrincipal(exercise.muscle) && <span className="ejercicio-musculo" title={exercise.muscle}>{musculoPrincipal(exercise.muscle)}</span>}
               {exercise.extra && <span className="ejercicio-hoy">sólo hoy</span>}
               {/* Si el músculo ya dice "Cardio", el chip de cardio repetía la palabra. */}
@@ -20843,7 +20783,8 @@ function getMuscleRank(muscleKey, best1RM, mode = "general", bodyWeightKg = 0, s
     // Con cualquier marca registrada ya sos Bronce I (y el músculo se
     // pinta en el muñeco). El primer umbral es la meta hacia el próximo
     // nivel, no una barrera de entrada al sistema de rangos.
-    return { ...RANK_TIERS[0], levelIdx: 0, threshold: 0, nextThreshold: thresholds[0], hasData: true };
+    // (31/12: la meta es el segundo umbral; llegar al primero te deja igual en Bronce I.)
+    return { ...RANK_TIERS[0], levelIdx: 0, threshold: 0, nextThreshold: thresholds[1], hasData: true };
   }
   const info = RANK_TIERS[levelIdx];
   const threshold = thresholds[levelIdx];
@@ -20926,7 +20867,9 @@ function scanContributorsFor1RM(contributors, logs, overriddenBaseKeys, lfOverri
   return { best1RM, bestKg, bestReps, bestExerciseId, bestLoadFactor, bestWeight, bestRawRm };
 }
 
-function getBest1RMForMuscleGroup(groupKey, logs, lfOverrides = null) {
+const mejorDeMusculo = recordarPorLogs((logs, groupKey, lfOverrides) => buscarMejorDeMusculo(groupKey, logs, lfOverrides));
+function getBest1RMForMuscleGroup(groupKey, logs, lfOverrides = null) { return mejorDeMusculo(logs, groupKey, lfOverrides); }
+function buscarMejorDeMusculo(groupKey, logs, lfOverrides = null) {
   const { primary, always, secondary } = EXERCISE_LIBRARY_CONTRIBUTORS_BY_GROUP[groupKey] || { primary: new Map(), always: new Map(), secondary: new Map() };
   // INMUNIDAD A DATOS FANTASMA: antes de escanear, descartamos los
   // récords-override que el historial real ya alcanzó o superó. Así el
@@ -20956,7 +20899,7 @@ function getBest1RMForMuscleGroup(groupKey, logs, lfOverrides = null) {
   const finalBest = best.best1RM > 0 ? best : scanContributorsFor1RM(secondary, cleanLogs, null, lfOverrides);
 
   return {
-    best1RM: finalBest.best1RM, bestKg: finalBest.bestKg, bestReps: finalBest.bestReps, bestLoadFactor: finalBest.bestLoadFactor, bestWeight: finalBest.bestWeight,
+    bestExerciseId: finalBest.bestExerciseId, best1RM: finalBest.best1RM, bestKg: finalBest.bestKg, bestReps: finalBest.bestReps, bestLoadFactor: finalBest.bestLoadFactor, bestWeight: finalBest.bestWeight,
     bestExerciseName: finalBest.bestExerciseId ? (EXERCISE_LIBRARY_BY_ID[finalBest.bestExerciseId]?.name || finalBest.bestExerciseId) : null,
   };
 }
@@ -22024,38 +21967,26 @@ function RankExplainModal({ profile, myTopRank, onClose }) {
   );
 }
 
-// EL CINTURÓN DE FUERZA: los dieciocho niveles de un músculo son los agujeros
-// de un cinturón de levantamiento, de a tres por rango. La hebilla está en el
-// agujero en el que vas; los de atrás quedaron estirados por el uso y los de
-// adelante esperan. Ajustar un agujero más es subir de nivel. Reemplaza la
-// barra de progreso con degradé y el trofeo con emoji.
-const RANGOS_CINTURON = ["Bronce", "Plata", "Oro", "Esmeralda", "Diamante", "Maestro"];
-function CinturonRango({ nivel = 0 }) {
-  const n = Math.max(0, Math.min(RANK_TIERS.length - 1, nivel));
-  const g = Math.floor(n / 3), j = n % 3;
-  // Los agujeros de cada tramo van al 25, 50 y 75 % de su ancho.
-  const x = ((g + (j + 1) / 4) / RANGOS_CINTURON.length) * 100;
-  return (
-    <div className="cinturon" role="img" aria-label={`Agujero ${n + 1} de ${RANK_TIERS.length}: ${RANK_TIERS[n].tier} ${RANK_TIERS[n].sub}`}>
-      <div className="cinturon-correa">
-        {RANGOS_CINTURON.map((r, gi) => (
-          <span key={r} className="cinturon-tramo">
-            {[0, 1, 2].map((k) => {
-              const idx = gi * 3 + k;
-              return <i key={k} className={`cinturon-agujero ${idx < n ? "gastado" : idx === n ? "puesto" : ""}`} />;
-            })}
-          </span>
-        ))}
-        <span className="cinturon-hebilla" style={{ left: `${x}%` }} />
-      </div>
-      <div className="cinturon-rangos" aria-hidden="true">
-        {RANGOS_CINTURON.map((r, gi) => <span key={r} className={gi < g ? "paso" : gi === g ? "actual tinta-rango" : ""}>{r}</span>)}
-      </div>
-    </div>
-  );
+const NOMBRES_DE_RANGO = ["Bronce", "Plata", "Oro", "Esmeralda", "Diamante", "Maestro"];
+// Cómo escribir un peso del rango y de a cuánto sube ese ejercicio.
+function medidaDeRango(settings, unit) {
+  return {
+    unidad: weightLabel(unit), coma: conComa, aPantalla: (kg) => kgToDisplay(kg, unit),
+    de: (info) => ({ peso: kgToDisplay(info.bestKg || 0, unit), salto: saltoDe(settings, info.bestExerciseId, unit), aKg: (v) => displayToKg(v, unit) }),
+  };
 }
+// La insignia del músculo de un ejercicio (Rutina y Evolución). El historial
+// llega en diferido: guardar una serie no espera a que se recalcule.
+const InsigniaDeMusculo = React.memo(function InsigniaDeMusculo({ exerciseId, logs: actuales, settings, sex, age, size = 28, clase }) {
+  const logs = useDeferredValue(actuales), grupo = EXERCISE_LIBRARY_BY_ID[exerciseId]?.group;
+  if (!grupo) return null;
+  const peso = settings.bodyWeightKg || 0, modo = settings.muscleRankMode === "relative" ? "relative" : "general";
+  const r = getMuscleRank(grupo, getBest1RMForMuscleGroup(grupo, logs, settings.dumbbellDouble || null).best1RM, modo, peso, sex, age);
+  if (!r.hasData) return null;
+  return <span className={clase} role="img" aria-label={`Rango de ${MUSCLE_GROUP_BY_KEY[grupo]?.label}: ${r.tier} ${r.sub}`}><RankBadgeIcon tier={r.tier} sub={null} color={r.color} size={size} /></span>;
+});
 
-function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, onGoToProfile, onGoToRoutines, sex, age }) {
+const MuscleRankView = React.memo(function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, onGoToProfile, onGoToRoutines, sex, age }) {
   const unit = useWeightUnit();
   const [selected, setSelected] = useState(null);
   const [showImage, setShowImage] = useState(false);
@@ -22088,8 +22019,8 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
   const ranks = useMemo(() => {
     const out = {};
     MUSCLE_GROUPS.forEach((g) => {
-      const { best1RM, bestKg, bestReps, bestExerciseName, bestLoadFactor, bestWeight } = getBest1RMForMuscleGroup(g.key, logs, dumbbellDouble);
-      out[g.key] = { ...getMuscleRank(g.key, best1RM, mode, bodyWeightKg, sex, age), best1RM, bestKg, bestReps, bestExerciseName, bestLoadFactor, bestWeight, label: g.label };
+      const { best1RM, bestKg, bestReps, bestExerciseId, bestExerciseName, bestLoadFactor, bestWeight } = getBest1RMForMuscleGroup(g.key, logs, dumbbellDouble);
+      out[g.key] = { ...getMuscleRank(g.key, best1RM, mode, bodyWeightKg, sex, age), best1RM, bestKg, bestReps, bestExerciseId, bestExerciseName, bestLoadFactor, bestWeight, label: g.label };
     });
     return out;
   }, [logs, mode, bodyWeightKg, sex, age, dumbbellDouble]);
@@ -22097,20 +22028,7 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
   const selInfo = selected ? ranks[selected] : null;
   // La cabecera: el rango general (tu mejor músculo).
   const general = useMemo(() => computeTopRankFromRanks(ranks), [ranks]);
-  // Para mostrar "te faltan X kg a tus mismas reps para llegar a {rango}"
-  // en vez de hablar de 1RM o de "el siguiente rango" en abstracto:
-  // a partir del 1RM objetivo (el umbral del próximo nivel) se despeja,
-  // con la misma fórmula de Epley y a las MISMAS repeticiones que tu
-  // mejor marca, cuántos kg en la barra/mancuerna hacen falta — y se
-  // resta lo que ya levantás para saber cuánto más. Importante: hay que
-  // dividir también por el "peso" de la contribución (1.0 si es un
-  // ejercicio principal, menos si es secundario, ej. 0.35 para el
-  // trapecio en un remo) — si no, el cálculo salía mal y mostraba "0kg"
-  // sin sentido cada vez que la mejor marca venía de un secundario.
-  const nextTierInfo = selInfo && selInfo.nextThreshold != null && selInfo.levelIdx + 1 < RANK_TIERS.length ? RANK_TIERS[selInfo.levelIdx + 1] : null;
-  const extraKgNeeded = selInfo && selInfo.nextThreshold != null && selInfo.bestReps && selInfo.bestKg
-    ? Math.max(0, Math.ceil(((selInfo.nextThreshold / (1 + selInfo.bestReps / 30) / (selInfo.bestWeight || 1) / (selInfo.bestLoadFactor || 1)) - selInfo.bestKg) * 2) / 2)
-    : null;
+  const medida = useMemo(() => medidaDeRango(settings, unit), [settings, unit]);
   const needsWeight = mode === "relative" && !bodyWeightKg;
   const modeLabel = mode === "relative" && bodyWeightKg ? "Según tu contexto" : "General";
   const strengthPercentile = mode === "relative" && bodyWeightKg > 0 ? estimateStrengthPercentile(selInfo) : null;
@@ -22198,48 +22116,9 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
         <button onClick={() => setShowTierRef(true)} className="boton-tonal"><Trophy size={15} /> Escala de rangos</button>
       </div>
 
-     {selInfo ? (
-        <div key={selected} ref={detailRef} className="rango-detalle bounce-in" style={{ "--rango": selInfo.hasData ? selInfo.color : "#6e7379", "--rango-c": selInfo.color }}>
-          <div className="rango-detalle-cabeza">
-            {selInfo.hasData && <RankBadgeIcon tier={selInfo.tier} sub={null} color={selInfo.color} size={64} />}
-            <div className="min-w-0 flex-1">
-              <p className="rango-detalle-musculo">{selInfo.label}</p>
-              {selInfo.hasData ? (
-                <>
-                  <p className="rango-detalle-rango tinta-rango">{selInfo.tier}{selInfo.sub ? ` ${selInfo.sub}` : ""}</p>
-                  {selInfo.bestKg ? (
-                    <p className="rango-detalle-marca"><b className="num-display">{selInfo.bestReps} × {conComa(kgToDisplay(selInfo.bestKg, unit))}</b> {weightLabel(unit)}{selInfo.bestExerciseName ? ` en ${selInfo.bestExerciseName}` : ""}{selInfo.bestLoadFactor > 1 ? ", con las dos mancuernas" : ""}</p>
-                  ) : (
-                    <p className="rango-detalle-marca">Estimado por ejercicios relacionados: todavía sin marca propia.</p>
-                  )}
-                </>
-              ) : (
-                <p className="rango-detalle-marca">Todavía no registraste marcas en este grupo.</p>
-              )}
-            </div>
-          </div>
-          {selInfo.hasData ? (
-            <>
-              <CinturonRango nivel={selInfo.levelIdx} />
-              {selInfo.nextThreshold && nextTierInfo ? (
-                <p className="rango-detalle-falta">
-                  {extraKgNeeded != null && selInfo.bestReps
-                    ? <>Sumá <b>{conComa(kgToDisplay(extraKgNeeded, unit))} {weightLabel(unit)}</b> a tus {selInfo.bestReps} reps y ajustás un agujero más: </>
-                    : <>El próximo agujero: </>}
-                  <b className="tinta-rango" style={{ "--rango-c": nextTierInfo.color }}>{nextTierInfo.tier} {nextTierInfo.sub}</b>.
-                </p>
-              ) : (
-                <p className="rango-detalle-falta">Llegaste al último agujero del cinturón: no hay un rango más alto.</p>
-              )}
-              {strengthPercentile != null && <p className="rango-detalle-nota">Más fuerte que el {strengthPercentile} % de la gente con tu perfil (estimado).</p>}
-            </>
-          ) : (
-            <button onClick={() => setShowGroupExercises(true)} className="boton-tonal w-full"><Dumbbell size={15} /> Ver ejercicios para {selInfo.label}</button>
-          )}
-        </div>
-      ) : (
-        <p className="rango-ayuda">Tocá un músculo para ver tu rango y tu mejor marca.</p>
-      )}
+      {selInfo
+        ? <DetalleRango key={selected} caja={detailRef} info={selInfo} siguiente={selInfo.hasData ? RANK_TIERS[selInfo.levelIdx + 1] : null} Insignia={RankBadgeIcon} medida={medida} percentil={strengthPercentile} onEjercicios={() => setShowGroupExercises(true)} />
+        : <CercaDeSubir ranks={ranks} tiers={RANK_TIERS} Insignia={RankBadgeIcon} medida={medida} onElegir={goToMuscle} />}
       {/* Los ejercicios que trabajan un grupo SIN entrenar: el atajo para
           estrenar su rango, con un botón directo a Rutinas. */}
       {showGroupExercises && selInfo && (
@@ -22336,13 +22215,13 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
             <div className="modal-rutina-cabeza">
               <div className="min-w-0">
                 <h3 className="ficha-titulo">Escala de rangos</h3>
-                <p className="ficha-bajada">Seis rangos de tres niveles, del I al III: los dieciocho agujeros del cinturón. Subís entrenando más pesado.</p>
+                <p className="ficha-bajada">Seis rangos de tres niveles, del I al III. Subís entrenando más pesado.</p>
               </div>
               <button onClick={() => setShowTierRef(false)} aria-label="Cerrar" className="boton-redondo shrink-0"><X size={17} /></button>
             </div>
             <div className="modal-rutina-cuerpo">
               <div className="rango-escala">
-                {RANGOS_CINTURON.map((t) => {
+                {NOMBRES_DE_RANGO.map((t) => {
                   const rep = RANK_TIERS.find((r) => r.tier === t && r.sub === "II") || RANK_TIERS.find((r) => r.tier === t);
                   return (
                     <div key={t} className="rango-escala-item">
@@ -22371,7 +22250,7 @@ function MuscleRankView({ logs, settings = DEFAULT_SETTINGS, onUpdateSettings, o
       )}
     </div>
   );
-}
+});
 
 /* ============================================================================
    MEDIDAS — reemplaza a la vieja sección "Volumen por músculo". Junta dos
@@ -22430,6 +22309,19 @@ function ExercisePickerModal({ groups, selId, onSelect, onClose }) {
     </div>,
     capaDeVentanas()
   );
+}
+
+// Una sección que ya abriste queda armada (31/12), como las pestañas: volver a
+// Rango no dibuja de nuevo el muñeco. Mientras no se ve guarda lo último que
+// mostró y no se redibuja; al volver entra con su animación.
+function SeccionGuardada({ activa, lado, children }) {
+  const [vista, setVista] = useState(activa), ultimo = useRef(children);
+  if (activa && !vista) setVista(true);
+  // eslint-disable-next-line react-hooks/refs -- lo de la última vez que se vio, a propósito (como PestanaGuardada)
+  if (activa) ultimo.current = children;
+  if (!activa && !vista) return null;
+  // eslint-disable-next-line react-hooks/refs -- ídem
+  return <div hidden={!activa} {...cambia(activa ? lado : 0, "space-y-3")}>{activa ? children : ultimo.current}</div>;
 }
 
 function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS, onResetAll, onDeleteDay, onUpdateSettings, onGoToProfile, onGoToRoutines, weekSchedule = null, sex, age, onGoToDeload, measurements, onAddMeasurement, onDeleteMeasurement, photos, onAddPhoto, onDeletePhoto }) {
@@ -22531,6 +22423,8 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
 
   const [confirmResetProgress, setConfirmResetProgress] = useState(false);
   const [activeSection, setActiveSection] = useState("rank");
+  // Desde tus rangos de Perfil, derecho al muñeco.
+  useEffect(() => { const ver = () => setActiveSection("rank"); window.addEventListener("modusfit-ver-rango", ver); return () => window.removeEventListener("modusfit-ver-rango", ver); }, []);
   const lado = useLado(PROGRESS_SECTIONS.findIndex((x) => x.k === activeSection));
 
   return (
@@ -22566,7 +22460,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
           quedaba una caja llenando exactamente otra caja. Acá no hace falta
           ningún contenedor extra: el lavado del color va sobre la tarjeta
           que YA existía en cada sección (ver los `background` de abajo). */}
-      <div key={activeSection} {...cambia(lado, "space-y-3")}>
+      <SeccionGuardada activa={activeSection === "chart"} lado={lado}>
         {activeSection === "chart" && (() => {
           const colorEj = selEx?.color || EVOLUTION_CHART_COLOR;
           // LAS MARCAS DE LA SEMANA (16/11, pedido: "poder agregar marcadores
@@ -22595,6 +22489,7 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
                   <span className="selector-ejercicio-dia">{selEx?.day}</span>
                   <span className="selector-ejercicio-nombre">{selEx?.name || "Elegí un ejercicio"}</span>
                 </span>
+                {selId && <InsigniaDeMusculo exerciseId={selId} logs={logs} settings={settings} sex={sex} age={age} size={48} />}
                 <ChevronDown size={18} className="text-slate-400 shrink-0" />
               </button>
               {showExercisePicker && (
@@ -22621,19 +22516,22 @@ function ProgressView({ logs, sessions, cycleStart, settings = DEFAULT_SETTINGS,
             </section>
           );
         })()}
-
+      </SeccionGuardada>
+      <SeccionGuardada activa={activeSection === "rank"} lado={lado}>
         {activeSection === "rank" && <MuscleRankView logs={logs} settings={settings} onUpdateSettings={onUpdateSettings} onGoToProfile={onGoToProfile} onGoToRoutines={onGoToRoutines} sex={sex} age={age} />}
-
+      </SeccionGuardada>
+      <SeccionGuardada activa={activeSection === "medidas"} lado={lado}>
         {activeSection === "medidas" && (
           <MedidasChequeo measurements={measurements} onAddMeasurement={onAddMeasurement} onDeleteMeasurement={onDeleteMeasurement} photos={photos} onAddPhoto={onAddPhoto} onDeletePhoto={onDeletePhoto} unidad={unit} />
         )}
-
+      </SeccionGuardada>
+      <SeccionGuardada activa={activeSection === "historial"} lado={lado}>
         {activeSection === "historial" && (
           <div className="tarjeta-tonal p-4" style={{ "--c": "#06B6D4" }}>
             <SessionHistoryView logs={logs} onDeleteDay={onDeleteDay} trainingSessions={sessions} weekSchedule={weekSchedule} exerciseNotes={settings.exerciseNotes} rpeDisplayMode={settings.rpeDisplayMode} settings={settings} />
           </div>
         )}
-      </div>
+      </SeccionGuardada>
 
       {!confirmResetProgress ? (
         // Borrar es algo que se hace muy de vez en cuando: dos enlaces chicos
@@ -23877,8 +23775,9 @@ function Suplementos({ profile, onUpdateProfile }) {
   );
 }
 
-function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfile, cycleStart, onSetCycleStart, onGoToRoutines, onGoToSocial = null, openSectionSignal = { id: null, n: 0 }, onOpenFieldPreview = null, onSignalConsumed = null }) {
+function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfile, cycleStart, onSetCycleStart, onGoToRoutines, onGoToSocial = null, onVerRangos = null, openSectionSignal = { id: null, n: 0 }, onOpenFieldPreview = null, onSignalConsumed = null }) {
   const profile = profiles[profileName];
+  const misRangos = useMemo(() => computeAllMuscleRanks(profile?.logs, getProfileSettings(profile), profile?.sex, edadDe(profile), getProfileSettings(profile).muscleRankMode === "relative" ? null : "general"), [profile]);
   const [showDeletePin, setShowDeletePin] = useState(false); const [deleteError, setDeleteError] = useState("");
   const [editing, setEditing] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -24136,7 +24035,7 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
         nombre={profileName}
         desde={mesDeAlta}
         numero={numeroDeSocio(profile?.googleUid || profile?.joinedAt || profileName)}
-        rango={computeTopRank(profile)}
+        rango={computeTopRankFromRanks(misRangos)}
         racha={rachaPerfil || 0}
         semana={semanaPerfil}
         sesiones={sesionesTotales || 0}
@@ -24145,6 +24044,8 @@ function ProfileView({ profileName, profiles, onSignOut, onDelete, onUpdateProfi
       />
       <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
       {cropSrc && <AvatarCropModal src={cropSrc} onCancel={() => setCropSrc(null)} onConfirm={handleCropConfirm} />}
+
+      <MejoresRangos ranks={misRangos} Insignia={RankBadgeIcon} onVer={onVerRangos} />
 
       <VitrinaMedallas logs={profile?.logs} trainingSessions={profile?.trainingSessions} />
 
@@ -25690,8 +25591,8 @@ function computeAllMuscleRanks(logs, settings, sex, age, forceMode = null) {
   const dumbbellDouble = settings?.dumbbellDouble || null;
   const out = {};
   MUSCLE_GROUPS.forEach((g) => {
-    const { best1RM, bestKg, bestReps, bestExerciseName, bestLoadFactor, bestWeight } = getBest1RMForMuscleGroup(g.key, logs || {}, dumbbellDouble);
-    out[g.key] = { ...getMuscleRank(g.key, best1RM, mode, bodyWeightKg, sex, age), best1RM, bestKg, bestReps, bestExerciseName, bestLoadFactor, bestWeight, label: g.label };
+    const { best1RM, bestKg, bestReps, bestExerciseId, bestExerciseName, bestLoadFactor, bestWeight } = getBest1RMForMuscleGroup(g.key, logs || {}, dumbbellDouble);
+    out[g.key] = { ...getMuscleRank(g.key, best1RM, mode, bodyWeightKg, sex, age), best1RM, bestKg, bestReps, bestExerciseId, bestExerciseName, bestLoadFactor, bestWeight, label: g.label };
   });
   return out;
 }
@@ -35286,10 +35187,17 @@ function mostrarPestanaYa(t) {
   // La que ya se ve no queda "pedida": si no, le ganaría a un cambio de adentro.
   PESTANA_PEDIDA = va?.hidden ? t : null;
   if (!PESTANA_PEDIDA) return;
+  const orden = NAV_TABS.map((x) => x.key), deja = document.querySelector(".pestana-guardada[data-armada]:not([hidden])")?.dataset.pestana;
+  const lado = orden.indexOf(t) >= orden.indexOf(deja) ? 1 : -1;
   document.querySelectorAll(".pestana-guardada[data-armada], .titulo-de").forEach((el) => { const no = el.dataset.pestana !== t; if (el.hidden !== no) el.hidden = no; });
   window.scrollTo(0, 0);
-  // Aparece en vez de saltar (29/12, "más limpio"): sólo opacidad, arriba de lo ya pintado.
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) va.animate?.([{ opacity: 0.3 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+  // Entra desde el lado al que vas (31/12, "meterle una animación cuando cambiás de
+  // pestaña, pero sin afectar la velocidad"): ya está pintada y la mueve el
+  // compositor, así que no espera a nada ni nada la espera.
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const entra = { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" };
+    va.animate?.([{ opacity: 0.2, transform: `translateX(${lado * 36}px)` }, { opacity: 1, offset: 0.55 }, { opacity: 1, transform: "none" }], entra);
+  }
 }
 const PestanaGuardada = React.memo(function PestanaGuardada({ activa, clase = "", nombre = null, children }) {
   const guardado = useRef(children);
@@ -38304,7 +38212,7 @@ export default function App() {
             <RoutineViewQuieta alDia={alDia} sesiones={profile?.trainingSessions || null} logs={logs} setLogs={setLogs} drafts={drafts} setDrafts={setDrafts} cycleStart={cycleStart} settings={getProfileSettings(profile)} onUpdateSettings={handleUpdateSettings} onGoToFieldSettings={() => goToSection("perfil", "field-settings-section")} semanaDescarga={isDeloadWeek} descargaApagada={salteo === "empezar"} descargaPrevia={descargaPrevia} onModoDescarga={cambiarDescarga} onPreviaDescarga={setDescargaPrevia} onAdelantarDescarga={handleAdelantarDescarga} deloadProgress={profile?.deloadProgress || {}} setDeloadProgress={setDeloadProgress} onFinishDeloadSession={handleFinishDeloadSession} descargaTerminadaHoy={(profile?.trainingSessions || []).some((s) => s.date === todayStr() && s.deload)} weekSchedule={weekSchedule} activeSession={profile?.activeSession || null} onStartSession={handleStartSession} onDisableAutoShowPrShare={() => handleUpdateProfile({ settings: { ...getProfileSettings(profile), autoShowPrShare: false } })} sex={profile?.sex} age={edadDe(profile)} activeRoutineDef={activeRoutineDef} onApplyOwnProgression={handleApplyOwnProgression} onSetPlanPaused={handleSetPlanPaused} onRemovePlan={handleRemovePlan} goToDaySignal={openSectionSignal.id === "go-to-day" ? openSectionSignal : { id: null, n: 0 }} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} /></PestanaGuardada>}
             {verPestana("progreso") && <PestanaGuardada nombre="progreso" activa={tab === "progreso"}><ProgressViewQuieta alDia={alDia} logs={logs} setLogs={setLogs} sessions={profile?.trainingSessions || []} cycleStart={cycleStart} settings={getProfileSettings(profile)} onResetAll={handleResetAllHistory} onDeleteDay={handleDeleteDay} onUpdateSettings={handleUpdateSettings} onGoToProfile={() => setTab("perfil")} onGoToRoutines={() => goToSection("rutinas", "routine-editor")} weekSchedule={weekSchedule} sex={profile?.sex} age={edadDe(profile)} onGoToDeload={irADescarga} measurements={profile?.measurements || {}} onAddMeasurement={handleAddMeasurement} onDeleteMeasurement={handleDeleteMeasurement} photos={progressPhotos} photosLoading={photosLoading} onAddPhoto={handleAddPhoto} onDeletePhoto={handleDeletePhoto} /></PestanaGuardada>}
             {verPestana("entrenador_ia") && <PestanaGuardada nombre="entrenador_ia" activa={tab === "entrenador_ia"}><EntrenadorIAChatQuieta alDia={alDia} profile={profile} logs={logs} setLogs={setLogs} profileName={activeProfile} messages={aiChatMessages} setMessages={setAiChatMessages} conversations={aiConversations} activeConversationId={activeAiConversationId} onNewConversation={handleNewAiConversation} onSwitchConversation={handleSwitchAiConversation} onDeleteConversation={handleDeleteAiConversation} onRenameConversation={handleRenameAiConversation} settings={getProfileSettings(profile)} cycleStart={cycleStart} onCreateRoutine={handleUpdateRoutine} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} onUpdateSettings={handleUpdateSettings} onCambiarDescarga={cambiarDescarga} onAddMeasurement={handleAddMeasurement} onDeleteRoutine={handleDeleteRoutine} onNavigate={irAPestana} onStartSession={(dk) => handleStartSession(dk, enDescarga)} onEndSession={handleEndSession} onSetCycleStart={elegirInicioDelCiclo} /></PestanaGuardada>}
-            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"}><ProfileViewQuieta alDia={alDia} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
+            {verPestana("perfil") && <PestanaGuardada nombre="perfil" activa={tab === "perfil"}><ProfileViewQuieta alDia={alDia} onVerRangos={() => { window.dispatchEvent(new Event("modusfit-ver-rango")); irAPestana("progreso"); }} onOpenFieldPreview={() => setShowFieldIntro(true)} openSectionSignal={openSectionSignal} onSignalConsumed={() => setOpenSectionSignal((s) => ({ ...s, id: null }))} profileName={activeProfile} profiles={profiles} onSignOut={handleSignOut} onDelete={handleDelete} onUpdateProfile={handleUpdateProfile} cycleStart={cycleStart} onSetCycleStart={elegirInicioDelCiclo} onGoToRoutines={() => setTab("rutinas")} onGoToSocial={() => setTab("social")} /></PestanaGuardada>}
             {verPestana("social") && <PestanaGuardada nombre="social" activa={tab === "social"}><SocialViewQuieta alDia={alDia} onGoToProfile={() => setTab("perfil")} profile={profile} profileName={activeProfile} uid={profile?.googleUid} onActivateRoutine={handleActivateRoutine} onUpdateProfile={handleUpdateProfile} /></PestanaGuardada>}
           </div>
         </main>

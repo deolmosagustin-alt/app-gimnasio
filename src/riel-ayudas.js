@@ -28,8 +28,10 @@ export const CSS_RIEL = `
 .riel.armado-riel > .riel-pildora { top: 2px; bottom: 2px; }
 .riel.armado-riel > [data-opcion]:not(.activo) { box-shadow: inset 0 0 0 1px var(--hairline) !important; }
 /* Lo que cambia entra desde el lado hacia el que vas; el resto queda quieto. */
-.cambia { animation: cambiaDeLado var(--dur-chico) var(--sale) backwards; }
-@keyframes cambiaDeLado { from { opacity: 0; transform: translateX(calc(var(--lado, 0) * 16px)); } }
+/* Con 16 px no se notaba fuera de Rutina (31/12): entra desde más lejos y se
+   aclara antes de frenar, para que se lea mientras llega. */
+.cambia { animation: cambiaDeLado .32s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes cambiaDeLado { from { opacity: 0; transform: translateX(calc(var(--lado, 0) * 40px)); } 50% { opacity: 1; } }
 /* La barra al cambiar de día: el acero no se mueve; los discos entran por las puntas. */
 .discos-lado.entra { animation: discosEntran .3s var(--sale) backwards; }
 @keyframes discosEntran { from { opacity: 0; transform: translateX(var(--desde-lado)); } }
