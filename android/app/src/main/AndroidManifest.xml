@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!--  Notificaciones locales (timer de descanso entre series)  -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Vibrar al guardar una serie y en los últimos segundos del descanso (navigator.vibrate no hace nada sin esto). -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!--  Live Update chip en la barra de estado (Android 16 QPR1+)  -->

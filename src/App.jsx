@@ -21015,7 +21015,9 @@ function MuscleExerciseList({ exercises, unit: unitProp = null }) {
   );
 }
 
-// Insignias de rango — imágenes en /public/insignias/{tier}.png.
+// Insignias de rango — imágenes en src/insignias/{tier}.webp (31/12: antes
+// PNG de más de 100 KB en /public, que no se guardaban para abrir sin señal).
+// Ya traen adentro el apagado del color, que era un filtro por insignia.
 // object-fit: contain (sin deformar). Dos ajustes por tier:
 //  - widthAdjust: bronce/plata venían más anchas que oro → se les reduce
 //    el ancho visual para que las tres coincidan; diamante y maestro se
@@ -21025,6 +21027,7 @@ function MuscleExerciseList({ exercises, unit: unitProp = null }) {
 //    jerarquía de rangos sin que se note a simple vista.
 //  - Plata tiene el brillo del archivo más fuerte que el resto → se le
 //    baja un poco el brightness para emparejar.
+const INSIGNIAS = import.meta.glob("./insignias/*.webp", { eager: true, query: "?url", import: "default" });
 const TIER_SCALE = { bronce: 0.90, plata: 0.94, oro: 0.98, esmeralda: 1.02, diamante: 1.06, maestro: 1.10 };
 function RankBadgeIcon({ tier, sub, color, size = 32 }) {
   const [imgError, setImgError] = useState(false);
@@ -21033,9 +21036,6 @@ function RankBadgeIcon({ tier, sub, color, size = 32 }) {
   const s = Math.round(size * scale);
   // Diamante viene un poco más alto que el resto — se lo achata apenas
   const squashY = tierFile === "diamante" ? 0.95 : 1;
-  const imgFilter = tierFile === "plata"
-    ? "saturate(0.7) brightness(0.82)"
-    : "saturate(0.7) brightness(0.92)";
   return (
     // Contenedor cuadrado fijo. La imagen usa max-width/max-height al 100%
     // con width/height auto — se escala al máximo posible dentro del
@@ -21045,11 +21045,11 @@ function RankBadgeIcon({ tier, sub, color, size = 32 }) {
       style={{ width: s, height: s, filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.35))", display: "flex", alignItems: "center", justifyContent: "center" }}>
       {!imgError ? (
         <img
-          src={`/insignias/${tierFile}.png`}
+          src={INSIGNIAS[`./insignias/${tierFile}.webp`]}
           alt={`${tier || ""}${sub ? ` ${sub}` : ""}`.trim()}
           onError={() => setImgError(true)}
           draggable={false}
-          style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: `${squashY * 100}%`, display: "block", filter: imgFilter, transform: squashY !== 1 ? `scaleY(${squashY})` : undefined }}
+          style={{ width: "auto", height: "auto", maxWidth: "100%", maxHeight: `${squashY * 100}%`, display: "block", transform: squashY !== 1 ? `scaleY(${squashY})` : undefined }}
         />
       ) : (
         <div style={{ width: s, height: s, borderRadius: "50%", backgroundColor: color, filter: "saturate(0.7)" }} />

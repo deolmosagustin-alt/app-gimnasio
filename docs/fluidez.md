@@ -71,3 +71,9 @@ Pruebas: `node scripts/probar-pestanas.mjs [dir]` (también a los apurones, con 
 ## Cambiar de día y de sección (29/12, "que los cambios sean limpios")
 
 Antes, al pasar de Push a Pull se borraba y volvía a armarse la sección entera, con la pared, el piso y la barra. Ahora el nombre y los discos cambian con la píldora y la lista viene detrás (`useDeferredValue`). Medido en Chrome de escritorio, procesador 4 veces más lento, 4 vueltas intercaladas, con la computadora ocupada (`node scripts/fluidez/dias.mjs <dirA> <dirB> --v=4`): del toque a que cambia el nombre, de 485 a 82 ms; la tarea más larga, de 222 a 200 (ruido). Dibujar todo de una sola vez daba 282 ms y una tarea de 283. Todo con `startTransition` daba 535. La pestaña de abajo aparece con opacidad en 160 ms: sin costo medible (`toque.mjs`, ±20 ms para los dos lados). Sin medir en un teléfono.
+
+## Con la señal colgada y las insignias (31/12)
+
+`node scripts/probar-sin-senal.mjs <dir> [dir]`: la segunda apertura, sin señal y con un servidor que no contesta. El service worker espera la red 0,8 s y no 1,5: con la señal colgada, de 3,2 a 2,5 s (Chrome de escritorio, mediana de 3, una corrida por versión, con la computadora ocupada); sin señal, igual (1,6). Si la página nueva tarda más de 0,8 s, se abre la guardada y la nueva queda para la próxima. Las insignias pasaron de PNG en `/public` (785 KB, no se guardaban y sin señal salían como círculos) a WebP en `src/insignias` (54 KB), con el apagado del color ya adentro. Los PNG viejos quedan un tiempo en `/public` para quien tenga abierta la versión anterior.
+
+**En el teléfono de Agustín:** el catálogo tiene un Galaxy A55 con Android 16 (`a55xzh`, versión `36`). `.taste-skill/lab/` tiene el recorrido: `armar-tel.mjs nombre=. nombre=<carpeta>`, `apk-tel.sh`, `telefono-tel.cjs`. Por toque anota cuándo se ve, el peor hueco y en qué se fue cada cuadro largo. El cupo de diciembre se había gastado, y a las 00:00 UTC del 1/1 seguía sin renovarse.

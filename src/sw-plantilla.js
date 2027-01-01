@@ -30,7 +30,8 @@ const CACHE_ARCHIVOS = `modusfit-archivos-${VERSION}`;
 // 1,5 s (10/12; antes 5): con poca señal, la espera era pantalla negra al
 // abrir la app. Pasado ese tiempo abre la última página guardada y la nueva
 // queda para la próxima vez.
-const ESPERA_RED_MS = 1500;
+// 0,8 s (31/12; antes 1,5): en el sótano del gimnasio, con la señal colgada, se notaba.
+const ESPERA_RED_MS = 800;
 const ESPERA_INSTALAR_MS = 8000;
 
 // Un caché que tiró un error interno no sirve más: se borra entero, así la
