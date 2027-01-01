@@ -179,7 +179,7 @@ Candidatos para ese primer tren: diseño del rango por músculo, notificaciones,
 | Diseño del rango de cada músculo | Dos versiones hechas (rama `rango-emblema`) | Agustín elige; Claude termina |
 | Notificaciones con más diseño | Dibujadas y apagadas (commit `6e15513`). Van con la 1.0.35, versionCode 36 | Agustín elige; Claude termina |
 | Animación y voz de Kettle | Sin empezar | Claude; Agustín aprueba |
-| Juntar 12 testers que la usen (Grupo de Google o lista) | Pendiente o sin confirmar: no hay grupo cargado en la pista | Agustín |
+| Juntar 12 testers que la usen | Los 12 y los 14 días, cumplidos (visto en Play Console el 31/12). Falta que la usen: 3 dispositivos activos en 28 días | Agustín |
 | Comparación estricta con la competencia | Pendiente | Claude; Agustín decide qué entra |
 | Play Console: acceso a la app, clasificación de contenido, ID de publicidad, apps de salud, categoría, comerciante, verificación de desarrollador | No se puede ver por la API | Agustín (Claude le pasa los textos) |
 | Informe previo al lanzamiento | Pendiente de mirar | Agustín lo abre; Claude corrige |
@@ -187,7 +187,7 @@ Candidatos para ese primer tren: diseño del rango por músculo, notificaciones,
 | Web dentro del APK o `server.url`, y dominio propio (cuesta) | Sin decidir. Se recomienda dejar `server.url` para lanzar | Agustín |
 | Micrófono: permiso o dictado del sistema | Para después de producción | Claude |
 | IA y Firestore sin sesión (se pueden agotar desde afuera) | Riesgo aceptado | Claude, después |
-| Pedir producción y contestar el formulario | Espera los criterios A, B y C | Agustín envía; Claude redacta |
+| Pedir producción y contestar el formulario | El botón ya está habilitado (31/12). Respuestas en `docs/play-console.md`, sección 10 | Agustín confirma; Claude lo manda |
 | App "Modus Prueba" | Plan listo (sección 2) | Claude; Agustín instala |
 | Gemini pago y Firebase Blaze | A las 1000 descargas | Agustín |
 

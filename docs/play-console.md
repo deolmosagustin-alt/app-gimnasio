@@ -60,3 +60,15 @@ Revisar que el paquete `com.modusfit.fitness` figure registrado. Si pide verific
 ## 9. Notas de la versión 1.0.26 (versionCode 27)
 
 > La notificación del descanso ahora se expande: al bajarla ves la serie que sigue, cuánto dura el descanso y a qué hora termina.
+
+## 10. Pedir acceso a producción (31/12/2026)
+
+Visto en Play Console el 31/12: los tres requisitos están tildados y "Solicitar acceso a producción" se puede tocar. "Contenido de la app" no pide nada. Queda declarar la condición de comerciante antes de febrero de 2027. Dispositivos activos en 28 días: **3**. Google ya pidió "más pruebas" una vez, y la poca participación es uno de los motivos que nombra (support.google.com/googleplay/android-developer/answer/14151465).
+
+El formulario guarda las respuestas del pedido anterior. Lo que conviene cambiar (cada casillero, hasta 300 caracteres). Agustín confirma que es cierto antes de mandarlo:
+
+- **Interacciones de los testers** (hoy: "Informacion de bugs, funciones a aplicar…"): > Registran sus entrenamientos en el gimnasio: series, pesos y descansos, y miran su progreso. Es el uso que esperamos de cualquier usuario. Lo que menos usan es la parte social, porque necesita que tus amigos también tengan la app.
+- **Comentarios y cómo los juntaste:** > Por WhatsApp y en persona. Pidieron anotar en kilos o libras, buscar ejercicios aunque no se escriba el nombre exacto, elegir de a cuánto sube cada máquina y que las pestañas cambien más rápido. Anotamos cada pedido y lo que se hizo.
+- **Cambios por la prueba:** > Kilos y libras, buscador que entiende apodos y errores, salto de peso por máquina, arreglo de un cierre al guardar imágenes, cambio de pestañas más rápido, uso sin señal, y reportar y bloquear personas en la parte social.
+- **Cómo decidiste que está lista:** > Play no registra cierres ni bloqueos en los últimos 14 días. Cada versión pasa más de 600 pruebas automáticas y recorridos completos de la app, y se usa en entrenamientos reales antes de publicarla.
+- **Qué hiciste distinto esta vez:** > Cambiamos la guía de los testers: ahora les pide entrenar con la app y contar qué cambiarían, no sólo instalarla. Publicamos ocho versiones, de la 1.0.32 a la 1.0.39, con arreglos y pedidos de la prueba.
